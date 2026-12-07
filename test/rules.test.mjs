@@ -240,7 +240,11 @@ const S = (await import('../shared/sim.js')).default;
   give(A, 'clear'); g8.damageRaider(B, 999, A);
   ok(!A.jobDone && A.bounty === S.KILL_BOUNTY, 'one rig down is not yet CLEAR THE FIELD');
   g8.damageRaider(C, 999, A);
-  ok(A.jobDone && A.bounty === 2 * S.KILL_BOUNTY + S.bountyById('clear').pay && g8.events.some(e => e[0] === 'J' && e[1] === A.id && e[2] === S.bountyById('clear').pay), 'the second rig down pays the bounty at once');
+  const clear = S.bountyById('clear').pay;
+  ok(A.jobDone && A.bounty === 2 * S.KILL_BOUNTY + clear / 2 && g8.events.some(e => e[0] === 'J' && e[1] === A.id && e[2] === clear / 2 && e[4] === 'half'), 'the second rig down pays half the bounty at once');
+  A.salvage = 30; const had = A.relics.length; g8.extract(A);
+  ok(A.bounty === 2 * S.KILL_BOUNTY + clear && g8.events.some(e => e[0] === 'J' && e[1] === A.id && e[2] === clear / 2 && e[4] === 'rest'), 'getting out pays the rest');
+  ok(S.TIERS[S.bountyById('clear').tier].relic && A.relics.length === had + 1 && A.bankedRelics === A.relics.length, 'a hard bounty brings a relic home');
   give(V, 'rag'); V.salvage = 120; g8.extract(V);
   ok(V.jobDone && V.bounty === S.bountyById('rag').pay, 'WHITE RAG: getting out with salvage, having downed no rig, pays');
   const g9 = G.createMatch({ seed: 10 }), P = g9.addPlayer('P', false), Q = g9.addPlayer('Q', false), R = g9.addPlayer('R', false); g9.newMatch();
@@ -248,6 +252,12 @@ const S = (await import('../shared/sim.js')).default;
   ok(!P.jobDone && !P.bounty, 'a bounty not done pays nothing (NOT A SCRATCH, after a hit)');
   give(Q, 'truck'); Q.salvage = S.BAG * S.STACK; g9.extract(Q);
   ok(Q.jobDone, 'FULL TRUCK: getting out with a full bag pays');
+  ok([1, 2, 3, 4, 5, 6].every(n => ['human', 'visitor'].every(sd => S.bountiesOn(n, sd).map(b => b.tier).join() === '0,1,2')), 'every match offers an easy, a medium and a hard bounty');
+  ok(Object.values(S.BOUNTIES).flat().every(b => S.TIERS[b.tier].pay === b.pay), "a bounty's pay is its tier's");
+  { const g7 = G.createMatch({ seed: 12 }); g7.addPlayer('H', false); g7.syncBots(); g7.newMatch();
+    const bots = Object.values(g7.players).filter(p => p.bot && p.state === 'in');
+    ok(bots.length && bots.every(b => b.job && S.bountiesOn(g7.deal + 1, b.side).includes(b.job) && b.st), "bots take one of the match's bounties too, and play for it");
+    g7.dispose(); }
   ok(['kills', 'sentries', 'vaults', 'crates', 'banked', 'relics', 'full', 'clean', 'unhurt', 'fast', 'late', 'last'].every(k => kinds.has(k)), 'the pools use every kind of goal');
   g8.dispose(); g9.dispose();
 }

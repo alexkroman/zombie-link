@@ -243,7 +243,7 @@ const BOUNTIES = {
    "id": "water",
    "name": "PURIFIER PARTS",
    "desc": "GET OUT WITH 250 SALVAGE",
-   "pay": 125,
+   "pay": 200,
    "goal": "banked",
    "n": 250,
    "why": "Purifier 4 is down again, and Nine drinks what the purifiers make."
@@ -252,7 +252,7 @@ const BOUNTIES = {
    "id": "copper",
    "name": "COPPER RUN",
    "desc": "GET OUT WITH 350 SALVAGE",
-   "pay": 175,
+   "pay": 200,
    "goal": "banked",
    "n": 350,
    "why": "The purifiers' pumps eat copper faster than anything else."
@@ -261,7 +261,7 @@ const BOUNTIES = {
    "id": "truck",
    "name": "FULL TRUCK",
    "desc": "GET OUT WITH A FULL BAG",
-   "pay": 125,
+   "pay": 200,
    "goal": "full",
    "why": "The truck runs out to the posts once a week, and Nine wants it full."
   },
@@ -269,7 +269,7 @@ const BOUNTIES = {
    "id": "clear",
    "name": "CLEAR THE FIELD",
    "desc": "DOWN 2 RIGS",
-   "pay": 300,
+   "pay": 400,
    "goal": "kills",
    "n": 2,
    "why": "Fewer rigs in the city means more left for Nine's next window."
@@ -278,7 +278,7 @@ const BOUNTIES = {
    "id": "three",
    "name": "THREE DOWN",
    "desc": "DOWN 3 RIGS",
-   "pay": 450,
+   "pay": 400,
    "goal": "kills",
    "n": 3,
    "why": "Nine pays most for a city with nobody else in it."
@@ -296,7 +296,7 @@ const BOUNTIES = {
    "id": "bank",
    "name": "BANK JOB",
    "desc": "CRACK A VAULT",
-   "pay": 150,
+   "pay": 200,
    "goal": "vaults",
    "n": 1,
    "why": "Bank vaults hold what the war cached, and Nine wants it before the camp gets it."
@@ -333,7 +333,7 @@ const BOUNTIES = {
    "id": "scratch",
    "name": "NOT A SCRATCH",
    "desc": "GET OUT WITH 100 SALVAGE WITHOUT BEING HIT",
-   "pay": 450,
+   "pay": 400,
    "goal": "unhurt",
    "n": 100,
    "why": "A rig that comes home whole costs Nine nothing to fix."
@@ -342,7 +342,7 @@ const BOUNTIES = {
    "id": "hold",
    "name": "HOLD THE CITY",
    "desc": "BE THE LAST RIG STANDING",
-   "pay": 200,
+   "pay": 400,
    "goal": "last",
    "why": "The last rig standing takes what the others dropped, and Nine wants all of it."
   }
@@ -352,7 +352,7 @@ const BOUNTIES = {
    "id": "air",
    "name": "AIR PLANT PARTS",
    "desc": "GET OUT WITH 200 SALVAGE",
-   "pay": 125,
+   "pay": 200,
    "goal": "banked",
    "n": 200,
    "why": "The air plants need filters, pumps and copper, every week."
@@ -361,7 +361,7 @@ const BOUNTIES = {
    "id": "catalyst",
    "name": "CATALYST",
    "desc": "GET OUT WITH A FULL BAG",
-   "pay": 125,
+   "pay": 200,
    "goal": "full",
    "why": "The air plants' catalyst comes out of old cars' exhausts, a little from each."
   },
@@ -378,7 +378,7 @@ const BOUNTIES = {
    "id": "quiet",
    "name": "QUIET HANDS",
    "desc": "GET OUT WITH 150 SALVAGE WITHOUT BEING HIT",
-   "pay": 450,
+   "pay": 400,
    "goal": "unhurt",
    "n": 150,
    "why": "A rig that comes back without a scratch needs no parts, and the camp has none to spare."
@@ -396,7 +396,7 @@ const BOUNTIES = {
    "id": "two",
    "name": "TWO WATCHERS",
    "desc": "DOWN 2 SENTRIES",
-   "pay": 375,
+   "pay": 400,
    "goal": "sentries",
    "n": 2,
    "why": "Two watchers down opens a whole block for the camp's next launch."
@@ -414,7 +414,7 @@ const BOUNTIES = {
    "id": "vaults",
    "name": "THE OLD VAULTS",
    "desc": "CRACK 2 VAULTS",
-   "pay": 450,
+   "pay": 400,
    "goal": "vaults",
    "n": 2,
    "why": "Some of the vaults hold what the camp's own rigs cached in the war."
@@ -432,7 +432,7 @@ const BOUNTIES = {
    "id": "guns",
    "name": "BEFORE THE GUNS",
    "desc": "GET OUT WITH 150 SALVAGE WITHIN 2:00",
-   "pay": 125,
+   "pay": 200,
    "goal": "fast",
    "n": 120,
    "min": 150,
@@ -442,7 +442,7 @@ const BOUNTIES = {
    "id": "deep",
    "name": "DEEP SHIFT",
    "desc": "GET OUT IN THE LAST 30 SECONDS WITH 100 SALVAGE",
-   "pay": 375,
+   "pay": 400,
    "goal": "late",
    "n": 30,
    "min": 100,
@@ -452,7 +452,7 @@ const BOUNTIES = {
    "id": "last",
    "name": "LAST LIGHT",
    "desc": "BE THE LAST RIG STANDING",
-   "pay": 200,
+   "pay": 400,
    "goal": "last",
    "why": "Whoever is left standing takes what everyone else dropped."
   }

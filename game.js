@@ -352,7 +352,8 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     Object.assign(p, best, { kit, lx: best.x, ly: best.y, hp: 100, ar: 0, stimT: 0, stimCd: 0, offer: null, state: 'in', place: 0, kills: 0, salvage: 0, relics: [], ext: 0, banked: 0, bankedRelics: 0, bounty: 0, sentriesDowned: 0, alone: false,
       cool: 0, acq: 0, tgt: null, foe: null, goal: null, path: null, hurtT: -9, hitT: -9, aimA: null, trig: false, pull: false, killer: '', killerId: 0, magOf: null, reloadT: 0, shotT: -9 });   // (magOf: launching, the gun comes loaded)
     p.ar = armorOf(p);
-    p.job = p.bot ? null : S.bountyFor(p.jobPick, p.side, deal + matchNo); p.jobDone = false;   // this launch's bounty, one of this match's offers (people only)
+    p.job = p.bot ? botJob(p) : S.bountyFor(p.jobPick, p.side, deal + matchNo); p.jobDone = false; p.jobPaid = 0;   // this launch's bounty, one of this match's offers
+    if (p.bot) planFor(p);
     p.log = { t0: time, carried: carried ? SLOTS.map(sl => carried[sl]).filter(Boolean).join('+') : '', shots: 0, hits: 0, dealt: 0, taken: 0, crates: 0, equips: 0, walked: 0, seen: null, low: 100, people: humans().length, rigs: raiders().length,
       vaults: 0, full: null, spilled: 0, looted: 0, sealTaken: 0, sentries: 0, called: 0, held: 0, reloads: 0, reloadS: 0, farShots: 0, farHits: 0, flinchShots: 0 };
     dropDrone(p); if (phys) p.col = S.addDrone(phys, p.x, p.y, p);
@@ -393,7 +394,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       struck: outcome === 'down' && src && !src.sentry ? firstStrike(p, src) : null, reloading: outcome === 'down' ? (p.reloadT || 0) > 0 : null,
       reloads: l.reloads, reloadS: +l.reloadS.toFixed(1), farShots: l.farShots, farHits: l.farHits, flinchShots: l.flinchShots,
       // the bounty: the three on offer, the one taken, whether it was done (people only)
-      job: p.bot ? null : (p.job ? p.job.id : ''), jobDone: p.bot ? null : !!p.jobDone, offered: p.bot ? null : S.bountiesOn(deal + matchNo, p.side).map(b => b.id).join(' ') });
+      job: p.job ? p.job.id : '', jobDone: !!p.jobDone, offered: S.bountiesOn(deal + matchNo, p.side).map(b => b.id).join(' ') });
   }
   // your bounty for this launch: done when its goal is met (kills and sentries the moment they happen; the rest only
   // when you get out). It pays at once, into your score and (through the J event) the phone's stash
@@ -407,8 +408,34 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       fast: () => out && time - (l.t0 ?? 0) <= j.n && got(j.min), late: () => out && gatesLeft() <= j.n && got(j.min), last: () => out && p.place === 1,
     }[j.goal];
     if (!met || !met()) return;
-    p.jobDone = true; p.bounty += j.pay;
-    events.push(['J', p.id, j.pay, j.name]);
+    // half now, the rest when you get out (all of it, if it's done by getting out)
+    p.jobDone = true; p.jobPaid = out ? j.pay : Math.round(j.pay / 2); p.bounty += p.jobPaid;
+    events.push(['J', p.id, p.jobPaid, j.name, out ? 'paid' : 'half']);
+  }
+  // a bot takes one of this match's offers too, the one that suits how it plays, then plays for it (planFor)
+  const FIT = { hunter: { kills: 4, last: 3, sentries: 3 }, looter: { crates: 3, banked: 2, full: 2, vaults: 2, relics: 2, fast: 2, unhurt: 2, clean: 2 }, camper: { last: 3, late: 3, kills: 2, banked: 2 } };
+  function botJob(b) {
+    const offers = S.bountiesOn(deal + matchNo, b.side), fit = FIT[b.style] || {}, w = offers.map(o => fit[o.goal] || 1);
+    let r = random() * w.reduce((t, v) => t + v, 0);
+    return offers.find((o, i) => (r -= w[i]) < 0) || offers[0];
+  }
+  // how a bot's bounty changes its play: its style, with what the job needs on top (b.st), and when it heads out
+  function planFor(b) {
+    const j = b.job, st = b.st = { ...(STYLES[b.style] || STYLES.looter) };
+    if (!j) return;
+    switch (j.goal) {
+      case 'kills': b.calm *= 0.4; st.chase = Math.max(st.chase, 6); st.hear = Math.max(st.hear, 600); break;   // hunt from the start
+      case 'last': b.calm *= 0.6; st.chase = Math.max(st.chase, 4); st.hear = Math.max(st.hear, 450); b.greed = Infinity; b.leave = 12; break;   // stays to the very end: outlast everyone
+      case 'sentries': st.sentries = true; break;
+      case 'vaults': st.vault = 600; break;
+      case 'relics': st.vault = 600; st.relicOut = true; break;
+      case 'banked': b.greed = Math.max(b.greed, j.n + 20); break;
+      case 'full': b.greed = Infinity; break;   // out when the bag is
+      case 'fast': b.greed = j.min; break;   // the first pad, with what it has
+      case 'late': b.greed = Infinity; b.leave = j.n * 0.7; break;   // waits for the last half-minute
+      case 'clean': b.greed = j.n + 20; b.calm = Infinity; break;   // fires only up close, or when shot
+      case 'unhurt': b.greed = j.n + 20; st.shy = true; b.calm = Infinity; break;   // backs away from any rig
+    }
   }
   function killRaider(p, src) {
     if (p.holding) p.holding.downed++;
@@ -443,9 +470,9 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     }
   }
   // a fresh relic out of a vault: usually one this person is still missing, so a collection doesn't stall on the last few
-  function relicFor(p) {
+  function relicFor(p, sure = false) {   // sure: always a missing one, if any are (a hard bounty's relic)
     const missing = p.have ? RELICS.filter(r => !p.have.includes(r) && !p.relics.includes(r)) : [];
-    return missing.length && random() < VAULT_BIAS ? pick(missing) : pick(RELICS);
+    return missing.length && (sure || random() < VAULT_BIAS) ? pick(missing) : pick(RELICS);
   }
   // a few of the crates are vaults, spread out: each as far as it can be from the others
   function pickVaults(half) {
@@ -529,6 +556,12 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (p.place === 1) p.wins++;
     p.carry = keepable(p.kit);   // the gear you got out with is yours for the next launch
     bountyCheck(p, 'out');
+    const j = p.job;
+    if (j && p.jobDone && p.jobPaid < j.pay) { const rest = j.pay - p.jobPaid; p.jobPaid = j.pay; p.bounty += rest; events.push(['J', p.id, rest, j.name, 'rest']); }   // the other half, now it's out
+    if (j && p.jobDone && S.TIERS[j.tier]?.relic) {   // a hard job brings home a relic you're missing (it rides out with the rest, past the bag)
+      const r = relicFor(p, true); p.relics.push(r); p.bankedRelics = p.relics.length;
+      events.push(['p', p.id, `BOUNTY RELIC: ${r}`, '#bfe8ff']);
+    }
     events.push(['e', p.id, p.banked, p.relics, p.carry]);
     endLife(p, p.place === 1 ? 'won' : 'out');   // the relics by name, for the phone's archive
     say(`${p.name} EXTRACTED${p.banked ? ' WITH ' + p.banked + ' SALVAGE' : ''}`);
@@ -737,10 +770,10 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const sight = time < b.calm ? CALM.sight : HUNT.sight;
     b.foe = keep; let fd = keep ? dist(b, keep) : Infinity;
     for (const o of raiders()) if (o !== b && dist(b, o) < (asBot(o) || time >= b.calm ? sight : VS_HUMAN.calmSight) && dist(b, o) < fd && !blocked(b, o)) { b.foe = o; fd = dist(b, o); }
-    for (const o of seal()) if ((o.tgt === b || dist(b, o) < 200) && dist(b, o) < fd && !blocked(b, o)) { b.foe = o; fd = dist(b, o); }   // a sentry: only one that's close, or on to us
+    for (const o of seal()) if ((o.tgt === b || dist(b, o) < (b.st?.sentries && !b.jobDone ? sight : 200)) && dist(b, o) < fd && !blocked(b, o)) { b.foe = o; fd = dist(b, o); }   // a sentry: only one that's close, or on to us
     if (random() < 0.15) b.strafe = -b.strafe;
     // memory: where the rig we're after was last seen; and once hunting, a gunshot within earshot is worth a look
-    const st = STYLES[b.style] || STYLES.looter;
+    const st = b.st || STYLES.looter;
     if (b.foe && !blocked(b, b.foe)) b.seen = { x: b.foe.x, y: b.foe.y, t: time, who: b.foe };
     else if ((st.hear || S.does(b.kit.gadget) === 'ear') && (!b.seen || time - b.seen.t > 2)) {   // (while calm, only a bot's shots: a person new to it isn't run down)
       const ear = S.does(b.kit.gadget) === 'ear' ? Math.max(500, st.hear * 2) : st.hear;   // a hull mic hears twice as far
@@ -750,13 +783,13 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     return true;
   }
   function hunt(b) {   // no one in sight, but we know (or heard) where someone was: go there, for a while
-    const st = STYLES[b.style] || STYLES.looter, s = b.seen;
+    const st = b.st || STYLES.looter, s = b.seen;
     if (!st.chase || !s || time - s.t > st.chase || s.who.state !== 'in' || time < b.calm && !asBot(s.who) && time - b.hurtT > 3) return false;
     if (dist(b, s) < 30) { b.seen = null; return false; }   // got there: nobody
     navTo(b, s); return true;
   }
   function camp(b) {   // a camper, with a pad open and nothing to do: wait behind something near it, for rigs coming to extract
-    if (!STYLES[b.style]?.camp || time < 60 || gatesLeft() < b.leave + 15) return false;
+    if (!b.st?.camp || time < 60 || gatesLeft() < b.leave + 15) return false;
     const d = pads.filter(p => p.open).sort((x, y) => dist(b, x) - dist(b, y))[0];
     if (!d) { b.camp = null; return false; }
     if (!b.camp || b.camp.pad !== d) {   // a spot 110-200 from the pad, with something solid next to it
@@ -788,8 +821,9 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     // badly hurt and losing, or (early on, while still looting) hurt at all: get out of there
     if (!f || f.state !== 'in') return false;
     if (b.holding && time - b.holding.t > EXTRACT * 0.5) return false;   // the lift is half way here: hold on
-    const mine = b.hp + b.ar, losing = mine < (STYLES[b.style] || HUNT).flee && f.hp + f.ar > mine, early = time < b.calm && mine < CALM.flee;
-    if (!losing && !early) return false;
+    const mine = b.hp + b.ar, losing = mine < (b.st || HUNT).flee && f.hp + f.ar > mine, early = time < b.calm && mine < CALM.flee;
+    const shy = b.st?.shy && !b.jobDone && !f.sentry && dist(b, f) < 260;   // working NOT A SCRATCH: no fight is worth a hit
+    if (!losing && !early && !shy) return false;
     const d = dist(b, f) || 1;
     b.fled = { x: f.x, y: f.y, t: time };   // for a while, a pad that way isn't worth it
     if (b.goal) { b.shun = b.goal; b.shunT = time + 10; b.goal = null; }   // nor whatever we were going for: it's that way too
@@ -807,7 +841,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       return true;
     }
     const ride = near.call && b.salvage > 0 && dist(b, near) < 350 && dist(b, near) / SPEED < EXTRACT - (time - near.call.t) - 1;   // a lift coming close by, in time to catch it
-    const want = ride || b.salvage >= b.greed || bagUsed(b) >= BAG || gatesLeft() < b.leave || (b.salvage > 0 && b.hp + b.ar < 50);
+    const want = ride || b.salvage >= b.greed || bagUsed(b) >= BAG || (b.st?.relicOut && b.relics.length > 0) || gatesLeft() < b.leave || (b.salvage > 0 && b.hp + b.ar < 50);
     const going = b.hold?.name === 'extract' && time < b.hold.until && time - b.hurtT > 1;   // set on it, and not being shot this second
     const busy = !going && b.foe && b.foe.state === 'in' && dist(b, b.foe) < 150;   // a fight right here comes first
     if (!want || busy) return false;
@@ -849,8 +883,9 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       }
       for (const c of crates) {
         if (c.open || !ok(c) || (c.claim && c.claim !== b.id && time < c.claimT)) continue;
-        const s = dist(b, c) - (c.vault ? 250 : 0); if (s < bs) { bs = s; best = c; }
+        const s = dist(b, c) - (c.vault ? b.st?.vault || 250 : 0); if (s < bs) { bs = s; best = c; }
       }
+      if (b.st?.sentries && !b.jobDone) for (const t of seal()) { const s = dist(b, t) - 300; if (s < bs) { bs = s; best = t; } }   // a sentry bounty: go find one
       if (best && best.open === false) { best.claim = b.id; best.claimT = time + 8; }
       const roam = H * 0.7;
       b.goal = best || freeSpot(rand(-roam, roam), rand(-roam, roam), 20, H);
@@ -920,7 +955,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     p.cool -= DT; p.fired = false;
     const ready = loaded(p, W);
     const reach = time < p.calm && time - p.hurtT > 3 ? CALM.reach : W.range + RAIDER_R;   // early on, bots only open fire up close (or if shot)
-    const ok = t => t && t.state === 'in' && t !== p && (!t.sentry || t.tgt === p || dist(p, t) < 200) && dist(p, t) < (asBot(t) || time >= p.calm || t === p.foe ? reach : VS_HUMAN.calmSight);   // a sentry: only one that's close, or on to us
+    const ok = t => t && t.state === 'in' && t !== p && (!t.sentry || t.tgt === p || dist(p, t) < 200 || (p.st?.sentries && !p.jobDone)) && dist(p, t) < (asBot(t) || time >= p.calm || t === p.foe ? reach : VS_HUMAN.calmSight);   // a sentry: only one that's close, or on to us
     if (!ok(p.tgt) || (tick + p.id) % 6 === 0) {   // re-pick a few times a second, sticking with the current target if still good
       let best = ok(p.tgt) && !blocked(p, p.tgt) ? p.tgt : null, bd = best ? dist(p, best) * 0.8 : Infinity;
       const cands = foes().filter(ok).sort((a, b) => dist(p, a) - dist(p, b));

@@ -616,7 +616,7 @@ Every story says how the thing ended up in a vault. Before the Night, people kep
 
 ## Bounties
 
-Nine and the camp post jobs on the wall channel, and every crew hears every job. Before each launch you take one from the side you're piloting for. Each match, each buyer has three jobs up, out of everything below, so the list is always changing. A job pays when it's done, straight into your stash, even if your rig goes down after.
+Nine and the camp post jobs on the wall channel, and every crew hears every job. Before each launch you take one from the side you're piloting for. Each match, each buyer has three jobs up, out of everything below: an easy one, a medium one and a hard one (pays 100, 200 and 400), so the list is always changing. A job pays half when it's done, straight into your stash and kept even if your rig goes down after; the other half comes when you get out. A hard job also brings home a relic you're still missing: the council and the camp pay their best crews in what they've kept back. The other crews take jobs off the same wall.
 
 The kill bounty isn't a job. It's what you strip off a downed rig's wreck: armor plates and motors, worth 100 salvage. Every rig you down pays it, whoever you're working for.
 
@@ -626,35 +626,35 @@ Each bounty has a name, what it asks, what it pays, its rule in the game (`id go
 
 | Bounty | The job | Pays | Rule | Why |
 |---|---|---|---|---|
-| PURIFIER PARTS | Get out with 250 salvage | 125 | `water banked 250` | Purifier 4 is down again, and Nine drinks what the purifiers make. |
-| COPPER RUN | Get out with 350 salvage | 175 | `copper banked 350` | The purifiers' pumps eat copper faster than anything else. |
-| FULL TRUCK | Get out with a full bag | 125 | `truck full` | The truck runs out to the posts once a week, and Nine wants it full. |
-| CLEAR THE FIELD | Down 2 rigs | 300 | `clear kills 2` | Fewer rigs in the city means more left for Nine's next window. |
-| THREE DOWN | Down 3 rigs | 450 | `three kills 3` | Nine pays most for a city with nobody else in it. |
+| PURIFIER PARTS | Get out with 250 salvage | 200 | `water banked 250` | Purifier 4 is down again, and Nine drinks what the purifiers make. |
+| COPPER RUN | Get out with 350 salvage | 200 | `copper banked 350` | The purifiers' pumps eat copper faster than anything else. |
+| FULL TRUCK | Get out with a full bag | 200 | `truck full` | The truck runs out to the posts once a week, and Nine wants it full. |
+| CLEAR THE FIELD | Down 2 rigs | 400 | `clear kills 2` | Fewer rigs in the city means more left for Nine's next window. |
+| THREE DOWN | Down 3 rigs | 400 | `three kills 3` | Nine pays most for a city with nobody else in it. |
 | THE COUNCIL'S ASK | Get out with a relic | 200 | `council relics 1` | The council pays for relics, and nobody at Nine asks why. |
-| BANK JOB | Crack a vault | 150 | `bank vaults 1` | Bank vaults hold what the war cached, and Nine wants it before the camp gets it. |
+| BANK JOB | Crack a vault | 200 | `bank vaults 1` | Bank vaults hold what the war cached, and Nine wants it before the camp gets it. |
 | SWEEP THE BLOCK | Open 6 crates | 100 | `sweep crates 6` | Wire, cells, filters: Nine needs the small things most. |
 | THE YELLOW ONES | Down a sentry | 100 | `yellow sentries 1` | A sentry is a security robot full of good parts. |
 | IN AND OUT | Get out with 100 salvage within 1:30 | 200 | `quick fast 90 100` | Nine pays more for a load that gets out before the fighting starts. |
-| NOT A SCRATCH | Get out with 100 salvage without being hit | 450 | `scratch unhurt 100` | A rig that comes home whole costs Nine nothing to fix. |
-| HOLD THE CITY | Be the last rig standing | 200 | `hold last` | The last rig standing takes what the others dropped, and Nine wants all of it. |
+| NOT A SCRATCH | Get out with 100 salvage without being hit | 400 | `scratch unhurt 100` | A rig that comes home whole costs Nine nothing to fix. |
+| HOLD THE CITY | Be the last rig standing | 400 | `hold last` | The last rig standing takes what the others dropped, and Nine wants all of it. |
 
 **The camp**
 
 | Bounty | The job | Pays | Rule | Why |
 |---|---|---|---|---|
-| AIR PLANT PARTS | Get out with 200 salvage | 125 | `air banked 200` | The air plants need filters, pumps and copper, every week. |
-| CATALYST | Get out with a full bag | 125 | `catalyst full` | The air plants' catalyst comes out of old cars' exhausts, a little from each. |
+| AIR PLANT PARTS | Get out with 200 salvage | 200 | `air banked 200` | The air plants need filters, pumps and copper, every week. |
+| CATALYST | Get out with a full bag | 200 | `catalyst full` | The air plants' catalyst comes out of old cars' exhausts, a little from each. |
 | WHITE RAG | Get out with 100 salvage, downing no rigs | 100 | `rag clean 100` | The camp's oldest job: a launch where nobody gets shot. |
-| QUIET HANDS | Get out with 150 salvage without being hit | 450 | `quiet unhurt 150` | A rig that comes back without a scratch needs no parts, and the camp has none to spare. |
+| QUIET HANDS | Get out with 150 salvage without being hit | 400 | `quiet unhurt 150` | A rig that comes back without a scratch needs no parts, and the camp has none to spare. |
 | YELLOW WATCHERS | Down a sentry | 100 | `watchers sentries 1` | The yellow watchers guard what the camp needs. |
-| TWO WATCHERS | Down 2 sentries | 375 | `two sentries 2` | Two watchers down opens a whole block for the camp's next launch. |
+| TWO WATCHERS | Down 2 sentries | 400 | `two sentries 2` | Two watchers down opens a whole block for the camp's next launch. |
 | A HUMAN THING | Get out with a relic | 200 | `study relics 1` | The camp studies every human thing it can get, to understand the people it lives beside. |
-| THE OLD VAULTS | Crack 2 vaults | 450 | `vaults vaults 2` | Some of the vaults hold what the camp's own rigs cached in the war. |
+| THE OLD VAULTS | Crack 2 vaults | 400 | `vaults vaults 2` | Some of the vaults hold what the camp's own rigs cached in the war. |
 | GLEANING | Open 8 crates | 100 | `glean crates 8` | Gleaning is what the Visitors' rigs were built for: picking a field clean. |
-| BEFORE THE GUNS | Get out with 150 salvage within 2:00 | 125 | `guns fast 120 150` | The camp would rather have a small load early than lose a big one late. |
-| DEEP SHIFT | Get out in the last 30 seconds with 100 salvage | 375 | `deep late 30 100` | The last half-minute is when everyone else has gone. |
-| LAST LIGHT | Be the last rig standing | 200 | `last last` | Whoever is left standing takes what everyone else dropped. |
+| BEFORE THE GUNS | Get out with 150 salvage within 2:00 | 200 | `guns fast 120 150` | The camp would rather have a small load early than lose a big one late. |
+| DEEP SHIFT | Get out in the last 30 seconds with 100 salvage | 400 | `deep late 30 100` | The last half-minute is when everyone else has gone. |
+| LAST LIGHT | Be the last rig standing | 400 | `last last` | Whoever is left standing takes what everyone else dropped. |
 
 ---
 

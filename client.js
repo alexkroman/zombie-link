@@ -464,7 +464,8 @@ function renderJobs() {   // the offer's three buttons, rebuilt when the match o
   jobBar.innerHTML = '';
   for (const b of S.bountiesOn(deal + jobsOf, side)) {
     const btn = document.createElement('button'); btn.className = 'job'; btn.dataset.job = b.id;
-    btn.innerHTML = `<b>${b.name}<i>BOUNTY +${b.pay}</i></b>${b.desc}`;
+    const t = S.TIERS[b.tier] || S.TIERS[0];   // easy, medium, hard: one of each
+    btn.innerHTML = `<b>${b.name}<i>${t.name} +${b.pay}${t.relic ? ' +RELIC' : ''}</i></b>${b.desc}`;
     btn.addEventListener('pointerdown', e => { e.preventDefault(); pickJob(b.id); });
     jobBar.appendChild(btn);
   }
@@ -796,9 +797,9 @@ class Battle extends Phaser.Scene {
         if (near(x, y)) { sfx('wreck', 0.8); this.shockwave(x, y); }
         if (e[3] === me) { this.floater('RIG DOWN', '#ff5a3a'); stash += S.KILL_BOUNTY; saveStash(); pickBuild(build); }   // the bounty is yours at once
         if (e[4] === me) this.kickFrom(e[3], 4, 320);
-      } else if (k === 'J' && e[1] === me) {   // your bounty is done: [J, who, pay, its name]; paid at once
-        jobDone = true; stash += e[2]; saveStash(); pickBuild(build);
-        this.floater(`BOUNTY DONE: ${e[3]} +${e[2]}`, '#ffd27a'); sfx('pickup');
+      } else if (k === 'J' && e[1] === me) {   // your bounty: [J, who, pay, its name, half | rest | paid]: half when it's done, the rest when you get out
+        jobDone = e[4] === 'half' ? 'half' : true; stash += e[2]; saveStash(); pickBuild(build);
+        this.floater(e[4] === 'half' ? `BOUNTY DONE +${e[2]}: GET OUT FOR +${e[2]} MORE` : e[4] === 'rest' ? `BOUNTY PAID IN FULL: +${e[2]}` : `BOUNTY DONE: ${e[3]} +${e[2]}`, '#ffd27a'); sfx('pickup');
       } else if (k === 'p' && e[1] === me) { this.floater(e[2], e[3]); sfx('pickup'); }
       else if (k === 'l' && e[1] === me) { jobDone = false; launchedJob = S.bountyById(e[4]) || null; if (launchedJob) this.floater(`BOUNTY: ${launchedJob.desc}`, '#ffd27a'); if (!e[3]) stash = Math.max(0, stash - (S.BUILDS[e[2]] || { cost: 0 }).cost); carry = null; saveStash(); pickBuild(build); }   // launched: pay for the build (not when carrying gear in); the kept gear is in the field now
       else if (k === 'e' && e[1] === me) {   // you got out: [e, who, salvage, relics by name, the gear you got out with]
@@ -1307,7 +1308,7 @@ class Battle extends Phaser.Scene {
       }
       this.text('h', full ? 'BAG FULL: GET OUT' : `SALVAGE ${self.salvage}`, 10, by0 + 14, 1, full ? (blink ? '#ff9f1c' : '#ffd27a') : '#e8b830');
       this.text('h', `SCORE ${self.score || 0}`, 10, by0 + 23, 1, '#f0ece0');   // bounties banked so far
-      if (launchedJob) this.text('h', jobDone ? 'BOUNTY DONE' : `BOUNTY: ${launchedJob.desc}`, 10, by0 + 32, 1, jobDone ? '#8ce36a' : '#ffd27a');   // this launch's bounty
+      if (launchedJob) this.text('h', jobDone === 'half' ? 'BOUNTY DONE: GET OUT FOR THE REST' : jobDone ? 'BOUNTY DONE' : `BOUNTY: ${launchedJob.desc}`, 10, by0 + 32, 1, jobDone ? '#8ce36a' : '#ffd27a');   // this launch's bounty
       if (self.ext > 0) {   // on a called lift: the countdown, once, and what to do
         ui.fillStyle(0x0b0a08, 0.7); ui.fillRect(w / 2 - 66, Math.round(h * 0.3) - 5, 132, 44);   // on a plate: sentries' and rigs' labels pass behind it
         this.text('h', `LIFT IN ${Math.ceil(EXTRACT * (1 - self.ext / 100))}`, w / 2, Math.round(h * 0.3), 3, '#bff8ff', 'center', 2);

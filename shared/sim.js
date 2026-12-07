@@ -87,13 +87,19 @@ const KILL_BOUNTY = 100;
 // the buyers' jobs live in LORE.md (Bounties), synced into lore.js
 const { BOUNTIES } = require('./lore.js');
 const OFFER = 3;
-// the bounties offered in match n (the room's match number): a draw from the side's pool, the same on the server and
-// every phone, different from match to match
+// tiers, as in Warframe's bounty boards and Destiny's activity tiers: a job's pay sets its tier (100 easy, 200 medium,
+// 400 hard, by how often rigs get it done: tools/balance.js), every match offers one of each, and a hard one also brings
+// home a relic you're missing. A job pays half when it's done and the rest when you get out (go down first and you
+// keep only the half)
+const TIERS = [{ name: 'EASY', pay: 100 }, { name: 'MEDIUM', pay: 200 }, { name: 'HARD', pay: 400, relic: true }];
+for (const b of Object.values(BOUNTIES).flat()) b.tier = Math.max(0, TIERS.findIndex(t => t.pay === b.pay));
+// the bounties offered in match n (the room's match number): one of each tier from the side's pool, easy first, the
+// same on the server and every phone, different from match to match
 function bountiesOn(n, side) {
   const ls = [...(BOUNTIES[side] || BOUNTIES.human)];
   let h = Math.imul((n >>> 0) + 1, 0x9e3779b1) ^ (side === 'visitor' ? 0x5bd1e995 : 0);
   for (let i = ls.length - 1; i > 0; i--) { h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x6b43a9b5 | 0; const k = (h >>> 0) % (i + 1); [ls[i], ls[k]] = [ls[k], ls[i]]; }
-  return ls.slice(0, OFFER);
+  return TIERS.map((t, i) => ls.find(b => b.tier === i)).filter(Boolean).slice(0, OFFER);
 }
 // your pick for match n: the offered one with that id, else the first offered
 const bountyFor = (id, side, n) => { const ls = bountiesOn(n, side); return ls.find(b => b.id === id) || ls[0]; };
@@ -260,4 +266,4 @@ function assistTarget(me, a, range, others, blocked, { prev = null, tap = false 
 // move the server's drone colliders to where the drones now are, for the shot and sight queries
 function syncQueries(phys) { phys.world.step(); }
 
-module.exports = { RELOAD_IDLE, FLINCH, REACH, FAR, farSpread, farDmg, BAG, STACK, bagUsed, bagRoom, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, syncQueries };
+module.exports = { TIERS, RELOAD_IDLE, FLINCH, REACH, FAR, farSpread, farDmg, BAG, STACK, bagUsed, bagRoom, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, syncQueries };
