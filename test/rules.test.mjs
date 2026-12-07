@@ -467,3 +467,23 @@ const S = (await import('../shared/sim.js')).default;
   B.dropped = false; m.startLobby(); m.newMatch();
   ok(B.state === 'in', 'and is deployed again once it is back');
 }
+
+// magazines and flinch
+{
+  const gm = G.createMatch({ seed: 5 }), x = gm.addPlayer('X', false), y = gm.addPlayer('Y', false);
+  for (const p of [x, y]) p.build = '';
+  gm.newMatch(); gm.walls = []; gm.crates = []; gm.items = [];
+  const hold = () => { Object.assign(x, { x: 0, y: 0, dx: 0, dy: 0, lx: 0, ly: 0, hp: 100 }); Object.assign(y, { x: 900, y: 900, dx: 0, dy: 0, lx: 900, ly: 900, hp: 100 }); };
+  const steps = (s, f) => { for (let i = 0; i < 30 * s; i++) { hold(); f && f(); gm.update(); } };
+  const P = G.GEAR.pistol;
+  let shots = 0; x.aimA = 0; x.trig = true;
+  steps(P.mag / P.rate + 0.3, () => { shots += gm.events.filter(e => e[0] === 'b' && e[6] === x.id).length; });
+  ok(shots === P.mag && x.ammo === 0 && x.reloadT > 0, `a magazine runs dry after ${P.mag} shots, then it reloads (${shots} fired)`);
+  x.trig = false; steps(P.reload + 0.1); ok(x.ammo === P.mag && !(x.reloadT > 0), 'a reload fills the magazine');
+  x.trig = false; steps(0.5); x.trig = true; steps(0.4); x.trig = false; const left = x.ammo; steps(G.GEAR.pistol.reload + 1.8);
+  ok(left < P.mag && x.ammo === P.mag, `a part-used magazine tops up once you stop firing a moment (${left} -> ${x.ammo})`);
+  // flinch: shots fired just after a hit spread wider
+  const spreadOf = hit => { let sum = 0, n = 0; for (let k = 0; k < 40; k++) { x.ammo = P.mag; x.reloadT = 0; x.cool = 0; x.hurtT = hit ? gm.time : -9; x.trig = true; hold(); gm.update(); for (const e of gm.events) if (e[0] === 'b' && e[6] === x.id) { sum += Math.abs(e[3]); n++; } } return sum / Math.max(1, n); };
+  const calm = spreadOf(false), shaken = spreadOf(true);
+  ok(shaken > calm * 1.8, `a hit throws your aim off: shots spread wider right after one (${calm.toFixed(3)} -> ${shaken.toFixed(3)} rad)`);
+}

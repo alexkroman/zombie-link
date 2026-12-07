@@ -12,7 +12,7 @@ const { z } = require('zod');
 const { Server, Room, validate } = require('colyseus');
 const { WebSocketTransport } = require('@colyseus/ws-transport');
 const { schema, t, StateView } = require('@colyseus/schema');
-const { init, createMatch, TICK, EXTRACT, armorOf } = require('./game');
+const { init, createMatch, TICK, EXTRACT, armorOf, GEAR } = require('./game');
 const { BUILDS, PLATING, BOUNTY_IDS } = require('./shared/sim');
 const { navPool } = require('./navworker');
 // every room's new cities get their navigation mesh from these workers, so building one doesn't stall the others
@@ -29,6 +29,7 @@ const Player = schema({
   hp: t.uint8().default(100), ar: t.uint8().default(0), arMax: t.uint8().default(0),
   weapon: t.string().default(''), armor: t.string().default(''), gadget: t.string().default(''), offer: t.uint32().default(0),
   kills: t.uint8().default(0), score: t.uint16().default(0), place: t.uint8().default(0), killer: t.string().default(''), build: t.string().default(''), side: t.string().default('human'), bot: t.boolean().default(false),
+  ammo: t.uint8().default(0), rl: t.uint8().default(0),   // rounds left; reloading (0-100, 0 when not)
   salvage: t.uint16().default(0), relics: t.uint8().default(0), ext: t.uint8().default(0),   // what it carries; how far through extracting (0-100)
 }, 'Player');
 const Item = schema({ x: t.int16().default(0), y: t.int16().default(0), k: t.string().default('m'), v: t.string().default('') }, 'Item');
@@ -84,6 +85,7 @@ const PLAYER = {
   weapon: p => p.kit.weapon, armor: p => p.kit.armor, gadget: p => p.kit.gadget, offer: p => (p.offer ? p.offer.id : 0),
   kills: p => p.kills, score: p => (p.bounty || 0) + (p.banked || 0), place: p => p.place,   // score: bounties plus what you got out
    killer: p => p.killer || '', build: p => p.build, side: p => p.side, bot: p => !!p.bot,
+  ammo: p => Math.max(0, p.ammo ?? 0), rl: p => { const W = GEAR[p.kit.weapon]; return p.reloadT > 0 && W && W.reload ? Math.max(1, Math.round(100 * (1 - p.reloadT / W.reload))) : 0; },
   salvage: p => Math.min(65535, p.salvage || 0), relics: p => Math.min(255, (p.relics || []).length), ext: p => Math.min(100, Math.round(100 * (p.ext || 0) / EXTRACT)),
 };
 const ITEM = { x: it => it.x | 0, y: it => it.y | 0, k: it => it.k, v: it => String(it.v) };   // loot never moves: set once

@@ -322,6 +322,7 @@ const DEAD = 0.15;
 // your trigger, sent with each step (a tap is one step's pull); the phone runs the server's cooldown on the same
 // steps, so it knows which steps a shot's recoil slows (see S.RECOIL)
 let pull = false, cool = 0, recoilN = 0;
+const mag = { of: '', ammo: 0, rl: 0, idle: 0 };   // the magazine, kept as the server's loaded() keeps it (so a reload predicts no shots)
 // there's no trigger, on a phone or with a mouse: the gun fires on its own while your aim is locked on a rig or a
 // sentry (in range, in sight: the brackets on the aim line, the same lock the server bends the shot onto). You aim;
 // it shoots. Firing at nothing would only tell the bots and the Seal where you are, so it doesn't
@@ -399,7 +400,14 @@ function sendSteps() {   // one input per fixed step that's due
   const n = predict.tick(performance.now()), self = meState(), W = self && self.s === 'in' && GEAR[self.weapon];
   for (let i = 0; i < n; i++) {
     const f = autoFire, slowed = recoilN > 0; recoilN--;
-    if (W) { pull = pull || f; cool -= S.STEP; if (pull && cool <= 0) { cool = 1 / W.rate; recoilN = S.RECOIL; pull = false; } }   // as the server's playerFire
+    if (W) {   // as the server's playerFire (and loaded)
+      pull = pull || f; cool -= S.STEP; mag.idle += S.STEP;
+      if (mag.of !== self.weapon) Object.assign(mag, { of: self.weapon, ammo: W.mag, rl: 0 });
+      let ready = true;
+      if (mag.rl > 0) { mag.rl -= S.STEP; if (mag.rl <= 0) { mag.rl = 0; mag.ammo = W.mag; } ready = false; }
+      else if (mag.ammo < W.mag && mag.idle > S.RELOAD_IDLE) { mag.rl = W.reload; ready = false; }
+      if (pull && cool <= 0 && ready && mag.ammo > 0) { cool = 1 / W.rate; recoilN = S.RECOIL; pull = false; mag.ammo--; mag.idle = 0; if (mag.ammo <= 0) mag.rl = W.reload; }
+    }
     Object.assign(moveInput.data, { dx: mv.dx, dy: mv.dy, a: aimA ?? 0, aiming: aimA !== null, f, s: slowed });
     moveInput.send();
   }
@@ -1024,7 +1032,7 @@ class Battle extends Phaser.Scene {
     }
     if (this.prevS === 'in' && self.s !== 'in') this.leftT = now;   // downed or extracted: the big message shows a moment, then gets out of the way
     if (this.prevS === 'in' && self.s === 'dead') { this.cut(0.9, '', 1); sfx('lost'); }
-    if (this.prevS && this.prevS !== 'in' && self.s === 'in') { this.cut(0.45, 'FEED ONLINE', 0.8); watchId = 0; payout = null; this.pocket = ''; }
+    if (this.prevS && this.prevS !== 'in' && self.s === 'in') { this.cut(0.45, 'FEED ONLINE', 0.8); watchId = 0; mag.of = ''; payout = null; this.pocket = ''; }
     this.prevS = self.s;
     const kk = fade(now, this.kickT, this.kickLen) ** 2;   // the recoil, easing out
     this.cameras.main.centerOn(Math.round(this.camX / U + this.kickX * kk), Math.round(this.camY / U + this.kickY * kk));
@@ -1189,6 +1197,9 @@ class Battle extends Phaser.Scene {
       top.fillStyle(0x0b0a08, 1); top.fillRect(X - 7, Y - 16, 15, 4); top.fillStyle(0x3a0c10, 1); top.fillRect(X - 6, Y - 15, 13, 2);
       top.fillStyle(p.hp < 30 && blink ? 0xff8a8a : 0xd8232e, 1); top.fillRect(X - 6, Y - 15, Math.max(1, Math.round(13 * p.hp / 100)), 2);
       if (p.ar) { top.fillStyle(0x7ab8ff, 1); top.fillRect(X - 6, Y - 15, Math.max(1, Math.round(13 * p.ar / 100)), 1); }
+      if (p.id === me && p.rl) {   // your reload: a bar under your feet filling up
+        top.fillStyle(0x0b0a08, 1); top.fillRect(X - 7, Y + 2, 15, 3); top.fillStyle(0xe8dcc0, 1); top.fillRect(X - 6, Y + 3, Math.max(1, Math.round(13 * p.rl / 100)), 1);
+      }
     }
     // ---------- screen space, in art pixels (drawn PX times bigger on the HUD camera) ----------
     const sc = this.screen, rect = (x, y, ww, hh, col, a = 1) => { sc.fillStyle(col, a); sc.fillRect(x * PX, y * PX, ww * PX, hh * PX); };
@@ -1279,7 +1290,13 @@ class Battle extends Phaser.Scene {
       ui.fillStyle(self.hp < 30 && blink ? 0xff8a8a : 0xd8232e, 1); ui.fillRect(12, 12, Math.round(80 * self.hp / 100), 6);
       if (self.ar) { ui.fillStyle(0x7ab8ff, 1); ui.fillRect(12, 12, Math.round(80 * self.ar / 100), 2); }
       const kitRows = kitOf(self).filter(v => GEAR[v]);
-      kitRows.forEach((v, i) => this.text('h', GEAR[v].name, 10, 26 + i * 9, 1, GEAR[v].color));
+      kitRows.forEach((v, i) => {
+        const tw = this.text('h', GEAR[v].name, 10, 26 + i * 9, 1, GEAR[v].color);
+        if (v === self.weapon && GEAR[v].mag) {   // rounds left, or RELOAD while it reloads
+          const empty = !self.rl && self.ammo <= Math.ceil(GEAR[v].mag / 4);
+          this.text('h', self.rl ? 'RELOAD' : `${self.ammo}/${GEAR[v].mag}`, 10 + tw + 6, 26 + i * 9, 1, self.rl ? (blink ? '#ffd27a' : '#a89f8e') : empty ? '#ff9a5a' : '#e8dcc0');
+        }
+      });
       // the bag: a box a slot (relics first, then stacks of salvage, the last one part full); the first is the safe pocket
       const by0 = 28 + kitRows.length * 9, used = S.bagUsed(self.salvage, self.relics), full = used >= S.BAG;
       for (let i = 0; i < S.BAG; i++) {

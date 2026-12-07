@@ -52,6 +52,13 @@ const GEAR = {
   ear:     { slot: 'gadget', make: 'visitor', like: 'scanner', does: 'ear', name: 'HULL MIC', desc: 'SHOWS RIGS THAT FIRE, FAR OFF', color: '#a0f0ff', score: 1 },
 };
 for (const g of Object.values(GEAR)) g.make ||= 'human';
+// magazines: rounds, then seconds to reload. No button: a gun reloads when it runs dry, or once you stop firing for
+// RELOAD_IDLE with a part-used one. A gun you pick up comes loaded. A Visitor gun has its human counterpart's
+const MAGS = { pistol: [12, 1.2], rifle: [30, 1.8], scatter: [4, 1.7], smg: [32, 1.6], bouncer: [10, 1.6], frag: [3, 2.0], nailer: [8, 1.6], rail: [3, 2.2] };
+const RELOAD_IDLE = 1.5;
+for (const [k, g] of Object.entries(GEAR)) if (g.slot === 'weapon') [g.mag, g.reload] = MAGS[k] || MAGS[g.like];
+// flinch: a hit throws your aim off, up to FLINCH.spread more spread, gone FLINCH.time seconds later
+const FLINCH = { spread: 0.12, time: 0.5 };
 // what a gadget does (a Visitor one works like its human counterpart, or its own way)
 const does = key => (GEAR[key] ? GEAR[key].does || key : '');
 // each side's sidearm and empty slots: what a rig has with no build. Never loot, never kept, never spilled
@@ -253,4 +260,4 @@ function assistTarget(me, a, range, others, blocked, { prev = null, tap = false 
 // move the server's drone colliders to where the drones now are, for the shot and sight queries
 function syncQueries(phys) { phys.world.step(); }
 
-module.exports = { REACH, FAR, farSpread, farDmg, BAG, STACK, bagUsed, bagRoom, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, syncQueries };
+module.exports = { RELOAD_IDLE, FLINCH, REACH, FAR, farSpread, farDmg, BAG, STACK, bagUsed, bagRoom, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, syncQueries };

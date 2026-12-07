@@ -61,7 +61,7 @@ const T = {
   // Each guards a post: a vault first, then a crate, patrolling within guard of it; it goes no farther than leash from
   // its post after a sound or a rig (a called lift excepted), and takes a new post once its own is looted
   SEAL: { per: 0.45, hp: 280, speed: 0.55, patrol: 0.6, sight: 300, hear: 650, vault: 900, call: 900, acquire: 0.5, guard: 140, leash: 450,
-    W: { range: 280, dmg: 6, rate: 1.6, spread: 0.06, speed: 650, hold: 0.6 }, salvage: [45, 75], respawn: 45 },
+    W: { range: 280, dmg: 6, rate: 1.6, spread: 0.06, speed: 650, hold: 0.6, mag: 8, reload: 2.2 }, salvage: [45, 75], respawn: 45 },
 };
 const tune = JSON.parse(process.env.TUNE || '{}');
 for (const k of Object.keys(tune)) if (!(k in T)) throw new Error(`TUNE: unknown key ${k} (known: ${Object.keys(T).join(' ')})`);
@@ -350,7 +350,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     p.carry = null;
     if (!p.bot) events.push(['l', p.id, p.build, carried ? 1 : 0, S.bountyFor(p.jobPick, p.side, deal + matchNo).id]);   // launched with this build: the phone pays for it (nothing when carrying in); and the bounty it got
     Object.assign(p, best, { kit, lx: best.x, ly: best.y, hp: 100, ar: 0, stimT: 0, stimCd: 0, offer: null, state: 'in', place: 0, kills: 0, salvage: 0, relics: [], ext: 0, banked: 0, bankedRelics: 0, bounty: 0, sentriesDowned: 0, alone: false,
-      cool: 0, acq: 0, tgt: null, foe: null, goal: null, path: null, hurtT: -9, hitT: -9, aimA: null, trig: false, pull: false, killer: '' });
+      cool: 0, acq: 0, tgt: null, foe: null, goal: null, path: null, hurtT: -9, hitT: -9, aimA: null, trig: false, pull: false, killer: '', magOf: null, reloadT: 0, shotT: -9 });   // (magOf: launching, the gun comes loaded)
     p.ar = armorOf(p);
     p.job = p.bot ? null : S.bountyFor(p.jobPick, p.side, deal + matchNo); p.jobDone = false;   // this launch's bounty, one of this match's offers (people only)
     p.log = { t0: time, carried: carried ? SLOTS.map(sl => carried[sl]).filter(Boolean).join('+') : '', shots: 0, hits: 0, dealt: 0, taken: 0, crates: 0, equips: 0, walked: 0, seen: null, low: 100, people: humans().length, rigs: raiders().length,
@@ -634,6 +634,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       return;
     }
     if (t.post && t.post.open) takePost(t, postFor(t, true), half);   // its post was looted: on to the nearest loot still shut
+    const ready = loaded(t, SEAL.W);   // its magazine, reloading as a rig's does
     const leashed = pt => dist(pt, t.home) < SEAL.leash;   // close enough to its post to go after
     if (time > t.think) {   // a few times a second: anything in sight? anything to hear?
       t.think = time + 0.25;
@@ -665,7 +666,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       t.acq += DT;
       const f = t.tgt, lead = 0.5 * dist(t, f) / SEAL.W.speed;
       t.aim = Math.atan2(f.y + (f.y - (f.ly ?? f.y)) / DT * lead - t.y, f.x + (f.x - (f.lx ?? f.x)) / DT * lead - t.x);
-      if (t.acq >= SEAL.acquire && t.cool <= 0 && dist(t, f) < SEAL.W.range + RAIDER_R) fire(t, SEAL.W, t.aim);
+      if (t.acq >= SEAL.acquire && t.cool <= 0 && dist(t, f) < SEAL.W.range + RAIDER_R && ready) fire(t, SEAL.W, t.aim);
     } else if (t.dx || t.dy) t.aim = Math.atan2(t.dy, t.dx);
   }
 
@@ -856,8 +857,19 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   }
 
   // ---------- shooting: players aim and pull the trigger; bots pick a target and aim for it ----------
+  // the magazine, run every step for every rig: whether its gun can fire now (reloading counts down meanwhile)
+  function loaded(p, W) {
+    if (!W.mag) return true;
+    const k = p.sentry ? 'seal' : p.kit.weapon;
+    if (p.magOf !== k) { p.magOf = k; p.ammo = W.mag; p.reloadT = 0; }   // a new gun comes loaded
+    if (p.reloadT > 0) { p.reloadT -= DT; if (p.reloadT <= 0) { p.reloadT = 0; p.ammo = W.mag; } return false; }
+    if (p.ammo < W.mag && time - (p.shotT ?? -9) > S.RELOAD_IDLE) { p.reloadT = W.reload; return false; }   // topped up between fights
+    return p.ammo > 0;
+  }
+  const flinch = p => S.FLINCH.spread * Math.max(0, 1 - (time - (p.hurtT ?? -9)) / S.FLINCH.time);   // just hit: the aim's thrown off
   function fire(p, W, a, d = 0) {   // d: how far off the target is (past the gun's range, the shot goes wide: S.farSpread)
-    const spread = W.spread + S.farSpread(W, d) + (p.bot ? (p.tgt && !asBot(p.tgt) ? VS_HUMAN.spread : BOT_SPREAD) : 0);
+    if (W.mag) { p.ammo--; p.shotT = time; if (p.ammo <= 0) p.reloadT = W.reload; }
+    const spread = W.spread + S.farSpread(W, d) + flinch(p) + (p.bot ? (p.tgt && !asBot(p.tgt) ? VS_HUMAN.spread : BOT_SPREAD) : 0);
     for (let i = 0; i < (W.pellets || 1); i++) {
       const aa = a + rand(-spread, spread);
       events.push(['b', (p.x + Math.cos(aa) * 12) | 0, (p.y + Math.sin(aa) * 12) | 0, +aa.toFixed(3), W.speed, S.REACH, p.id]);
@@ -878,7 +890,8 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (p.aimA !== null) { p.face = p.aimA; p.aimT = now; }
     else if (now - (p.aimT ?? -1e9) >= S.AIM_HOLD) p.face = S.faceOf(p.dx, p.dy, p.face ?? p.aim);
     p.aim = p.aimA !== null ? p.aimA : p.face;
-    if ((p.trig || p.pull) && p.cool <= 0) {
+    const ready = loaded(p, W);
+    if ((p.trig || p.pull) && p.cool <= 0 && ready) {
       // aim assist, always on: a shot aimed close to a drone bends onto it (it never fires for you)
       const tap = p.pull && p.aimA === null;   // a tap on the aim stick: fire at what you're facing
       const t = S.assistTarget(p, p.aim, S.REACH + RAIDER_R, foes().filter(o => o !== p), blocked, { prev: p.lock && p.lock.state === 'in' ? p.lock : null, tap });
@@ -893,6 +906,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   function botFire(p) {
     const W = weaponOf(p);
     p.cool -= DT; p.fired = false;
+    const ready = loaded(p, W);
     const reach = time < p.calm && time - p.hurtT > 3 ? CALM.reach : W.range + RAIDER_R;   // early on, bots only open fire up close (or if shot)
     const ok = t => t && t.state === 'in' && t !== p && (!t.sentry || t.tgt === p || dist(p, t) < 200) && dist(p, t) < (asBot(t) || time >= p.calm || t === p.foe ? reach : VS_HUMAN.calmSight);   // a sentry: only one that's close, or on to us
     if (!ok(p.tgt) || (tick + p.id) % 6 === 0) {   // re-pick a few times a second, sticking with the current target if still good
@@ -906,7 +920,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     p.acq += DT;
     const t = p.tgt, lead = BOT_LEAD * dist(p, t) / W.speed;   // half-lead moving targets: dodging works on bots
     p.aim = Math.atan2(t.y + (t.y - (t.ly ?? t.y)) / DT * lead - p.y, t.x + (t.x - (t.lx ?? t.x)) / DT * lead - p.x);
-    if (p.acq >= (asBot(t) ? BOT_ACQUIRE : VS_HUMAN.acquire) && p.cool <= 0) fire(p, W, p.aim);
+    if (p.acq >= (asBot(t) ? BOT_ACQUIRE : VS_HUMAN.acquire) && p.cool <= 0 && ready) fire(p, W, p.aim);
   }
   function equip(p, it) {
     const g = GEAR[it.v], old = p.kit[g.slot];
