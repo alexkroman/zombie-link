@@ -336,11 +336,11 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const kit = { ...(BUILDS[bid] ? BUILDS[bid].kit : starterOf(p)) }, carried = p.bot ? null : keepable(p.carry);
     if (carried) Object.assign(kit, carried);
     p.carry = null;
-    if (!p.bot) events.push(['l', p.id, p.build, carried ? 1 : 0]);   // launched with this build: the phone pays for it (nothing when carrying in)
+    if (!p.bot) events.push(['l', p.id, p.build, carried ? 1 : 0, S.bountyFor(p.jobPick, p.side, matchNo).id]);   // launched with this build: the phone pays for it (nothing when carrying in); and the bounty it got
     Object.assign(p, best, { kit, lx: best.x, ly: best.y, hp: 100, ar: 0, stimT: 0, stimCd: 0, offer: null, state: 'in', place: 0, kills: 0, salvage: 0, relics: [], ext: 0, banked: 0, bankedRelics: 0, bounty: 0, sentriesDowned: 0, alone: false,
       cool: 0, acq: 0, tgt: null, foe: null, goal: null, path: null, hurtT: -9, hitT: -9, aimA: null, trig: false, pull: false, killer: '' });
     p.ar = armorOf(p);
-    p.job = p.bot ? null : S.bountyFor(p.jobPick, p.side); p.jobDone = false;   // this launch's bounty (people only)
+    p.job = p.bot ? null : S.bountyFor(p.jobPick, p.side, matchNo); p.jobDone = false;   // this launch's bounty, one of this match's offers (people only)
     p.log = { t0: time, carried: carried ? SLOTS.map(sl => carried[sl]).filter(Boolean).join('+') : '', shots: 0, hits: 0, dealt: 0, taken: 0, crates: 0, equips: 0, walked: 0, seen: null, low: 100, people: humans().length, rigs: raiders().length,
       vaults: 0, full: null, spilled: 0, looted: 0, sealTaken: 0, sentries: 0, called: 0, held: 0 };
     dropDrone(p); if (phys) p.col = S.addDrone(phys, p.x, p.y, p);
@@ -381,9 +381,14 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   // when you get out). It pays at once, into your score and (through the J event) the phone's stash
   function bountyCheck(p, when) {
     const j = p.job; if (!j || p.jobDone) return;
-    const met = j.goal === 'kills' ? p.kills >= j.n : j.goal === 'sentries' ? (p.sentriesDowned || 0) >= j.n
-      : when !== 'out' ? false : j.goal === 'banked' ? p.banked >= j.n : j.goal === 'relics' ? p.bankedRelics >= j.n : j.goal === 'clean' ? !p.kills && p.banked >= j.n : false;
-    if (!met) return;
+    const l = p.log || {}, out = when === 'out', got = n => p.banked >= (n || 0);
+    const met = {
+      kills: () => p.kills >= j.n, sentries: () => (p.sentriesDowned || 0) >= j.n, vaults: () => (l.vaults || 0) >= j.n, crates: () => (l.crates || 0) >= j.n,
+      banked: () => out && got(j.n), relics: () => out && p.bankedRelics >= j.n, full: () => out && bagUsed(p) >= BAG,
+      clean: () => out && !p.kills && got(j.n), unhurt: () => out && !l.taken && got(j.n),
+      fast: () => out && time - (l.t0 ?? 0) <= j.n && got(j.min), late: () => out && gatesLeft() <= j.n && got(j.min), last: () => out && p.place === 1,
+    }[j.goal];
+    if (!met || !met()) return;
     p.jobDone = true; p.bounty += j.pay;
     events.push(['J', p.id, j.pay, j.name]);
   }
@@ -967,7 +972,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       if (!by) c.loud = false;
       if (by && c.t >= 1) {
         c.open = true; c.by = by;
-        const sv = Math.round(rand(...(c.vault ? VAULT_SALVAGE : CRATE_SALVAGE)) * ((BUILDS[by.build] || {}).scrounge || 1)), fit = Math.min(sv, bagRoom(by)); by.salvage += fit; if (by.log) { by.log.crates++; by.log.firstCrate ??= +(time - by.log.t0).toFixed(1); if (c.vault) by.log.vaults++; by.log.spilled += sv - fit; filled(by); }   // (SCROUNGER)
+        const sv = Math.round(rand(...(c.vault ? VAULT_SALVAGE : CRATE_SALVAGE)) * ((BUILDS[by.build] || {}).scrounge || 1)), fit = Math.min(sv, bagRoom(by)); by.salvage += fit; if (by.log) { by.log.crates++; by.log.firstCrate ??= +(time - by.log.t0).toFixed(1); if (c.vault) by.log.vaults++; by.log.spilled += sv - fit; filled(by); } bountyCheck(by, 'loot');   // (SCROUNGER)
         events.push(['p', by.id, fit ? `+${fit} SALVAGE${fit < sv ? ' (BAG FULL)' : ''}` : 'BAG FULL', fit ? '#e8b830' : '#ff9f1c']);
         const got = [['g', lootBag.next()]];
         if (fit < sv) got.push(['s', sv - fit]);   // what didn't fit stays in the crate's row

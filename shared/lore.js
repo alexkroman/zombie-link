@@ -236,6 +236,228 @@ const VOICES = {
     ]
   }
 };
+// the buyers' jobs on the wall channel (see Bounties): each match, three of each side's are offered
+const BOUNTIES = {
+ "human": [
+  {
+   "id": "water",
+   "name": "PURIFIER PARTS",
+   "desc": "GET OUT WITH 250 SALVAGE",
+   "pay": 150,
+   "goal": "banked",
+   "n": 250,
+   "why": "Purifier 4 is down again, and Nine drinks what the purifiers make."
+  },
+  {
+   "id": "copper",
+   "name": "COPPER RUN",
+   "desc": "GET OUT WITH 350 SALVAGE",
+   "pay": 250,
+   "goal": "banked",
+   "n": 350,
+   "why": "The purifiers' pumps eat copper faster than anything else."
+  },
+  {
+   "id": "truck",
+   "name": "FULL TRUCK",
+   "desc": "GET OUT WITH A FULL BAG",
+   "pay": 250,
+   "goal": "full",
+   "why": "The truck runs out to the posts once a week, and Nine wants it full."
+  },
+  {
+   "id": "clear",
+   "name": "CLEAR THE FIELD",
+   "desc": "DOWN 2 RIGS",
+   "pay": 250,
+   "goal": "kills",
+   "n": 2,
+   "why": "Fewer rigs in the city means more left for Nine's next window."
+  },
+  {
+   "id": "three",
+   "name": "THREE DOWN",
+   "desc": "DOWN 3 RIGS",
+   "pay": 400,
+   "goal": "kills",
+   "n": 3,
+   "why": "Nine pays most for a city with nobody else in it."
+  },
+  {
+   "id": "council",
+   "name": "THE COUNCIL'S ASK",
+   "desc": "GET OUT WITH A RELIC",
+   "pay": 200,
+   "goal": "relics",
+   "n": 1,
+   "why": "The council pays for relics, and nobody at Nine asks why."
+  },
+  {
+   "id": "bank",
+   "name": "BANK JOB",
+   "desc": "CRACK A VAULT",
+   "pay": 150,
+   "goal": "vaults",
+   "n": 1,
+   "why": "Bank vaults hold what the war cached, and Nine wants it before the camp gets it."
+  },
+  {
+   "id": "sweep",
+   "name": "SWEEP THE BLOCK",
+   "desc": "OPEN 6 CRATES",
+   "pay": 125,
+   "goal": "crates",
+   "n": 6,
+   "why": "Wire, cells, filters: Nine needs the small things most."
+  },
+  {
+   "id": "yellow",
+   "name": "THE YELLOW ONES",
+   "desc": "DOWN A SENTRY",
+   "pay": 200,
+   "goal": "sentries",
+   "n": 1,
+   "why": "A sentry is a security robot full of good parts."
+  },
+  {
+   "id": "quick",
+   "name": "IN AND OUT",
+   "desc": "GET OUT WITH 100 SALVAGE WITHIN 1:30",
+   "pay": 200,
+   "goal": "fast",
+   "n": 90,
+   "min": 100,
+   "why": "Nine pays more for a load that gets out before the fighting starts."
+  },
+  {
+   "id": "scratch",
+   "name": "NOT A SCRATCH",
+   "desc": "GET OUT WITH 100 SALVAGE WITHOUT BEING HIT",
+   "pay": 200,
+   "goal": "unhurt",
+   "n": 100,
+   "why": "A rig that comes home whole costs Nine nothing to fix."
+  },
+  {
+   "id": "hold",
+   "name": "HOLD THE CITY",
+   "desc": "BE THE LAST RIG STANDING",
+   "pay": 300,
+   "goal": "last",
+   "why": "The last rig standing takes what the others dropped, and Nine wants all of it."
+  }
+ ],
+ "visitor": [
+  {
+   "id": "air",
+   "name": "AIR PLANT PARTS",
+   "desc": "GET OUT WITH 200 SALVAGE",
+   "pay": 150,
+   "goal": "banked",
+   "n": 200,
+   "why": "The air plants need filters, pumps and copper, every week."
+  },
+  {
+   "id": "catalyst",
+   "name": "CATALYST",
+   "desc": "GET OUT WITH A FULL BAG",
+   "pay": 250,
+   "goal": "full",
+   "why": "The air plants' catalyst comes out of old cars' exhausts, a little from each."
+  },
+  {
+   "id": "rag",
+   "name": "WHITE RAG",
+   "desc": "GET OUT WITH 100 SALVAGE, DOWNING NO RIGS",
+   "pay": 200,
+   "goal": "clean",
+   "n": 100,
+   "why": "The camp's oldest job: a launch where nobody gets shot."
+  },
+  {
+   "id": "quiet",
+   "name": "QUIET HANDS",
+   "desc": "GET OUT WITH 150 SALVAGE WITHOUT BEING HIT",
+   "pay": 250,
+   "goal": "unhurt",
+   "n": 150,
+   "why": "A rig that comes back without a scratch needs no parts, and the camp has none to spare."
+  },
+  {
+   "id": "watchers",
+   "name": "YELLOW WATCHERS",
+   "desc": "DOWN A SENTRY",
+   "pay": 200,
+   "goal": "sentries",
+   "n": 1,
+   "why": "The yellow watchers guard what the camp needs."
+  },
+  {
+   "id": "two",
+   "name": "TWO WATCHERS",
+   "desc": "DOWN 2 SENTRIES",
+   "pay": 350,
+   "goal": "sentries",
+   "n": 2,
+   "why": "Two watchers down opens a whole block for the camp's next launch."
+  },
+  {
+   "id": "study",
+   "name": "A HUMAN THING",
+   "desc": "GET OUT WITH A RELIC",
+   "pay": 200,
+   "goal": "relics",
+   "n": 1,
+   "why": "The camp studies every human thing it can get, to understand the people it lives beside."
+  },
+  {
+   "id": "vaults",
+   "name": "THE OLD VAULTS",
+   "desc": "CRACK 2 VAULTS",
+   "pay": 300,
+   "goal": "vaults",
+   "n": 2,
+   "why": "Some of the vaults hold what the camp's own rigs cached in the war."
+  },
+  {
+   "id": "glean",
+   "name": "GLEANING",
+   "desc": "OPEN 8 CRATES",
+   "pay": 150,
+   "goal": "crates",
+   "n": 8,
+   "why": "Gleaning is what the Visitors' rigs were built for: picking a field clean."
+  },
+  {
+   "id": "guns",
+   "name": "BEFORE THE GUNS",
+   "desc": "GET OUT WITH 150 SALVAGE WITHIN 2:00",
+   "pay": 200,
+   "goal": "fast",
+   "n": 120,
+   "min": 150,
+   "why": "The camp would rather have a small load early than lose a big one late."
+  },
+  {
+   "id": "deep",
+   "name": "DEEP SHIFT",
+   "desc": "GET OUT IN THE LAST 30 SECONDS WITH 100 SALVAGE",
+   "pay": 200,
+   "goal": "late",
+   "n": 30,
+   "min": 100,
+   "why": "The last half-minute is when everyone else has gone."
+  },
+  {
+   "id": "last",
+   "name": "LAST LIGHT",
+   "desc": "BE THE LAST RIG STANDING",
+   "pay": 300,
+   "goal": "last",
+   "why": "Whoever is left standing takes what everyone else dropped."
+  }
+ ]
+};
 // the bots who appear in the lore fly for their own side (the rest pick either)
 const LORE_SIDES = { Kade: 'human', Juno: 'human', Ixil: 'visitor', Thessa: 'visitor' };
-module.exports = { RELIC_NOTES, LOGS, VOICES, LORE_SIDES };
+module.exports = { RELIC_NOTES, LOGS, VOICES, BOUNTIES, LORE_SIDES };
