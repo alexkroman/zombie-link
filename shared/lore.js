@@ -243,7 +243,7 @@ const BOUNTIES = {
    "id": "water",
    "name": "PURIFIER PARTS",
    "desc": "GET OUT WITH 250 SALVAGE",
-   "pay": 150,
+   "pay": 125,
    "goal": "banked",
    "n": 250,
    "why": "Purifier 4 is down again, and Nine drinks what the purifiers make."
@@ -252,7 +252,7 @@ const BOUNTIES = {
    "id": "copper",
    "name": "COPPER RUN",
    "desc": "GET OUT WITH 350 SALVAGE",
-   "pay": 250,
+   "pay": 175,
    "goal": "banked",
    "n": 350,
    "why": "The purifiers' pumps eat copper faster than anything else."
@@ -261,7 +261,7 @@ const BOUNTIES = {
    "id": "truck",
    "name": "FULL TRUCK",
    "desc": "GET OUT WITH A FULL BAG",
-   "pay": 250,
+   "pay": 125,
    "goal": "full",
    "why": "The truck runs out to the posts once a week, and Nine wants it full."
   },
@@ -269,7 +269,7 @@ const BOUNTIES = {
    "id": "clear",
    "name": "CLEAR THE FIELD",
    "desc": "DOWN 2 RIGS",
-   "pay": 250,
+   "pay": 300,
    "goal": "kills",
    "n": 2,
    "why": "Fewer rigs in the city means more left for Nine's next window."
@@ -278,7 +278,7 @@ const BOUNTIES = {
    "id": "three",
    "name": "THREE DOWN",
    "desc": "DOWN 3 RIGS",
-   "pay": 400,
+   "pay": 450,
    "goal": "kills",
    "n": 3,
    "why": "Nine pays most for a city with nobody else in it."
@@ -305,7 +305,7 @@ const BOUNTIES = {
    "id": "sweep",
    "name": "SWEEP THE BLOCK",
    "desc": "OPEN 6 CRATES",
-   "pay": 125,
+   "pay": 100,
    "goal": "crates",
    "n": 6,
    "why": "Wire, cells, filters: Nine needs the small things most."
@@ -314,7 +314,7 @@ const BOUNTIES = {
    "id": "yellow",
    "name": "THE YELLOW ONES",
    "desc": "DOWN A SENTRY",
-   "pay": 200,
+   "pay": 100,
    "goal": "sentries",
    "n": 1,
    "why": "A sentry is a security robot full of good parts."
@@ -333,7 +333,7 @@ const BOUNTIES = {
    "id": "scratch",
    "name": "NOT A SCRATCH",
    "desc": "GET OUT WITH 100 SALVAGE WITHOUT BEING HIT",
-   "pay": 200,
+   "pay": 450,
    "goal": "unhurt",
    "n": 100,
    "why": "A rig that comes home whole costs Nine nothing to fix."
@@ -342,7 +342,7 @@ const BOUNTIES = {
    "id": "hold",
    "name": "HOLD THE CITY",
    "desc": "BE THE LAST RIG STANDING",
-   "pay": 300,
+   "pay": 200,
    "goal": "last",
    "why": "The last rig standing takes what the others dropped, and Nine wants all of it."
   }
@@ -352,7 +352,7 @@ const BOUNTIES = {
    "id": "air",
    "name": "AIR PLANT PARTS",
    "desc": "GET OUT WITH 200 SALVAGE",
-   "pay": 150,
+   "pay": 125,
    "goal": "banked",
    "n": 200,
    "why": "The air plants need filters, pumps and copper, every week."
@@ -361,7 +361,7 @@ const BOUNTIES = {
    "id": "catalyst",
    "name": "CATALYST",
    "desc": "GET OUT WITH A FULL BAG",
-   "pay": 250,
+   "pay": 125,
    "goal": "full",
    "why": "The air plants' catalyst comes out of old cars' exhausts, a little from each."
   },
@@ -369,7 +369,7 @@ const BOUNTIES = {
    "id": "rag",
    "name": "WHITE RAG",
    "desc": "GET OUT WITH 100 SALVAGE, DOWNING NO RIGS",
-   "pay": 200,
+   "pay": 100,
    "goal": "clean",
    "n": 100,
    "why": "The camp's oldest job: a launch where nobody gets shot."
@@ -378,7 +378,7 @@ const BOUNTIES = {
    "id": "quiet",
    "name": "QUIET HANDS",
    "desc": "GET OUT WITH 150 SALVAGE WITHOUT BEING HIT",
-   "pay": 250,
+   "pay": 450,
    "goal": "unhurt",
    "n": 150,
    "why": "A rig that comes back without a scratch needs no parts, and the camp has none to spare."
@@ -387,7 +387,7 @@ const BOUNTIES = {
    "id": "watchers",
    "name": "YELLOW WATCHERS",
    "desc": "DOWN A SENTRY",
-   "pay": 200,
+   "pay": 100,
    "goal": "sentries",
    "n": 1,
    "why": "The yellow watchers guard what the camp needs."
@@ -396,7 +396,7 @@ const BOUNTIES = {
    "id": "two",
    "name": "TWO WATCHERS",
    "desc": "DOWN 2 SENTRIES",
-   "pay": 350,
+   "pay": 375,
    "goal": "sentries",
    "n": 2,
    "why": "Two watchers down opens a whole block for the camp's next launch."
@@ -414,7 +414,7 @@ const BOUNTIES = {
    "id": "vaults",
    "name": "THE OLD VAULTS",
    "desc": "CRACK 2 VAULTS",
-   "pay": 300,
+   "pay": 450,
    "goal": "vaults",
    "n": 2,
    "why": "Some of the vaults hold what the camp's own rigs cached in the war."
@@ -423,7 +423,7 @@ const BOUNTIES = {
    "id": "glean",
    "name": "GLEANING",
    "desc": "OPEN 8 CRATES",
-   "pay": 150,
+   "pay": 100,
    "goal": "crates",
    "n": 8,
    "why": "Gleaning is what the Visitors' rigs were built for: picking a field clean."
@@ -432,7 +432,7 @@ const BOUNTIES = {
    "id": "guns",
    "name": "BEFORE THE GUNS",
    "desc": "GET OUT WITH 150 SALVAGE WITHIN 2:00",
-   "pay": 200,
+   "pay": 125,
    "goal": "fast",
    "n": 120,
    "min": 150,
@@ -442,7 +442,7 @@ const BOUNTIES = {
    "id": "deep",
    "name": "DEEP SHIFT",
    "desc": "GET OUT IN THE LAST 30 SECONDS WITH 100 SALVAGE",
-   "pay": 200,
+   "pay": 375,
    "goal": "late",
    "n": 30,
    "min": 100,
@@ -452,7 +452,7 @@ const BOUNTIES = {
    "id": "last",
    "name": "LAST LIGHT",
    "desc": "BE THE LAST RIG STANDING",
-   "pay": 300,
+   "pay": 200,
    "goal": "last",
    "why": "Whoever is left standing takes what everyone else dropped."
   }

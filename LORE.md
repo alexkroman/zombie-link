@@ -626,35 +626,35 @@ Each bounty has a name, what it asks, what it pays, its rule in the game (`id go
 
 | Bounty | The job | Pays | Rule | Why |
 |---|---|---|---|---|
-| PURIFIER PARTS | Get out with 250 salvage | 150 | `water banked 250` | Purifier 4 is down again, and Nine drinks what the purifiers make. |
-| COPPER RUN | Get out with 350 salvage | 250 | `copper banked 350` | The purifiers' pumps eat copper faster than anything else. |
-| FULL TRUCK | Get out with a full bag | 250 | `truck full` | The truck runs out to the posts once a week, and Nine wants it full. |
-| CLEAR THE FIELD | Down 2 rigs | 250 | `clear kills 2` | Fewer rigs in the city means more left for Nine's next window. |
-| THREE DOWN | Down 3 rigs | 400 | `three kills 3` | Nine pays most for a city with nobody else in it. |
+| PURIFIER PARTS | Get out with 250 salvage | 125 | `water banked 250` | Purifier 4 is down again, and Nine drinks what the purifiers make. |
+| COPPER RUN | Get out with 350 salvage | 175 | `copper banked 350` | The purifiers' pumps eat copper faster than anything else. |
+| FULL TRUCK | Get out with a full bag | 125 | `truck full` | The truck runs out to the posts once a week, and Nine wants it full. |
+| CLEAR THE FIELD | Down 2 rigs | 300 | `clear kills 2` | Fewer rigs in the city means more left for Nine's next window. |
+| THREE DOWN | Down 3 rigs | 450 | `three kills 3` | Nine pays most for a city with nobody else in it. |
 | THE COUNCIL'S ASK | Get out with a relic | 200 | `council relics 1` | The council pays for relics, and nobody at Nine asks why. |
 | BANK JOB | Crack a vault | 150 | `bank vaults 1` | Bank vaults hold what the war cached, and Nine wants it before the camp gets it. |
-| SWEEP THE BLOCK | Open 6 crates | 125 | `sweep crates 6` | Wire, cells, filters: Nine needs the small things most. |
-| THE YELLOW ONES | Down a sentry | 200 | `yellow sentries 1` | A sentry is a security robot full of good parts. |
+| SWEEP THE BLOCK | Open 6 crates | 100 | `sweep crates 6` | Wire, cells, filters: Nine needs the small things most. |
+| THE YELLOW ONES | Down a sentry | 100 | `yellow sentries 1` | A sentry is a security robot full of good parts. |
 | IN AND OUT | Get out with 100 salvage within 1:30 | 200 | `quick fast 90 100` | Nine pays more for a load that gets out before the fighting starts. |
-| NOT A SCRATCH | Get out with 100 salvage without being hit | 200 | `scratch unhurt 100` | A rig that comes home whole costs Nine nothing to fix. |
-| HOLD THE CITY | Be the last rig standing | 300 | `hold last` | The last rig standing takes what the others dropped, and Nine wants all of it. |
+| NOT A SCRATCH | Get out with 100 salvage without being hit | 450 | `scratch unhurt 100` | A rig that comes home whole costs Nine nothing to fix. |
+| HOLD THE CITY | Be the last rig standing | 200 | `hold last` | The last rig standing takes what the others dropped, and Nine wants all of it. |
 
 **The camp**
 
 | Bounty | The job | Pays | Rule | Why |
 |---|---|---|---|---|
-| AIR PLANT PARTS | Get out with 200 salvage | 150 | `air banked 200` | The air plants need filters, pumps and copper, every week. |
-| CATALYST | Get out with a full bag | 250 | `catalyst full` | The air plants' catalyst comes out of old cars' exhausts, a little from each. |
-| WHITE RAG | Get out with 100 salvage, downing no rigs | 200 | `rag clean 100` | The camp's oldest job: a launch where nobody gets shot. |
-| QUIET HANDS | Get out with 150 salvage without being hit | 250 | `quiet unhurt 150` | A rig that comes back without a scratch needs no parts, and the camp has none to spare. |
-| YELLOW WATCHERS | Down a sentry | 200 | `watchers sentries 1` | The yellow watchers guard what the camp needs. |
-| TWO WATCHERS | Down 2 sentries | 350 | `two sentries 2` | Two watchers down opens a whole block for the camp's next launch. |
+| AIR PLANT PARTS | Get out with 200 salvage | 125 | `air banked 200` | The air plants need filters, pumps and copper, every week. |
+| CATALYST | Get out with a full bag | 125 | `catalyst full` | The air plants' catalyst comes out of old cars' exhausts, a little from each. |
+| WHITE RAG | Get out with 100 salvage, downing no rigs | 100 | `rag clean 100` | The camp's oldest job: a launch where nobody gets shot. |
+| QUIET HANDS | Get out with 150 salvage without being hit | 450 | `quiet unhurt 150` | A rig that comes back without a scratch needs no parts, and the camp has none to spare. |
+| YELLOW WATCHERS | Down a sentry | 100 | `watchers sentries 1` | The yellow watchers guard what the camp needs. |
+| TWO WATCHERS | Down 2 sentries | 375 | `two sentries 2` | Two watchers down opens a whole block for the camp's next launch. |
 | A HUMAN THING | Get out with a relic | 200 | `study relics 1` | The camp studies every human thing it can get, to understand the people it lives beside. |
-| THE OLD VAULTS | Crack 2 vaults | 300 | `vaults vaults 2` | Some of the vaults hold what the camp's own rigs cached in the war. |
-| GLEANING | Open 8 crates | 150 | `glean crates 8` | Gleaning is what the Visitors' rigs were built for: picking a field clean. |
-| BEFORE THE GUNS | Get out with 150 salvage within 2:00 | 200 | `guns fast 120 150` | The camp would rather have a small load early than lose a big one late. |
-| DEEP SHIFT | Get out in the last 30 seconds with 100 salvage | 200 | `deep late 30 100` | The last half-minute is when everyone else has gone. |
-| LAST LIGHT | Be the last rig standing | 300 | `last last` | Whoever is left standing takes what everyone else dropped. |
+| THE OLD VAULTS | Crack 2 vaults | 450 | `vaults vaults 2` | Some of the vaults hold what the camp's own rigs cached in the war. |
+| GLEANING | Open 8 crates | 100 | `glean crates 8` | Gleaning is what the Visitors' rigs were built for: picking a field clean. |
+| BEFORE THE GUNS | Get out with 150 salvage within 2:00 | 125 | `guns fast 120 150` | The camp would rather have a small load early than lose a big one late. |
+| DEEP SHIFT | Get out in the last 30 seconds with 100 salvage | 375 | `deep late 30 100` | The last half-minute is when everyone else has gone. |
+| LAST LIGHT | Be the last rig standing | 200 | `last last` | Whoever is left standing takes what everyone else dropped. |
 
 ---
 

@@ -128,19 +128,19 @@ const platingAr = lvl => lvl > 0 ? PLATING[Math.min(lvl, PLATING.length) - 1].ar
 const BUILDS = {
   scavenger: { name: 'SCAVENGER', cost: 0, trait: 'SCROUNGER: +50% CRATE SALVAGE', kit: { weapon: 'pistol', armor: '', gadget: '' } },
   scout:   { name: 'SCOUT', cost: 100, kit: { weapon: 'smg', armor: 'rig', gadget: '' } },
-  mechanic: { name: 'MECHANIC', cost: 100, kit: { weapon: 'pistol', armor: '', gadget: 'medic' } },   // repairs itself between fights
-  brawler: { name: 'BRAWLER', cost: 200, kit: { weapon: 'scatter', armor: 'vest', gadget: '' } },
-  assault: { name: 'ASSAULT', cost: 200, kit: { weapon: 'rifle', armor: '', gadget: '' } },
-  demolisher: { name: 'DEMOLISHER', cost: 250, kit: { weapon: 'frag', armor: '', gadget: '' } },
-  trickshot: { name: 'TRICKSHOT', cost: 250, kit: { weapon: 'bouncer', armor: '', gadget: 'stim' } },
+  mechanic: { name: 'MECHANIC', cost: 150, kit: { weapon: 'pistol', armor: '', gadget: 'medic' } },   // repairs itself between fights
+  brawler: { name: 'BRAWLER', cost: 150, kit: { weapon: 'scatter', armor: 'vest', gadget: '' } },
+  assault: { name: 'ASSAULT', cost: 150, kit: { weapon: 'rifle', armor: '', gadget: '' } },
+  demolisher: { name: 'DEMOLISHER', cost: 150, kit: { weapon: 'frag', armor: '', gadget: '' } },
+  trickshot: { name: 'TRICKSHOT', cost: 125, kit: { weapon: 'bouncer', armor: '', gadget: 'stim' } },
   // the Visitor fleet's builds: each the twin of a human one (same set unlocks both, same price), with Visitor kit
   gleaner: { side: 'visitor', twin: 'scavenger', name: 'GLEANER', cost: 0, trait: 'SCROUNGER: +50% CRATE SALVAGE', kit: { weapon: 'thorn', armor: '', gadget: '' } },
   drifter: { side: 'visitor', twin: 'scout', name: 'DRIFTER', cost: 100, kit: { weapon: 'swarm', armor: 'veil', gadget: '' } },
   tender:  { side: 'visitor', twin: 'mechanic', name: 'TENDER', cost: 100, kit: { weapon: 'thorn', armor: '', gadget: 'choir' } },
-  sower:   { side: 'visitor', twin: 'brawler', name: 'SOWER', cost: 200, kit: { weapon: 'bloom', armor: 'husk', gadget: '' } },
-  chorister: { side: 'visitor', twin: 'assault', name: 'STITCHER', cost: 200, kit: { weapon: 'chorus', armor: '', gadget: '' } },
-  planter: { side: 'visitor', twin: 'demolisher', name: 'PLANTER', cost: 250, kit: { weapon: 'pod', armor: '', gadget: '' } },
-  herald:  { side: 'visitor', twin: 'trickshot', name: 'GRAFTER', cost: 250, kit: { weapon: 'echo', armor: '', gadget: 'surge' } },
+  sower:   { side: 'visitor', twin: 'brawler', name: 'SOWER', cost: 100, kit: { weapon: 'bloom', armor: 'husk', gadget: '' } },
+  chorister: { side: 'visitor', twin: 'assault', name: 'STITCHER', cost: 100, kit: { weapon: 'chorus', armor: '', gadget: '' } },
+  planter: { side: 'visitor', twin: 'demolisher', name: 'PLANTER', cost: 125, kit: { weapon: 'pod', armor: '', gadget: '' } },
+  herald:  { side: 'visitor', twin: 'trickshot', name: 'GRAFTER', cost: 125, kit: { weapon: 'echo', armor: '', gadget: 'surge' } },
 };
 for (const b of Object.values(BUILDS)) b.side ||= 'human';
 for (const [id, b] of Object.entries(BUILDS)) if (b.twin) BUILDS[b.twin].twin = id;

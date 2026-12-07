@@ -240,7 +240,7 @@ const S = (await import('../shared/sim.js')).default;
   give(A, 'clear'); g8.damageRaider(B, 999, A);
   ok(!A.jobDone && A.bounty === S.KILL_BOUNTY, 'one rig down is not yet CLEAR THE FIELD');
   g8.damageRaider(C, 999, A);
-  ok(A.jobDone && A.bounty === 2 * S.KILL_BOUNTY + 250 && g8.events.some(e => e[0] === 'J' && e[1] === A.id && e[2] === 250), 'the second rig down pays the bounty at once');
+  ok(A.jobDone && A.bounty === 2 * S.KILL_BOUNTY + S.bountyById('clear').pay && g8.events.some(e => e[0] === 'J' && e[1] === A.id && e[2] === S.bountyById('clear').pay), 'the second rig down pays the bounty at once');
   give(V, 'rag'); V.salvage = 120; g8.extract(V);
   ok(V.jobDone && V.bounty === S.bountyById('rag').pay, 'WHITE RAG: getting out with salvage, having downed no rig, pays');
   const g9 = G.createMatch({ seed: 10 }), P = g9.addPlayer('P', false), Q = g9.addPlayer('Q', false), R = g9.addPlayer('R', false); g9.newMatch();
