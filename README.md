@@ -96,3 +96,5 @@ that's out of its target range, with the tune setting that moves it. `node tools
 ## Deploy
 
 Click the button above (or create a Render Blueprint from this repo). `render.yaml` sets up a free Node web service.
+
+A deploy doesn't kick anyone. Render starts the new server, sends new phones to it, and tells the old one to stop. The old server's rooms lock, their phones show UPDATE READY, and a match being played goes on to its end and its results (at most `DRAIN_SECS`, 280 by default). Then each phone reloads and rejoins the new server by itself, with the same name and picks. This needs Render's shutdown delay at its 300 s maximum (`maxShutdownDelaySeconds` in `render.yaml`, or the service's settings if it wasn't made from the Blueprint). With Render's default 30 s, the match is cut short after 30 s, but phones still rejoin by themselves.

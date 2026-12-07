@@ -155,6 +155,7 @@ function mirror(m, st) {
 // VIEW), about 760 from its middle to a corner, plus up to 140 of camera lead; the scanner gadget reaches 700. A little farther before things drop out of
 // view again, so a drone on the edge doesn't flicker in and out.
 const VIEW = 1100, VIEW_OUT = 1250;
+const DRAIN = +process.env.DRAIN_SECS || 280;   // seconds a deploy lets a match play on (inside Render's shutdown delay, at most 300)
 const RECONNECT = 30;   // seconds a dropped phone has to come back to its rig (the phone retries about as long)
 // the events that happen somewhere (shots, hits, sparks, wrecks) carry x, y at [1], [2]; the rest are
 // about one drone, whose id is at [1]
@@ -227,6 +228,7 @@ class BattleRoom extends Room {
         if (mine.length) client.send('ev', mine);
       }
       if (this.ticks.length < 20000) this.ticks.push(performance.now() - t0);
+      this.drain();
     }, 1000 / TICK);
   }
 
@@ -289,6 +291,23 @@ class BattleRoom extends Room {
     this.match.removePlayer(p);
     for (const l of this.match.takeLives()) if (!l.bot) stat('life', { room: this.roomId, ...l });   // walked away mid-match
     stat('leave', { room: this.roomId, anon: p.anon || '', mins: +((Date.now() - client.userData.at) / 60000).toFixed(1), phase: this.match.phase });
+  }
+
+  // a deploy: the new server takes new phones while this one finishes what's in hand. A match being played goes on to
+  // its end (or until DRAIN runs out); then the room tells its phones to move, and they rejoin on the new server by themselves.
+  onBeforeShutdown() {
+    this.drainAt = Date.now() + DRAIN * 1000;
+    stat('drain', { room: this.roomId, phase: this.match.phase, people: this.clients.length });
+    this.broadcast('update', {});
+    this.drain();
+  }
+  drain() {
+    if (!this.drainAt || this.moved) return;
+    const playing = this.match.phase === 'over' || (this.match.phase === 'live' && this.clients.some(c => c.userData && c.userData.p.state === 'in'));   // someone's still in the field, or the results show
+    if (playing && Date.now() < this.drainAt) return;
+    this.moved = true;
+    this.broadcast('move', {});
+    this.clock.setTimeout(() => this.disconnect().catch(() => {}), 500);   // (the message first)
   }
 
   onDispose() { this.match.dispose(); }

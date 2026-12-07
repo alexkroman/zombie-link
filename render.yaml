@@ -5,3 +5,4 @@ services:
     plan: free
     buildCommand: npm install
     startCommand: node server.js
+    maxShutdownDelaySeconds: 300   # a deploy lets the match being played finish (DRAIN_SECS in server.js) before the old server stops

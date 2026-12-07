@@ -1314,6 +1314,7 @@ class Battle extends Phaser.Scene {
         if (blink) { ui.fillStyle(0xff3a2a, 1); ui.fillRect(10, h - 22, 5, 5); }
       }
     }
+    if (updating && !linkDown) this.text('h', st.phase === 'live' && self.s === 'in' ? 'UPDATE READY: AFTER THIS MATCH' : 'UPDATING...', w / 2, h - 22, 1, '#bff8ff', 'center');
     if (linkDown) { this.text('h', 'SIGNAL LOST', w / 2, Math.round(h * 0.42), 4, '#f0ece0', 'center', 3); this.text('h', 'RECONNECTING', w / 2, Math.round(h * 0.42) + 30, 2, blink ? '#c8bca0' : '#8a8070', 'center', 3); }
     else if (now - this.cutT < this.cutLen && this.cutLabel) this.text('h', this.cutLabel, w / 2, Math.round(h * 0.62), 3, '#f0ece0', 'center', 3);
     const STRIP_Y = 44, STRIP_H = 30;   // the watching strip under the HUD; the feed moves below it while you watch
@@ -1362,12 +1363,12 @@ class Battle extends Phaser.Scene {
       const top = ranked[0] && ranked[0].score > 0 ? ranked[0] : null;
       msg([[top && top.id === me ? 'TOP SCORE!' : top ? `${clean(top.name)} TOPS IT` : 'MATCH OVER', 3, top && top.id === me ? '#8ce36a' : '#e8b830'], ...rows, [`NEXT LAUNCH IN ${st.over}`, 2, '#a89f8e']]);
     } else if (settled) strip(self.s === 'dead' ? `SIGNAL LOST  SCORE ${self.score}` : self.s === 'out' ? `EXTRACTED  +${self.salvage}` : 'RIGS IN THE FIELD', self.s === 'dead' ? '#ff5a3a' : self.s === 'out' ? '#8ce36a' : '#e8b830');
-    if ((self.s === 'dead' || self.s === 'out') && !localStorage.rheard) localStorage.rheard = '1';   // (after this frame: the first life's lines still show)
-    if (self.s === 'dead') msg([['SIGNAL LOST', 4, '#ff5a3a'], [`SCORE ${self.score}  ${self.kills} ${self.kills === 1 ? 'KILL' : 'KILLS'}`, 2, '#ffd27a'], [`DOWNED BY ${clean(self.killer)}`, 2, '#e8dcc0'], ['WHAT IT CARRIED LIES IN THE RUINS NOW', 1, '#a89f8e'], [voiceFor(st.match, self.side, 'down'), 1, '#e8dcc0'], ...(this.pocket ? [[this.pocket, 1, '#8ce36a']] : []), ...soon]);
+    else if (self.s === 'dead') msg([['SIGNAL LOST', 4, '#ff5a3a'], [`SCORE ${self.score}  ${self.kills} ${self.kills === 1 ? 'KILL' : 'KILLS'}`, 2, '#ffd27a'], [`DOWNED BY ${clean(self.killer)}`, 2, '#e8dcc0'], ['WHAT IT CARRIED LIES IN THE RUINS NOW', 1, '#a89f8e'], [voiceFor(st.match, self.side, 'down'), 1, '#e8dcc0'], ...(this.pocket ? [[this.pocket, 1, '#8ce36a']] : []), ...soon]);
     else if (self.s === 'out') msg([['EXTRACTED', 4, '#8ce36a'], [`SCORE ${self.score}  +${payout ? payout.pay : self.salvage} TO STASH`, 2, '#e8b830'],
       ...(payout ? payout.notes.map(([t, c]) => [t, 1, c]) : []), [voiceFor(st.match, self.side, 'home'), 1, '#e8dcc0'],
       ...soon]);
     else if (self.s === 'spec') msg([['RIGS IN THE FIELD', 3, '#e8b830'], ...soon]);
+    if ((self.s === 'dead' || self.s === 'out') && !localStorage.rheard) localStorage.rheard = '1';   // (after this frame: the first life's lines still show)
 
     // a crosshair on the aim stick while it's at rest, so it reads as the fire button
     if (live && TOUCH && !aiming && aimA === null) {
@@ -1523,6 +1524,9 @@ document.getElementById('go').onclick = async () => {
   } catch (e) { console.error(e); setTimeout(() => location.reload(), 2000); return; }
   const scene = () => game.scene.getScene('battle');
   room.onMessage('you', d => { me = d.id; });
+  // a deploy: this match plays on, then the room sends 'move' and the phone rejoins the new server by itself
+  room.onMessage('update', () => { updating = true; });
+  room.onMessage('move', () => { leaving = true; try { sessionStorage.rjoin = '1'; } catch {} location.reload(); });
   pickBuild(build); pickSide(side);   // tell the room the build and side you picked last time
   let wallsOf = -1;   // the city comes with the state: a new match number means new walls
   room.onStateChange(st => {
@@ -1536,7 +1540,10 @@ document.getElementById('go').onclick = async () => {
   });
   room.onMessage('ev', evs => { const s = scene(); if (s && s.U) s.onEvents(evs); });
   // you left (or the connection couldn't be got back): straight back to the join screen, once there's a network to load it from
-  room.onLeave(() => setTimeout(() => { if (navigator.onLine === false) addEventListener('online', () => location.reload(), { once: true }); else location.reload(); }, leaving ? 0 : 1000));
+  room.onLeave(() => {
+    if (updating && !leaving) try { sessionStorage.rjoin = '1'; } catch {}   // the old server went before 'move' came: rejoin all the same
+    setTimeout(() => { if (navigator.onLine === false) addEventListener('online', () => location.reload(), { once: true }); else location.reload(); }, leaving ? 0 : updating ? 1500 : 1000);
+  });
   // the connection dropped (the phone put away, a tunnel): the SDK tries again for about as long as the server keeps
   // your rig (RECONNECT in server.js), and the feed shows the signal lost meanwhile. If it can't, onLeave above.
   room.reconnection.maxRetries = 10;
@@ -1548,7 +1555,9 @@ document.getElementById('go').onclick = async () => {
 // iOS freezes a page that's put away, and it can come back to a connection that's dead without having said so:
 // nothing arrives and nothing works. While the page shows, the room is pinged every second; with no answer for a few
 // seconds the connection is treated as dropped, the same way the SDK treats the phone going offline (it reconnects)
-let heard = performance.now(), linkDown = false;
+let heard = performance.now(), linkDown = false, updating = false;
+// back from a move to the new server (see 'move' above): in again with the same name and picks, no tap needed
+try { if (sessionStorage.rjoin && localStorage.rname) { delete sessionStorage.rjoin; setTimeout(() => document.getElementById('go').click()); addEventListener('pointerdown', () => ZZFX.audioContext.resume(), { once: true }); } } catch {}
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) { heard = performance.now(); return; }   // (a grace period on coming back)
   // put away: let go of the sticks here, and tell the room, or your rig would keep walking (and firing) the last way you pushed
