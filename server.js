@@ -16,8 +16,10 @@ const { init, createMatch, TICK, EXTRACT, armorOf, GEAR } = require('./game');
 const { BUILDS, PLATING, BOUNTY_IDS } = require('./shared/sim');
 const { navPool } = require('./navworker');
 // every room's new cities get their navigation mesh from these workers, so building one doesn't stall the others
-// (NAV_WORKERS=0 builds on the game's thread, as the tools and tests do)
-const NAV_WORKERS = process.env.NAV_WORKERS !== undefined ? +process.env.NAV_WORKERS : Math.min(2, Math.max(1, require('os').availableParallelism() - 1));
+// (NAV_WORKERS=0 builds on the game's thread, as the tools and tests do). One by default: a build takes about 100 ms, so one
+// keeps up with many rooms, and each worker costs about 100 MB (its own heap and WebAssembly), which on a 512 MB plan is
+// the difference between 16 games and 20 (tools/load.js)
+const NAV_WORKERS = process.env.NAV_WORKERS !== undefined ? +process.env.NAV_WORKERS : 1;
 const buildNav = NAV_WORKERS > 0 ? navPool(NAV_WORKERS) : null;
 
 const PORT = +process.env.PORT || 3000;
