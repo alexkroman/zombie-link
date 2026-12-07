@@ -1125,16 +1125,18 @@ class Battle extends Phaser.Scene {
       this.text('w', 'SEAL', X, Y - 17 + bob, 1, q.on ? '#ff7a5a' : '#e8b830', 'center');
       if (q.hp < 255) { top.fillStyle(0x0b0a08, 1); top.fillRect(X - 5, Y - 12, 11, 3); top.fillStyle(0xe8b830, 1); top.fillRect(X - 4, Y - 11, Math.max(1, Math.round(9 * q.hp / 280)), 1); }
     });
-    // your aim line while you aim: a dotted line out to your gun's range
+    // your aim line while you aim: a dotted line out to S.REACH, as far as any shot flies; past your gun's range it thins
+    // out (shots there go wide and hit for less)
     // with aim assist, the line bends onto the drone your shots will lock to, and brackets mark it
     if (aimA === null) this.lock = null;
     if (!(self.s === 'in' && aimA !== null && GEAR[self.weapon])) autoFire = false;
     if (self.s === 'in' && aimA !== null && GEAR[self.weapon]) {
       const W = GEAR[self.weapon], s = pos(self), X = Math.round(s.rx / U), Y = Math.round(s.ry / U) - 3;
-      const lock = phys && S.assistTarget(self, aimA, W.range + S.RAIDER_R, [...players.filter(p => p.s === 'in' && p.id !== me), ...sents], (a, b) => S.lineBlocked(phys, a, b), { prev: this.lock && this.lock.s === 'in' ? this.lock : null });
+      const lock = phys && S.assistTarget(self, aimA, S.REACH + S.RAIDER_R, [...players.filter(p => p.s === 'in' && p.id !== me), ...sents], (a, b) => S.lineBlocked(phys, a, b), { prev: this.lock && this.lock.s === 'in' ? this.lock : null });
       this.lock = lock;   // the same sticky lock the server keeps, so the brackets match where your shots go
       autoFire = !!lock;
-      let a = aimA, rr = W.range / U;
+      let a = aimA, rr = S.REACH / U;
+      const rg = W.range / U;   // where it stops shooting true
       if (lock) {
         const t = pos(lock), TX = Math.round(t.rx / U), TY = Math.round(t.ry / U) - 3;
         a = Math.atan2(TY - Y, TX - X); rr = Math.hypot(TX - X, TY - Y) - 6;
@@ -1142,8 +1144,15 @@ class Battle extends Phaser.Scene {
         top.fillStyle(col, 1);
         for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { top.fillRect(TX + sx * k - (sx > 0 ? 2 : 0), TY + sy * k - (sy > 0 ? 0 : 0), 3, 1); top.fillRect(TX + sx * k - (sx > 0 ? 0 : 0), TY + sy * k - (sy > 0 ? 2 : 0), 1, 3); }
       }
-      top.fillStyle(lock ? 0xffb090 : 0xfff0c8, lock ? 0.75 : 0.35);   // faint while you only aim, solid while it fires (on a lock)
-      for (let i = 8; i < rr; i += 4) top.fillRect(Math.round(X + Math.cos(a) * i), Math.round(Y + Math.sin(a) * i), 1, 1);
+      const al = lock ? 0.8 : 0.55;   // faint while you only aim, solid while it fires (on a lock)
+      top.fillStyle(lock ? 0xffb090 : 0xfff0c8, al);
+      for (let i = 8; i < Math.min(rr, rg); i += 4) top.fillRect(Math.round(X + Math.cos(a) * i), Math.round(Y + Math.sin(a) * i), 1, 1);
+      if (rr > rg) {   // past its range: a tick across the line, then sparse dots
+        const c = Math.cos(a), sn = Math.sin(a), ex = X + c * rg, ey = Y + sn * rg;
+        for (let k = -2; k <= 2; k++) top.fillRect(Math.round(ex - sn * k), Math.round(ey + c * k), 1, 1);
+        top.fillStyle(lock ? 0xffb090 : 0xfff0c8, al);
+        for (let i = Math.ceil(rg / 8) * 8 + 8; i < rr; i += 8) top.fillRect(Math.round(X + c * i), Math.round(Y + sn * i), 1, 1);
+      }
     }
     // blast rings from wrecks: a pixel ring that grows and fades
     this.rings = this.rings.filter(r => now - r.t0 < 450);

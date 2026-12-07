@@ -856,12 +856,12 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   }
 
   // ---------- shooting: players aim and pull the trigger; bots pick a target and aim for it ----------
-  function fire(p, W, a) {
-    const spread = W.spread + (p.bot ? (p.tgt && !asBot(p.tgt) ? VS_HUMAN.spread : BOT_SPREAD) : 0);
+  function fire(p, W, a, d = 0) {   // d: how far off the target is (past the gun's range, the shot goes wide: S.farSpread)
+    const spread = W.spread + S.farSpread(W, d) + (p.bot ? (p.tgt && !asBot(p.tgt) ? VS_HUMAN.spread : BOT_SPREAD) : 0);
     for (let i = 0; i < (W.pellets || 1); i++) {
       const aa = a + rand(-spread, spread);
-      events.push(['b', (p.x + Math.cos(aa) * 12) | 0, (p.y + Math.sin(aa) * 12) | 0, +aa.toFixed(3), W.speed, W.range, p.id]);
-      bullets.push({ x: p.x + Math.cos(aa) * 12, y: p.y + Math.sin(aa) * 12, vx: Math.cos(aa) * W.speed, vy: Math.sin(aa) * W.speed, dmg: W.dmg * DMG, own: p, life: W.range / W.speed,
+      events.push(['b', (p.x + Math.cos(aa) * 12) | 0, (p.y + Math.sin(aa) * 12) | 0, +aa.toFixed(3), W.speed, S.REACH, p.id]);
+      bullets.push({ x: p.x + Math.cos(aa) * 12, y: p.y + Math.sin(aa) * 12, vx: Math.cos(aa) * W.speed, vy: Math.sin(aa) * W.speed, dmg: W.dmg * DMG, own: p, life: S.REACH / W.speed, W,
         bounce: W.bounce || 0, blast: W.blast || 0, pierce: !!W.pierce, drain: W.drain || 0, shred: W.shred || 1, hit: null });
     }
     p.cool = 1 / W.rate; p.fired = true; p.recoilN = S.RECOIL;
@@ -881,13 +881,13 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if ((p.trig || p.pull) && p.cool <= 0) {
       // aim assist, always on: a shot aimed close to a drone bends onto it (it never fires for you)
       const tap = p.pull && p.aimA === null;   // a tap on the aim stick: fire at what you're facing
-      const t = S.assistTarget(p, p.aim, W.range + RAIDER_R, foes().filter(o => o !== p), blocked, { prev: p.lock && p.lock.state === 'in' ? p.lock : null, tap });
+      const t = S.assistTarget(p, p.aim, S.REACH + RAIDER_R, foes().filter(o => o !== p), blocked, { prev: p.lock && p.lock.state === 'in' ? p.lock : null, tap });
       p.lock = t;
       if (t) {   // lead them: where they'll be when the shot gets there
         const lead = dist(p, t) / W.speed;
         p.aim = Math.atan2(t.y + (t.y - (t.ly ?? t.y)) / DT * lead - p.y, t.x + (t.x - (t.lx ?? t.x)) / DT * lead - p.x);
       }
-      fire(p, W, p.aim); p.pull = false;
+      fire(p, W, p.aim, t ? dist(p, t) : 0); p.pull = false;
     }
   }
   function botFire(p) {
@@ -969,7 +969,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         const r = hit.drone;
         if (b.own.sentry && r.sentry) return false;   // the Seal's shots don't hurt its own
         if (b.blast) { blast(b, b.x + b.vx * hit.t, b.y + b.vy * hit.t, src); return false; }
-        events.push(['h', r.x | 0, r.y | 0, b.own.id, r.id]); drainTo(src, b, hurt(r, b.dmg, src, b.shred));
+        events.push(['h', r.x | 0, r.y | 0, b.own.id, r.id]); drainTo(src, b, hurt(r, b.dmg * S.farDmg(b.W, S.REACH - b.life * b.W.speed), src, b.shred));   // weaker for having flown past its range
         if (!b.pierce) return false;
         b.pierce = false; b.hit = r;   // a nail goes on through this one (and stops at the next)
       } else if (hit && !hit.drone) {

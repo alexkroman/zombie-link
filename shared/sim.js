@@ -228,6 +228,12 @@ const AIM_HOLD = 0.5;   // after you let go of the aim stick, the gun keeps that
 const faceOf = (dx, dy, prev) => (Math.hypot(dx, dy) >= FACE_MIN ? Math.atan2(dy, dx) : prev);
 // (widened twice after the play log showed people hitting 8-9% of shots, and once the gun fired by itself on a lock: within
 // about 85 units of the aim line and 52 degrees of it; a far rig still needs a steadier aim, since width is in world units)
+// how far you aim and every shot flies: the edge of what any screen shows (VIEW.short / 2). A gun's range is how far
+// it shoots true; past it, the farther the target the wider the shot goes (FAR.spread more, at REACH), and a shot that
+// has flown past its range hits for less (down to 1 - FAR.dmg at REACH). Any gun can reach; few hit from there
+const REACH = 400, FAR = { spread: 0.22, dmg: 0.5 };
+const past = (W, d) => Math.max(0, Math.min(1, (d - W.range) / Math.max(1, REACH - W.range)));   // 0 in range, 1 at REACH
+const farSpread = (W, d) => FAR.spread * past(W, d), farDmg = (W, d) => 1 - FAR.dmg * past(W, d);
 const ASSIST = { width: 85, cone: 0.9, sticky: { width: 110, cone: 1.1 }, tap: { width: 140, cone: 0.9 } };
 const angleOff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 // the drone to lock onto: in range, close to the aim line at angle a, not behind a wall
@@ -247,4 +253,4 @@ function assistTarget(me, a, range, others, blocked, { prev = null, tap = false 
 // move the server's drone colliders to where the drones now are, for the shot and sight queries
 function syncQueries(phys) { phys.world.step(); }
 
-module.exports = { BAG, STACK, bagUsed, bagRoom, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, syncQueries };
+module.exports = { REACH, FAR, farSpread, farDmg, BAG, STACK, bagUsed, bagRoom, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, syncQueries };
