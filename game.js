@@ -44,7 +44,7 @@ const T = {
   PADS: [[38, 60], [88, 110], [128, 150]],   // [announced at, opens at] seconds into the match (the last leaves time for a call before the gates)
   // the gates: at GATES seconds every pad closes for good, and every rig still in the city goes down with what it carries
   GATES: 180, GATE_WARN: [60, 30, 10],   // warnings this many seconds before
-  LAST_BONUS: 100, CRATE_SALVAGE: [15, 35],
+  LAST_BONUS: 100, CRATE_SALVAGE: [12, 28],
   // vaults: a few crates a map hold a relic (the only place relics come from). Slow to crack, and everyone sees one being
   // cracked. A relic from a vault is named when it's picked up: usually (VAULT_BIAS) one that person is still missing
   CRATE_AREA: 50000,   // one crate per this much of the map (world units squared, of a quarter of it): with bots, about 97% get opened; aim for 75-95% in real play (npm run logs, "loot found")
@@ -61,7 +61,7 @@ const T = {
   // Each guards a post: a vault first, then a crate, patrolling within guard of it; it goes no farther than leash from
   // its post after a sound or a rig (a called lift excepted), and takes a new post once its own is looted
   SEAL: { per: 0.45, hp: 280, speed: 0.55, patrol: 0.6, sight: 300, hear: 650, vault: 900, call: 900, acquire: 0.5, guard: 140, leash: 450,
-    W: { range: 280, dmg: 6, rate: 1.6, spread: 0.06, speed: 650, hold: 0.6 }, salvage: [10, 25], respawn: 45 },
+    W: { range: 280, dmg: 6, rate: 1.6, spread: 0.06, speed: 650, hold: 0.6 }, salvage: [45, 75], respawn: 45 },
 };
 const tune = JSON.parse(process.env.TUNE || '{}');
 for (const k of Object.keys(tune)) if (!(k in T)) throw new Error(`TUNE: unknown key ${k} (known: ${Object.keys(T).join(' ')})`);
