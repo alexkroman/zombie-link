@@ -41,7 +41,7 @@ const Wall = schema({ x: t.int16().default(0), y: t.int16().default(0), w: t.int
 const Crate = schema({ x: t.int16().default(0), y: t.int16().default(0), open: t.boolean().default(false), t: t.float32().default(0), v: t.boolean().default(false) }, 'Crate');   // t: how far through opening (0-1); v: a vault
 const Vault = schema({ x: t.int16().default(0), y: t.int16().default(0), open: t.boolean().default(false), t: t.uint8().default(0) }, 'Vault');   // every vault, for the map (t: 0-100 cracked)
 const State = schema({
-  phase: t.string().default('live'), t: t.uint16().default(0), size: t.uint16().default(0), match: t.uint16().default(0),
+  phase: t.string().default('live'), t: t.uint16().default(0), size: t.uint16().default(0), match: t.uint16().default(0), deal: t.uint16().default(0),
   alive: t.uint8().default(0), join: t.boolean().default(true), next: t.uint8().default(0), over: t.uint8().default(0),
   gates: t.uint16().default(0),   // seconds until the gates close (every pad shuts; anyone still in the city goes down)
   pads: t.array(Pad), vaults: t.array(Vault), feed: t.array('string'),
@@ -94,7 +94,7 @@ const PAD = { x: d => d.x | 0, y: d => d.y | 0, open: d => d.open, in: (d, m) =>
 const SENTRY = { x: q => q.x, y: q => q.y, a: q => Math.round(q.aim * 50) / 50, on: q => !!q.tgt, hurt: (q, m) => m.time - q.hitT < 0.15, hp: q => Math.min(255, Math.max(0, Math.ceil(q.hp))) };
 const WALL = { x: w => w.x, y: w => w.y, w: w => w.w, h: w => w.h, k: w => w.k };
 const STATE = {   // the room's own fields (walls and the collections are filled below)
-  phase: m => m.phase, t: m => m.time | 0, size: m => m.size, alive: m => m.info().alive, join: m => m.info().join,
+  phase: m => m.phase, deal: m => m.deal, t: m => m.time | 0, size: m => m.size, alive: m => m.info().alive, join: m => m.info().join,
   next: m => Math.max(0, m.info().next), over: m => m.info().over, gates: m => Math.ceil(m.gates),
 };
 for (const [S, table, own] of [[Sentry, SENTRY], [Player, PLAYER], [Item, ITEM], [Crate, CRATE], [Vault, VAULT], [Pad, PAD], [Wall, WALL],

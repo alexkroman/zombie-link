@@ -444,15 +444,16 @@ let buildsReady = false, jobsReady = false;
 // the same draw as the server's), kept on the phone per side while it's still offered
 const jobs = { human: '', visitor: '' }; try { Object.assign(jobs, JSON.parse(localStorage.rjobs || '{}')); } catch {}
 let jobsOf = 1;   // the match the offer is for: the next one to launch (the room's number, plus one between matches)
-const job = () => S.bountyFor(jobs[side], side, jobsOf);
+let deal = 0;   // the room's start in the bounty draw (state.deal): offers are for match deal + jobsOf
+const job = () => S.bountyFor(jobs[side], side, deal + jobsOf);
 let jobDone = false, launchedJob = null;   // this life's bounty (as the server set it at launch), and whether it's done
 const jobBar = document.createElement('div'); jobBar.className = 'jobs'; buildBar.appendChild(jobBar);
 const jobWhy = document.createElement('div'); jobWhy.className = 'why'; buildBar.appendChild(jobWhy);   // the buyer's reason (LORE.md)
 let jobKey = '';
 function renderJobs() {   // the offer's three buttons, rebuilt when the match or your side changes
-  const key = side + jobsOf; if (key === jobKey) return; jobKey = key;
+  const key = side + (deal + jobsOf); if (key === jobKey) return; jobKey = key;
   jobBar.innerHTML = '';
-  for (const b of S.bountiesOn(jobsOf, side)) {
+  for (const b of S.bountiesOn(deal + jobsOf, side)) {
     const btn = document.createElement('button'); btn.className = 'job'; btn.dataset.job = b.id;
     btn.innerHTML = `<b>${b.name}<i>BOUNTY +${b.pay}</i></b>${b.desc}`;
     btn.addEventListener('pointerdown', e => { e.preventDefault(); pickJob(b.id); });
@@ -461,7 +462,7 @@ function renderJobs() {   // the offer's three buttons, rebuilt when the match o
 }
 function pickJob(id) {
   renderJobs();
-  const b = S.bountyFor(id, side, jobsOf); jobs[side] = b.id; try { localStorage.rjobs = JSON.stringify(jobs); } catch {}
+  const b = S.bountyFor(id, side, deal + jobsOf); jobs[side] = b.id; try { localStorage.rjobs = JSON.stringify(jobs); } catch {}
   for (const btn of jobBar.children) btn.classList.toggle('on', btn.dataset.job === b.id);
   jobWhy.textContent = b.why || '';
   if (room) room.send('job', { id: b.id });
@@ -1348,8 +1349,8 @@ class Battle extends Phaser.Scene {
     const soon = st.next > 0 ? [[`NEXT LAUNCH IN ${st.next}`, 2, '#a89f8e']] : [['WATCHING RIG FEEDS', 1, '#a89f8e']];
     if (st.phase === 'lobby') {   // (the flavour line only if it clears the build picker)
       const ls = [['MATCHMAKING', 3, '#e8b830'], [`LAUNCH IN ${st.next}`, 2, '#ffd27a'], [`STASH: ${stash} SALVAGE  ARCHIVE ${archive.length}/${S.RELICS.length}`, 1, '#bfe8ff']];
-      if (bandY + 24 + 4 * 24 + 6 < (this.barTop ?? h) - 6) ls.push([voiceFor(st.match, self.side, 'launch'), 1, '#e8dcc0']);
-      if (bandY + 24 + 5 * 24 + 6 < (this.barTop ?? h) - 6) ls.push([logFor(st.match, self.side), 1, '#a89f8e']);
+      if (bandY + 24 + 4 * 24 + 6 < (this.barTop ?? h) - 6) ls.push([voiceFor(st.deal + st.match, self.side, 'launch'), 1, '#e8dcc0']);
+      if (bandY + 24 + 5 * 24 + 6 < (this.barTop ?? h) - 6) ls.push([logFor(st.deal + st.match, self.side), 1, '#a89f8e']);
       msg(ls);
     }
     else if (st.phase === 'over') {
@@ -1363,9 +1364,9 @@ class Battle extends Phaser.Scene {
       const top = ranked[0] && ranked[0].score > 0 ? ranked[0] : null;
       msg([[top && top.id === me ? 'TOP SCORE!' : top ? `${clean(top.name)} TOPS IT` : 'MATCH OVER', 3, top && top.id === me ? '#8ce36a' : '#e8b830'], ...rows, [`NEXT LAUNCH IN ${st.over}`, 2, '#a89f8e']]);
     } else if (settled) strip(self.s === 'dead' ? `SIGNAL LOST  SCORE ${self.score}` : self.s === 'out' ? `EXTRACTED  +${self.salvage}` : 'RIGS IN THE FIELD', self.s === 'dead' ? '#ff5a3a' : self.s === 'out' ? '#8ce36a' : '#e8b830');
-    else if (self.s === 'dead') msg([['SIGNAL LOST', 4, '#ff5a3a'], [`SCORE ${self.score}  ${self.kills} ${self.kills === 1 ? 'KILL' : 'KILLS'}`, 2, '#ffd27a'], [`DOWNED BY ${clean(self.killer)}`, 2, '#e8dcc0'], ['WHAT IT CARRIED LIES IN THE RUINS NOW', 1, '#a89f8e'], [voiceFor(st.match, self.side, 'down'), 1, '#e8dcc0'], ...(this.pocket ? [[this.pocket, 1, '#8ce36a']] : []), ...soon]);
+    else if (self.s === 'dead') msg([['SIGNAL LOST', 4, '#ff5a3a'], [`SCORE ${self.score}  ${self.kills} ${self.kills === 1 ? 'KILL' : 'KILLS'}`, 2, '#ffd27a'], [`DOWNED BY ${clean(self.killer)}`, 2, '#e8dcc0'], ['WHAT IT CARRIED LIES IN THE RUINS NOW', 1, '#a89f8e'], [voiceFor(st.deal + st.match, self.side, 'down'), 1, '#e8dcc0'], ...(this.pocket ? [[this.pocket, 1, '#8ce36a']] : []), ...soon]);
     else if (self.s === 'out') msg([['EXTRACTED', 4, '#8ce36a'], [`SCORE ${self.score}  +${payout ? payout.pay : self.salvage} TO STASH`, 2, '#e8b830'],
-      ...(payout ? payout.notes.map(([t, c]) => [t, 1, c]) : []), [voiceFor(st.match, self.side, 'home'), 1, '#e8dcc0'],
+      ...(payout ? payout.notes.map(([t, c]) => [t, 1, c]) : []), [voiceFor(st.deal + st.match, self.side, 'home'), 1, '#e8dcc0'],
       ...soon]);
     else if (self.s === 'spec') msg([['RIGS IN THE FIELD', 3, '#e8b830'], ...soon]);
     if ((self.s === 'dead' || self.s === 'out') && !localStorage.rheard) localStorage.rheard = '1';   // (after this frame: the first life's lines still show)
@@ -1531,7 +1532,7 @@ document.getElementById('go').onclick = async () => {
   let wallsOf = -1;   // the city comes with the state: a new match number means new walls
   room.onStateChange(st => {
     const next = st.phase === 'live' ? st.match : st.match + 1;   // the match your next launch is in: its bounties
-    if (next !== jobsOf) { jobsOf = next; pickJob(jobs[side]); }
+    if (next !== jobsOf || st.deal !== deal) { jobsOf = next; deal = st.deal; pickJob(jobs[side]); }
     if (st.match === wallsOf) return;
     wallsOf = st.match;
     const ws = st.walls.toArray().map(w => ({ x: w.x, y: w.y, w: w.w, h: w.h, k: w.k }));

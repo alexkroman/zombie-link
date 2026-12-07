@@ -126,7 +126,7 @@ const S = (await import('../shared/sim.js')).default;
   const hold = () => { at(A, 0, 0); at(B, 600, 0); at(C, -600, 0); };
   const step = (s, f = hold) => { for (let i = 0; i < 30 * s; i++) { f(); g3.update(); } };
   g3.crates = [{ x: 0, y: 0, open: false, t: 0 }]; step(1.2);
-  ok(A.salvage >= 15, `searching a crate gives salvage (A carries ${A.salvage})`);
+  ok(A.salvage >= G.TUNE.CRATE_SALVAGE[0], `searching a crate gives salvage (A carries ${A.salvage})`);
   B.salvage = 120; g3.damageRaider(B, 999, C); const kept = g3.events.find(e => e[0] === 'k' && e[1] === B.id); g3.update();
   ok(B.salvage === 0 && g3.items.some(i => i.k === 's' && i.v === 70), 'a downed drone drops the salvage it carried');
   ok(kept && kept[2] === 50, 'but its safe pocket keeps one stack (50), sent to the phone for the stash');
@@ -223,7 +223,8 @@ const S = (await import('../shared/sim.js')).default;
   const A = rig('human', 'A'), B = rig('human', 'B'), C = rig('human', 'C'), V = rig('visitor', 'V');
   g8.newMatch();
   const give = (p, id) => { p.job = S.bountyById(id); p.jobDone = false; p.bounty = 0; };   // a bounty as if it were offered
-  ok(A.job && S.bountiesOn(1, 'human').includes(A.job) && V.job && S.bountiesOn(1, 'visitor').includes(V.job), "everyone launches with one of this match's offers for their side");
+  ok(A.job && S.bountiesOn(g8.deal + 1, 'human').includes(A.job) && V.job && S.bountiesOn(g8.deal + 1, 'visitor').includes(V.job), "everyone launches with one of this match's offers for their side");
+  ok(new Set([1, 2, 3, 4, 5, 6, 7, 8].map(sd => S.bountiesOn(G.createMatch({ seed: sd }).deal + 1, 'human').map(b => b.id).join())).size >= 6, "a new room's first match doesn't offer the same bounties as the last room's");
   give(A, 'clear'); g8.damageRaider(B, 999, A);
   ok(!A.jobDone && A.bounty === S.KILL_BOUNTY, 'one rig down is not yet CLEAR THE FIELD');
   g8.damageRaider(C, 999, A);
