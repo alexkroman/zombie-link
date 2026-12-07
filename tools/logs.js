@@ -37,6 +37,7 @@ function fromRender() {
 const raw = FILE ? fs.readFileSync(FILE, 'utf8').split('\n') : fromRender();
 let ev = [];
 for (const l of raw) { const i = l.indexOf('stat {'); if (i < 0) continue; try { ev.push(JSON.parse(l.slice(i + 5))); } catch {} }
+ev = ev.filter(e => typeof e.at === 'string');   // (lift lines from before callT overwrote the time with theirs)
 ev.sort((a, b) => a.at.localeCompare(b.at));
 const SINCE = arg('since', '');
 if (SINCE) { const i = ev.findIndex(e => (e.v || '').startsWith(SINCE)); ev = i < 0 ? [] : ev.slice(i); }
@@ -110,6 +111,8 @@ if (bagged.length) {
 // does it run well? the server's step time per match, and each phone's frame rate and ping over a life
 const ticked = games.filter(g => g.tick);
 if (ticked.length) console.log(`  server step     median ${pct(ticked.map(g => g.tick.p50), 0.5)} ms, worst match's 99th ${Math.max(...ticked.map(g => g.tick.p99))} ms, slowest ${Math.max(...ticked.map(g => g.tick.max))} ms (budget ${ticked[0].tick.budget}); steps over budget ${(100 * Math.max(...ticked.map(g => g.tick.over))).toFixed(1)}% in the worst match`);
+{ const drops = ev.filter(e => e.t === 'drop'), backs = ev.filter(e => e.t === 'back');   // a phone's connection lost (put away, a tunnel), and got back within the 30 s
+  if (drops.length) console.log(`  dropped         ${drops.length} times (${share(drops, d => d.phase === 'live')} mid-match); came back to their rig ${share(drops, (d, i) => backs.some(b => b.anon === d.anon && b.at >= d.at && Date.parse(b.at) - Date.parse(d.at) < 31e3))}`); }
 if (perfs.length) console.log(`  phones          ${perfs.length} lives: frame rate median ${pct(perfs.map(p => p.fps), 0.5)} fps, slowest 5% of frames median ${pct(perfs.map(p => p.low), 0.5)} fps; under 45 fps ${share(perfs, p => p.fps < 45)}; frames over 50 ms median ${(100 * pct(perfs.map(p => p.long), 0.5)).toFixed(1)}%; ping median ${pct(perfs.map(p => p.ping), 0.5)} ms (90% ${pct(perfs.map(p => p.ping), 0.9)})`);
 if (liftsLog.length) { console.log('  the lift (lifts a person held)'); for (const l of require('./lift').liftReport(liftsLog, '    ')) console.log(l); }
 const downs = lives.filter(l => l.outcome === 'down' && l.by !== 'gates'), tally = (a, f) => { const o = {}; for (const l of a) { const k = f(l) || '?'; o[k] = (o[k] || 0) + 1; } return Object.entries(o).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${(100 * v / a.length).toFixed(0)}%`).join(', '); };

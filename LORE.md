@@ -160,7 +160,7 @@ Every rule in the game should either have a real reason in the world or be hones
 
 - **Two makes, and anyone can use either.** Through the war, both sides rebuilt their rigs out of whatever they could take off the other's wrecks, so the mounts are the same now. Most rigs in the city are a mix of both makes by now.
 - **Human gear** is military, security and building-site salvage. The pulse rifle, scatter cannon, rail lance and frag tube are the old armies' own rig weapons. The rivet SMG and nail driver are construction tools. The ricochet gun was for riot control. Repair nanites, the overclock and the sensor suite came off security robots.
-- **Visitor gear** is colony equipment, refitted for fighting in the war. The thorn spitter and seed bloom plant seed by firing it into hard ground. The chorus rifle is a sonic drill and the light spear is a cutting laser, which is why their shots are beams and sound, not bullets. The greeting horn is a signal horn: the same kind the landing party sounded at Four. Visitor armor is grown and woven, not forged.
+- **Visitor gear** is colony equipment, rebuilt in haste for fighting in the war: the Ember carried no weapons, only the tools a colony needs. The thorn spitter and seed bloom plant seed by firing it into hard ground. The hull stitcher is a hull-repair riveter, and the hull cutter and light spear are cutting lasers, which is why their shots are beams that hum, not bullets. Mending moss patches a hull, and the hull mic listens through it. Visitor armor is grown and woven, not forged.
 - **The special effects of each piece of gear** (healing on a hit, tearing armor, bouncing) are game rules. Don't explain them with made-up tech.
 
 ### Loot

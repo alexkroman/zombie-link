@@ -9,6 +9,7 @@ import { zzfx, ZZFX } from 'zzfx';
 import * as S from './shared/sim.js';
 import * as L from './shared/lore.js';   // the world's words, from LORE.md
 const PX = 3;                                    // screen px per art pixel
+const MINI = 84, MINI_Y = 28;                     // the minimap: its side and top, in screen px (top right, under KILLS)
 const { GEAR, SLOTS, PAD_R, EXTRACT } = S;   // the gear table and extraction sizes are shared with the server
 let room = null, me = 0, walls = [], watchId = 0, wonMatch = -1;
 let districts = [];   // the city's district centres ({x, y, k}): the ground and the ruins look their kind (a point belongs to the nearest)
@@ -305,22 +306,26 @@ const SFX = {   // ZzFX parameter lists: volume, randomness, frequency, attack, 
   seal: [0.35, 0.02, 700, 0, 0.01, 0.07, 2, 2, -30],   // a sentry's shot: a dry electric snap
   lift: [0.5, 0, 330, 0.02, 0.2, 0.3, 1, 1, 0, 0, 220, 0.12, 0.25],   // a lift called: a rising two-tone
 };
-// Visitor guns sing: the same shot as a soft sine, higher, with a little warble
+// Visitor tools hum: the same shot as a soft sine, higher, with a little warble (cutters and riveters, not guns)
 for (const k of ['pistol', 'rifle', 'scatter', 'rail']) { const p = [...SFX[k]]; p[0] *= 0.8; p[2] *= 1.5; p[6] = 0; p[13] = 0; p[10] = 0; p[11] = 0; p[14] = 6; SFX['v' + k] = p; }
 function sfx(name, vol = 1) {
   if (ZZFX.audioContext.state !== 'running') return;
   const p = [...SFX[name]]; p[0] *= vol; zzfx(...p);
 }
 
-// ---------- input: left thumb moves, right thumb aims and shoots (mouse aims and clicks, WASD moves) ----------
+// ---------- input: left thumb moves, right thumb aims and shoots (mouse aims, WASD moves; the gun fires on a lock) ----------
 // On touch screens the sticks are Rex virtual joysticks in the bottom corners (the Sticks scene below).
 let aimA = null, aiming = false, mouseAim = false;
 const selfAt = { x: 0, y: 0 };   // where your rig is on screen (CSS px): the camera leans ahead of it, so the mouse aims from here
-// the aim stick has two zones: past DEAD (of its reach) you aim and see the line; past FIRE you shoot
-const DEAD = 0.15, FIRE = 0.45;
+// past DEAD (of its reach) the aim stick aims and shows the line
+const DEAD = 0.15;
 // your trigger, sent with each step (a tap is one step's pull); the phone runs the server's cooldown on the same
 // steps, so it knows which steps a shot's recoil slows (see S.RECOIL)
-let fireHeld = false, tapShot = false, pull = false, cool = 0, recoilN = 0;
+let pull = false, cool = 0, recoilN = 0;
+// there's no trigger, on a phone or with a mouse: the gun fires on its own while your aim is locked on a rig or a
+// sentry (in range, in sight: the brackets on the aim line, the same lock the server bends the shot onto). You aim;
+// it shoots. Firing at nothing would only tell the bots and the Seal where you are, so it doesn't
+let autoFire = false;
 const keys = {}, mv = { dx: 0, dy: 0 };   // the move stick, sent every step through the prediction input
 const meState = () => room && me ? room.state.players.get(String(me)) : null;
 // which way you face when not aiming: your own last firm push on the move stick, known here at once
@@ -334,31 +339,24 @@ const facing = () => {
 };
 const TOUCH = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;   // any touch screen gets the sticks
 function bindInput(canvas) {
-  // with a mouse (as suroi and survev do it): aim from the middle of the screen, where your drone is; hold the button
-  // to fire. Firing stops when the button comes up anywhere, or the pointer leaves the page; the right-click menu
-  // (ctrl-click or a two-finger tap on a Mac) never opens over the game.
-  let mouseDown = false;
+  // with a mouse: aim from your drone, wherever the pointer is; there's no button to fire, as there's none on a phone
+  // (the gun fires while the aim is locked on something). The right-click menu never opens over the game.
   if (!TOUCH) {
     canvas.style.cursor = 'crosshair';
     canvas.addEventListener('contextmenu', e => e.preventDefault());
-    canvas.addEventListener('pointerdown', e => { if (e.button !== 0 || e.ctrlKey) return; mouseAim = true; mouseDown = fireHeld = true; });
-    addEventListener('pointermove', e => { if (!room) return; mouseAim = true; aimA = Math.atan2(e.clientY - selfAt.y, e.clientX - selfAt.x); if (mouseDown && !(e.buttons & 1)) mouseDown = fireHeld = false; });
-    addEventListener('pointerup', () => { mouseDown = fireHeld = false; });
-    document.documentElement.addEventListener('pointerleave', () => { mouseDown = fireHeld = false; });
+    addEventListener('pointermove', e => { if (!room) return; mouseAim = true; aimA = Math.atan2(e.clientY - selfAt.y, e.clientX - selfAt.x); });
   }
   // keys by where they are on the keyboard (e.code), so a modifier (shift, option) or another layout never leaves one
   // stuck down: WASD or the arrows walk, space fires
   const DIRS = { KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' };
   const keyInput = () => { mv.dx = (keys.r ? 1 : 0) - (keys.l ? 1 : 0); mv.dy = (keys.d ? 1 : 0) - (keys.u ? 1 : 0); };
-  const releaseAll = () => { for (const k in keys) keys[k] = 0; keyInput(); mouseDown = fireHeld = false; };
+  const releaseAll = () => { for (const k in keys) keys[k] = 0; keyInput(); };
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || e.metaKey) return;   // ⌘-shortcuts are the browser's (and a Mac sends no key-up under ⌘)
-    if (e.code === 'Space') { e.preventDefault(); fireHeld = true; return; }
     const d = DIRS[e.code]; if (!d) return;
     e.preventDefault(); keys[e.code] = 1; keys[d] = 1; keyInput();
   });
   addEventListener('keyup', e => {
-    if (e.code === 'Space') { if (!mouseDown) fireHeld = false; return; }
     if (e.key === 'Meta') { releaseAll(); return; }   // after a ⌘-shortcut, start clean
     const d = DIRS[e.code]; if (!d) return;
     keys[e.code] = 0; keys[d] = Object.keys(DIRS).some(c => DIRS[c] === d && keys[c]) ? 1 : 0; keyInput();   // W and ↑ both held: still up
@@ -400,7 +398,7 @@ function sendSteps() {   // one input per fixed step that's due
   predictSelf();
   const n = predict.tick(performance.now()), self = meState(), W = self && self.s === 'in' && GEAR[self.weapon];
   for (let i = 0; i < n; i++) {
-    const f = fireHeld || tapShot, slowed = recoilN > 0; tapShot = false; recoilN--;
+    const f = autoFire, slowed = recoilN > 0; recoilN--;
     if (W) { pull = pull || f; cool -= S.STEP; if (pull && cool <= 0) { cool = 1 / W.rate; recoilN = S.RECOIL; pull = false; } }   // as the server's playerFire
     Object.assign(moveInput.data, { dx: mv.dx, dy: mv.dy, a: aimA ?? 0, aiming: aimA !== null, f, s: slowed });
     moveInput.send();
@@ -560,7 +558,7 @@ function updateLoot(self, st, at) {
     else if (performance.now() < hushed.until) ids.forEach(id => hushed.ids.add(id));   // what the swap just put down
     else if (ids.some(id => !hushed.ids.has(id))) hushed = null;   // something new in reach
   }
-  if (aiming || fireHeld || tapShot) fightT = performance.now();
+  if (aiming || autoFire) fightT = performance.now();
   if (!lootIds.length || hushed || performance.now() - fightT < 600) { if (card.style.display !== 'none') { card.style.display = 'none'; cardKey = ''; } return; }
   const kit = [self.weapon, self.armor, self.gadget], it = near.find(n => n.id === lootPick), g = GEAR[it.v], cur = GEAR[kit[SLOTS.indexOf(g.slot)]];
   const key = [lootIds.join(), lootPick, kit.join()].join('|');
@@ -571,6 +569,58 @@ function updateLoot(self, st, at) {
   card.querySelector('.now').innerHTML = gearCol(cur, g, 'EQUIPPED');
   card.querySelector('.new').innerHTML = gearCol(g, cur, 'NEW');
   equipBtn.textContent = (cur ? 'SWAP FOR ' : 'EQUIP ') + g.name + (TOUCH ? '' : ' [E]');
+}
+
+// ---------- one texture for the world's sprites ----------
+// Drones, guns, crates, loot and walls are all painted on canvases. Each used to be its own texture, and on a
+// phone Phaser batches only sprites that share one (render.autoMobileTextures: one texture a draw), so a city
+// cost ~450 draw calls a frame. They're packed into shared 2048-pixel pages instead: a whole street of walls and
+// the drones between them is a handful of draws. A new sprite uploads only its own corner of the page.
+const ATLAS = 2048, ATLAS_PAD = 2;   // (transparent pixels around each sprite, so a neighbour never bleeds in)
+let atlasPages = 0;   // texture keys stay unique if the scene starts again
+class Atlas {
+  constructor(scene) { this.scene = scene; this.pages = []; this.frames = new Map(); }
+  // the texture key and frame for a canvas, packed the first time its key is asked for
+  get(key, canvas) {
+    let f = this.frames.get(key); if (f) return f;
+    const w = canvas.width + 2 * ATLAS_PAD, h = canvas.height + 2 * ATLAS_PAD;
+    if (w > ATLAS || h > ATLAS || !canvas.width || !canvas.height) {   // too big to pack (or empty): a texture of its own
+      if (!this.scene.textures.exists(key)) this.scene.textures.addCanvas(key, canvas);
+      f = { tex: key, frame: undefined }; this.frames.set(key, f); return f;
+    }
+    let pg = this.pages[this.pages.length - 1];
+    if (pg && pg.x + w > ATLAS) { pg.x = 0; pg.y += pg.row; pg.row = 0; }   // the next shelf
+    if (!pg || pg.y + h > ATLAS) pg = this.page();
+    const x = pg.x + ATLAS_PAD, y = pg.y + ATLAS_PAD;
+    pg.ct.context.drawImage(canvas, x, y);
+    pg.ct.add(key, 0, x, y, canvas.width, canvas.height);
+    this.upload(pg, canvas, x, y);
+    pg.x += w; pg.row = Math.max(pg.row, h); pg.used += w * h;
+    f = { tex: pg.key, frame: key }; this.frames.set(key, f); return f;
+  }
+  page() {
+    const key = `atlas${++atlasPages}`, ct = this.scene.textures.createCanvas(key, ATLAS, ATLAS);
+    ct.refresh();
+    const pg = { key, ct, x: 0, y: 0, row: 0, used: 0 }; this.pages.push(pg); return pg;
+  }
+  // just the new sprite's rectangle to the GPU (the whole page would be 16 MB a time). Phaser's canvas textures are
+  // stored flipped, so the rectangle's y counts from the bottom; its own wrappers bind and set the unpack flags, so
+  // what it thinks is bound stays true. Without WebGL the canvas renderer draws from the page canvas as it is.
+  upload(pg, canvas, x, y) {
+    const r = this.scene.game.renderer, gl = r.gl, tw = pg.ct.source[0].glTexture;
+    if (!gl || !tw) return;
+    if (!r.glTextureUnits || !r.glWrapper) { pg.ct.refresh(); return; }
+    r.glTextureUnits.bind(tw, 0);
+    r.glWrapper.updateTexturing({ texturing: { flipY: tw.flipY, premultiplyAlpha: tw.pma } });
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, x, tw.flipY ? ATLAS - y - canvas.height : y, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+  }
+  // how full the pages are (0..n): a new city starts the atlas again once it's past a page or so of old walls
+  get fill() { return this.pages.reduce((a, pg) => a + pg.used / (ATLAS * ATLAS), 0); }
+  reset() {
+    for (const pg of this.pages) this.scene.textures.remove(pg.key);
+    for (const [k, f] of this.frames) if (f.frame === undefined) this.scene.textures.remove(k);
+    this.pages = []; this.frames.clear();
+  }
 }
 
 // ---------- the scene ----------
@@ -605,6 +655,7 @@ class Battle extends Phaser.Scene {
     // object pools, refilled every frame: images and text in each layer
     this.pools = { wimg: [], wtxt: [], htxt: [], wgfx: [] };
     this.wallImgs = []; this.wallU = 0; this.mapKey = '';
+    this.atlas = new Atlas(this);
     this.camX = 0; this.camY = 0; this.camSet = false;
     this.seen = {}; this.shots = []; this.rings = []; this.decals = []; this.casings = []; this.flashT = {}; this.leadX = 0; this.leadY = 0; this.lastShot = {}; this.hitMark = 0; this.cutT = -1e9; this.cutLen = 1; this.cutLabel = ''; this.cutPow = 0; this.prevS = ''; this.kickT = -1e9; this.kickX = 0; this.kickY = 0; this.kickLen = 1; this.hurtT = -1e9;
 
@@ -646,10 +697,10 @@ class Battle extends Phaser.Scene {
 
   // ---- pooled drawing helpers ----
   img(key, canvas, x, y, depth) {
-    if (!this.textures.exists(key)) this.textures.addCanvas(key, canvas);
+    const f = this.atlas.get(key, canvas);
     const pool = this.pools.wimg; let o = pool[this.ni++];
-    if (!o) { o = this.add.image(0, 0, key); this.world.add(o); pool.push(o); }
-    if (o.texture.key !== key) o.setTexture(key);
+    if (!o) { o = this.add.image(0, 0, f.tex, f.frame); this.world.add(o); pool.push(o); }
+    if (o.texture.key !== f.tex || (f.frame !== undefined && o.frame.name !== f.frame)) o.setTexture(f.tex, f.frame);
     return o.setPosition(x, y).setOrigin(Math.round(canvas.width / 2) / canvas.width, 1).setDepth(depth).setVisible(true);
   }
   text(layer, s, x, y, sc, col, align = 'left', depth = 1e6 + 1) {
@@ -695,7 +746,7 @@ class Battle extends Phaser.Scene {
           if (seal && !near(x, y) && Math.hypot(x - this.camX, y - this.camY) < 1000) (this.heard ||= []).push({ x, y, t: this.time.now, seal: true });
           if (sh && near(x, y)) sfx(SFX[sh.weapon] ? sh.weapon : SND[sh.weapon] || 'pistol', who === me ? 1 : 0.4);
           // what you can hear you can see: a shot out of view flashes at the screen edge, toward it (the bots hear them too)
-          if (sh && who !== me && (near(x, y) || (meState()?.gadget && S.does(meState().gadget) === 'ear' && Math.hypot(x - this.camX, y - this.camY) < 1400))) (this.heard ||= []).push({ x, y, t: this.time.now });   // a Listening Ear hears twice as far
+          if (sh && who !== me && (near(x, y) || (meState()?.gadget && S.does(meState().gadget) === 'ear' && Math.hypot(x - this.camX, y - this.camY) < 1400))) (this.heard ||= []).push({ x, y, t: this.time.now });   // a hull mic hears twice as far
           // your own shot jolts your view back, harder for heavier guns (only your screen: nobody else's view moves)
           if (who === me && sh) this.kick(-Math.cos(a), -Math.sin(a), SHAKE[sh.weapon] || 1, 110);
           // a spent shell flips out of the side of the gun and stays where it lands (Visitor guns fire beams: no shells)
@@ -796,15 +847,34 @@ class Battle extends Phaser.Scene {
   }
   buildWalls(U) {
     if (this.wallU === U && this.wallImgs.length === walls.length) return;
-    for (const o of this.wallImgs) { const k = o.texture.key; o.destroy(); this.textures.remove(k); }
+    for (const o of this.wallImgs) o.destroy();
+    if (this.atlas.fill > 0.6) {   // last cities' walls fill the pages: start them again (the pooled sprites pick theirs up again as they're drawn)
+      for (const o of this.pools.wimg) o.setTexture('__DEFAULT').setVisible(false);
+      this.atlas.reset();
+    }
+    this.wallN = (this.wallN || 0) + 1;   // (each build's walls are packed afresh: their colours follow the city's districts)
     this.wallImgs = walls.map((wl, i) => {
-      const c = wallCanvas(wl, U), key = `wall${i}@${U}@${wl.x},${wl.y}`;
-      if (!this.textures.exists(key)) this.textures.addCanvas(key, c);
-      const o = this.add.image(Math.round(wl.x / U), Math.round(wl.y / U) - c.F, key).setOrigin(0, 0).setDepth((wl.y + wl.h) / U);
+      const c = wallCanvas(wl, U), f = this.atlas.get(`wall${this.wallN}:${i}`, c);
+      const o = this.add.image(Math.round(wl.x / U), Math.round(wl.y / U) - c.F, f.tex, f.frame).setOrigin(0, 0).setDepth((wl.y + wl.h) / U);
       this.world.add(o); return o;
     });
     this.wallU = U;
     this.buildDecor(U);
+    this.buildMini();
+  }
+  // the minimap: the city's walls on a small image, painted once a city (what's on it moving is drawn each frame in draw)
+  buildMini() {
+    const size = room ? room.state.size : 3000, half = size / 2, M = MINI, cv = document.createElement('canvas'); cv.width = cv.height = M;
+    const g = cv.getContext('2d'), m = v => (v + half) / size * M;
+    g.fillStyle = '#0b0a08'; g.fillRect(0, 0, M, M);
+    const WASH = { downtown: '#1e2024', ruins: '#2a1f18', yard: '#22231e', plaza: '#2c2618' };   // each district a shade
+    for (let y = 0; y < M; y += 3) for (let x = 0; x < M; x += 3) { const c = WASH[districtOf((x + 1.5) / M * size - half, (y + 1.5) / M * size - half)]; if (c) { g.fillStyle = c; g.fillRect(x, y, 3, 3); } }
+    g.fillStyle = '#4e463c';   // dim: the markers on top are what matter
+    for (const w of walls) { const x = Math.floor(m(w.x)), y = Math.floor(m(w.y)); g.fillRect(x, y, Math.max(1, Math.ceil(m(w.x + w.w)) - x), Math.max(1, Math.ceil(m(w.y + w.h)) - y)); }
+    g.fillStyle = '#6a3a14'; g.fillRect(0, 0, M, 1); g.fillRect(0, M - 1, M, 1); g.fillRect(0, 0, 1, M); g.fillRect(M - 1, 0, 1, M);
+    if (this.mini) { const k = this.mini.texture.key; this.mini.destroy(); this.textures.remove(k); }
+    const key = `mini${++this.miniN || (this.miniN = 1)}`; this.textures.addCanvas(key, cv);
+    this.mini = this.add.image(0, 0, key).setOrigin(0, 0).setDepth(0.5).setVisible(false); this.hud.add(this.mini);
   }
   // what the war left and what grew back: grass, pale flowers, and the wrecks of human and Visitor drones.
   // Seeded from the city's walls, so every phone draws the same ruins.
@@ -1057,10 +1127,12 @@ class Battle extends Phaser.Scene {
     // your aim line while you aim: a dotted line out to your gun's range
     // with aim assist, the line bends onto the drone your shots will lock to, and brackets mark it
     if (aimA === null) this.lock = null;
+    if (!(self.s === 'in' && aimA !== null && GEAR[self.weapon])) autoFire = false;
     if (self.s === 'in' && aimA !== null && GEAR[self.weapon]) {
       const W = GEAR[self.weapon], s = pos(self), X = Math.round(s.rx / U), Y = Math.round(s.ry / U) - 3;
       const lock = phys && S.assistTarget(self, aimA, W.range + S.RAIDER_R, [...players.filter(p => p.s === 'in' && p.id !== me), ...sents], (a, b) => S.lineBlocked(phys, a, b), { prev: this.lock && this.lock.s === 'in' ? this.lock : null });
       this.lock = lock;   // the same sticky lock the server keeps, so the brackets match where your shots go
+      autoFire = !!lock;
       let a = aimA, rr = W.range / U;
       if (lock) {
         const t = pos(lock), TX = Math.round(t.rx / U), TY = Math.round(t.ry / U) - 3;
@@ -1069,7 +1141,7 @@ class Battle extends Phaser.Scene {
         top.fillStyle(col, 1);
         for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { top.fillRect(TX + sx * k - (sx > 0 ? 2 : 0), TY + sy * k - (sy > 0 ? 0 : 0), 3, 1); top.fillRect(TX + sx * k - (sx > 0 ? 0 : 0), TY + sy * k - (sy > 0 ? 2 : 0), 1, 3); }
       }
-      top.fillStyle(lock ? 0xffb090 : 0xfff0c8, fireHeld ? 0.75 : 0.35);   // faint while you only aim, solid while you fire
+      top.fillStyle(lock ? 0xffb090 : 0xfff0c8, lock ? 0.75 : 0.35);   // faint while you only aim, solid while it fires (on a lock)
       for (let i = 8; i < rr; i += 4) top.fillRect(Math.round(X + Math.cos(a) * i), Math.round(Y + Math.sin(a) * i), 1, 1);
     }
     // blast rings from wrecks: a pixel ring that grows and fades
@@ -1125,7 +1197,7 @@ class Battle extends Phaser.Scene {
         rect(0, 0, LW, t, 0xd8232e, a); rect(0, LH - t, LW, t, 0xd8232e, a); rect(0, t, t, LH - 2 * t, 0xd8232e, a); rect(LW - t, t, t, LH - 2 * t, 0xd8232e, a); }
     }
     // static: a little as the gates close, a lot when the feed cuts
-    const cutK = fade(now, this.cutT, this.cutLen), amt = Math.max(closing ? 0.22 : 0, cutK * this.cutPow);
+    const cutK = fade(now, this.cutT, this.cutLen), amt = Math.max(closing ? 0.22 : 0, cutK * this.cutPow, linkDown ? 0.75 : 0);   // the signal lost: mostly static
     if (amt > 0) {
       if (amt > 0.5) rect(0, 0, LW, LH, 0x0b0a08, (amt - 0.5) * 1.4);
       for (let i = 0; i < amt * 380; i++) { const v = 60 + ((Math.random() * 170) | 0); rect((Math.random() * LW) | 0, (Math.random() * LH) | 0, 1 + ((Math.random() * 5) | 0), 1, (v << 16) | (v << 8) | v, 0.3 + 0.5 * amt); }
@@ -1219,6 +1291,22 @@ class Battle extends Phaser.Scene {
       }
     }
     if (st.phase !== 'lobby') this.text('h', `KILLS ${self.kills || 0}`, w - 10, 10, 2, '#c8bca0', 'right');
+    const miniOn = live && st.phase === 'live' && !!this.mini;
+    if (this.mini) this.mini.setVisible(miniOn);
+    if (miniOn) {   // the minimap, top right: you, the lifts, vaults not yet cracked; rigs only with a scanner, and shots you heard (never more than the edge markers show)
+      const M = MINI, x0 = Math.round(w - 10 - M), y0 = MINI_Y, mm = (x, y) => [x0 + Math.round((x + half) / st.size * M), y0 + Math.round((y + half) / st.size * M)];
+      this.mini.setPosition(x0, y0);
+      const dot = (x, y, r, c, a = 1) => { const [X, Y] = mm(x, y); ui.fillStyle(c, a); ui.fillRect(X - r, Y - r, r * 2 + 1, r * 2 + 1); };
+      { const vw = (w / 2) * U / PX, vh = (h / 2) * U / PX, [ax, ay] = mm(this.camX - vw, this.camY - vh), [bx2, by2] = mm(this.camX + vw, this.camY + vh);   // what's on screen
+        const cx0 = Math.max(x0, ax), cy0 = Math.max(y0, ay), cx1 = Math.min(x0 + M, bx2), cy1 = Math.min(y0 + M, by2);
+        ui.fillStyle(0xe8dcc0, 0.35); ui.fillRect(cx0, cy0, cx1 - cx0, 1); ui.fillRect(cx0, cy1, cx1 - cx0, 1); ui.fillRect(cx0, cy0, 1, cy1 - cy0); ui.fillRect(cx1, cy0, 1, cy1 - cy0 + 1); }
+      st.vaults.forEach(v => { if (!v.open) { dot(v.x, v.y, 2, 0x0b0a08); dot(v.x, v.y, 1, v.t > 0 && blink ? 0xff5a3a : 0x7aa0d0); } });
+      for (const d of st.pads) if (!d.shut) { dot(d.x, d.y, 3, 0x0b0a08); dot(d.x, d.y, 2, d.call ? (blink ? 0xbff8ff : 0x3ddbd9) : d.open ? 0x8ce36a : 0xa89f8e); }   // lifts: grey until they open
+      for (const n of this.heard || []) if (now - n.t < 900) dot(n.x, n.y, 1, n.seal ? 0xff3a2a : 0xffb03a, 1 - (now - n.t) / 900);
+      if (S.does(self.gadget) === 'scanner') for (const p of players) if (p.s === 'in' && p.id !== me && Math.hypot(p.x - self.x, p.y - self.y) <= 700) dot(p.x, p.y, 1, blink ? 0xff3a2a : 0x7a1a10);
+      const sp = pos(self); dot(sp.rx, sp.ry, 2, 0x0b0a08); dot(sp.rx, sp.ry, 1, 0xffffff);
+      if (aimA !== null) { const [X, Y] = mm(sp.rx, sp.ry); ui.fillStyle(0xffffff, 0.8); ui.fillRect(X + Math.round(Math.cos(aimA) * 3), Y + Math.round(Math.sin(aimA) * 3), 1, 1); }
+    }
     { // the feed readout: which drone's camera you're looking through
       const fp = self.s === 'in' ? self : st.players.get(String(watchId));
       if (fp) {
@@ -1226,7 +1314,8 @@ class Battle extends Phaser.Scene {
         if (blink) { ui.fillStyle(0xff3a2a, 1); ui.fillRect(10, h - 22, 5, 5); }
       }
     }
-    if (now - this.cutT < this.cutLen && this.cutLabel) this.text('h', this.cutLabel, w / 2, Math.round(h * 0.62), 3, '#f0ece0', 'center', 3);
+    if (linkDown) { this.text('h', 'SIGNAL LOST', w / 2, Math.round(h * 0.42), 4, '#f0ece0', 'center', 3); this.text('h', 'RECONNECTING', w / 2, Math.round(h * 0.42) + 30, 2, blink ? '#c8bca0' : '#8a8070', 'center', 3); }
+    else if (now - this.cutT < this.cutLen && this.cutLabel) this.text('h', this.cutLabel, w / 2, Math.round(h * 0.62), 3, '#f0ece0', 'center', 3);
     const STRIP_Y = 44, STRIP_H = 30;   // the watching strip under the HUD; the feed moves below it while you watch
     if (st.phase !== 'over') {   // the last few messages, wrapped so none runs into the rigs-left / gates readout in the middle
       const fit = Math.max(16, Math.floor((w / 2 - 82) / 4)), lines = [];   // characters a line has, right of the middle (4 px a character)
@@ -1235,7 +1324,7 @@ class Battle extends Phaser.Scene {
         for (const word of String(f).split(' ')) { if (cur && (cur + " " + word).length > fit) { lines.push(cur); cur = word; } else cur = cur ? cur + ' ' + word : word; }
         if (cur) lines.push(cur);
       }
-      const y0 = st.phase === 'live' && self.s !== 'in' ? STRIP_Y + STRIP_H + 8 : 28;
+      const y0 = st.phase === 'live' && self.s !== 'in' ? STRIP_Y + STRIP_H + 8 : st.phase === 'live' ? MINI_Y + MINI + 6 : 28;
       lines.slice(-7).forEach((t, i) => this.text('h', t, w - 10, y0 + i * 9, 1, '#d8c8a8', 'right'));
     }
 
@@ -1290,43 +1379,63 @@ class Battle extends Phaser.Scene {
 
 // ---------- the sticks: two Rex virtual joysticks, fixed in the bottom corners, drawn over the game ----------
 // Their own scene, whose camera shows screen (CSS) pixels, so a thumb's position needs no converting.
-// Left: move (how far you push is how fast). Right: drag to aim and fire; a tap fires the way you face.
+// Left: move (how far you push is how fast). Right: drag to aim; the gun fires while the aim is locked on something.
 const STICK_R = 56, STICK_IN = 24, STICK_UP = 40;   // stick radius; its gap from the side and from the bottom
 const stickAt = (w, h) => ({ lx: STICK_IN + STICK_R, rx: w - STICK_IN - STICK_R, y: h - STICK_UP - STICK_R, top: h - STICK_UP - 2 * STICK_R });
+// a circle (filled or not) with a stroke centred on its edge, painted once as an image. Phaser traces a stroked circle
+// again every frame, and the five on screen cost a phone more than every wall in view. Painted pixel by pixel,
+// unsmoothed, like the shape it stands in for (fill: null for a bare ring)
+function ring(scene, r, fill, fa, lw, stroke, sa) {
+  const key = `ring${r}-${fill}-${fa}-${lw}-${stroke}-${sa}`;
+  if (!scene.textures.exists(key)) {
+    const S = 2 * Math.ceil(r + lw) + 2, c = document.createElement('canvas'); c.width = c.height = S;
+    const g = c.getContext('2d'), im = g.createImageData(S, S), d = im.data, rgb = v => [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+    const F = rgb(fill || 0), T = rgb(stroke);
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      const at = Math.hypot(i + 0.5 - S / 2, j + 0.5 - S / 2);
+      let a = 0, col = F;
+      if (fill !== null && at <= r) a = fa;
+      if (Math.abs(at - r) <= lw / 2) { const na = sa + a * (1 - sa); col = T.map((v, k) => (v * sa + F[k] * a * (1 - sa)) / na); a = na; }   // the stroke over the fill
+      const o = (j * S + i) * 4; d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = Math.round(a * 255);
+    }
+    g.putImageData(im, 0, 0); scene.textures.addCanvas(key, c);
+  }
+  return scene.add.image(0, 0, key);
+}
+
 class Sticks extends Phaser.Scene {
   constructor() { super({ key: 'sticks', active: true }); }
   create() {
     if (!TOUCH) return;
     const stick = (fill, thumb) => new VirtualJoyStick(this, { radius: STICK_R, forceMin: 0,
-      base: this.add.circle(0, 0, STICK_R, fill, 0.16).setStrokeStyle(3, fill, 0.4), thumb: this.add.circle(0, 0, 24, thumb, 0.4).setStrokeStyle(3, thumb, 0.9) });   // see-through: a sentry or rig under your thumb still shows
+      base: ring(this, STICK_R, fill, 0.16, 3, fill, 0.4), thumb: ring(this, 24, thumb, 0.4, 3, thumb, 0.9) });   // see-through: a sentry or rig under your thumb still shows
     this.move = stick(0xe8c896, 0xe8b830);
     this.move.on('update', () => {
       const t = this.move.touchCursor, f = Math.min(1, t.force / STICK_R);
       mv.dx = t.force ? Math.cos(t.rotation) * f : 0; mv.dy = t.force ? Math.sin(t.rotation) * f : 0;
     });
-    this.fireRing = this.add.circle(0, 0, Math.round(STICK_R * FIRE)).setStrokeStyle(2, 0xff7850, 0.45);   // past this ring, the aim stick fires
     this.aim = stick(0xff7850, 0xff5a3a);
     this.aim.on('pointerdown', () => { aiming = false; });
     this.aim.on('update', () => {
       const t = this.aim.touchCursor;
-      // a drag aims; past the ring it fires too (back inside the ring stops firing, still aiming)
-      if (t.pointer && t.force / STICK_R > DEAD) { aiming = true; aimA = t.rotation; fireHeld = t.force / STICK_R > FIRE; }
+      // a drag aims (and the gun fires while that aim is locked on something)
+      if (t.pointer && t.force / STICK_R > DEAD) { aiming = true; aimA = t.rotation; }
     });
-    this.aim.on('pointerup', () => {   // a tap fires once the way you're facing; letting go of an aim fires nothing more
-      if (!aiming) tapShot = true; else facing();   // (facing() notes when you let go)
-      aiming = false; fireHeld = false; aimA = null;
+    this.aim.on('pointerup', () => {   // letting go: the gun holds that way a moment (facing() notes when)
+      if (aiming) facing();
+      aiming = false; aimA = null;
     });
     this.place(); this.scale.on('resize', () => this.place());
   }
   place() {   // after the game's own resize: the camera shows CSS pixels, the sticks sit in the corners
     const w = screenW(), h = screenH(), dpr = resOf();
     this.cameras.main.setSize(this.scale.width, this.scale.height).setOrigin(0, 0).setZoom(dpr).setScroll(0, 0);
-    const at = stickAt(w, h); this.move.setPosition(at.lx, at.y); this.aim.setPosition(at.rx, at.y); this.fireRing.setPosition(at.rx, at.y);
+    const at = stickAt(w, h); this.move.setPosition(at.lx, at.y); this.aim.setPosition(at.rx, at.y);
   }
   update() {   // only while your drone is in the field (the build picker and results need the screen)
     if (!this.move) return;
     const self = meState(), on = !!(self && self.s === 'in');
-    if (this.move.visible !== on) { this.move.visible = on; this.aim.visible = on; this.fireRing.visible = on; if (!on) { mv.dx = mv.dy = 0; aimA = null; aiming = false; fireHeld = false; } }
+    if (this.move.visible !== on) { this.move.visible = on; this.aim.visible = on; if (!on) { mv.dx = mv.dy = 0; aimA = null; aiming = false; autoFire = false; } }
   }
 }
 
@@ -1426,11 +1535,34 @@ document.getElementById('go').onclick = async () => {
     buildPhysics(ws); const s = scene(); if (s && s.U) s.onWalls(ws); else walls = ws;
   });
   room.onMessage('ev', evs => { const s = scene(); if (s && s.U) s.onEvents(evs); });
-  room.onLeave(() => setTimeout(() => location.reload(), leaving ? 0 : 1000));   // you left: straight back to the join screen
+  // you left (or the connection couldn't be got back): straight back to the join screen, once there's a network to load it from
+  room.onLeave(() => setTimeout(() => { if (navigator.onLine === false) addEventListener('online', () => location.reload(), { once: true }); else location.reload(); }, leaving ? 0 : 1000));
+  // the connection dropped (the phone put away, a tunnel): the SDK tries again for about as long as the server keeps
+  // your rig (RECONNECT in server.js), and the feed shows the signal lost meanwhile. If it can't, onLeave above.
+  room.reconnection.maxRetries = 10;
+  room.onDrop(() => { linkDown = true; });
+  room.onReconnect(() => { linkDown = false; heard = performance.now(); });
+  room.onStateChange(() => { heard = performance.now(); });
 };
+
+// iOS freezes a page that's put away, and it can come back to a connection that's dead without having said so:
+// nothing arrives and nothing works. While the page shows, the room is pinged every second; with no answer for a few
+// seconds the connection is treated as dropped, the same way the SDK treats the phone going offline (it reconnects)
+let heard = performance.now(), linkDown = false;
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) { heard = performance.now(); return; }   // (a grace period on coming back)
+  // put away: let go of the sticks here, and tell the room, or your rig would keep walking (and firing) the last way you pushed
+  mv.dx = mv.dy = 0; aimA = null; aiming = false; autoFire = false;
+  if (room && !linkDown) try { room.send('away', {}); } catch {}
+});
+setInterval(() => {
+  if (!room || document.hidden || linkDown || leaving || !room.connection) return;
+  if (performance.now() - heard > 4000) { linkDown = true; room.connection.close(4010); return; }   // 4010: CloseCode.MAY_TRY_RECONNECT
+  room.ping(() => { heard = performance.now(); });
+}, 1000);
 
 // for tests and the console: the room, which drone is yours, and where you're aiming
 let phaserGame = null;
-window.rustfall = { get scene() { return phaserGame && phaserGame.scene.getScene('battle'); }, get room() { return room; }, get me() { return me; }, get aim() { return aimA; }, setAim(a, f) { aimA = a; fireHeld = !!f; },   // play tests hold the aim stick this way
+window.rustfall = { get scene() { return phaserGame && phaserGame.scene.getScene('battle'); }, get room() { return room; }, get me() { return me; }, get aim() { return aimA; }, setAim(a) { aimA = a; },   // play tests hold the aim stick this way (the gun fires on a lock, as for anyone)
    get predict() { return predict; }, corrections,
   get sticks() { const s = phaserGame && phaserGame.scene.getScene('sticks'); return s && s.move ? { r: STICK_R, move: { x: s.move.x, y: s.move.y }, aim: { x: s.aim.x, y: s.aim.y } } : null; } };

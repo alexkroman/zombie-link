@@ -79,7 +79,7 @@ const S = (await import('../shared/sim.js')).default;
   const hold = () => { Object.assign(A, { x: 0, y: 0, dx: 0, dy: 0, lx: 0, ly: 0 }); Object.assign(B, { x: 150, y: 0, dx: 0, dy: 0, lx: 150, ly: 0 }); };
   const shoot = (aim, f = 1) => { setup(); hold(); B.hp = 100; B.ar = 0; g2.input(A, 'aim', { a: aim, f }); for (let i = 0; i < 30; i++) { hold(); g2.update(); } g2.input(A, 'aim', { a: null, f: 0 }); for (let i = 0; i < 20; i++) { hold(); g2.update(); } return B.hp; };
   ok(shoot(0.18) < 100, 'aiming 10 degrees off a drone still hits');
-  ok(shoot(0.6) === 100, 'aim assist does not reach a drone far off your aim');
+  ok(shoot(1.2) === 100, 'aim assist does not reach a drone far off your aim');
   ok(shoot(0.05, 0) === 100, 'aim assist never fires for you');
   setup(); hold(); B.hp = 100; A.face = Math.PI;
   g2.input(A, 'aim', { a: Math.PI, f: 1 }); g2.input(A, 'aim', { a: null, f: 0 }); for (let i = 0; i < 20; i++) { hold(); g2.update(); }
@@ -368,7 +368,7 @@ const S = (await import('../shared/sim.js')).default;
   const kinds = new Set(); for (let i = 0; i < 400; i++) kinds.add(G.GEAR[G.LOOT[Math.floor(Math.random() * G.LOOT.length)]].make);
   ok(kinds.has('visitor') && kinds.has('human') && !G.LOOT.includes('thorn') && !G.LOOT.includes('pistol'), 'crates hold both makes (never a sidearm)');
   ok(Object.values(G.BUILDS).every(b => b.twin && G.BUILDS[b.twin].twin === Object.keys(G.BUILDS).find(k => G.BUILDS[k] === b) && G.BUILDS[b.twin].side !== b.side), 'every build has a twin on the other side');
-  // shred: the chorus rifle tears armor twice as fast
+  // shred: the hull stitcher tears armor twice as fast
   B.ar = 40; B.hp = 100; g.damageRaider(B, 10, A, 2);
   ok(B.ar === 20 && B.hp === 100, `shred: a 10 hit strips 20 armor (ar ${B.ar}, hp ${B.hp})`);
   // drain: a thorn hit heals the shooter a little
@@ -456,4 +456,13 @@ const S = (await import('../shared/sim.js')).default;
   ok(A.salvage === (S.BAG - 1) * S.STACK, `salvage fills the bag and no more (${A.salvage}: a relic and the rest salvage)`);
   ok(g.items.some(i => i.k === 's' && i.v === 40) && g.items.some(i => i.k === 'r') && A.relics.length === 1, 'what doesn\'t fit stays on the ground (and a relic needs a free slot)');
   g.dispose();
+}
+
+// a phone that has dropped (server.js onDrop) isn't deployed into a new match: no rig without a phone
+{
+  const m = G.createMatch({ seed: 9 }), A = m.addPlayer('A', false), B = m.addPlayer('B', false);
+  m.syncBots(); B.dropped = true; m.newMatch();
+  ok(A.state === 'in' && B.state !== 'in', 'a dropped phone sits out the next match');
+  B.dropped = false; m.startLobby(); m.newMatch();
+  ok(B.state === 'in', 'and is deployed again once it is back');
 }

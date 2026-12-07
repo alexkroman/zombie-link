@@ -14,6 +14,11 @@ const { WebSocketTransport } = require('@colyseus/ws-transport');
 const { schema, t, StateView } = require('@colyseus/schema');
 const { init, createMatch, TICK, EXTRACT, armorOf } = require('./game');
 const { BUILDS, PLATING, BOUNTY_IDS } = require('./shared/sim');
+const { navPool } = require('./navworker');
+// every room's new cities get their navigation mesh from these workers, so building one doesn't stall the others
+// (NAV_WORKERS=0 builds on the game's thread, as the tools and tests do)
+const NAV_WORKERS = process.env.NAV_WORKERS !== undefined ? +process.env.NAV_WORKERS : Math.min(2, Math.max(1, require('os').availableParallelism() - 1));
+const buildNav = NAV_WORKERS > 0 ? navPool(NAV_WORKERS) : null;
 
 const PORT = +process.env.PORT || 3000;
 
@@ -62,6 +67,7 @@ const Have = z.object({ relics: z.array(z.string().max(40)).max(64) });   // the
 // who's playing, for the play log: a random id the phone made up and the day it first played. Nothing else about the person
 const Anon = z.object({ anon: z.string().regex(/^[a-z0-9]{8,16}$/), first: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), touch: z.boolean() });
 const Perf = z.object({ fps: z.number().min(0).max(1000), low: z.number().min(0).max(1000), long: z.number().min(0).max(1), ping: z.number().min(0).max(60000), w: z.number().int().min(0).max(10000), h: z.number().int().min(0).max(10000), secs: z.number().min(0).max(36000) });   // how a phone ran one life
+const Away = z.object({}).strict();   // (nothing: the message is the news)
 const Plate = z.object({ lvl: z.number().int().min(0).max(PLATING.length) });   // the plating it has bought
 const Slot = z.string().max(20).optional();
 const Carry = z.object({ kit: z.object({ weapon: Slot, armor: Slot, gadget: Slot }).nullable() });   // gear it got out with, for its next launch (the game checks it's real)
@@ -149,12 +155,15 @@ function mirror(m, st) {
 // VIEW), about 760 from its middle to a corner, plus up to 140 of camera lead; the scanner gadget reaches 700. A little farther before things drop out of
 // view again, so a drone on the edge doesn't flicker in and out.
 const VIEW = 1100, VIEW_OUT = 1250;
+const RECONNECT = 30;   // seconds a dropped phone has to come back to its rig (the phone retries about as long)
 // the events that happen somewhere (shots, hits, sparks, wrecks) carry x, y at [1], [2]; the rest are
 // about one drone, whose id is at [1]
 const PLACED = new Set(['b', 'h', 'w', 'x', 'B', 'X']);
 // a phone's eye: its drone while it's in the field. Out of it (waiting, watching, between matches) it sees everything.
 // whether a shot, hit or wreck is your own (as shooter or target), wherever it is
 const involves = (e, id) => (e[0] === 'b' ? e[6] === id : (e[0] === 'h' || e[0] === 'x') && (e[3] === id || e[4] === id));
+// a rig whose phone has gone (put away, or dropped): it stops where it is, not firing, until the phone's next input
+const halt = (m, p) => { if (p) { m.input(p, 'input', { dx: 0, dy: 0, a: 0, aiming: false, f: false }); p.pull = false; } };
 const eyeOf = (m, p) => (m.phase === 'live' && p && p.state === 'in' ? p : null);
 
 class BattleRoom extends Room {
@@ -172,12 +181,13 @@ class BattleRoom extends Room {
     plate: validate(Plate, (client, d) => this.match.input(client.userData.p, 'plate', d)),   // plating, after buying more
     perf: validate(Perf, (client, d) => stat('perf', { room: this.roomId, anon: client.userData.p.anon || '', ...d })),   // frame rate and ping over a life
     carry: validate(Carry, (client, d) => this.match.input(client.userData.p, 'carry', d)),   // the gear kept from extracting
+    away: validate(Away, client => halt(this.match, client.userData && client.userData.p)),   // the phone was put away: no stick or trigger left held
   };
 
-  onCreate() {
+  async onCreate() {
     this.state = new State();
     // SEED=<n> starts the room on that seed: a match the log names replays, as far as bots go (people never play the same twice)
-    this.match = createMatch({ seed: process.env.SEED ? +process.env.SEED >>> 0 : undefined, onWalls: (walls, districts = []) => {
+    this.match = createMatch({ seed: process.env.SEED ? +process.env.SEED >>> 0 : undefined, buildNav, onWalls: (walls, districts = []) => {
       const sw = this.state.walls; sw.clear();
       for (const w of walls) { const s = new Wall(); copy(s, WALL, w); sw.push(s); }
       const sd = this.state.districts; sd.clear();
@@ -186,7 +196,7 @@ class BattleRoom extends Room {
       console.log(`room ${this.roomId} match ${this.state.match} seed ${this.match.seed}`);   // to replay a match someone reports
     } });
     this.match.syncBots();
-    this.match.newMatch();     // a city to show behind the first matchmaking countdown
+    await this.match.newMatchOffThread();     // a city to show behind the first matchmaking countdown (built off the game's thread: a room opening doesn't stall the others)
     this.match.startLobby();
     this.setPatchRate(TICK);
     this.ticks = [];   // how long each step took (ms): for the match's log line
@@ -223,15 +233,17 @@ class BattleRoom extends Room {
   // what each phone can see: drones, loot and crates within VIEW of its drone (dropping out past VIEW_OUT),
   // its own drone always, and everything while it isn't in the field
   views() {
-    const m = this.match, st = this.state;
+    const m = this.match, st = this.state, IN = VIEW * VIEW, OUT = VIEW_OUT * VIEW_OUT;
+    const drones = [];   // [the game's drone, its schema], once a step for every phone
+    for (const q of Object.values(m.players)) { const s = st.players.get(String(q.id)); if (s) drones.push(q, s); }
     for (const client of this.clients) {
       const p = client.userData && client.userData.p, v = client.view; if (!p || !v) continue;
       const eye = eyeOf(m, p), seen = client.userData.seen;   // what this phone is sent (StateView's own has() can't be trusted
       const show = (obj, x, y) => {                          // for a drone that's in more than one phone's view)
-        const d = eye ? Math.hypot(x - eye.x, y - eye.y) : 0, has = seen.has(obj);
-        if (!has && d < VIEW) { v.add(obj); seen.add(obj); } else if (has && d > VIEW_OUT) { v.remove(obj); seen.delete(obj); }
+        const dx = eye ? x - eye.x : 0, dy = eye ? y - eye.y : 0, d = dx * dx + dy * dy, has = seen.has(obj);   // (squared)
+        if (!has && d < IN) { v.add(obj); seen.add(obj); } else if (has && d > OUT) { v.remove(obj); seen.delete(obj); }
       };
-      for (const q of Object.values(m.players)) { const s = st.players.get(String(q.id)); if (s) show(s, q === p ? (eye ? eye.x : 0) : q.x, q === p ? (eye ? eye.y : 0) : q.y); }
+      for (let i = 0; i < drones.length; i += 2) { const q = drones[i]; if (q === p) show(drones[i + 1], eye ? eye.x : 0, eye ? eye.y : 0); else show(drones[i + 1], q.x, q.y); }
       st.items.forEach(s => show(s, s.x, s.y));
       st.crates.forEach(s => show(s, s.x, s.y));
       st.sentries.forEach(s => show(s, s.x, s.y));
@@ -253,6 +265,22 @@ class BattleRoom extends Room {
     client.send('you', { id: p.id });
     mirror(this.match, this.state);
     this.views();
+  }
+
+  // a phone that drops without leaving (put away mid-match, a tunnel, a switch of network) has RECONNECT seconds to
+  // come back to its rig. The rig stops where it is (no stick, no trigger) and can still be shot meanwhile, so
+  // dropping is no way out of a fight. After that the phone has left (onLeave).
+  onDrop(client) {
+    const u = client.userData; if (!u) return;
+    halt(this.match, u.p); u.p.dropped = true;   // (not deployed into a new match until it's back)
+    stat('drop', { room: this.roomId, anon: u.p.anon || '', phase: this.match.phase });
+    this.allowReconnection(client, RECONNECT);
+  }
+  onReconnect(client) {
+    const u = client.userData; if (!u) return;
+    u.p.dropped = false;
+    client.send('you', { id: u.p.id });
+    stat('back', { room: this.roomId, anon: u.p.anon || '', phase: this.match.phase });
   }
 
   onLeave(client) {

@@ -100,6 +100,11 @@ G.init().then(() => {
   const share = (a, f) => (100 * a.filter(f).length / a.length).toFixed(0);
   console.log(`space (on screen = within ${NEAR} on both axes, longest gun ${REACH}):`);
   console.log(`  crossing the map   ${pct(card.cross, 0.5).toFixed(0)} s of walking`);
+  // how fast a rig feels: speed against what you see and against the shots. For comparison, surviv.io (its open
+  // recreation, survev: shared/gameConfig.ts) walks 12 units/s with a radius of 1, a phone seeing ~32 units each side, and
+  // bullets at 85-120 units/s: ~5.3 s to cross the short side of the screen, 6 body widths a second, shots 7-10x as fast as you
+  const spd = S.SPEED, shots = Object.values(S.GEAR).filter(g => g.slot === 'weapon').map(g => g.speed / spd).sort((a, b) => a - b);
+  console.log(`  rig speed          ${spd} units/s: crosses the screen's short side in ${(S.VIEW.short / spd).toFixed(1)} s (surviv.io on a phone ~5.3), ${(spd / (2 * S.RAIDER_R)).toFixed(1)} body widths a second (~6); shots ${shots[0].toFixed(1)}-${shots[shots.length - 1].toFixed(1)}x as fast as a rig (~7-10)`);
   console.log(`  first rig seen     median ${fmt(pct(card.first, 0.5))}   (target 0:15-0:30)`);
   console.log(`  rigs on screen     median ${pct(card.contact, 0.5).toFixed(0)} s a match`);
   console.log(`  shut crates        ${(card.crates / card.samples).toFixed(1)} on screen on average`);
