@@ -9,6 +9,7 @@ import { zzfx, ZZFX } from 'zzfx';
 import * as S from './shared/sim.js';
 import * as L from './shared/lore.js';   // the world's words, from LORE.md
 const PX = 3;                                    // screen px per art pixel
+const MINI = 84, MINI_Y = 28;                     // the minimap: its side and top, in screen px (top right, under KILLS)
 const { GEAR, SLOTS, PAD_R, EXTRACT } = S;   // the gear table and extraction sizes are shared with the server
 let room = null, me = 0, walls = [], watchId = 0, wonMatch = -1;
 let districts = [];   // the city's district centres ({x, y, k}): the ground and the ruins look their kind (a point belongs to the nearest)
@@ -812,6 +813,21 @@ class Battle extends Phaser.Scene {
     });
     this.wallU = U;
     this.buildDecor(U);
+    this.buildMini();
+  }
+  // the minimap: the city's walls on a small image, painted once a city (what's on it moving is drawn each frame in draw)
+  buildMini() {
+    const size = room ? room.state.size : 3000, half = size / 2, M = MINI, cv = document.createElement('canvas'); cv.width = cv.height = M;
+    const g = cv.getContext('2d'), m = v => (v + half) / size * M;
+    g.fillStyle = '#0b0a08'; g.fillRect(0, 0, M, M);
+    const WASH = { downtown: '#1e2024', ruins: '#2a1f18', yard: '#22231e', plaza: '#2c2618' };   // each district a shade
+    for (let y = 0; y < M; y += 3) for (let x = 0; x < M; x += 3) { const c = WASH[districtOf((x + 1.5) / M * size - half, (y + 1.5) / M * size - half)]; if (c) { g.fillStyle = c; g.fillRect(x, y, 3, 3); } }
+    g.fillStyle = '#4e463c';   // dim: the markers on top are what matter
+    for (const w of walls) { const x = Math.floor(m(w.x)), y = Math.floor(m(w.y)); g.fillRect(x, y, Math.max(1, Math.ceil(m(w.x + w.w)) - x), Math.max(1, Math.ceil(m(w.y + w.h)) - y)); }
+    g.fillStyle = '#6a3a14'; g.fillRect(0, 0, M, 1); g.fillRect(0, M - 1, M, 1); g.fillRect(0, 0, 1, M); g.fillRect(M - 1, 0, 1, M);
+    if (this.mini) { const k = this.mini.texture.key; this.mini.destroy(); this.textures.remove(k); }
+    const key = `mini${++this.miniN || (this.miniN = 1)}`; this.textures.addCanvas(key, cv);
+    this.mini = this.add.image(0, 0, key).setOrigin(0, 0).setDepth(0.5).setVisible(false); this.hud.add(this.mini);
   }
   // what the war left and what grew back: grass, pale flowers, and the wrecks of human and Visitor drones.
   // Seeded from the city's walls, so every phone draws the same ruins.
@@ -1227,6 +1243,22 @@ class Battle extends Phaser.Scene {
       }
     }
     if (st.phase !== 'lobby') this.text('h', `KILLS ${self.kills || 0}`, w - 10, 10, 2, '#c8bca0', 'right');
+    const miniOn = live && st.phase === 'live' && !!this.mini;
+    if (this.mini) this.mini.setVisible(miniOn);
+    if (miniOn) {   // the minimap, top right: you, the lifts, vaults not yet cracked; rigs only with a scanner, and shots you heard (never more than the edge markers show)
+      const M = MINI, x0 = Math.round(w - 10 - M), y0 = MINI_Y, mm = (x, y) => [x0 + Math.round((x + half) / st.size * M), y0 + Math.round((y + half) / st.size * M)];
+      this.mini.setPosition(x0, y0);
+      const dot = (x, y, r, c, a = 1) => { const [X, Y] = mm(x, y); ui.fillStyle(c, a); ui.fillRect(X - r, Y - r, r * 2 + 1, r * 2 + 1); };
+      { const vw = (w / 2) * U / PX, vh = (h / 2) * U / PX, [ax, ay] = mm(this.camX - vw, this.camY - vh), [bx2, by2] = mm(this.camX + vw, this.camY + vh);   // what's on screen
+        const cx0 = Math.max(x0, ax), cy0 = Math.max(y0, ay), cx1 = Math.min(x0 + M, bx2), cy1 = Math.min(y0 + M, by2);
+        ui.fillStyle(0xe8dcc0, 0.35); ui.fillRect(cx0, cy0, cx1 - cx0, 1); ui.fillRect(cx0, cy1, cx1 - cx0, 1); ui.fillRect(cx0, cy0, 1, cy1 - cy0); ui.fillRect(cx1, cy0, 1, cy1 - cy0 + 1); }
+      st.vaults.forEach(v => { if (!v.open) { dot(v.x, v.y, 2, 0x0b0a08); dot(v.x, v.y, 1, v.t > 0 && blink ? 0xff5a3a : 0x7aa0d0); } });
+      for (const d of st.pads) if (!d.shut) { dot(d.x, d.y, 3, 0x0b0a08); dot(d.x, d.y, 2, d.call ? (blink ? 0xbff8ff : 0x3ddbd9) : d.open ? 0x8ce36a : 0xa89f8e); }   // lifts: grey until they open
+      for (const n of this.heard || []) if (now - n.t < 900) dot(n.x, n.y, 1, n.seal ? 0xff3a2a : 0xffb03a, 1 - (now - n.t) / 900);
+      if (S.does(self.gadget) === 'scanner') for (const p of players) if (p.s === 'in' && p.id !== me && Math.hypot(p.x - self.x, p.y - self.y) <= 700) dot(p.x, p.y, 1, blink ? 0xff3a2a : 0x7a1a10);
+      const sp = pos(self); dot(sp.rx, sp.ry, 2, 0x0b0a08); dot(sp.rx, sp.ry, 1, 0xffffff);
+      if (aimA !== null) { const [X, Y] = mm(sp.rx, sp.ry); ui.fillStyle(0xffffff, 0.8); ui.fillRect(X + Math.round(Math.cos(aimA) * 3), Y + Math.round(Math.sin(aimA) * 3), 1, 1); }
+    }
     { // the feed readout: which drone's camera you're looking through
       const fp = self.s === 'in' ? self : st.players.get(String(watchId));
       if (fp) {
@@ -1244,7 +1276,7 @@ class Battle extends Phaser.Scene {
         for (const word of String(f).split(' ')) { if (cur && (cur + " " + word).length > fit) { lines.push(cur); cur = word; } else cur = cur ? cur + ' ' + word : word; }
         if (cur) lines.push(cur);
       }
-      const y0 = st.phase === 'live' && self.s !== 'in' ? STRIP_Y + STRIP_H + 8 : 28;
+      const y0 = st.phase === 'live' && self.s !== 'in' ? STRIP_Y + STRIP_H + 8 : st.phase === 'live' ? MINI_Y + MINI + 6 : 28;
       lines.slice(-7).forEach((t, i) => this.text('h', t, w - 10, y0 + i * 9, 1, '#d8c8a8', 'right'));
     }
 
