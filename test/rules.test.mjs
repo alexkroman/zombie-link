@@ -210,6 +210,25 @@ const S = (await import('../shared/sim.js')).default;
   ok(S.EXTRACT <= 15 && G.TUNE.PADS[0][1] <= 60, 'extraction: the first pad opens by 1:00, and a called lift comes within 15 seconds');
   g6.dispose();
 }
+{ // bounties: each side has its own; you pick one before launching, and doing it pays at once
+  ok(Object.keys(S.BOUNTIES).length === 2 && S.BOUNTIES.human.every(b => !S.BOUNTIES.visitor.some(v => v.id === b.id)), 'humans and Visitors have different bounties');
+  ok(S.bountyFor('rag', 'human').id === S.BOUNTIES.human[0].id && S.bountyFor('rag', 'visitor').id === 'rag', "a bounty from the other side's list falls back to your side's first");
+  ok(S.KILL_BOUNTY >= 100, `a downed rig pays a big bounty (${S.KILL_BOUNTY})`);
+  const g8 = G.createMatch({ seed: 9 });
+  const A = g8.addPlayer('A', false, [['side', { id: 'human' }], ['job', { id: 'clear' }]]), B = g8.addPlayer('B', false), C = g8.addPlayer('C', false);
+  const V = g8.addPlayer('V', false, [['side', { id: 'visitor' }], ['job', { id: 'rag' }]]), W = g8.addPlayer('W', false, [['side', { id: 'visitor' }], ['job', { id: 'watchers' }]]);
+  g8.newMatch();
+  ok(A.job.id === 'clear' && V.job.id === 'rag' && B.job.id === S.BOUNTIES.human[0].id, 'everyone launches with the bounty they picked (or their side\'s first)');
+  g8.damageRaider(B, 999, A);
+  ok(!A.jobDone && A.bounty === S.KILL_BOUNTY, 'one rig down is not yet CLEAR THE FIELD');
+  g8.damageRaider(C, 999, A);
+  ok(A.jobDone && A.bounty === 2 * S.KILL_BOUNTY + 250 && g8.events.some(e => e[0] === 'J' && e[1] === A.id && e[2] === 250), 'the second rig down pays the bounty at once');
+  V.salvage = 120; g8.extract(V);
+  ok(V.jobDone && V.bounty === S.bountyFor('rag', 'visitor').pay, 'WHITE RAG: getting out with salvage, having downed no rig, pays');
+  W.salvage = 0; g8.extract(W);
+  ok(!W.jobDone && !W.bounty, 'a bounty not done pays nothing');
+  g8.dispose();
+}
 { // every person out, bots still fighting: the match ends, and the bots left standing leave together, tied
   const g5 = G.createMatch({ seed: 5 }); const h = g5.addPlayer('H', false); g5.syncBots(); g5.newMatch();
   for (let i = 0; i < 30 && g5.phase === 'live'; i++) g5.update();

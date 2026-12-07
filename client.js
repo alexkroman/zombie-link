@@ -439,8 +439,26 @@ function pickSide(id) {
   for (const k in sides) sides[k].classList.toggle('on', k === id);
   if (room) room.send('side', { id });
   if (typeof pickBuild === 'function' && buildsReady) pickBuild(S.buildFor(build, id));   // each side has its own builds: the twin of your pick
+  if (jobsReady) pickJob(jobs[id]);   // and its own bounties
 }
-let buildsReady = false;
+let buildsReady = false, jobsReady = false;
+// the bounty you take for the next launch: one of your side's (shared/sim.js BOUNTIES), kept on the phone per side
+const jobs = { human: '', visitor: '' }; try { Object.assign(jobs, JSON.parse(localStorage.rjobs || '{}')); } catch {}
+const job = () => S.bountyFor(jobs[side], side);
+let jobDone = false;   // this life's bounty is done
+const jobBtns = [];
+for (const [sd, ls] of Object.entries(S.BOUNTIES)) for (const b of ls) {
+  const btn = document.createElement('button'); btn.className = 'job'; btn.dataset.job = b.id; btn.dataset.side = sd;
+  btn.innerHTML = `<b>${b.name}<i>BOUNTY +${b.pay}</i></b>${b.desc}`;
+  btn.addEventListener('pointerdown', e => { e.preventDefault(); pickJob(b.id); });
+  buildBar.appendChild(btn); jobBtns.push(btn);
+}
+function pickJob(id) {
+  const b = S.bountyFor(id, side); jobs[side] = b.id; try { localStorage.rjobs = JSON.stringify(jobs); } catch {}
+  for (const btn of jobBtns) { btn.style.display = btn.dataset.side === side ? '' : 'none'; btn.classList.toggle('on', btn.dataset.job === b.id); }
+  if (room) room.send('job', { id: b.id });
+}
+jobsReady = true;
 pickSide(side);
 for (const [id, b] of Object.entries(S.BUILDS)) {
   const btn = document.createElement('button'); btn.dataset.id = id; if (!b.cost) btn.className = 'scav';
@@ -707,8 +725,11 @@ class Battle extends Phaser.Scene {
         if (near(x, y)) { sfx('wreck', 0.8); this.shockwave(x, y); }
         if (e[3] === me) { this.floater('RIG DOWN', '#ff5a3a'); stash += S.KILL_BOUNTY; saveStash(); pickBuild(build); }   // the bounty is yours at once
         if (e[4] === me) this.kickFrom(e[3], 4, 320);
+      } else if (k === 'J' && e[1] === me) {   // your bounty is done: [J, who, pay, its name]; paid at once
+        jobDone = true; stash += e[2]; saveStash(); pickBuild(build);
+        this.floater(`BOUNTY DONE: ${e[3]} +${e[2]}`, '#ffd27a'); sfx('pickup');
       } else if (k === 'p' && e[1] === me) { this.floater(e[2], e[3]); sfx('pickup'); }
-      else if (k === 'l' && e[1] === me) { if (!e[3]) stash = Math.max(0, stash - (S.BUILDS[e[2]] || { cost: 0 }).cost); carry = null; saveStash(); pickBuild(build); }   // launched: pay for the build (not when carrying gear in); the kept gear is in the field now
+      else if (k === 'l' && e[1] === me) { jobDone = false; this.floater(`BOUNTY: ${job().desc}`, '#ffd27a'); if (!e[3]) stash = Math.max(0, stash - (S.BUILDS[e[2]] || { cost: 0 }).cost); carry = null; saveStash(); pickBuild(build); }   // launched: pay for the build (not when carrying gear in); the kept gear is in the field now
       else if (k === 'e' && e[1] === me) {   // you got out: [e, who, salvage, relics by name, the gear you got out with]
         carry = keepable(e[4]); saveStash();
         if (carry) this.floater(`KEPT FOR NEXT RUN: ${carryNames()}`, '#8ce36a');
@@ -1176,6 +1197,7 @@ class Battle extends Phaser.Scene {
       }
       this.text('h', full ? 'BAG FULL: GET OUT' : `SALVAGE ${self.salvage}`, 10, by0 + 14, 1, full ? (blink ? '#ff9f1c' : '#ffd27a') : '#e8b830');
       this.text('h', `SCORE ${self.score || 0}`, 10, by0 + 23, 1, '#f0ece0');   // bounties banked so far
+      this.text('h', jobDone ? 'BOUNTY DONE' : `BOUNTY: ${job().desc}`, 10, by0 + 32, 1, jobDone ? '#8ce36a' : '#ffd27a');   // this launch's bounty
       if (self.ext > 0) {   // on a called lift: the countdown, once, and what to do
         ui.fillStyle(0x0b0a08, 0.7); ui.fillRect(w / 2 - 66, Math.round(h * 0.3) - 5, 132, 44);   // on a plate: sentries' and rigs' labels pass behind it
         this.text('h', `LIFT IN ${Math.ceil(EXTRACT * (1 - self.ext / 100))}`, w / 2, Math.round(h * 0.3), 3, '#bff8ff', 'center', 2);
@@ -1377,7 +1399,7 @@ document.getElementById('go').onclick = async () => {
     const client = new Client(location.origin);
     let anon = '', first = '';   // for the play log: a random id made up on this phone and the day it first played, nothing else
     try { anon = localStorage.ranon || (localStorage.ranon = Math.random().toString(36).slice(2, 14).padEnd(10, '0')); first = localStorage.rfirst || (localStorage.rfirst = today()); } catch {}
-    room = await client.joinOrCreate('battle', { name, build, side, have: archive, plate, carry, anon, first, touch: TOUCH });   // your picks come with you, in case you drop straight in
+    room = await client.joinOrCreate('battle', { name, build, side, job: job().id, have: archive, plate, carry, anon, first, touch: TOUCH });   // your picks come with you, in case you drop straight in
     startPrediction();
   } catch (e) { console.error(e); setTimeout(() => location.reload(), 2000); return; }
   const scene = () => game.scene.getScene('battle');

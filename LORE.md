@@ -136,6 +136,7 @@ Every rule in the game should either have a real reason in the world or be hones
 
 - **A different city every match.** You go in wherever the wall is standing down this time. The wall is long and the city is big, so it's a different sector every launch: a different size, and a different mix of downtown, ruins, yard and plaza. A sector opens rarely, which is why there's still anything left to find.
 - **Picking a side.** You take one buyer's job each launch: Nine's or the Visitors'. You pilot the rig they've paid for, and they pay you for what it brings out.
+- **Picking a bounty.** Each buyer posts jobs on the wall channel, and the crew takes one with each launch. They're different because the buyers need different things: Nine wants water parts, relics for the council, and fewer rigs in its way; the camp wants air plant parts, the Seal's sentries out of the way, and, sometimes, a launch where nobody gets shot. The camp's name for that job is the white rag.
 - **Everyone drops in together, spread out.** When the guns stand down, the maintenance lifts on that stretch of wall run: up the outside, over, and down into the city. Every rig waiting at the lift doors goes in at once. Both sides have learned the schedule.
 - **How rigs reach the lifts.** Rigs move along the foot of the wall during stand-downs, from post to post, to wherever the next stretch opens. Every crew keeps its rigs moving around the wall.
 - **Up to eight rigs, and bots fill the rest.** The masts on an open stretch can carry eight links into it at once. That's their bandwidth.

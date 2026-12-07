@@ -64,8 +64,27 @@ const PAD_R = 50, EXTRACT = 12;
 const BAG = 8, STACK = 50;
 const bagUsed = (salvage, relics) => Math.ceil(Math.max(0, salvage) / STACK) + relics;
 const bagRoom = (salvage, relics) => Math.max(0, (BAG - relics) * STACK - salvage);   // salvage that still fits
-// a kill pays this much salvage at once, kept even if you go down later; your match score is that plus what you extract
-const KILL_BOUNTY = 25;
+// a kill pays this much salvage at once, kept even if you go down later: a downed rig is the richest salvage in the
+// city (LORE.md). Your match score is your bounties plus what you extract
+const KILL_BOUNTY = 100;
+// bounties: before each launch you pick one of your side's (the jobs Nine and the Visitors' camp post on the wall
+// channel, LORE.md). Doing it pays salvage on top, at once. goal: kills / sentries (done the moment you reach n), or
+// out (checked when you get out: with at least n salvage, a relic, or without downing a rig)
+const BOUNTIES = {
+  human: [
+    { id: 'water', name: 'PURIFIER PARTS', desc: 'GET OUT WITH 250 SALVAGE', pay: 150, goal: 'banked', n: 250 },
+    { id: 'clear', name: 'CLEAR THE FIELD', desc: 'DOWN 2 RIGS', pay: 250, goal: 'kills', n: 2 },
+    { id: 'council', name: "THE COUNCIL'S ASK", desc: 'GET OUT WITH A RELIC', pay: 200, goal: 'relics', n: 1 },
+  ],
+  visitor: [
+    { id: 'air', name: 'AIR PLANT PARTS', desc: 'GET OUT WITH 200 SALVAGE', pay: 150, goal: 'banked', n: 200 },
+    { id: 'rag', name: 'WHITE RAG', desc: 'GET OUT WITH 100 SALVAGE, DOWNING NO RIGS', pay: 200, goal: 'clean', n: 100 },
+    { id: 'watchers', name: 'YELLOW WATCHERS', desc: 'DOWN A SENTRY', pay: 200, goal: 'sentries', n: 1 },
+  ],
+};
+// your pick for a side: the one with that id, else the side's first
+const bountyFor = (id, side) => { const ls = BOUNTIES[side] || BOUNTIES.human; return ls.find(b => b.id === id) || ls[0]; };
+const BOUNTY_IDS = Object.values(BOUNTIES).flat().map(b => b.id);
 // relics: things from before the war, found only in vaults (a few per map, slow and loud to crack open). Each one you
 // get out goes in your archive; a full set of four unlocks something for good. One you already have pays salvage.
 const ARCHIVE = [   // each set: two human relics and their Visitor twins (LORE.md)
@@ -221,4 +240,4 @@ function assistTarget(me, a, range, others, blocked, { prev = null, tap = false 
 // move the server's drone colliders to where the drones now are, for the shot and sight queries
 function syncQueries(phys) { phys.world.step(); }
 
-module.exports = { BAG, STACK, bagUsed, bagRoom, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, syncQueries };
+module.exports = { BAG, STACK, bagUsed, bagRoom, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, bountyFor, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, syncQueries };
