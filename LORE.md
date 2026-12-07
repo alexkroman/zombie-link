@@ -195,12 +195,18 @@ Every rule in the game should either have a real reason in the world or be hones
 
 ### Going down, and the other rigs
 
-- **Everyone fights everyone, even rigs working for the same buyer.** Every crew works for itself. Rigs run with their transponders off, a habit from the war: a transponder makes you a target. So all anyone sees is another rig. Every rig is a mix of both makes, there's more than one settlement, and some rigs have no one piloting them. There's never enough for everyone, so nobody can afford to guess.
+- **Everyone fights everyone, even rigs working for the same buyer.** Nobody hates anybody. It's arithmetic:
+  - **A rig is the richest salvage in the city.** Its motors, cells, armor and gear are worth more than a dozen crates, and a downed rig spills its whole bag. With three minutes on the clock, taking a load off a rig that has already looted is faster than looting.
+  - **There's one window, a few lifts, and only so much inside.** Every crate another rig opens is one you don't. The buyers pay for loads, not effort.
+  - **You can't tell who's safe.** Rigs run with their transponders off, a habit from the war: a transponder makes you a target. Every rig is a mix of both makes, and some have no one behind them, running war orders that shoot anything. A rig that holds fire against an autopilot goes down.
+  - **Nobody can punish it.** There's no law inside the wall, and "what happens in the city stays in the city" is a rule of the wall. That rule is what lets the wall channel stay friendly at night.
+- **Every crew knows it's a waste, and does it anyway.** Whoever holds fire loses their load. Most pilots on the wall have shot down a rig piloted by someone they talk to every night, and most of them don't like to think about it.
+- **One habit, never spoken of.** Plenty of pilots won't shoot a rig that's heading for a pad with an empty bag. It's not a rule. Nobody would admit to it.
 - **Nothing tells a bot from a person.** Some rigs are on autopilot (see Secrets).
-- **Bots loot first, then hunt, and head for a pad when they're full.** That's what an autopilot does, and what most operators do anyway.
+- **Bots loot first, then hunt, and head for a pad when they're full.** That's what an autopilot does, and what most pilots do anyway.
 - **A downed rig spills its parts and cargo.** Whoever downed it can take them.
 - **SIGNAL LOST, then you watch other rigs.** Your link is gone. Every rig's feed goes out over the same few masts on the open stretch, and anyone can tune in to any of them.
-- **The kill bounty.** Left over from the war, when both sides paid pilots by the kill. They still do: fewer rigs in the city means more parts next time.
+- **The kill bounty.** It's what you strip off the wreck: a downed rig's armor plates and motors, paid out as salvage.
 
 ### At the mast
 
@@ -221,7 +227,7 @@ These are how the game is played. Don't write a reason for them into the world:
 - the stats of each piece of gear, and the special effects of Visitor gear;
 - which relic sets unlock which builds and perks, and what things cost;
 - finding the same relic more than once, a relic you already have paying salvage, the first extraction of the day paying double, and the streak;
-- the bonus for the last rig standing;
+- the bonus for the last rig standing, and the kill bounty reaching your stash even if your rig goes down later;
 - 300 salvage to start with.
 
 ---
