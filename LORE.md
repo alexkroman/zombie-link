@@ -55,7 +55,7 @@ What anyone on either side could tell you:
 
 You're a pilot on the crew of the north mast, one of the posts on the wall. Nobody's in charge of the crew; Oren comes closest.
 
-**The posts.** Every kilometer or two along the outside of the wall is a crew post: a shielded room with filtered air, bunks, a workshop, a radio mast and a lift. They were built for crews who were meant to keep the wall running, and never came. Pilots live in them now, because a rig has to be piloted from close: radio needs a line of sight over the wall, and a war rig fights badly with lag. The wall guns guard the posts like the rest of the wall, so nobody can attack one, and nobody comes or goes outside a stand-down.
+**The posts.** Every kilometer or two along the outside of the wall is a crew post: a shielded room with filtered air, bunks, a workshop, a radio mast and a lift. They were built for the wall's own crews, who kept it running for forty years before the Night, and didn't come back after it. Pilots live in them now, because a rig has to be piloted from close: radio needs a line of sight over the wall, and a war rig fights badly with lag. The wall guns guard the posts like the rest of the wall, so nobody can attack one, and nobody comes or goes outside a stand-down.
 
 **Why "keeper".** Your post was the city's old civil-defense relay, and the wall's schedule used to be set from it. Its crew were called keepers, and the wall still calls anyone from the north mast a keeper. Now it's a post like the others, with a taller mast.
 
@@ -95,7 +95,7 @@ One of the warheads fired at the ship got through. It didn't destroy the Ember. 
 
 **After.** The humans who lived through the Night sheltered underground for the first year, while the rustfall came down. Then they came up, moved away from the dead cities, and built small settlements in whatever was left standing.
 
-The city closest to the Night's worst strikes was evacuated and sealed by its own civil-defense machines. In the first weeks, construction robots built a wall around it, and the wall's guns were set to stop anyone from going in or carrying contamination out. The people who were meant to come back and run it never came. The machines are still running it.
+The city closest to the Night's worst strikes was one of the biggest, and like most big cities by then, it ran on its own reactors and was built inside a containment wall: open gates, lifts and crew posts in ordinary times, with guns and sealed gates if anything ever went wrong. On the Night, it went wrong. The wall shut, as it was built to, and turned its guns on anything going in or carrying contamination out. In the first weeks, its construction robots sealed the gates for good. The crews who kept the wall running never came back. The machines are still running it.
 
 The Ember was left in orbit with no drive and no way down. Its air plant, the machines that scrub the air and make it fresh, was damaged that night and failed a little more every year. It runs on filters, pumps, copper and catalyst, and a ship that can't land can't get more of them. Fewer than four hundred people survived. In the first year they broadcast their letter to Earth every day, explaining. Nobody was listening. Everyone on the ground was underground, without power.
 
@@ -288,7 +288,7 @@ The humans call it the Seal. The Visitors call the drones the yellow watchers.
 
 ## The city
 
-A city of about a million people, emptied on the Night and sealed since. It wasn't hit directly, which is why there's anything left in it. It was hit nearby, and the blast broke open its reactors: that's why it's ruined, and why an hour in its dust will kill a person.
+A city of about a million people, built inside its containment wall forty years before the Night, emptied on the Night and sealed since. It wasn't hit directly, which is why there's anything left in it. It was hit nearby, and the blast broke open its reactors: that's why it's ruined, and why an hour in its dust will kill a person.
 
 Inside the wall, the city is divided into sectors along the stretches of wall that stand down together. Each one is a different mix of these districts:
 
