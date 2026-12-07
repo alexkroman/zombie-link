@@ -66,19 +66,43 @@ const PAD_R = 50, EXTRACT = 12;
 const BAG = 8, STACK = 50;
 const bagUsed = (salvage, relics) => Math.ceil(Math.max(0, salvage) / STACK) + relics;
 const bagRoom = (salvage, relics) => Math.max(0, (BAG - relics) * STACK - salvage);   // salvage that still fits
-// a kill pays this much salvage at once, kept even if you go down later; your match score is that plus what you extract
-const KILL_BOUNTY = 25;
+// a kill pays this much salvage at once, kept even if you go down later: a downed rig is the richest salvage in the
+// city (LORE.md). Your match score is your bounties plus what you extract
+const KILL_BOUNTY = 100;
+// bounties: the jobs Nine and the Visitors' camp post on the wall channel (LORE.md). Each side has its own pool; each
+// match offers OFFER of them, a fresh draw every match, and you pick one before launching. Doing it pays salvage on
+// top, at once. goal: what counts, n how much of it, min the salvage you need to get out with as well:
+//   kills, sentries, vaults, crates: done the moment you reach n
+//   banked (get out with n salvage), relics (with n relics), full (with a full bag), clean (with n salvage, having
+//   downed no rig), unhurt (with n salvage, never hit), fast (out within n seconds of launching, with min salvage),
+//   late (out in the last n seconds before the gates close, with min salvage), last (the last rig standing): checked
+//   when you get out
+// the buyers' jobs live in LORE.md (Bounties), synced into lore.js
+const { BOUNTIES } = require('./lore.js');
+const OFFER = 3;
+// the bounties offered in match n (the room's match number): a draw from the side's pool, the same on the server and
+// every phone, different from match to match
+function bountiesOn(n, side) {
+  const ls = [...(BOUNTIES[side] || BOUNTIES.human)];
+  let h = Math.imul((n >>> 0) + 1, 0x9e3779b1) ^ (side === 'visitor' ? 0x5bd1e995 : 0);
+  for (let i = ls.length - 1; i > 0; i--) { h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x6b43a9b5 | 0; const k = (h >>> 0) % (i + 1); [ls[i], ls[k]] = [ls[k], ls[i]]; }
+  return ls.slice(0, OFFER);
+}
+// your pick for match n: the offered one with that id, else the first offered
+const bountyFor = (id, side, n) => { const ls = bountiesOn(n, side); return ls.find(b => b.id === id) || ls[0]; };
+const BOUNTY_IDS = Object.values(BOUNTIES).flat().map(b => b.id);
+const bountyById = id => Object.values(BOUNTIES).flat().find(b => b.id === id);
 // relics: things from before the war, found only in vaults (a few per map, slow and loud to crack open). Each one you
 // get out goes in your archive; a full set of four unlocks something for good. One you already have pays salvage.
-const ARCHIVE = [
-  { name: 'HOME', reward: 'scout', relics: ['A FAMILY PHOTO', 'A WEDDING RING', "A CHILD'S DRAWING", 'A MUSIC BOX'] },
-  { name: 'SIGNALS', reward: 'mechanic', relics: ['A POCKET RADIO', 'A LIBRARY CARD', 'A PAPER CRANE', 'A SEED PACKET'] },
-  { name: 'THE SEA', reward: 'brawler', relics: ['A SINGING SHELL', 'A GLASS FEATHER', 'A MESSAGE BOTTLE', 'A TIDE CLOCK'] },
-  { name: 'THE NIGHT', reward: 'assault', relics: ['A DOG TAG', 'A CEASEFIRE FLAG', 'A BENT MEDAL', 'A FIELD RATION'] },
-  { name: 'THE CITY', reward: 'demolisher', relics: ['A BUS PASS', 'A DOOR KEY', 'A NEON LETTER', 'A SUBWAY MAP'] },
-  { name: 'THE ROAD', reward: 'trickshot', relics: ['A ROAD ATLAS', 'A LICENSE PLATE', 'A CASSETTE TAPE', 'A MOTEL KEY'] },
-  { name: 'VISITORS', reward: 'quick', relics: ['A VISITOR LETTER', 'A COLD STAR-LAMP', 'A WOVEN NAME', 'A WORN AIR FILTER'] },
-  { name: 'THE SKY', reward: 'pockets', relics: ['A STAR CHART', 'A MOON ROCK', 'A RED KITE', 'A WEATHER VANE'] },
+const ARCHIVE = [   // each set: two human relics and their Visitor twins (LORE.md)
+  { name: 'HOME', reward: 'scout', relics: ['A FAMILY PHOTO', 'A MUSIC BOX', 'A FAMILY CORD', 'A KNOTTED SONG'] },
+  { name: 'SIGNALS', reward: 'mechanic', relics: ['A POCKET RADIO', 'A PAPER CRANE', 'A VISITOR LETTER', 'A THREAD CRANE'] },
+  { name: 'THE SEA', reward: 'brawler', relics: ['A GLASS FEATHER', 'A MESSAGE BOTTLE', 'A HULL TILE', 'A MESSAGE FLOAT'] },
+  { name: 'THE NIGHT', reward: 'assault', relics: ['A DOG TAG', 'A BENT MEDAL', 'A WOVEN NAME', 'A WATCH LOG'] },
+  { name: 'THE CITY', reward: 'demolisher', relics: ['A BUS PASS', 'A DOOR KEY', 'A SHUTTLE LIST', 'A DECK THREE KEY'] },
+  { name: 'THE ROAD', reward: 'trickshot', relics: ['A ROAD ATLAS', 'A FIELD NOTE', 'A VOYAGE MAP', 'A LANDING LAMP'] },
+  { name: 'THE WAR', reward: 'quick', relics: ['A CEASEFIRE FLAG', 'A HEADSET', 'A WHITE RAG', 'A COLD STAR-LAMP'] },
+  { name: 'THE SKY', reward: 'pockets', relics: ['A RED KITE', 'A WEATHER VANE', 'A SIGNAL MIRROR', 'A SEED CASE'] },
 ];
 const RELICS = ARCHIVE.flatMap(s => s.relics);
 // rewards that aren't builds: QUICK HANDS (crates and vaults open faster), DEEP POCKETS (extracting pays more)
@@ -223,4 +247,4 @@ function assistTarget(me, a, range, others, blocked, { prev = null, tap = false 
 // move the server's drone colliders to where the drones now are, for the shot and sight queries
 function syncQueries(phys) { phys.world.step(); }
 
-module.exports = { BAG, STACK, bagUsed, bagRoom, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, syncQueries };
+module.exports = { BAG, STACK, bagUsed, bagRoom, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, syncQueries };

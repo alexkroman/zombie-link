@@ -1,8 +1,8 @@
 // Rustfall game rules: one extraction match. The Colyseus room (server.js) runs one of these
 // per room, and the tests and sims drive update() directly.
-// The lore (LORE.md): a war between humans and the Visitors (aliens) ended with no winner. Humans live
-// underground, the Visitors are stuck on their ship in orbit, and neither can survive on the surface, so both
-// send drones into the ruined city to strip it for salvage, every operator for their own. Loot crates
+// The lore (LORE.md): on the night the Visitors' ship arrived, humans destroyed their own cities, and crippled
+// the ship too. Humans live in small settlements, the Visitors came down and live sealed in (they can't breathe Earth's air), and nobody can survive
+// in the dead cities, so both send drones into the ruined city, one sealed sector at a time, to strip it for salvage, every operator for their own. Loot crates
 // for better parts and salvage, shoot down the other drones (some operated, some running on their own),
 // dodge the Seal's sentries (the city's old quarantine system), and call the lift on an extraction pad and hold it
 // before the gates close: anyone still in the city then goes down. In the code a drone is still called a raider.
@@ -347,10 +347,11 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const kit = { ...(BUILDS[bid] ? BUILDS[bid].kit : starterOf(p)) }, carried = p.bot ? null : keepable(p.carry);
     if (carried) Object.assign(kit, carried);
     p.carry = null;
-    if (!p.bot) events.push(['l', p.id, p.build, carried ? 1 : 0]);   // launched with this build: the phone pays for it (nothing when carrying in)
-    Object.assign(p, best, { kit, lx: best.x, ly: best.y, hp: 100, ar: 0, stimT: 0, stimCd: 0, offer: null, state: 'in', place: 0, kills: 0, salvage: 0, relics: [], ext: 0, banked: 0, bankedRelics: 0, bounty: 0, alone: false,
+    if (!p.bot) events.push(['l', p.id, p.build, carried ? 1 : 0, S.bountyFor(p.jobPick, p.side, matchNo).id]);   // launched with this build: the phone pays for it (nothing when carrying in); and the bounty it got
+    Object.assign(p, best, { kit, lx: best.x, ly: best.y, hp: 100, ar: 0, stimT: 0, stimCd: 0, offer: null, state: 'in', place: 0, kills: 0, salvage: 0, relics: [], ext: 0, banked: 0, bankedRelics: 0, bounty: 0, sentriesDowned: 0, alone: false,
       cool: 0, acq: 0, tgt: null, foe: null, goal: null, path: null, hurtT: -9, hitT: -9, aimA: null, trig: false, pull: false, killer: '' });
     p.ar = armorOf(p);
+    p.job = p.bot ? null : S.bountyFor(p.jobPick, p.side, matchNo); p.jobDone = false;   // this launch's bounty, one of this match's offers (people only)
     p.log = { t0: time, carried: carried ? SLOTS.map(sl => carried[sl]).filter(Boolean).join('+') : '', shots: 0, hits: 0, dealt: 0, taken: 0, crates: 0, equips: 0, walked: 0, seen: null, low: 100, people: humans().length, rigs: raiders().length,
       vaults: 0, full: null, spilled: 0, looted: 0, sealTaken: 0, sentries: 0, called: 0, held: 0 };
     dropDrone(p); if (phys) p.col = S.addDrone(phys, p.x, p.y, p);
@@ -387,6 +388,21 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       where: districtAt(p), gates: Math.round(gatesLeft()),   // gates: seconds to spare
       foeGun: src ? (src.sentry ? 'seal' : src.kit.weapon) : '', range: src ? Math.round(dist(src, p)) : null, foeHp: src ? Math.round(src.hp + src.ar) : null });
   }
+  // your bounty for this launch: done when its goal is met (kills and sentries the moment they happen; the rest only
+  // when you get out). It pays at once, into your score and (through the J event) the phone's stash
+  function bountyCheck(p, when) {
+    const j = p.job; if (!j || p.jobDone) return;
+    const l = p.log || {}, out = when === 'out', got = n => p.banked >= (n || 0);
+    const met = {
+      kills: () => p.kills >= j.n, sentries: () => (p.sentriesDowned || 0) >= j.n, vaults: () => (l.vaults || 0) >= j.n, crates: () => (l.crates || 0) >= j.n,
+      banked: () => out && got(j.n), relics: () => out && p.bankedRelics >= j.n, full: () => out && bagUsed(p) >= BAG,
+      clean: () => out && !p.kills && got(j.n), unhurt: () => out && !l.taken && got(j.n),
+      fast: () => out && time - (l.t0 ?? 0) <= j.n && got(j.min), late: () => out && gatesLeft() <= j.n && got(j.min), last: () => out && p.place === 1,
+    }[j.goal];
+    if (!met || !met()) return;
+    p.jobDone = true; p.bounty += j.pay;
+    events.push(['J', p.id, j.pay, j.name]);
+  }
   function killRaider(p, src) {
     if (p.holding) p.holding.downed++;
     const by = src ? src.name : 'THE GATES';
@@ -403,7 +419,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     p.salvage = 0; p.relics = [];
     events.push(['x', p.x | 0, p.y | 0, src ? src.id : 0, p.id]);
     say(`${by} DOWNED ${p.name}`);
-    if (src && !src.sentry) { src.kills++; src.bounty += S.KILL_BOUNTY; events.push(['p', src.id, `+${S.KILL_BOUNTY} BOUNTY`, '#e8b830']); }
+    if (src && !src.sentry) { src.kills++; src.bounty += S.KILL_BOUNTY; events.push(['p', src.id, `+${S.KILL_BOUNTY} BOUNTY`, '#e8b830']); bountyCheck(src, 'kill'); }
     Object.assign(p, { state: 'dead', killer: by, ar: 0, hp: 0, trig: false, pull: false });
     dropDrone(p);
   }
@@ -505,6 +521,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (!p.place) p.place = raiders().length;
     if (p.place === 1) p.wins++;
     p.carry = keepable(p.kit);   // the gear you got out with is yours for the next launch
+    bountyCheck(p, 'out');
     events.push(['e', p.id, p.banked, p.relics, p.carry]);
     endLife(p, p.place === 1 ? 'won' : 'out');   // the relics by name, for the phone's archive
     say(`${p.name} EXTRACTED${p.banked ? ' WITH ' + p.banked + ' SALVAGE' : ''}`);
@@ -599,7 +616,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (src && src.log) { src.log.dealt += d; src.log.hits++; }
     if (src && src.state === 'in' && !src.sentry) { if (!t.tgt) t.acq = 0; t.tgt = src; t.alert = { x: src.x, y: src.y, t: time }; }   // it turns on whoever shot it
     if (t.hp <= 0) {
-      t.state = 'dead'; t.deadT = time; t.tgt = null; dropDrone(t); if (src && src.log) src.log.sentries++;
+      t.state = 'dead'; t.deadT = time; t.tgt = null; dropDrone(t); if (src && src.log) src.log.sentries++; if (src && !src.sentry) { src.sentriesDowned = (src.sentriesDowned || 0) + 1; bountyCheck(src, 'sentry'); }
       addItem(t.x, t.y, 's', Math.round(rand(...SEAL.salvage)));
       if (random() < 0.3) addItem(t.x + rand(-20, 20), t.y + rand(-20, 20), 'm', 30);
       events.push(['X', t.x | 0, t.y | 0, src ? src.id : 0, t.id]);
@@ -994,7 +1011,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       if (!by) c.loud = false;
       if (by && c.t >= 1) {
         c.open = true; c.by = by;
-        const sv = Math.round(rand(...(c.vault ? VAULT_SALVAGE : CRATE_SALVAGE)) * ((BUILDS[by.build] || {}).scrounge || 1)), fit = Math.min(sv, bagRoom(by)); by.salvage += fit; if (by.log) { by.log.crates++; by.log.firstCrate ??= +(time - by.log.t0).toFixed(1); if (c.vault) by.log.vaults++; by.log.spilled += sv - fit; filled(by); }   // (SCROUNGER)
+        const sv = Math.round(rand(...(c.vault ? VAULT_SALVAGE : CRATE_SALVAGE)) * ((BUILDS[by.build] || {}).scrounge || 1)), fit = Math.min(sv, bagRoom(by)); by.salvage += fit; if (by.log) { by.log.crates++; by.log.firstCrate ??= +(time - by.log.t0).toFixed(1); if (c.vault) by.log.vaults++; by.log.spilled += sv - fit; filled(by); } bountyCheck(by, 'loot');   // (SCROUNGER)
         events.push(['p', by.id, fit ? `+${fit} SALVAGE${fit < sv ? ' (BAG FULL)' : ''}` : 'BAG FULL', fit ? '#e8b830' : '#ff9f1c']);
         const got = [['g', lootBag.next()]];
         if (fit < sv) got.push(['s', sv - fit]);   // what didn't fit stays in the crate's row
@@ -1077,6 +1094,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     }
     if (type === 'build' && BUILDS[d.id]) p.build = d.id;   // used from your next launch
     if (type === 'side' && (d.id === 'human' || d.id === 'visitor')) p.side = d.id;   // the look of your drone
+    if (type === 'job' && S.BOUNTY_IDS.includes(d.id)) p.jobPick = d.id;   // the bounty for your next launch (your side's, or its first)
     if (type === 'have') { p.have = d.relics.filter(r => RELICS.includes(r)); p.perks = S.rewardsOf(p.have); }   // the phone's archive: which relics it has
     if (type === 'carry') p.carry = keepable(d.kit);   // the phone's kept gear (from extracting, maybe in another room)
     if (type === 'plate') p.plate = d.lvl;   // plating bought with salvage: armor from the next launch
@@ -1096,7 +1114,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     get pads() { return pads; }, get sentries() { return sentries; }, set sentries(v) { for (const t of sentries) if (!v.includes(t)) dropDrone(t); sentries = v; }, get walls() { return walls; }, set walls(w) { walls = w; buildWorld(); }, get gates() { return gatesLeft(); }, districtAt, get bullets() { return bullets; },
     get seed() { return matchSeed; }, get time() { return time; }, set time(t) { time = t; }, get phase() { return phase; }, get feed() { return feed; }, get size() { return size; },
     get events() { return events; }, takeLives() { const l = lives; lives = []; return l; }, takeMatches() { const m = matches; matches = []; return m; }, takeCalls() { const c = calls; calls = []; return c; }, get phys() { return phys; }, humans,
-    addPlayer, removePlayer, dispose, syncBots, newMatch: () => newMatch(), newMatchOffThread, startLobby, endMatch, update, deploy, damageRaider, equip, input, info,
+    addPlayer, removePlayer, dispose, syncBots, newMatch: () => newMatch(), newMatchOffThread, startLobby, endMatch, update, deploy, damageRaider, equip, input, info, extract,
   };
 }
 

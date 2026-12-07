@@ -13,7 +13,7 @@ const { Server, Room, validate } = require('colyseus');
 const { WebSocketTransport } = require('@colyseus/ws-transport');
 const { schema, t, StateView } = require('@colyseus/schema');
 const { init, createMatch, TICK, EXTRACT, armorOf } = require('./game');
-const { BUILDS, PLATING } = require('./shared/sim');
+const { BUILDS, PLATING, BOUNTY_IDS } = require('./shared/sim');
 const { navPool } = require('./navworker');
 // every room's new cities get their navigation mesh from these workers, so building one doesn't stall the others
 // (NAV_WORKERS=0 builds on the game's thread, as the tools and tests do)
@@ -62,6 +62,7 @@ const Equip = z.object({ id: z.number().int().positive() });
 const Name = z.object({ name: z.string().max(40) });
 const Build = z.object({ id: z.enum(Object.keys(BUILDS)) });
 const Side = z.object({ id: z.enum(['human', 'visitor']) });
+const Job = z.object({ id: z.enum(BOUNTY_IDS) });   // the bounty picked for the next launch
 const Have = z.object({ relics: z.array(z.string().max(40)).max(64) });   // the relics in the phone's archive
 // who's playing, for the play log: a random id the phone made up and the day it first played. Nothing else about the person
 const Anon = z.object({ anon: z.string().regex(/^[a-z0-9]{8,16}$/), first: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), touch: z.boolean() });
@@ -175,6 +176,7 @@ class BattleRoom extends Room {
     name: validate(Name, (client, d) => this.match.input(client.userData.p, 'name', d)),
     build: validate(Build, (client, d) => this.match.input(client.userData.p, 'build', d)),   // the starter build for your next launch
     side: validate(Side, (client, d) => this.match.input(client.userData.p, 'side', d)),      // human or Visitor drone (its look)
+    job: validate(Job, (client, d) => this.match.input(client.userData.p, 'job', d)),          // the bounty for your next launch
     have: validate(Have, (client, d) => this.match.input(client.userData.p, 'have', d)),      // the archive, after it changes
     plate: validate(Plate, (client, d) => this.match.input(client.userData.p, 'plate', d)),   // plating, after buying more
     perf: validate(Perf, (client, d) => stat('perf', { room: this.roomId, anon: client.userData.p.anon || '', ...d })),   // frame rate and ping over a life
@@ -251,7 +253,7 @@ class BattleRoom extends Room {
   onJoin(client, options) {
     // the join's options are the phone's name, build and side: the messages they stand for, checked the same way
     const o = options || {};
-    const join = [['name', Name, { name: o.name }], ['build', Build, { id: o.build }], ['side', Side, { id: o.side }], ['have', Have, { relics: o.have }], ['plate', Plate, { lvl: o.plate }], ['carry', Carry, { kit: o.carry ?? null }]]
+    const join = [['name', Name, { name: o.name }], ['build', Build, { id: o.build }], ['side', Side, { id: o.side }], ['job', Job, { id: o.job }], ['have', Have, { relics: o.have }], ['plate', Plate, { lvl: o.plate }], ['carry', Carry, { kit: o.carry ?? null }]]
       .filter(([, schema, d]) => schema.safeParse(d).success).map(([type, , d]) => [type, d]);
     const a = Anon.safeParse({ anon: o.anon, first: o.first, touch: o.touch });
     const p = this.match.addPlayer('Raider', false, join);

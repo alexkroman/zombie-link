@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import G from '../game.js';
+import L from '../shared/lore.js';
 
 await G.init();
 const makeMatch = G.createMatch; G.createMatch = (o = {}) => makeMatch({ withSeal: false, ...o });   // the rules, without the Seal's sentries (they have their own tests)
@@ -210,6 +211,33 @@ const S = (await import('../shared/sim.js')).default;
   ok(S.EXTRACT <= 15 && G.TUNE.PADS[0][1] <= 60, 'extraction: the first pad opens by 1:00, and a called lift comes within 15 seconds');
   g6.dispose();
 }
+{ // bounties: each side has its own pool; every match offers a fresh three of them, and doing yours pays at once
+  ok(S.BOUNTIES.human.length >= 10 && S.BOUNTIES.visitor.length >= 10 && new Set(S.BOUNTY_IDS).size === S.BOUNTY_IDS.length, 'each side has a big pool of its own bounties');
+  const offers = n => S.bountiesOn(n, 'human').map(b => b.id).join();
+  ok(S.bountiesOn(7, 'human').length === S.OFFER && offers(7) === offers(7) && new Set([1, 2, 3, 4, 5, 6].map(offers)).size >= 5, 'each match offers its own three (the same draw everywhere)');
+  ok(S.bountiesOn(7, 'visitor').every(b => S.BOUNTIES.visitor.includes(b)), "a side is only offered its own side's bounties");
+  ok(S.KILL_BOUNTY >= 100, `a downed rig pays a big bounty (${S.KILL_BOUNTY})`);
+  ok(Object.values(S.BOUNTIES).flat().every(b => b.why && b.name && b.desc && b.pay > 0) && S.BOUNTIES === L.BOUNTIES, 'every bounty comes from LORE.md with a reason the buyer wants it');
+  const kinds = new Set(Object.values(S.BOUNTIES).flat().map(b => b.goal));
+  const g8 = G.createMatch({ seed: 9 }), rig = (sd, n) => g8.addPlayer(n, false, [['side', { id: sd }]]);
+  const A = rig('human', 'A'), B = rig('human', 'B'), C = rig('human', 'C'), V = rig('visitor', 'V');
+  g8.newMatch();
+  const give = (p, id) => { p.job = S.bountyById(id); p.jobDone = false; p.bounty = 0; };   // a bounty as if it were offered
+  ok(A.job && S.bountiesOn(1, 'human').includes(A.job) && V.job && S.bountiesOn(1, 'visitor').includes(V.job), "everyone launches with one of this match's offers for their side");
+  give(A, 'clear'); g8.damageRaider(B, 999, A);
+  ok(!A.jobDone && A.bounty === S.KILL_BOUNTY, 'one rig down is not yet CLEAR THE FIELD');
+  g8.damageRaider(C, 999, A);
+  ok(A.jobDone && A.bounty === 2 * S.KILL_BOUNTY + 250 && g8.events.some(e => e[0] === 'J' && e[1] === A.id && e[2] === 250), 'the second rig down pays the bounty at once');
+  give(V, 'rag'); V.salvage = 120; g8.extract(V);
+  ok(V.jobDone && V.bounty === S.bountyById('rag').pay, 'WHITE RAG: getting out with salvage, having downed no rig, pays');
+  const g9 = G.createMatch({ seed: 10 }), P = g9.addPlayer('P', false), Q = g9.addPlayer('Q', false), R = g9.addPlayer('R', false); g9.newMatch();
+  give(P, 'scratch'); P.salvage = 150; P.log.taken = 5; g9.extract(P);
+  ok(!P.jobDone && !P.bounty, 'a bounty not done pays nothing (NOT A SCRATCH, after a hit)');
+  give(Q, 'truck'); Q.salvage = S.BAG * S.STACK; g9.extract(Q);
+  ok(Q.jobDone, 'FULL TRUCK: getting out with a full bag pays');
+  ok(['kills', 'sentries', 'vaults', 'crates', 'banked', 'relics', 'full', 'clean', 'unhurt', 'fast', 'late', 'last'].every(k => kinds.has(k)), 'the pools use every kind of goal');
+  g8.dispose(); g9.dispose();
+}
 { // every person out, bots still fighting: the match ends, and the bots left standing leave together, tied
   const g5 = G.createMatch({ seed: 5 }); const h = g5.addPlayer('H', false); g5.syncBots(); g5.newMatch();
   for (let i = 0; i < 30 && g5.phase === 'live'; i++) g5.update();
@@ -358,10 +386,11 @@ const S = (await import('../shared/sim.js')).default;
   g.dispose();
 }
 
-{ // the lore (LORE.md, through shared/lore.js): every relic has both readings, and the named operators fly for their own side
+{ // the lore (LORE.md, through shared/lore.js): every relic has one story and one owner side, each set two human things and their Visitor twins, and the named operators fly for their own side
   const { createRequire } = await import('node:module'); const req = createRequire(import.meta.url);
   const L = req('../shared/lore.js'), S = req('../shared/sim.js');
-  ok(S.RELICS.every(r => L.RELIC_NOTES[r] && L.RELIC_NOTES[r].human && L.RELIC_NOTES[r].visitor), 'every relic has a human reading and a Visitor reading');
+  ok(S.RELICS.every(r => L.RELIC_NOTES[r] && L.RELIC_NOTES[r].story && ['human', 'visitor'].includes(L.RELIC_NOTES[r].side)), 'every relic has one story and belongs to one side');
+  ok(S.ARCHIVE.every(a => a.relics.filter(r => L.RELIC_NOTES[r].side === 'visitor').length === 2) && Object.keys(L.RELIC_NOTES).length === S.RELICS.length, 'each set holds two human relics and two Visitor relics');
   ok(L.LOGS.human.length && L.LOGS.visitor.length && [...L.LOGS.human, ...L.LOGS.visitor, ...L.LOGS.either].every(l => l.startsWith('LOG: ')), 'each side has its own operator logs');
   const g = G.createMatch();
   for (const n of ['Kade', 'Juno', 'Ixil', 'Thessa']) { const p = g.addPlayer(n, true); ok(p.side === L.LORE_SIDES[n], `${n} flies for ${p.side}s`); }
