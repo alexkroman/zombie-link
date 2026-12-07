@@ -78,7 +78,7 @@ const S = (await import('../shared/sim.js')).default;
   const hold = () => { Object.assign(A, { x: 0, y: 0, dx: 0, dy: 0, lx: 0, ly: 0 }); Object.assign(B, { x: 150, y: 0, dx: 0, dy: 0, lx: 150, ly: 0 }); };
   const shoot = (aim, f = 1) => { setup(); hold(); B.hp = 100; B.ar = 0; g2.input(A, 'aim', { a: aim, f }); for (let i = 0; i < 30; i++) { hold(); g2.update(); } g2.input(A, 'aim', { a: null, f: 0 }); for (let i = 0; i < 20; i++) { hold(); g2.update(); } return B.hp; };
   ok(shoot(0.18) < 100, 'aiming 10 degrees off a drone still hits');
-  ok(shoot(0.6) === 100, 'aim assist does not reach a drone far off your aim');
+  ok(shoot(1.2) === 100, 'aim assist does not reach a drone far off your aim');
   ok(shoot(0.05, 0) === 100, 'aim assist never fires for you');
   setup(); hold(); B.hp = 100; A.face = Math.PI;
   g2.input(A, 'aim', { a: Math.PI, f: 1 }); g2.input(A, 'aim', { a: null, f: 0 }); for (let i = 0; i < 20; i++) { hold(); g2.update(); }

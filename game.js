@@ -74,7 +74,7 @@ const RAIDERS = +process.env.RAIDERS || 8;   // bots fill each match up to this 
 const { SPEED, RAIDER_R, SLOTS, GEAR, BUILDS, RELICS, PERKS } = S, SEARCH_TIME = 1;
 // how far you reach: a crate you search, salvage / med kits / relics you scoop up, and gear you can equip (the phone's loot
 // card offers gear a little inside GRAB, so its button never offers what the server would refuse)
-const SEARCH_R = 44, PICKUP_R = 40, GRAB = 72;   // (and only what you can see: never through a wall)
+const SEARCH_R = 80, PICKUP_R = 64, GRAB = 72;   // (and only what you can see: never through a wall)
 // gear lives in shared/sim.js: the phone needs it too
 const STARTER = S.STARTERS.human;   // the arm pistol and empty slots (a Visitor rig's is the thorn spitter: S.STARTERS)
 const starterOf = p => S.STARTERS[p.side] || STARTER, sidearm = v => S.SIDEARMS.includes(v);
@@ -982,9 +982,12 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     rs.splice(0, rs.length, ...rs.filter(p => p.state === 'in'));   // anyone killed this tick can't loot
     // crates: stand at one for a second to search it
     // (t: how far through, 0 to 1; a vault takes longer, and QUICK HANDS is faster)
+    // (a rig searches only its nearest crate in reach: crates can stand 100 apart, so from between two it would search both)
+    const searching = new Map();
+    for (const p of rs) { let best = null, bd = SEARCH_R; for (const c of crates) if (!c.open) { const d = dist(p, c); if (d < bd && !blocked(p, c)) { bd = d; best = c; } } if (best) searching.set(p, best); }
     for (const c of crates) {
       if (c.open) continue;
-      const by = rs.find(p => dist(p, c) < SEARCH_R && !blocked(p, c)), base = c.vault ? VAULT_TIME : SEARCH_TIME;
+      const by = rs.find(p => searching.get(p) === c), base = c.vault ? VAULT_TIME : SEARCH_TIME;
       c.t = by ? c.t + DT / (base * (by.perks && by.perks.has('quick') ? PERKS.quick.search : 1)) : Math.max(0, c.t - DT / base);
       if (by && c.vault && !c.loud) { c.loud = true; if (time - (c.saidT ?? -99) > 10) { c.saidT = time; say(`${by.name} IS CRACKING A VAULT`); } }   // everyone hears it (and sees it on the map); the feed says so once, not each time it steps back in
       if (by && c.vault && tick % 15 === 0) noise.push({ x: c.x, y: c.y, t: time, who: by, loud: SEAL.vault });   // and so does the Seal
