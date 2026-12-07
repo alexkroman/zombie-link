@@ -33,7 +33,7 @@ fresh();
 g.input(a, 'name', { name: 'same' }); g.input(c, 'name', { name: 'same' });
 g.damageRaider(b, 999, c);
 ok(b.killer === 'same' && b.killerId === c.id && b.killerId !== a.id, 'a death records the killer ID even when names match');
-for (const name of ['rook', 'THE STORM', 'the gates', 'A SEAL SENTRY']) {
+for (const name of ['rook', 'THE STORM', 'the gates', 'A SENTRY']) {
   g.input(a, 'name', { name });
   ok(a.name === 'Raider', 'reserved name cannot impersonate a game actor');
 }

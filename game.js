@@ -646,7 +646,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   }
   function makeSentry(i, half) {
     const lim = half * 0.8, c = postFor({ x: 0, y: 0 }, false), at = c ? freeSpot(c.x + rand(-60, 60), c.y + rand(-60, 60), 20, half) : freeSpot(rand(-lim, lim), rand(-lim, lim), 20, half);
-    const t = { id: 60000 + i, sentry: true, bot: true, name: 'A SEAL SENTRY', state: 'in', x: at.x, y: at.y, lx: at.x, ly: at.y, home: { x: at.x, y: at.y }, post: c,
+    const t = { id: 60000 + i, sentry: true, bot: true, name: 'A SENTRY', state: 'in', x: at.x, y: at.y, lx: at.x, ly: at.y, home: { x: at.x, y: at.y }, post: c,
       hp: SEAL.hp, ar: 0, kit: { weapon: '', armor: '', gadget: '' }, W: SEAL.W, aim: random() * 6.28, cool: 0, acq: 0, tgt: null, alert: null, goal: null, goalT: 0,
       path: null, think: 0, strafe: 1, hurtT: -9, hitT: -9, kills: 0, bounty: 0, dx: 0, dy: 0, deadT: 0 };
     if (phys) t.col = S.addDrone(phys, t.x, t.y, t);
@@ -1161,7 +1161,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (type === 'have') { p.have = d.relics.filter(r => RELICS.includes(r)); p.perks = S.rewardsOf(p.have); }   // the phone's archive: which relics it has
     if (type === 'carry') p.carry = keepable(d.kit);   // the phone's kept gear (from extracting, maybe in another room)
     if (type === 'plate') p.plate = d.lvl;   // plating bought with salvage: armor from the next launch
-    if (type === 'name') { const name = String(d.name).trim().slice(0, 12); const reserved = ['THE STORM', 'THE GATES', 'A SEAL SENTRY', ...BOT_NAMES].some(n => n.slice(0, 12).toUpperCase() === name.toUpperCase()); p.name = name && !reserved ? name : 'Raider'; }
+    if (type === 'name') { const name = String(d.name).trim().slice(0, 12); const reserved = ['THE STORM', 'THE GATES', 'A SENTRY', ...BOT_NAMES].some(n => n.slice(0, 12).toUpperCase() === name.toUpperCase()); p.name = name && !reserved ? name : 'Raider'; }
   }
   // free the WebAssembly memory (Rapier's world, Recast's mesh) when the room closes: the garbage collector can't
   function dispose() { building = null; if (phys) phys.world.free(); if (nav) { nav.destroy(); navMesh.destroy(); } phys = nav = navMesh = null; }
