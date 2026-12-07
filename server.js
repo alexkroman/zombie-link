@@ -184,7 +184,8 @@ class BattleRoom extends Room {
     plate: validate(Plate, (client, d) => this.match.input(client.userData.p, 'plate', d)),   // plating, after buying more
     perf: validate(Perf, (client, d) => stat('perf', { room: this.roomId, anon: client.userData.p.anon || '', ...d })),   // frame rate and ping over a life
     carry: validate(Carry, (client, d) => this.match.input(client.userData.p, 'carry', d)),   // the gear kept from extracting
-    away: validate(Away, client => halt(this.match, client.userData && client.userData.p)),   // the phone was put away: no stick or trigger left held
+    away: validate(Away, client => halt(this.match, client.userData && client.userData.p)),
+    bye: validate(Away, client => { if (client.userData) client.userData.bye = true; }),   // the LEAVE button, just before the phone goes: the log tells it from a closed tab or a lost line   // the phone was put away: no stick or trigger left held
   };
 
   async onCreate() {
@@ -276,13 +277,13 @@ class BattleRoom extends Room {
   // dropping is no way out of a fight. After that the phone has left (onLeave).
   onDrop(client) {
     const u = client.userData; if (!u) return;
-    halt(this.match, u.p); u.p.dropped = true;   // (not deployed into a new match until it's back)
+    halt(this.match, u.p); u.p.dropped = true; u.dropped = true;   // (not deployed into a new match until it's back)
     stat('drop', { room: this.roomId, anon: u.p.anon || '', phase: this.match.phase });
     this.allowReconnection(client, RECONNECT);
   }
   onReconnect(client) {
     const u = client.userData; if (!u) return;
-    u.p.dropped = false;
+    u.p.dropped = false; u.dropped = false;
     client.send('you', { id: u.p.id });
     stat('back', { room: this.roomId, anon: u.p.anon || '', phase: this.match.phase });
   }
@@ -292,7 +293,8 @@ class BattleRoom extends Room {
     const p = client.userData.p;
     this.match.removePlayer(p);
     for (const l of this.match.takeLives()) if (!l.bot) stat('life', { room: this.roomId, ...l });   // walked away mid-match
-    stat('leave', { room: this.roomId, anon: p.anon || '', mins: +((Date.now() - client.userData.at) / 60000).toFixed(1), phase: this.match.phase });
+    stat('leave', { room: this.roomId, anon: p.anon || '', mins: +((Date.now() - client.userData.at) / 60000).toFixed(1), phase: this.match.phase,
+      how: this.moved ? 'deploy' : client.userData.bye ? 'button' : client.userData.dropped ? 'drop' : 'closed' });   // why the phone went
   }
 
   // a deploy: the new server takes new phones while this one finishes what's in hand. A match being played goes on to

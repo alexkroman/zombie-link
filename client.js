@@ -431,12 +431,13 @@ const shown = p => ({ x: predict.value(p, 'x'), y: predict.value(p, 'y') });   /
 // the starter builds: a button each, shown while you wait for a launch; your pick is kept on the phone
 let build = 'scavenger'; try { if (S.BUILDS[localStorage.rbuild]) build = localStorage.rbuild; } catch {}
 const buildBar = document.getElementById('builds');
-// which side your drone flies for: humans or Visitors (its look and its builds; everyone fights everyone)
+// whose job you take this launch (LORE.md, Picking a side): Nine's, with human rigs, or the Visitors' camp's, with Visitor rigs.
+// It sets your rig's look and builds; everyone fights everyone
 let side = 'human'; try { if (localStorage.rside === 'visitor') side = 'visitor'; } catch {}
 const sides = {};
-for (const [id, label] of [['human', 'HUMANS'], ['visitor', 'VISITORS']]) {
+for (const [id, label, rigs] of [['human', 'NINE', 'HUMAN RIGS'], ['visitor', 'THE CAMP', 'VISITOR RIGS']]) {
   const btn = sides[id] = document.createElement('button'); btn.className = 'side';
-  btn.innerHTML = `<b>${label}</b>`;
+  btn.innerHTML = `<b>${label}<i>${rigs}</i></b>`;
   btn.addEventListener('pointerdown', e => { e.preventDefault(); pickSide(id); });
   buildBar.appendChild(btn);
 }
@@ -1358,7 +1359,10 @@ class Battle extends Phaser.Scene {
 
     // big messages on a dark band
     // the band's top (the results start high, to fit every row above the build picker); each line takes 24 px, plus 24 of padding
-    const bandY = st.phase === 'over' ? 46 : Math.max(46, h / 2 - 170);
+    // the picker below changes height as its bounties and notes fill in: measure it every frame it shows, and keep the band
+    // (title, countdown, stash: 3 lines) clear above it
+    if (buildBar.style.display === 'grid') this.barTop = buildBar.getBoundingClientRect().top;
+    const bandY = st.phase === 'over' ? 46 : Math.max(8, Math.min(h / 2 - 170, (this.barTop ?? h) - 6 - (24 + 3 * 24 + 6)));
     const msg = lines => {
       const y0 = bandY, hh = 24 + lines.length * 24;
       ui.fillStyle(0x0e0a06, 0.82); ui.fillRect(0, y0, w, hh); ui.fillStyle(0x6a3a14, 1); ui.fillRect(0, y0, w, 2); ui.fillRect(0, y0 + hh - 2, w, 2);
@@ -1525,7 +1529,7 @@ document.getElementById('open-archive').addEventListener('click', openArchive);
 // leaving: out of the room and back to the join screen (the page reloads when the room is gone)
 const leaveBtn = document.getElementById('leave');
 let leaving = false;
-const leave = () => { leaving = true; leaveBtn.style.display = 'none'; if (room) room.leave(true); else location.reload(); };
+const leave = () => { leaving = true; leaveBtn.style.display = 'none'; if (room) { room.send('bye', {}); room.leave(true); } else location.reload(); };
 leaveBtn.addEventListener('pointerdown', e => { e.preventDefault(); leave(); });
 addEventListener('keydown', e => { if (e.code === 'Escape' && leaveBtn.style.display === 'block') leave(); });
 

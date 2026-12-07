@@ -46,6 +46,7 @@ if (!lives.length && !joins.length) { console.log(`no play logged ${FILE ? 'in '
 
 const md = a => (a.length ? pct(a, 0.5) : '-');   // a median, or '-' when there's nothing
 const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : NaN; };
+const tally2 = (a, f) => { const o = {}; for (const l of a) { const k = f(l) || '?'; o[k] = (o[k] || 0) + 1; } return Object.entries(o).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${(100 * v / a.length).toFixed(0)}%`).join(', '); };
 const share = (a, f) => (a.length ? (100 * a.filter(f).length / a.length).toFixed(0) + '%' : '-');
 const sum = (a, f) => a.reduce((s, v) => s + f(v), 0);
 const fmt = s => { if (!isFinite(s)) return '-'; s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -115,6 +116,25 @@ if (ticked.length) console.log(`  server step     median ${pct(ticked.map(g => g
   if (drops.length) console.log(`  dropped         ${drops.length} times (${share(drops, d => d.phase === 'live')} mid-match); came back to their rig ${share(drops, (d, i) => backs.some(b => b.anon === d.anon && b.at >= d.at && Date.parse(b.at) - Date.parse(d.at) < 31e3))}`); }
 if (perfs.length) console.log(`  phones          ${perfs.length} lives: frame rate median ${pct(perfs.map(p => p.fps), 0.5)} fps, slowest 5% of frames median ${pct(perfs.map(p => p.low), 0.5)} fps; under 45 fps ${share(perfs, p => p.fps < 45)}; frames over 50 ms median ${(100 * pct(perfs.map(p => p.long), 0.5)).toFixed(1)}%; ping median ${pct(perfs.map(p => p.ping), 0.5)} ms (90% ${pct(perfs.map(p => p.ping), 0.9)})`);
 if (liftsLog.length) { console.log('  the lift (lifts a person held)'); for (const l of require('./lift').liftReport(liftsLog, '    ')) console.log(l); }
+{ const quits = liftsLog.flatMap(c => c.quits || []);   // the people who stepped off a called pad and lived: why?
+  if (quits.length) console.log(`  stepped off     ${quits.length} times: had held it median ${md(quits.map(q => q.waited))} s of ${S.EXTRACT}; had been shot on the pad ${share(quits, q => q.hurt)}; carrying median ${md(quits.map(q => q.salvage))} salvage`); }
+// the gun loop: magazines, long shots, flinch, and who opened the fight (lines from before these were logged have no 'reloads')
+const gunned = lives.filter(l => 'reloads' in l);
+if (gunned.length) {
+  const gd = gunned.filter(l => l.outcome === 'down'), struck = gd.filter(l => l.struck);
+  console.log(`  reloading       median ${md(gunned.map(l => l.reloads))} reloads a life, ${md(gunned.map(l => l.reloadS))} s spent reloading; downed mid-reload ${share(gd, l => l.reloading)} of downs`);
+  console.log(`  long shots      ${(100 * sum(gunned, l => l.farShots) / Math.max(1, sum(gunned, l => l.shots))).toFixed(0)}% of shots were past the gun's range, hit ${(100 * sum(gunned, l => l.farHits) / Math.max(1, sum(gunned, l => l.farShots))).toFixed(0)}% (in range: ${(100 * (sum(gunned, l => l.hits) - sum(gunned, l => l.farHits)) / Math.max(1, sum(gunned, l => l.shots) - sum(gunned, l => l.farShots))).toFixed(0)}%)`);
+  console.log(`  flinch          ${(100 * sum(gunned, l => l.flinchShots) / Math.max(1, sum(gunned, l => l.shots))).toFixed(0)}% of shots were thrown off by a hit; of ${struck.length} rig-on-rig downs with hits both ways, the rig that hit first won ${share(struck, l => l.struck === 'killer')}`);
+}
+// bounties: which get taken when offered, and which get done
+const jobbed = lives.filter(l => l.offered);
+if (jobbed.length) {
+  const ids = [...new Set(jobbed.flatMap(l => l.offered.split(' ')))], row = id => { const off = jobbed.filter(l => l.offered.split(' ').includes(id)), took = jobbed.filter(l => l.job === id);
+    return `${id} picked ${share(off, l => l.job === id)} of ${off.length} offers, done ${share(took, l => l.jobDone)}`; };
+  console.log(`  bounties        ${ids.map(row).join('; ')}`);
+}
+// why phones leave: the LEAVE button, a closed tab, a lost line, a deploy (lines from before this was logged have no 'how')
+{ const how = leaves.filter(l => l.how); if (how.length) console.log(`  leaves          ${tally2(how, l => l.how)}`); }
 const downs = lives.filter(l => l.outcome === 'down' && l.by !== 'gates'), tally = (a, f) => { const o = {}; for (const l of a) { const k = f(l) || '?'; o[k] = (o[k] || 0) + 1; } return Object.entries(o).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${(100 * v / a.length).toFixed(0)}%`).join(', '); };
 if (downs.length) {
   console.log(`  downed where    ${tally(downs, l => l.where)}`);

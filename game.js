@@ -354,7 +354,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     p.ar = armorOf(p);
     p.job = p.bot ? null : S.bountyFor(p.jobPick, p.side, deal + matchNo); p.jobDone = false;   // this launch's bounty, one of this match's offers (people only)
     p.log = { t0: time, carried: carried ? SLOTS.map(sl => carried[sl]).filter(Boolean).join('+') : '', shots: 0, hits: 0, dealt: 0, taken: 0, crates: 0, equips: 0, walked: 0, seen: null, low: 100, people: humans().length, rigs: raiders().length,
-      vaults: 0, full: null, spilled: 0, looted: 0, sealTaken: 0, sentries: 0, called: 0, held: 0 };
+      vaults: 0, full: null, spilled: 0, looted: 0, sealTaken: 0, sentries: 0, called: 0, held: 0, reloads: 0, reloadS: 0, farShots: 0, farHits: 0, flinchShots: 0 };
     dropDrone(p); if (phys) p.col = S.addDrone(phys, p.x, p.y, p);
   }
   // shred: armor takes that many times the damage (a Visitor gun that tears armor). Returns the damage done
@@ -363,7 +363,8 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const soak = Math.min(p.ar / shred, d); p.ar -= soak * shred; p.hp -= d - soak;
     if (p.log) { p.log.taken += d; p.log.low = Math.min(p.log.low, Math.max(0, p.hp)); if (src && src.sentry) p.log.sealTaken += d; }
     if (src && src.log && src !== p) { src.log.dealt += d; src.log.hits++; }
-    if (p.holding) { p.holding.hits++; p.holding.firstHit ??= +(time - p.holding.t).toFixed(1); }   // shot while holding a called pad
+    if (p.holding) { p.holding.hits++; p.holding.firstHit ??= +(time - p.holding.t).toFixed(1); p.holding.hurt.add(p); }   // shot while holding a called pad
+    if (src && src !== p) { const e = (p.hitBy ||= {})[src.id]; if (!e || time - e.last > 5) p.hitBy[src.id] = { t0: time, last: time }; else e.last = time; }   // an exchange: when src started hitting p (5 s quiet ends it)
     p.hurtT = p.hitT = time;   // (hitT: the white flash; a hit doesn't stop a called lift: hold the pad)
     if (S.does(p.kit.gadget) === 'stim' && p.stimCd <= 0) { p.stimT = 2.5; p.stimCd = 12; }
     if (p.bot && src && src.state === 'in') { p.tgt = p.tgt || src; p.foe = p.foe || src; }   // shoot back
@@ -387,7 +388,12 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       sealTaken: Math.round(l.sealTaken), sentries: l.sentries, called: l.called, held: +l.held.toFixed(1),   // called, held: lifts it called, seconds it held a called pad
       pocket: outcome === 'down' ? (p.relics.length ? 'relic' : Math.min(STACK, p.salvage)) : null,   // what the safe pocket kept
       where: districtAt(p), gates: Math.round(gatesLeft()),   // gates: seconds to spare
-      foeGun: src ? (src.sentry ? 'seal' : src.kit.weapon) : '', range: src ? Math.round(dist(src, p)) : null, foeHp: src ? Math.round(src.hp + src.ar) : null });
+      foeGun: src ? (src.sentry ? 'seal' : src.kit.weapon) : '', range: src ? Math.round(dist(src, p)) : null, foeHp: src ? Math.round(src.hp + src.ar) : null,
+      // downed by a rig: did it land the first hit of the exchange (flinch rewards shooting first)? and were you mid-reload?
+      struck: outcome === 'down' && src && !src.sentry ? firstStrike(p, src) : null, reloading: outcome === 'down' ? (p.reloadT || 0) > 0 : null,
+      reloads: l.reloads, reloadS: +l.reloadS.toFixed(1), farShots: l.farShots, farHits: l.farHits, flinchShots: l.flinchShots,
+      // the bounty: the three on offer, the one taken, whether it was done (people only)
+      job: p.bot ? null : (p.job ? p.job.id : ''), jobDone: p.bot ? null : !!p.jobDone, offered: p.bot ? null : S.bountiesOn(deal + matchNo, p.side).map(b => b.id).join(' ') });
   }
   // your bounty for this launch: done when its goal is met (kills and sentries the moment they happen; the rest only
   // when you get out). It pays at once, into your score and (through the J event) the phone's stash
@@ -555,14 +561,14 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         if (gatesLeft() < EXTRACT + 0.5) { d.open = false; d.shut = true; continue; }
         d.arm = on.length ? (d.arm || 0) + DT : 0;   // a rig has to stand on it a moment: walking across doesn't call it
         if (on.length && d.arm >= CALL_ARM && time >= (d.cool || 0)) {
-          d.call = { t: time, n: 0, held: new Set(), hits: 0, downed: 0, seal: null, firstHit: null };
+          d.call = { t: time, n: 0, held: new Set(), hits: 0, downed: 0, seal: null, firstHit: null, hurt: new Set(), on: new Map() };
           say(`${on[0].name} CALLED THE LIFT`); if (on[0].log) on[0].log.called++;
         }
       }
       if (!d.call) continue;
       const c = d.call, left = time - c.t;
       if (left >= c.n) { c.n++; noise.push({ x: d.x, y: d.y, t: time, who: on[0] || null, loud: SEAL.call }); }   // the Seal hears it, every second
-      for (const p of on) { p.ext = left; p.holding = c; c.held.add(p); if (p.log) p.log.held += DT; }
+      for (const p of on) { p.ext = left; p.holding = c; c.held.add(p); c.on.set(p, left); if (p.log) p.log.held += DT; }
       if (c.seal === null && seal().some(q => dist(q, d) < SEAL.W.range)) c.seal = +left.toFixed(1);   // a sentry in range of the pad
       if (left >= EXTRACT) { for (const p of on) extract(p); endCall(d, on); d.cool = time + 3; d.arm = 0; }
     }
@@ -571,7 +577,9 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const c = d.call; d.call = null; if (!c) return;
     const held = [...c.held];
     calls.push({ match: matchNo, callT: +c.t.toFixed(1), held: held.length, people: held.filter(p => !p.bot).length, rode: rode.length, peopleRode: rode.filter(p => !p.bot).length,
-      hits: c.hits, firstHit: c.firstHit, downed: c.downed, seal: c.seal, gaveUp: held.filter(p => p.state === 'in' && !rode.includes(p)).length, gates: !rode.length && gatesLeft() <= 0 });
+      hits: c.hits, firstHit: c.firstHit, downed: c.downed, seal: c.seal, gaveUp: held.filter(p => p.state === 'in' && !rode.includes(p)).length, gates: !rode.length && gatesLeft() <= 0,
+      // the people who stepped off and lived: how long they'd held it, whether they'd been shot on it, what they carried
+      quits: held.filter(p => !p.bot && p.state === 'in' && !rode.includes(p)).map(p => ({ waited: +(c.on.get(p) || 0).toFixed(1), hurt: c.hurt.has(p), salvage: p.salvage })) });
   }
   function endMatch(winner) {
     phase = 'over'; overT = 0;
@@ -862,13 +870,17 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (!W.mag) return true;
     const k = p.sentry ? 'seal' : p.kit.weapon;
     if (p.magOf !== k) { p.magOf = k; p.ammo = W.mag; p.reloadT = 0; }   // a new gun comes loaded
-    if (p.reloadT > 0) { p.reloadT -= DT; if (p.reloadT <= 0) { p.reloadT = 0; p.ammo = W.mag; } return false; }
-    if (p.ammo < W.mag && time - (p.shotT ?? -9) > S.RELOAD_IDLE) { p.reloadT = W.reload; return false; }   // topped up between fights
+    if (p.reloadT > 0) { p.reloadT -= DT; if (p.log) p.log.reloadS += DT; if (p.reloadT <= 0) { p.reloadT = 0; p.ammo = W.mag; } return false; }
+    if (p.ammo < W.mag && time - (p.shotT ?? -9) > S.RELOAD_IDLE) { p.reloadT = W.reload; if (p.log) p.log.reloads++; return false; }   // topped up between fights
     return p.ammo > 0;
   }
+  // who hit first in the exchange that downed p: 'killer', 'me' (p hit first and lost) or null (only one side landed hits)
+  const firstStrike = (p, src) => { const theirs = p.hitBy && p.hitBy[src.id], mine = src.hitBy && src.hitBy[p.id], live = e => e && time - e.last <= 5;
+    return live(theirs) && live(mine) ? (theirs.t0 <= mine.t0 ? 'killer' : 'me') : null; };
   const flinch = p => S.FLINCH.spread * Math.max(0, 1 - (time - (p.hurtT ?? -9)) / S.FLINCH.time);   // just hit: the aim's thrown off
   function fire(p, W, a, d = 0) {   // d: how far off the target is (past the gun's range, the shot goes wide: S.farSpread)
-    if (W.mag) { p.ammo--; p.shotT = time; if (p.ammo <= 0) p.reloadT = W.reload; }
+    if (W.mag) { p.ammo--; p.shotT = time; if (p.ammo <= 0) { p.reloadT = W.reload; if (p.log) p.log.reloads++; } }
+    if (p.log) { if (d > W.range + RAIDER_R) p.log.farShots++; if (flinch(p) > 0) p.log.flinchShots++; }   // a long shot; a shot thrown off by a hit
     const spread = W.spread + S.farSpread(W, d) + flinch(p) + (p.bot ? (p.tgt && !asBot(p.tgt) ? VS_HUMAN.spread : BOT_SPREAD) : 0);
     for (let i = 0; i < (W.pellets || 1); i++) {
       const aa = a + rand(-spread, spread);
@@ -983,7 +995,8 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         const r = hit.drone;
         if (b.own.sentry && r.sentry) return false;   // the Seal's shots don't hurt its own
         if (b.blast) { blast(b, b.x + b.vx * hit.t, b.y + b.vy * hit.t, src); return false; }
-        events.push(['h', r.x | 0, r.y | 0, b.own.id, r.id]); drainTo(src, b, hurt(r, b.dmg * S.farDmg(b.W, S.REACH - b.life * b.W.speed), src, b.shred));   // weaker for having flown past its range
+        events.push(['h', r.x | 0, r.y | 0, b.own.id, r.id]); drainTo(src, b, hurt(r, b.dmg * S.farDmg(b.W, S.REACH - b.life * b.W.speed), src, b.shred));
+        if (b.own.log && S.REACH - b.life * b.W.speed > b.W.range + RAIDER_R) b.own.log.farHits++;   // a hit from past its range   // weaker for having flown past its range
         if (!b.pierce) return false;
         b.pierce = false; b.hit = r;   // a nail goes on through this one (and stops at the next)
       } else if (hit && !hit.drone) {
