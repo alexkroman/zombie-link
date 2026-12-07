@@ -231,6 +231,7 @@ class BattleRoom extends Room {
         if (mine.length) client.send('ev', mine);
       }
       if (this.ticks.length < 20000) this.ticks.push(performance.now() - t0);
+      load.steps++; if (load.ms.length < 50000) load.ms.push(performance.now() - t0); load.rooms.add(this);
       this.drain();
     }, 1000 / TICK);
   }
@@ -314,13 +315,28 @@ class BattleRoom extends Room {
     this.clock.setTimeout(() => this.disconnect().catch(() => {}), 500);   // (the message first)
   }
 
-  onDispose() { this.match.dispose(); }
+  onDispose() { this.disposed = true; load.rooms.delete(this); this.match.dispose(); }
 }
 
 // the play log: one JSON line per event, which tools/logs.js reads back from the host's logs
 // v: the build (Render sets RENDER_GIT_COMMIT), so a change's effect can be read off before and after it
 const VERSION = (process.env.RENDER_GIT_COMMIT || '').slice(0, 7);
 function stat(t, d) { if (!process.env.NO_STATS) console.log('stat ' + JSON.stringify({ t, at: new Date().toISOString(), v: VERSION, ...d })); }
+// how hard the server is working, every LOAD_SECS (default 60) while any room is open: rooms and people; the steps each room
+// actually ran a second (30 is full speed: fewer means the game is running in slow motion); how long a step took; the CPU
+// used (1 is one whole core: the plan's share is the limit, 0.5 on a half-CPU plan); memory; and how late the event loop ran
+const LOAD_SECS = +process.env.LOAD_SECS || 60, load = { steps: 0, ms: [], rooms: new Set() };
+const loop = require('perf_hooks').monitorEventLoopDelay({ resolution: 10 }); loop.enable();
+let cpu0 = process.cpuUsage(), wall0 = performance.now();
+setInterval(() => {
+  const cpu = process.cpuUsage(cpu0), wall = performance.now() - wall0; cpu0 = process.cpuUsage(); wall0 = performance.now();
+  const rooms = [...load.rooms].filter(r => !r.disposed), ms = load.ms.sort((a, b) => a - b), q = f => +(ms[Math.min(ms.length - 1, Math.floor(f * ms.length))] || 0).toFixed(2);
+  if (rooms.length) stat('load', { rooms: rooms.length, people: rooms.reduce((n, r) => n + r.clients.length, 0), live: rooms.filter(r => r.match.phase === 'live').length,
+    stepsPerSec: +(load.steps / rooms.length / (wall / 1000)).toFixed(1), stepMs: { p50: q(0.5), p99: q(0.99), max: q(1) },
+    cpu: +((cpu.user + cpu.system) / 1000 / wall).toFixed(3), rssMB: Math.round(process.memoryUsage().rss / 1048576), heapMB: Math.round(process.memoryUsage().heapUsed / 1048576),
+    lagMs: { p50: +(loop.percentile(50) / 1e6).toFixed(1), p99: +(loop.percentile(99) / 1e6).toFixed(1), max: +(loop.max / 1e6).toFixed(1) } });
+  load.steps = 0; load.ms = []; loop.reset();
+}, LOAD_SECS * 1000).unref();
 
 // the phone's code: client.js and what it imports (the Colyseus SDK, Rapier, Rex's joystick, ZzFX), bundled by
 // esbuild when the server starts. Phaser itself is loaded by its own script tag.
