@@ -422,14 +422,29 @@ const S = (await import('../shared/sim.js')).default;
   g.dispose();
 }
 
-{ // the lore (LORE.md, through shared/lore.js): every relic has one story and one owner side, each set two human things and their Visitor twins, and the named operators fly for their own side
+{ // the lore (LORE.md, through shared/lore.js): every relic has one story and one owner side, each set two human things and their Visitor twins, documents and lines stay in sync with LORE.md, and the named operators fly for their own side
   const { createRequire } = await import('node:module'); const req = createRequire(import.meta.url);
+  const fs = await import('node:fs');
   const L = req('../shared/lore.js'), S = req('../shared/sim.js');
+  const md = fs.readFileSync(new URL('../LORE.md', import.meta.url), 'utf8');
   ok(S.RELICS.every(r => L.RELIC_NOTES[r] && L.RELIC_NOTES[r].story && ['human', 'visitor'].includes(L.RELIC_NOTES[r].side)), 'every relic has one story and belongs to one side');
   ok(S.ARCHIVE.every(a => a.relics.filter(r => L.RELIC_NOTES[r].side === 'visitor').length === 2) && Object.keys(L.RELIC_NOTES).length === S.RELICS.length, 'each set holds two human relics and two Visitor relics');
-  ok(L.LOGS.human.length && L.LOGS.visitor.length && [...L.LOGS.human, ...L.LOGS.visitor, ...L.LOGS.either].every(l => l.startsWith('LOG: ')), 'each side has its own operator logs');
+  const logs = [...L.LOGS.human, ...L.LOGS.visitor, ...L.LOGS.either,
+    ...L.MILESTONE_LOGS.flatMap(m => [m.clocks.human, m.clocks.visitor, ...m.human, ...m.visitor, ...m.either])];
+  const voices = [...Object.values(L.VOICES.human).flat(), ...Object.values(L.VOICES.visitor).flat(), ...Object.values(L.CREW).flat()];
+  const glyphOk = s => /^[A-Z0-9/.,!?:+\-'#() ]+$/.test(s) && s.length <= 80;
+  ok(L.LOGS.human.length && L.LOGS.visitor.length && L.MILESTONE_LOGS.length === 3 && logs.every(l => l.startsWith('LOG: ') && glyphOk(l)), 'each side has its own operator and milestone logs that fit the HUD font');
+  ok(voices.every(glyphOk) && L.CREW.launch.length >= 4 && L.CREW.home.length >= 4 && L.CREW.down.length >= 4, 'every Hale, Ixil and north-mast crew line fits the HUD font');
+  const setNames = new Set(S.ARCHIVE.map(a => a.name));
+  ok(L.DOCUMENTS.filter(d => d.set === null && !d.minRelics).length >= 3 && L.DOCUMENTS.filter(d => d.minRelics).length >= 2
+    && S.ARCHIVE.every(a => L.DOCUMENTS.some(d => d.set === a.name))
+    && L.DOCUMENTS.every(d => d.id && d.title && d.body && ['human', 'visitor', 'seal'].includes(d.side) && (d.set === null || setNames.has(d.set))),
+    'the archive has public wall files, milestone mast files, and recovered documents for every set');
+  ok(S.RELICS.every(r => md.includes(L.RELIC_NOTES[r].story)) && logs.every(l => md.includes(l)) && voices.every(v => md.includes(v))
+    && Object.values(L.BOUNTIES).flat().every(b => md.includes(b.why))
+    && L.DOCUMENTS.every(d => d.body.split('\n\n').every(p => md.includes(p))), 'everything in shared/lore.js comes word for word from LORE.md');
   const g = G.createMatch();
-  for (const n of ['Kade', 'Juno', 'Ixil', 'Thessa']) { const p = g.addPlayer(n, true); ok(p.side === L.LORE_SIDES[n], `${n} flies for ${p.side}s`); }
+  for (const n of ['Kade', 'Juno', 'Ixil', 'Thessa', 'Hesh']) { const p = g.addPlayer(n, true); ok(p.side === L.LORE_SIDES[n], `${n} flies for ${p.side}s`); }
   g.dispose();
 }
 

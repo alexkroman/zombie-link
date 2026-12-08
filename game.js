@@ -288,7 +288,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
 
 
   // ---------- raiders ----------
-  const BOT_NAMES = ['Rook', 'Vex', 'Kade', 'Juno', 'Pike', 'Moss', 'Wren', 'Sable', 'Ash', 'Ixil', 'Oro', 'Thessa', 'Quill', 'Ume'];
+  const BOT_NAMES = ['Rook', 'Vex', 'Kade', 'Juno', 'Pike', 'Moss', 'Wren', 'Sable', 'Ash', 'Ixil', 'Oro', 'Thessa', 'Quill', 'Ume', 'Hesh'];
   const humans = () => Object.values(players).filter(p => !p.bot);
   const raiders = () => Object.values(players).filter(p => p.state === 'in');
   const seal = () => sentries.filter(s => s.state === 'in');   // the Seal's sentries still up
@@ -299,7 +299,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const used = new Set(Object.values(players).map(p => p.color));
     const p = { id: nextId++, name, bot, color: COLORS.find(c => !used.has(c)) || pick(COLORS), kills: 0, place: 0, wins: 0,
       x: 0, y: 0, dx: 0, dy: 0, hp: 100, ar: 0, kit: { ...STARTER }, build: bot ? pick(PAID) : 'scavenger', side: bot && random() < 0.5 ? 'visitor' : 'human', state: 'spec', aim: 0, aimA: null, trig: false, pull: false, cool: 0, acq: 0, tgt: null, hurtT: -9, hitT: -9 };
-    if (bot && LORE_SIDES[name]) p.side = LORE_SIDES[name];   // Kade and Juno fly as humans, Ixil and Thessa as Visitors
+    if (bot && LORE_SIDES[name]) p.side = LORE_SIDES[name];   // Kade and Juno fly as humans, Ixil, Thessa and Hesh as Visitors
     if (bot) Object.assign(p, { mind: new BT.Blackboard(), strafe: 1, think: 0, likes: Object.fromEntries(Object.keys(GEAR).map(k => [k, rand(0, 1.5)])) });
     players[p.id] = p;
     for (const [type, d] of join) input(p, type, d);
@@ -317,8 +317,8 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   function syncBots() {
     const bots = Object.values(players).filter(p => p.bot), want = Math.max(0, RAIDERS - humans().length);
     for (let i = bots.length; i < want; i++) {
-      const taken = new Set(Object.values(players).map(p => p.name));
-      addPlayer(BOT_NAMES.find(n => !taken.has(n)) || 'Bot', true);
+      const taken = new Set(Object.values(players).map(p => p.name)), pool = BOT_NAMES.filter(n => !taken.has(n));
+      addPlayer(pool.length ? pick(pool) : 'Bot', true);
     }
     // bots make room for people between matches, or early in one (never out of a fight in progress)
     const spare = bots.filter(b => b.state !== 'in' || phase !== 'live' || time < JOIN_WINDOW).sort((a, b) => (a.state === 'in') - (b.state === 'in'));

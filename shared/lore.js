@@ -115,7 +115,7 @@ const RELIC_NOTES = {
  },
  "A RED KITE": {
   "side": "human",
-  "story": "A twelve-year-old flew it off a roof in the first spring, while the sky was still brown, so anyone alive would see where people were. She flew it every clear day for a month. The family carried it to Nine with the string still knotted to a chair leg."
+  "story": "A twelve-year-old flew it off a roof in the first spring, while the sky was still brown, so anyone alive would see where people were. She flew it every clear day for a month. The family carried it to Nine with the string knotted to a chair leg."
  },
  "A SIGNAL MIRROR": {
   "side": "visitor",
@@ -123,7 +123,7 @@ const RELIC_NOTES = {
  },
  "A WEATHER VANE": {
   "side": "human",
-  "story": "An iron rooster with a deed number stamped under one foot. A family took it down from their farm in the hills east of the city in the first year, meaning to put it back up. Their grandchildren at Nine can still point to where."
+  "story": "An iron rooster with a deed number stamped under one foot. A family took it down from their farm in the hills east of the city in the first year, meaning to put it back up. Their grandchildren at Nine can point to the ridge from the overpass."
  },
  "A SEED CASE": {
   "side": "visitor",
@@ -158,7 +158,17 @@ const LOGS = {
     "LOG: GRANDDAD HAS A DEED TO A FIELD IN THE EAST HILLS. HE KEEPS IT IN HIS BOOT.",
     "LOG: FLEW FOR THE CAMP. NO FEET. REACHED FOR MY MUG AFTER AND MISSED.",
     "LOG: TRADER FROM PAST EXIT TWELVE WANTED TWICE AS MUCH FOR LEAGUE WIRE.",
-    "LOG: PULLED A UNION-STAMPED CELL OUT OF A COMPACT RIG. BOTH WORK."
+    "LOG: PULLED A UNION-STAMPED CELL OUT OF A COMPACT RIG. BOTH WORK.",
+    "LOG: I TOLD MY MOTHER WHAT THEY SAY ABOUT FOUR. SHE ASKED WHO PAID ME.",
+    "LOG: SIX YEARS ON THE WALL. THE SCHOOL ASKED ME TO TALK. I TALKED ABOUT LIFTS.",
+    "LOG: TRADER PAST EXIT TWENTY SAYS HIS PEOPLE TELL THE NIGHT DIFFERENTLY.",
+    "LOG: KIDS BURNED A PATCH OF THE PALE FLOWERS. TWO OF THEM ARE SICK.",
+    "LOG: MY SISTER WENT HOME TO SIX AFTER FOUR YEARS. SHE WAS BACK IN ONE.",
+    "LOG: NINE PAINTS NAMES ON THE OVERPASS PILLARS. THE ROUTE 9 PILLAR IS BARE.",
+    "LOG: MARSH'S WASH TAKES A TWENTIETH AT THE NORTH BAY. EVERYONE PAYS IT.",
+    "LOG: SEVEN'S PEOPLE WORK THE BEAN BEDS. TWO HUNDRED OF THEM, ZERO SEATS.",
+    "LOG: VISITOR RIG FROZE DEAD IN THE STREET. THOUGHT IT WAS AIMING. IT WASN'T.",
+    "LOG: TOMAS MARKED ANOTHER LINE BY HIS BUNK. HIS SISTER THINKS HE WORKS BOARD."
   ],
   "visitor": [
     "LOG: A HUMAN RIG AND I WANTED THE SAME PUMP. IT GOT THERE FIRST.",
@@ -175,14 +185,23 @@ const LOGS = {
     "LOG: OUR GREEN REACHED THE RIVER THIS YEAR.",
     "LOG: THE YELLOW WATCHERS OPEN THE DOOR, THEN SHOOT WHOEVER USES IT.",
     "LOG: THE RIG WAS STILL LOOTING WHEN WE FOUND ITS OPERATOR.",
-    "LOG: THE EMBER WENT OVER TONIGHT. NOBODY ON IT NOW.",
+    "LOG: THE EMBER WENT OVER AT DUSK. ALL ITS WINDOWS DARK.",
     "LOG: NINE PAID MORE TODAY. WE FLEW FOR NINE.",
     "LOG: A HUMAN POST LEFT FILTERS IN AN OPEN CRATE. WE LEFT COPPER.",
-    "LOG: SIX HUNDRED LAMPS, AND NOBODY BORN TO THEM.",
+    "LOG: SIX HUNDRED LAMPS IN THE CORRIDOR. NO EGG WARMED IN SIX YEARS.",
     "LOG: FLEW FOR NINE. HIGH LENS, NARROW VIEW. THE STREET HAD A BACK TO IT.",
     "LOG: WE PUT HER UNDER THE GREEN. ON THE EMBER SHE WOULD HAVE FED US.",
     "LOG: THESSA SAYS THE SHORE HAS NO LAST CABIN. TAVI SAYS THE AIR DOES.",
-    "LOG: THEY BURNED THEIR OWN SHORE. HESH SAYS THAT IS LETTING GO OF IT."
+    "LOG: THEY BURNED THEIR OWN SHORE. HESH SAYS THAT IS LETTING GO OF IT.",
+    "LOG: THE LITTLE KNOT ON OUR NEIGHBOUR'S CORD. MY ROW CHANGES THE SUBJECT.",
+    "LOG: THE EMBER'S DISH POINTS AT THE SHORE. THE LAST CREW LEFT IT THERE.",
+    "LOG: THE CHILDREN ASK WHY WE HIDE. TAVI HANDS THEM THE AIR COUNT.",
+    "LOG: WE CUT THE OLD GREEN AND BURY IT DEEP. WE DO NOT BURN IT.",
+    "LOG: A HUMAN RIG HELD ITS HANDS OPEN IN THE PLAZA. I FIRED BEFORE THE GRAB.",
+    "LOG: WE SEALED CABIN NINE TO KEEP THE COLD STORE RUNNING.",
+    "LOG: HUMAN VOICE KEPT DRIFTING OFF THE WIRE. HARD TO TELL IF THEY ATTENDED.",
+    "LOG: THE EAST RUN CALLS ITSELF THE ROW NOW. TAVI DOES NOT LIKE THE WORD.",
+    "LOG: HESH REFUSED A WHITE-RAG JOB AGAIN. TOOK THE SENTRY RUN INSTEAD."
   ],
   "either": [
     "LOG: FLOWERS GROW BEST IN THE CRATERS.",
@@ -192,7 +211,13 @@ const LOGS = {
     "LOG: THE BIRDS CAME BACK TO THE OVERPASS.",
     "LOG: FOUND A KETTLE ON A STOVE, LID STILL ON. LEFT IT.",
     "LOG: NOBODY ASKS WHO YOU FLY FOR. THAT'S THE RULE.",
-    "LOG: POST 31 WENT QUIET. WE CHECK ON IT NEXT STAND-DOWN."
+    "LOG: POST 31 WENT QUIET. WE CHECK ON IT NEXT STAND-DOWN.",
+    "LOG: POST 12 SAYS THE NORTH MAST'S BOARD WAS LIT ALL NIGHT.",
+    "LOG: MORE SHOES IN THE PLAZA TODAY. STANDING IN PAIRS, IN ROWS.",
+    "LOG: CROWS LIFT OFF THE WALL TEN SECONDS BEFORE THE GUNS COME BACK.",
+    "LOG: LIFT PRINTED ANOTHER LOOTING FINE FOR MY FRAME. WE PAPERED THE DOOR.",
+    "LOG: SEF FEELS THE WALL GUNS THROUGH THE FLOOR BEFORE THE SIRENS START.",
+    "LOG: DRAGGED OUR DOWNED FRAME OUT AT STAND-DOWN. STRIPPED, STILL STANDS."
   ]
 };
 // the voices on the link: Hale (Nine) and Ixil (the camp) give the keeper jobs. The first launch line is a new player's first
@@ -206,19 +231,25 @@ const VOICES = {
       "HALE: THE KIDS CHALK YOUR LOADS ON THE TRUCK DOOR.",
       "HALE: IF YOU SEE A RIG FROM EXIT FOUR, TELL ME.",
       "HALE: KADE'S RIG IS OUT TODAY. I CAN'T TELL YOU WHICH ONE.",
-      "HALE: THAT RIG FOUGHT TWELVE YEARS. BRING IT BACK."
+      "HALE: THAT RIG FOUGHT TWELVE YEARS. BRING IT BACK.",
+      "HALE: CHECK THE VAULTS. FOLKS PUT HALF THEIR LIVES IN BOXES THAT YEAR.",
+      "HALE: MARSH'S SCALE RUNS LIGHT AT THE NORTH BAY. WATCH YOUR WEIGHT."
     ],
     "home": [
       "HALE: LOAD'S IN. THAT'S A WEEK OF CLEAN WATER.",
       "HALE: TRUCK COMES THURSDAY. THE KIDS WILL BE ON THE ROOF.",
       "HALE: GOOD. SAME TIME TOMORROW.",
-      "HALE: THE COUNCIL SAYS THANKS. SO DO I."
+      "HALE: THE COUNCIL SAYS THANKS. SO DO I.",
+      "HALE: SEVEN'S ROWS GET FIRST DRAW OFF THIS ONE. GOOD WORK.",
+      "HALE: LOAD'S ON THE TRUCK. TELL BEA THE PUMP FITS."
     ],
     "down": [
-      "HALE: RIG'S GONE. BEA ALREADY KNOWS.",
+      "HALE: RIG'S DOWN. BEA ALREADY KNOWS.",
       "HALE: THE CITY KEEPS WHAT IT KEEPS. GO AND EAT.",
-      "HALE: WE'LL BUILD ANOTHER. WE ALWAYS DO.",
-      "HALE: YOU'RE STILL ON THE WALL. THAT'S WHAT MATTERS."
+      "HALE: WE'LL PATCH IT UP. WE ALWAYS DO.",
+      "HALE: YOU'RE STILL ON THE WALL. THAT'S WHAT MATTERS.",
+      "HALE: TOUGH BREAK. OREN'S GOT ANOTHER FRAME ON THE LIFT.",
+      "HALE: KEEP YOUR HEAD DOWN. NEXT WINDOW OPENS FURTHER EAST."
     ]
   },
   "visitor": {
@@ -232,22 +263,100 @@ const VOICES = {
       "IXIL: THIS RIG GUARDED OUR FIELDS IN THE WAR. BE KIND TO IT.",
       "IXIL: THE POSTS NEED FILTERS. THE HILLS NEED WIRE. BRING EITHER.",
       "IXIL: THESSA'S RIG IS OUT TODAY. YOU WILL NOT KNOW WHICH ONE.",
-      "IXIL: THEY HAVE TWO EYES. THESSA SAYS YOU NEVER KNOW WHICH ONE IS LOOKING."
+      "IXIL: THEY HAVE TWO EYES. THESSA SAYS YOU NEVER KNOW WHICH ONE IS LOOKING.",
+      "IXIL: I HEARD A COASTAL WEATHER VOICE FOR TEN YEARS. SHE NEVER KNEW.",
+      "IXIL: HESH'S RIG IS OUT TODAY. DO NOT WAIT FOR IT TO HOLD FIRE."
     ],
     "home": [
       "IXIL: THE LOAD IS HERE. IT IS COUNTED.",
       "IXIL: WE WILL BREATHE EASIER THIS CYCLE.",
       "IXIL: THESSA ASKED WHICH POST IT CAME FROM. WE TOLD HER.",
-      "IXIL: IT IS ALL HERE. WE WILL USE ALL OF IT."
+      "IXIL: IT IS ALL HERE. WE WILL USE ALL OF IT.",
+      "IXIL: COPPER GOES TO DECK FOUR'S SCRUBBER. WE WILL USE ALL OF IT.",
+      "IXIL: THE COLD STORE HOLDS ANOTHER CYCLE. THE LOAD IS COUNTED."
     ],
     "down": [
-      "IXIL: THE RIG IS GONE. WE WILL TIE ITS NAME.",
+      "IXIL: THE LINK IS DOWN. WE WILL HAUL THE FRAME FURTHER ALONG.",
       "IXIL: ONE LESS FRAME ON THE EAST WALL. WE GO ON.",
       "IXIL: THE CELL CAME OVER THE WALL. ONE THING ALWAYS COMES HOME.",
-      "IXIL: THE GATES OPEN AGAIN FURTHER ALONG. WE WILL BE HERE."
+      "IXIL: THE GATES OPEN AGAIN FURTHER ALONG. WE WILL BE HERE.",
+      "IXIL: WE WILL TIE THE FRAME'S NUMBER. ANOTHER WAITS AT THE LIFT.",
+      "IXIL: THIS RUN ENDS HERE. ANOTHER WINDOW OPENS FURTHER ALONG."
     ]
   }
 };
+// the north mast crew (Oren, Bea, Tomas, Sef): spoken on the post's side of the link between launches
+const CREW = {
+  "launch": [
+    "BEA: WELDED THE LEFT KNEE BACK ON. DON'T BRING IT HOME IN TWO PIECES.",
+    "OREN: NORTH STRETCH OPENS IN TEN. LINK'S CLEAN.",
+    "TOMAS: WALKED YOUR FRAME TO LIFT FOUR. GALLERY'S QUIET TODAY.",
+    "SEF: FLOOR IS QUIET. THE WALL GUNS ARE DOWN.",
+    "BEA: GOOD FRAME, THIS ONE. KEEP IT OFF THE PLAZA.",
+    "OREN: FOURTEEN MINUTES TO NEXT PASS. DON'T CUT IT CLOSE.",
+    "TOMAS: SUIT'S PATCHED. GET IT ON THE PAD AND I'LL HAUL IT.",
+    "SEF: POST FILTERS HOLD TWO MORE CYCLES. BRING COPPER."
+  ],
+  "home": [
+    "BEA: STILL IN ONE PIECE. I'LL WASH THE DUST OFF IN THE BAY.",
+    "OREN: LIFT CLEARED THE WALL. SUPPER'S STILL WARM.",
+    "TOMAS: HAULED YOUR LOAD TO THE BAY. HEAVY ONE TODAY.",
+    "SEF: THE LOAD IS WASHED. WE EAT WHEN YOU ARE OUT OF THE CHAIR."
+  ],
+  "down": [
+    "BEA: LINK'S DEAD. WE'LL DRAG THE HULL OUT NEXT WINDOW AND WELD IT.",
+    "OREN: SIGNAL'S GONE. COME OUT OF THE CHAIR AND EAT.",
+    "TOMAS: NO FRAME AT THE LIFT. I'LL CHECK THE CELL DROP.",
+    "SEF: THE FLOOR SHOOK BEFORE THE SIREN. YOU ARE STILL HERE."
+  ]
+};
+// archive milestone logs (stages 1, 2, 3 at 8, 16 and 24 relics): clocks tick down and later threads surface
+const MILESTONE_LOGS = [
+  {
+    "minRelics": 8,
+    "clocks": {
+      "human": "LOG: PURIFIERS AT 59 PERCENT. LAST YEAR, 61.",
+      "visitor": "LOG: AIR PLANT AT 56 PERCENT. LAST YEAR, 58."
+    },
+    "human": [
+      "LOG: SOMEONE AGES BUS PASSES IN TEA. NINE BOUGHT THE FIRST CRANE THREE TIMES."
+    ],
+    "visitor": [],
+    "either": [
+      "LOG: RIG MARKED EXIT FOUR CAME OUT OF THE SOUTH RUN. ITS RADIO STAYED DEAD."
+    ]
+  },
+  {
+    "minRelics": 16,
+    "clocks": {
+      "human": "LOG: PURIFIERS AT 57 PERCENT. LAST YEAR, 59.",
+      "visitor": "LOG: AIR PLANT AT 54 PERCENT. LAST YEAR, 56."
+    },
+    "human": [
+      "LOG: NINE'S ACTING CLERK FILED TWELVE LOOTING FINES THIS MONTH. SAME STAMP."
+    ],
+    "visitor": [],
+    "either": [
+      "LOG: FOUND A SCHEDULE CARD IN LIFT NINE. DATED ELEVEN YEARS AFTER THE NIGHT.",
+      "LOG: OREN KEEPS THE OLD LOGBOOK ON THE HIGH SHELF. HE WIPES THE DUST OFF IT."
+    ]
+  },
+  {
+    "minRelics": 24,
+    "clocks": {
+      "human": "LOG: PURIFIERS AT 54 PERCENT. LAST YEAR, 57.",
+      "visitor": "LOG: AIR PLANT AT 51 PERCENT. LAST YEAR, 54."
+    },
+    "human": [
+      "LOG: CLEAN SOIL FROM THE EAST VALLEY GREW BEANS TWICE AS HIGH THIS SPRING."
+    ],
+    "visitor": [
+      "LOG: DECK SEVEN SEALED THIS MORNING. THESSA MOVED HER RAIL TO DECK FOUR.",
+      "LOG: ASKED HESH WHAT THE YARD AT SEVEN BUILT. HESH SAID A DEPOT, AND LEFT."
+    ],
+    "either": []
+  }
+];
 // the buyers' jobs on the wall channel (see Bounties): each match, three of each side's are offered
 const BOUNTIES = {
  "human": [
@@ -384,7 +493,7 @@ const BOUNTIES = {
    "pay": 100,
    "goal": "clean",
    "n": 100,
-   "why": "To prove a run can be made without adding a knot to the cord, or costing another crew a frame it cannot replace."
+   "why": "To prove a run can be made without dropping another crew's link or costing a post parts it cannot spare."
   },
   {
    "id": "quiet",
@@ -458,7 +567,7 @@ const BOUNTIES = {
    "goal": "late",
    "n": 30,
    "min": 100,
-   "why": "The last half-minute is when everyone else has gone."
+   "why": "In the last half-minute the other crews have gone, and a careful rig works uncontested."
   },
   {
    "id": "last",
@@ -466,10 +575,148 @@ const BOUNTIES = {
    "desc": "BE THE LAST RIG STANDING",
    "pay": 400,
    "goal": "last",
-   "why": "Whoever is left standing takes what everyone else dropped."
+   "why": "When no other rig is left in the sector, every part on the ground goes to the air plants."
   }
  ]
 };
+// longer documents from LORE.md: three public wall files open from the start (set: null), and recovered files unlocked as archive sets are finished
+const DOCUMENTS = [
+ {
+  "id": "nine-card",
+  "title": "EXIT NINE CARD FOR NEW ARRIVALS",
+  "side": "human",
+  "set": null,
+  "body": "WELCOME TO EXIT NINE\n\nOn the Night of Two Suns, the ship arrived with its fire pointed at us, and the cities burned. We call them the Visitors because we never learned what they call themselves. Their ship was crippled that night. It's still up there, empty: you can watch it cross the sky. What's left of them came down at the east wall, and Nine's rigs kept them there.\n\nIf you go to work on the wall: you will hear them on the wall channel. Don't answer.\n\nDo not go into the cities. The dust will kill you. The Seal will kill you sooner. Do not drink from the ground. Drink from the purifiers. The purifiers work because operators bring back parts.\n\nYou will hear a lot of stories. Remember this one: we did not start it."
+ },
+ {
+  "id": "visitor-child",
+  "title": "WHAT EVERY VISITOR CHILD IS TOLD",
+  "side": "visitor",
+  "set": null,
+  "body": "The ones who raised you were born on the Ember. You were born on the shore, and you cannot breathe it. We made our home dark, and we left it. We came nine hundred years to the shore. We told them who we were. Their fire reached us an hour before we did. When the Ember's air ran out, we came down beside their dead city, because they would not come there. There are fewer of us every year. The air plants are old, and we seal another room. We fought them for twelve years with machines, and never saw one. Now they live along the same wall, and we still have not. We go into their city for what we need. They go in for the same. That is all there is between us."
+ },
+ {
+  "id": "maintenance",
+  "title": "CARROW MAINTENANCE NOTICE",
+  "side": "seal",
+  "set": null,
+  "body": "CARROW CITY CONTAINMENT. CIVIL DEFENSE. WALL DEFENSES STAND DOWN FOR SCHEDULED MAINTENANCE, ONE SECTION AT A TIME. MAINTENANCE LIFTS RUN DURING STAND-DOWN ONLY. CLEAR THE SECTOR BEFORE DEFENSES RESUME. LOOTING IS A CRIME UNDER THE EMERGENCY ACT. SECURITY UNITS WILL RESPOND."
+ },
+ {
+  "id": "thessa-log",
+  "title": "THESSA'S LOG",
+  "side": "visitor",
+  "set": "HOME",
+  "body": "Deck Seven's air is thinner than last cycle, and I'm on the wall three shifts in four. Three more of us couldn't breathe it. The air plant needs filters and copper. The city has both.\n\nToday a human rig passed me in the ruins carrying a music box. It stopped and looked at me. I didn't shoot. It didn't shoot. Then a third rig came and we all shot.\n\nThe human rig still had the music box when it went down. I went back and looked."
+ },
+ {
+  "id": "decoded",
+  "title": "DECODED TRANSMISSION, CLASSIFIED",
+  "side": "human",
+  "set": "SIGNALS",
+  "body": "WE ARE TWELVE THOUSAND PEOPLE. WE HAVE NO WEAPONS. WE HAVE TO SLOW DOWN, AND WHILE WE DO, OUR FIRE WILL POINT AT YOU. WE ARE SORRY. WE WILL TURN IT AWAY FROM YOUR CITIES AS SOON AS WE CAN.\n\nAssessment: consistent with a genuine message. Also consistent with deception. Do not release.\n\n(In another hand, initialed:) I think it's true. Do not release."
+ },
+ {
+  "id": "wkrl",
+  "title": "LAST BROADCAST, WKRL 88.1",
+  "side": "human",
+  "set": "THE SEA",
+  "body": "—on every channel now. They're saying launches. They're saying it's not a drill. They're saying — they don't know whose. If you can hear this, get below ground. Get below ground now. We're getting reports from the— [static]"
+ },
+ {
+  "id": "council-memo",
+  "title": "COUNCIL MEMO, SEALED",
+  "side": "human",
+  "set": "THE NIGHT",
+  "body": "To the Council of Exit Nine. Not for posting.\n\nThe launch records from the Ridgeline site are decrypted and filed. They do not match the school text.\n\nThis office recommends the file remain sealed until Purifier 4 is back at capacity, and reviewed then.\n\nRead and sealed. Pell, for the Council."
+ },
+ {
+  "id": "ixil-testimony",
+  "title": "IXIL'S TESTIMONY",
+  "side": "visitor",
+  "set": "THE NIGHT",
+  "body": "I was on watch when it came. We had been listening to them for thirty years, and talking to them for one. That night every voice on their radio was frightened, and then they stopped, one city at a time.\n\nThen a light, and the ship was open in a hundred places.\n\nPeople ask me what the humans are like. I have heard ten thousand of their songs. I have never met one. I have only met their fire."
+ },
+ {
+  "id": "seven-minutes",
+  "title": "COUNCIL MINUTES, EXIT NINE, NINTH YEAR",
+  "side": "human",
+  "set": "THE CITY",
+  "body": "Item 4. Request from Exit Seven: one purifier unit on loan following the east-valley raid on their machine house.\n\nMotion to send Purifier 4. Against: 5. For: 4. Motion fails.\n\nNote for the board: Seven's water house was destroyed by Visitor rigs. Post notice to all crews."
+ },
+ {
+  "id": "the-count",
+  "title": "THE COUNT",
+  "side": "visitor",
+  "set": "THE CITY",
+  "body": "The long way: eleven more years, and our fire never on them. The count says three thousand of us do not see the ground. The short way: one year, and our fire on them at the end. We tell them first, and we ask. Of those old enough: for the short way, five thousand two hundred. For the long way, three thousand and some. We told them. We did not wait to hear what they would say."
+ },
+ {
+  "id": "four-note",
+  "title": "EXIT FOUR FIELD NOTE, SECOND YEAR",
+  "side": "human",
+  "set": "THE ROAD",
+  "body": "Their ship came down past the mill at dawn, sounding something like a siren. We'd seen what the last one did to the cities. We didn't wait to find out what this one wanted."
+ },
+ {
+  "id": "landing-party",
+  "title": "THE LANDING PARTY",
+  "side": "visitor",
+  "set": "THE ROAD",
+  "body": "Six of us went down in the second year, in a cargo lander we had fitted with seats and air. We sounded the greeting ahead of us, as loud as the horn would go. We heard it reach the ground.\n\nThen we heard nothing. There are six lamps for them in the corridor."
+ },
+ {
+  "id": "war-order",
+  "title": "WAR ORDER, EXIT NINE, FIFTH YEAR",
+  "side": "human",
+  "set": "THE WAR",
+  "body": "ALL OPERATORS. VISITOR MACHINES CLEARING GROUND IN THE EAST VALLEY AGAIN. BURN THE FIELDS. DO NOT LET THEM DIG IN."
+ },
+ {
+  "id": "field-log-5",
+  "title": "FIELD LOG, FIFTH YEAR",
+  "side": "visitor",
+  "set": "THE WAR",
+  "body": "The humans burned the east valley again. That was three seasons of planting. We will plant again, further up. We are fitting the cutters to keep their machines off the fields."
+ },
+ {
+  "id": "juno-log",
+  "title": "JUNO'S LOG",
+  "side": "human",
+  "set": "THE WAR",
+  "body": "The Visitor rig by the river again. It didn't shoot. It hung over the water, low, and looked at the far bank, where the pale flowers are. It stayed there a long time.\n\nNext launch, a Visitor rig shot me down by the overpass. Maybe it wasn't the same one. I can't tell them apart.\n\nLater: found a Visitor wreck in the ruins with a strip of their thread-writing on it. Someone on the east run talked me through it on the channel, one knot at a time, while I held it. They didn't ask why. It's my call sign. It's next to theirs."
+ },
+ {
+  "id": "kade-report",
+  "title": "FIELD REPORT: VISITOR WRECK, THE YARD (KADE)",
+  "side": "human",
+  "set": "THE SKY",
+  "body": "A cargo pod. It came down with the debris on the Night and buried itself in the yard. Opened the belly. No weapons, no mounts, no racks for any. Hundreds of sealed cells, each one made to hold something about the size of a seed.\n\nAll the cells were open. Empty. Whatever was in them is out.\n\nAssessment: it wasn't built for war. I don't know what it was built for."
+ },
+ {
+  "id": "field-log-9",
+  "title": "FIELD LOG, NINTH YEAR",
+  "side": "visitor",
+  "set": "THE SKY",
+  "body": "We broke the machine yard at the seventh exit. Four big machines under a roof, built from the city's parts, guarded day and night. No rigs have come out of it since. We still do not know what it built."
+ },
+ {
+  "id": "schedule-change",
+  "title": "SCHEDULE CHANGE CARD",
+  "side": "seal",
+  "set": null,
+  "minRelics": 16,
+  "body": "STAND-DOWN REDUCED TO THREE MINUTES. SECURITY UNITS TO PROTECT DEPOSIT VAULTS FIRST. AUTHORIZED: RELAY MAST, NORTH WALL."
+ },
+ {
+  "id": "mast-logbook",
+  "title": "NORTH MAST LOGBOOK, EXTRACTS",
+  "side": "human",
+  "set": null,
+  "minRelics": 24,
+  "body": "NIGHT +14. Inside phone at West Gate rang six times. Act forbids manual lift release during core containment. Logged, unanswered.\n\nNIGHT +29. Inside phones quiet since 0400. East and south crews gone. Holding the board.\n\nYEAR 11, DAY 190. Stand-down cut from 60m to 3m, vaults prioritized. Entered with relay override. Ines asked so Carrow would last for the child. Keyed it in. —O."
+ }
+];
 // the bots who appear in the lore fly for their own side (the rest pick either)
-const LORE_SIDES = { Kade: 'human', Juno: 'human', Ixil: 'visitor', Thessa: 'visitor' };
-module.exports = { RELIC_NOTES, LOGS, VOICES, BOUNTIES, LORE_SIDES };
+const LORE_SIDES = { Kade: 'human', Juno: 'human', Ixil: 'visitor', Thessa: 'visitor', Hesh: 'visitor' };
+module.exports = { RELIC_NOTES, LOGS, MILESTONE_LOGS, VOICES, CREW, BOUNTIES, DOCUMENTS, LORE_SIDES };
