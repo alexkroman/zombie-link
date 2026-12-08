@@ -413,10 +413,40 @@ const S = (await import('../shared/sim.js')).default;
   ok(A.hp === 100, `repair nanites bring it back sooner and faster (hp ${A.hp | 0})`);
   A.kit.gadget = '';
   ok(!g.items.some(it => it.k === 'm'), 'nothing drops health to pick up');
-  // regrow: a seed husk grows back out of a fight
-  A.kit.armor = 'husk'; A.ar = 10; A.hurtT = -99;
-  for (let i = 0; i < 60; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
-  ok(A.ar > 10, `regrow: a seed husk grows back out of a fight (ar ${A.ar | 0})`);
+  // two-stage regen: armor trickles back only after HP is full and a +2.25 s stagger
+  A.kit.armor = 'vest'; A.hp = 100; A.ar = 20; g.damageRaider(A, 1, null);
+  for (let i = 0; i < 30 * 6; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  ok(A.ar === 19, `armor waits ${S.REGEN.delay + S.REGEN.arStagger} s after a hit even at full health (ar ${A.ar})`);
+  for (let i = 0; i < 30 * 2; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  ok(A.ar > 30 && A.ar < 55, `then armor trickles back at ${S.REGEN.arRate}/s (ar ${A.ar.toFixed(1)})`);
+  for (let i = 0; i < 30 * 3; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  ok(A.ar === 55, `and fills back to max armor (ar ${A.ar})`);
+  // armor waits until health is full even past the stagger
+  A.hp = 20; A.ar = 0; g.damageRaider(A, 1, null);
+  for (let i = 0; i < 30 * 6.5; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  ok(A.hp > 19 && A.hp < 100 && A.ar === 0, `armor holds while health is still refilling (hp ${A.hp | 0}, ar ${A.ar})`);
+  for (let i = 0; i < 30 * 1.5; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  ok(A.hp === 100 && A.ar > 0, `then armor starts once health hits full (hp ${A.hp}, ar ${A.ar.toFixed(1)})`);
+  // repair nanites shift the stagger earlier along with health delay
+  A.kit.gadget = 'medic'; A.hp = 100; A.ar = 20; g.damageRaider(A, 1, null);
+  for (let i = 0; i < 30 * 4; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  ok(A.ar === 19, `with nanites armor still waits ${S.REGEN_MEDIC.delay + S.REGEN_MEDIC.arStagger} s (ar ${A.ar})`);
+  for (let i = 0; i < 30 * 1; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  ok(A.ar > 19, `then nanites start armor trickle sooner (ar ${A.ar.toFixed(1)})`);
+  A.kit.gadget = '';
+  // regrow: a seed husk is the fast version of the universal rule (waits for full HP, starts sooner, climbs faster)
+  A.kit.armor = 'husk'; A.hp = 20; A.ar = 10; g.damageRaider(A, 1, null);
+  for (let i = 0; i < 30 * 6.5; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  ok(A.hp < 100 && A.ar === 9, `husk regrow still waits for full health (hp ${A.hp | 0}, ar ${A.ar})`);
+  A.hp = 100; A.ar = 10; g.damageRaider(A, 1, null);
+  for (let i = 0; i < 30 * 5.5; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  const huskAt55 = A.ar;
+  ok(huskAt55 > 15, `husk starts sooner and regrows faster than ordinary armor (ar ${huskAt55.toFixed(1)} at 5.5 s)`);
+  // plating-only armor also regens up to plating cap
+  A.kit.armor = ''; A.plate = 2; A.hp = 100; A.ar = 5; g.damageRaider(A, 1, null);
+  for (let i = 0; i < 30 * 8.5; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  ok(A.ar === S.platingAr(2), `plating armor also regenerates up to its cap (ar ${A.ar})`);
+  A.plate = 0;
   g.input(A, 'carry', { kit: { weapon: 'thorn' } });
   ok(A.carry === null, 'the thorn spitter is a sidearm: never "kept" either');
   g.dispose();

@@ -820,7 +820,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (!f || f.state !== 'in') return false;
     if (b.holding && time - b.holding.t > EXTRACT * 0.5) return false;   // the lift is half way here: hold on
     const mine = b.hp + b.ar, losing = mine < (b.st || HUNT).flee && f.hp + f.ar > mine, early = time < b.calm && mine < CALM.flee;
-    const shy = b.st?.shy && !b.jobDone && !f.sentry && dist(b, f) < 260;   // working NOT A SCRATCH: no fight is worth a hit
+    const shy = b.st?.shy && !b.jobDone && !f.sentry && dist(b, f) < (b.hold?.name === 'flee' ? 320 : 260);   // working NOT A SCRATCH: no fight is worth a hit (hysteresis so we don't bounce on 260)
     if (!losing && !early && !shy) return false;
     const d = dist(b, f) || 1;
     b.fled = { x: f.x, y: f.y, t: time };   // for a while, a pad that way isn't worth it
@@ -1006,8 +1006,9 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         p.log.walked += Math.hypot(p.x - x0, p.y - y0);
         if (p.log.seen === null && tick % 6 === 0 && rs.some(o => o !== p && Math.abs(o.x - p.x) < S.VIEW.short / 2 && Math.abs(o.y - p.y) < S.VIEW.short / 2)) p.log.seen = time - p.log.t0;   // first rig surely on screen
       }
-      { const R = S.regenOf(p.kit); if (time - p.hurtT > R.delay && p.hp < 100) p.hp = Math.min(100, p.hp + R.rate * DT); }   // out of the fight, health comes back (sooner and faster with nanites or moss)
-      { const A = GEAR[p.kit.armor]; if (A && A.regrow && time - p.hurtT > 3 && p.ar < armorOf(p)) p.ar = Math.min(armorOf(p), p.ar + A.regrow * DT); }   // a seed husk grows back
+      { const R = S.regenOf(p.kit), dt = time - p.hurtT, arMax = armorOf(p);
+        if (p.hp < 100) { if (dt > R.delay) p.hp = Math.min(100, p.hp + R.rate * DT); }   // stage 1: health comes back out of the fight
+        else if (p.ar < arMax && dt > R.delay + R.arStagger) p.ar = Math.min(arMax, p.ar + R.arRate * DT); }   // stage 2: once health is full and the shield stagger has passed, armor trickles back (husk: sooner and faster)
     }
     if (phase === 'live') for (const t of sentries) sentryThink(t, half);
     for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {   // drones don't overlap: nudge apart, still sliding on walls

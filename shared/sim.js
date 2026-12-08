@@ -34,7 +34,7 @@ const GEAR = {
   // older names, kept because phones save gear and builds by id: chorus, echo, greeting, choir, ear; chorister, herald.) Both makes lie in
   // the city, and anyone can carry either. Each piece fills the same role as a human one (like) with close stats and a
   // twist of its own: drain (heals the shooter by this share of the damage it does), shred (armor takes this many
-  // times the damage), regrow (armor that grows back, this much a second, out of a fight), blastproof (this share
+  // times the damage), regrow (faster armor stage of two-stage regen: { stagger, rate }), blastproof (this share
   // of a blast's damage shrugged off), does (a gadget that works like that human one), hear (the ear: rigs that fire)
   thorn:   { slot: 'weapon', make: 'visitor', like: 'pistol', name: 'THORN SPITTER', desc: 'SIDEARM, HEALS A LITTLE ON A HIT', color: '#a8d08a', range: 230, dmg: 6.5, rate: 2.6, spread: 0.05, speed: 700, drain: 0.25, kick: 0.85, score: 1 },
   chorus:  { slot: 'weapon', make: 'visitor', like: 'rifle', name: 'HULL STITCHER', desc: 'RAPID RIVETS THAT TEAR ARMOR', color: '#7ff0c8', range: 300, dmg: 5.5, rate: 5, spread: 0.05, speed: 1000, shred: 2, kick: 0.8, score: 3 },
@@ -44,7 +44,7 @@ const GEAR = {
   pod:     { slot: 'weapon', make: 'visitor', like: 'frag', name: 'SEED POD', desc: 'SLOW POD, WIDE BLAST', color: '#ff8a6a', range: 320, dmg: 17, rate: 1, spread: 0.03, speed: 340, blast: 80, kick: 0.65, move: -0.05, hold: 0.75, score: 3 },
   spear:   { slot: 'weapon', make: 'visitor', like: 'nailer', name: 'LIGHT SPEAR', desc: 'FAST BOLT THAT TEARS ARMOR', color: '#e0c8ff', range: 340, dmg: 10, rate: 1.8, spread: 0.02, speed: 1100, shred: 2, kick: 0.75, hold: 0.7, score: 3 },
   greeting:{ slot: 'weapon', make: 'visitor', like: 'rail', name: 'HULL CUTTER', desc: 'LONG RANGE, HITS HARD, HEALS YOU', color: '#ffe0f0', range: 360, dmg: 17, rate: 0.55, spread: 0.01, speed: 1200, drain: 0.3, move: -0.1, kick: 0.6, score: 3 },
-  husk:    { slot: 'armor', make: 'visitor', like: 'vest', name: 'SEED HUSK', desc: '+50 ARMOR, REGROWS OUT OF A FIGHT', color: '#c8b88a', ar: 50, regrow: 3, score: 3 },
+  husk:    { slot: 'armor', make: 'visitor', like: 'vest', name: 'SEED HUSK', desc: '+50 ARMOR, REGROWS SOONER AND FASTER', color: '#c8b88a', ar: 50, regrow: { stagger: 1, rate: 18 }, score: 3 },
   carapace:{ slot: 'armor', make: 'visitor', like: 'plate', name: 'REEF CARAPACE', desc: '+60 ARMOR, SLOWER, SHRUGS OFF BLASTS', color: '#ff8ab8', ar: 60, move: -0.25, blastproof: 0.5, score: 3 },
   veil:    { slot: 'armor', make: 'visitor', like: 'rig', name: 'DRIFT VEIL', desc: '+30 ARMOR, FASTEST', color: '#b8f0ff', ar: 30, move: 0.25, score: 3 },
   choir:   { slot: 'gadget', make: 'visitor', like: 'medic', does: 'medic', name: 'MENDING MOSS', desc: 'HEALTH COMES BACK SOONER AND FASTER', color: '#ff9ac0', score: 2 },
@@ -91,10 +91,15 @@ const OFFER = 3;
 // 400 hard, by how often rigs get it done: tools/balance.js), every match offers one of each, and a hard one also brings
 // home a relic you're missing. A job pays half when it's done and the rest when you get out (go down first and you
 // keep only the half)
-// health recharges, like Destiny's: after `delay` seconds without taking damage it climbs back at `rate` a second.
-// No pickups. Repair nanites and mending moss (does 'medic') start it sooner and run it faster. Armor doesn't come back.
-const REGEN = { delay: 4, rate: 25 }, REGEN_MEDIC = { delay: 2, rate: 40 };
-const regenOf = kit => does(kit.gadget) === 'medic' ? REGEN_MEDIC : REGEN;
+// two-stage regen, like Destiny 2's: after `delay` seconds without taking damage, health climbs back at `rate` a
+// second; once health is full and a +`arStagger` shield stagger has passed (`delay + arStagger`), armor trickles back
+// at `arRate` a second. Repair nanites and mending moss (does 'medic') start sooner and heal faster; a seed husk
+// (`regrow`) is the fast version of the armor stage.
+const REGEN = { delay: 4, rate: 25, arStagger: 2.25, arRate: 9 }, REGEN_MEDIC = { delay: 2, rate: 40, arStagger: 2.25, arRate: 9 };
+function regenOf(kit) {
+  const base = does(kit.gadget) === 'medic' ? REGEN_MEDIC : REGEN, r = (GEAR[kit.armor] || {}).regrow;
+  return r ? { delay: base.delay, rate: base.rate, arStagger: r.stagger ?? base.arStagger, arRate: r.rate ?? base.arRate } : base;
+}
 const TIERS = [{ name: 'EASY', pay: 100 }, { name: 'MEDIUM', pay: 200 }, { name: 'HARD', pay: 400, relic: true }];
 for (const b of Object.values(BOUNTIES).flat()) b.tier = Math.max(0, TIERS.findIndex(t => t.pay === b.pay));
 // the bounties offered in match n (the room's match number): one of each tier from the side's pool, easy first, the
