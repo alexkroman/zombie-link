@@ -551,6 +551,94 @@ const S = (await import('../shared/sim.js')).default;
   const spreadOf = hit => { let sum = 0, n = 0; for (let k = 0; k < 40; k++) { x.ammo = P.mag; x.reloadT = 0; x.cool = 0; x.hurtT = hit ? gm.time : -9; x.trig = true; hold(); gm.update(); for (const e of gm.events) if (e[0] === 'b' && e[6] === x.id) { sum += Math.abs(e[3]); n++; } } return sum / Math.max(1, n); };
   const calm = spreadOf(false), shaken = spreadOf(true);
   ok(shaken > calm * 1.8, `a hit throws your aim off: shots spread wider right after one (${calm.toFixed(3)} -> ${shaken.toFixed(3)} rad)`);
+  gm.dispose();
+}
+
+// pacing: calm math + progress-triggered calm breaks, concurrent-attacker budget, L4D phase machine, Seal surge, final-30s crescendo
+{
+  const maxStyleCalm = Math.max(...Object.values(G.TUNE.STYLES).map(st => G.TUNE.BOT_CALM[1] * st.calm));
+  ok(maxStyleCalm < G.GATES, `no bot style has a calm timer past the gates (${maxStyleCalm}s < ${G.GATES}s)`);
+
+  // progress-triggered calm breaks: equipping gear and opening crates pull calm forward, while pacifist bounties stay calm
+  const gp = G.createMatch({ seed: 17 });
+  const b1 = gp.addPlayer('B1', true), b2 = gp.addPlayer('B2', true);
+  gp.newMatch(); gp.walls = []; gp.crates = []; gp.items = [];
+  b1.style = 'looter'; b1.st = { ...G.TUNE.STYLES.looter }; b1.calm = b1.calm0 = 110; b1.calmAt = null; b1.calmProg = false;
+  b2.style = 'looter'; b2.st = { ...G.TUNE.STYLES.looter, pacifist: true }; b2.calm = b2.calm0 = Infinity; b2.calmAt = null;
+  const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
+  gp.items = [{ id: 9701, x: 0, y: 0, k: 'g', v: 'rifle' }];
+  gp.equip(b1, gp.items[0]);
+  ok(b1.calm < b1.calm0 && b1.calmProg, `equipping gear pulls bot calm forward (${b1.calm0} -> ${b1.calm})`);
+  gp.crates = [{ x: 0, y: 0, open: false, t: 0 }];
+  const calmBeforeCrate = b1.calm;
+  for (let i = 0; i < 36; i++) { at(b1, 0, 0); at(b2, 1200, 1200); gp.update(); }
+  ok(gp.crates[0].open && b1.calm < calmBeforeCrate, `opening a crate shaves more calm (${calmBeforeCrate} -> ${b1.calm})`);
+  ok(b2.calm === Infinity, 'a pacifist bounty bot stays calm');
+  gp.dispose();
+
+  // concurrent-attacker budget: at most pace.budget bots lock onto a target; shooting a non-slotted bot gives it priority
+  const gb = G.createMatch({ seed: 19 });
+  const target = gb.addPlayer('T', false);
+  const bots = [1, 2, 3, 4].map(i => gb.addPlayer(`Bot${i}`, true));
+  gb.newMatch(); gb.walls = []; gb.crates = []; gb.items = [];
+  for (const b of bots) { b.calm = 0; b.calmAt = 0; b.st = { ...G.TUNE.STYLES.hunter }; b.kit.weapon = 'pistol'; b.hp = 100; b.ar = 0; }
+  target.hp = 100; target.ar = 0; target.build = '';
+  const ring = () => {
+    at(target, 0, 0); target.hp = 100; target.ar = 0;
+    bots.forEach((b, i) => { const a = i * Math.PI / 2; at(b, Math.cos(a) * 230, Math.sin(a) * 230); b.hp = 100; b.ar = 0; });
+  };
+  for (let i = 0; i < 30; i++) { ring(); gb.update(); }
+  const countTargeting = () => bots.filter(b => b.foe === target || b.tgt === target).length;
+  ok(countTargeting() <= gb.pace.budget && countTargeting() > 0, `concurrent attackers stay within budget (${countTargeting()} <= ${gb.pace.budget} in ${gb.pace.phase})`);
+  const bystander = bots.find(b => b.foe !== target && b.tgt !== target);
+  if (bystander) {
+    gb.damageRaider(bystander, 10, target);
+    ring(); gb.update();
+    ok((bystander.foe === target || bystander.tgt === target) && countTargeting() <= gb.pace.budget,
+      `a bot you shoot retaliates while total attackers stay capped (${countTargeting()} <= ${gb.pace.budget})`);
+  }
+  gb.dispose();
+
+  // lightweight phase machine: buildup -> peak -> sustain -> relax -> buildup, plus intensity curve in match log
+  const gd = G.createMatch({ seed: 23 });
+  const h = gd.addPlayer('H', false), f = gd.addPlayer('F', false);
+  gd.newMatch(); gd.walls = []; gd.crates = []; gd.items = [];
+  const seenPhases = new Set([gd.pace.phase]);
+  const park2 = () => { at(h, -400, 0); at(f, 400, 0); h.hp = 100; f.hp = 100; };
+  // spike intensity to trigger buildup -> peak -> sustain -> relax
+  gd.damageRaider(h, 80, f); h.hp = 100;
+  for (let i = 0; i < 30 * 35; i++) {
+    park2();
+    if (gd.pace.phase === 'peak' || (gd.pace.phase === 'sustain' && i < 30 * 10)) h.stress = 70;
+    gd.update();
+    seenPhases.add(gd.pace.phase);
+    if (seenPhases.has('relax') && gd.pace.phase === 'buildup') break;
+  }
+  ok(['buildup', 'peak', 'sustain', 'relax'].every(ph => seenPhases.has(ph)) && gd.pace.phase === 'buildup',
+    `phase machine cycles buildup -> peak -> sustain -> relax -> buildup (saw ${[...seenPhases].join(' -> ')})`);
+  gd.endMatch(h);
+  const [mRec] = gd.takeMatches();
+  ok(Array.isArray(mRec.curve) && mRec.curve.length >= 12 && mRec.peaks >= 1, `match log records intensity curve (${mRec.curve.length} bins, ${mRec.peaks} waves)`);
+  gd.dispose();
+
+  // final-minute Seal surge (60s left) and scheduled final-30s crescendo (30s left)
+  const gf = makeMatch({ seed: 29 });
+  const H = gf.addPlayer('H', false), L = gf.addPlayer('L', true);
+  gf.newMatch(); gf.walls = []; gf.crates = []; gf.items = [];
+  L.style = 'looter'; L.st = { ...G.TUNE.STYLES.looter }; L.calm = 175; L.calmAt = null;
+  const s0 = gf.sentries.length;
+  gf.time = G.GATES - G.TUNE.SEAL_SURGE.at + 0.1;
+  at(H, 0, 0); at(L, 800, 800); H.hp = L.hp = 100;
+  gf.update();
+  const surgedNear = gf.sentries.slice(s0).some(t => Math.hypot(t.x - H.x, t.y - H.y) < G.TUNE.SEAL.sight);
+  ok(gf.pace.surge && gf.sentries.length === s0 + G.TUNE.SEAL_SURGE.extra && !surgedNear && gf.feed.some(x => /SURGING/.test(x.text)),
+    `final-minute Seal surge reinforces safely (${s0} -> ${gf.sentries.length} sentries)`);
+  gf.time = G.GATES - G.TUNE.CRESCENDO.at + 0.1;
+  at(H, 0, 0); at(L, 800, 800); H.hp = L.hp = 100;
+  gf.update();
+  ok(gf.pace.crescendo && gf.pace.phase === 'crescendo' && gf.pace.budget === G.TUNE.PACE.budget.crescendo && L.calmAt !== null && L.calmBy === 'crescendo',
+    `final-30s crescendo locks phase, opens budget (${gf.pace.budget}), and breaks remaining calm (${L.calmBy})`);
+  gf.dispose();
 }
 
 // crits, the armor crack and falloff (Destiny's duel feel): a shot through a rig's core hits for CRIT.mult; a hit says
