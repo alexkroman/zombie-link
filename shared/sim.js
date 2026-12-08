@@ -164,6 +164,13 @@ const buildFor = (id, side) => { const b = BUILDS[id]; if (!b) return side === '
 // your ground and running away are different choices
 const TICK = 1000 / 30, STEP = TICK / 1000;   // the server's step, which the phone's prediction also runs at
 const RECOIL = 6;   // steps (0.2 s): counted in whole steps so the phone and the server agree exactly
+// dash: a short burst of speed in your move direction (or facing direction when still), counted in whole steps
+// so phone prediction and the server stay in lockstep
+const DASH = { steps: 5, cd: 90, speed: 540 };   // ~0.17 s (~90 units), 3 s cooldown
+const dashDir = (dx, dy, face) => {
+  const l = Math.hypot(dx, dy);
+  return l > 0.01 ? { x: dx / l, y: dy / l } : { x: Math.cos(face || 0), y: Math.sin(face || 0) };
+};
 const speedOf = (kit, stim, recoil) => SPEED * (1 + SLOTS.reduce((m, k) => m + ((GEAR[kit[k]] || {}).move || 0), 0)) * (stim ? 1.5 : 1)
   * (recoil ? (GEAR[kit.weapon] || {}).kick || 1 : 1);
 
@@ -270,4 +277,4 @@ function assistTarget(me, a, range, others, blocked, { prev = null, tap = false 
 // move the server's drone colliders to where the drones now are, for the shot and sight queries
 function syncQueries(phys) { phys.world.step(); }
 
-module.exports = { REGEN, REGEN_MEDIC, regenOf, TIERS, RELOAD_IDLE, FLINCH, REACH, FAR, farSpread, farDmg, BAG, STACK, bagUsed, bagRoom, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, syncQueries };
+module.exports = { REGEN, REGEN_MEDIC, regenOf, TIERS, RELOAD_IDLE, FLINCH, REACH, FAR, farSpread, farDmg, BAG, STACK, bagUsed, bagRoom, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, DASH, dashDir, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, syncQueries };

@@ -304,6 +304,8 @@ const SFX = {   // ZzFX parameter lists: volume, randomness, frequency, attack, 
   lost: [0.9, 0, 120, 0, 0.25, 0.6, 4, 1, -2, 0, 0, 0, 0, 0.8],
   seal: [0.35, 0.02, 700, 0, 0.01, 0.07, 2, 2, -30],   // a sentry's shot: a dry electric snap
   lift: [0.5, 0, 330, 0.02, 0.2, 0.3, 1, 1, 0, 0, 220, 0.12, 0.25],   // a lift called: a rising two-tone
+  dash: [0.55, 0.05, 280, 0.01, 0.04, 0.14, 4, 1.5, -12, 0, 0, 0, 0, 0.4],   // a crisp thruster burst
+  vdash: [0.45, 0.03, 520, 0.01, 0.05, 0.14, 0, 1.2, -16, 0, 0, 0, 0, 0, 8],   // Visitor dash: a soft descending hum
 };
 // Visitor tools hum: the same shot as a soft sine, higher, with a little warble (cutters and riveters, not guns)
 for (const k of ['pistol', 'rifle', 'scatter', 'rail']) { const p = [...SFX[k]]; p[0] *= 0.8; p[2] *= 1.5; p[6] = 0; p[13] = 0; p[10] = 0; p[11] = 0; p[14] = 6; SFX['v' + k] = p; }
@@ -321,6 +323,7 @@ const DEAD = 0.15;
 // your trigger, sent with each step (a tap is one step's pull); the phone runs the server's cooldown on the same
 // steps, so it knows which steps a shot's recoil slows (see S.RECOIL)
 let pull = false, cool = 0, recoilN = 0;
+let dashQueued = false, dashN = 0, dashCd = 0, dashDx = 0, dashDy = 0;   // step-counted dash prediction, mirroring game.js
 const mag = { of: '', ammo: 0, rl: 0, idle: 0 };   // the magazine, kept as the server's loaded() keeps it (so a reload predicts no shots)
 // there's no trigger, on a phone or with a mouse: the gun fires on its own while your aim is locked on a rig or a
 // sentry (in range, in sight: the brackets on the aim line, the same lock the server bends the shot onto). You aim;
@@ -347,12 +350,13 @@ function bindInput(canvas) {
     addEventListener('pointermove', e => { if (!room) return; mouseAim = true; aimA = Math.atan2(e.clientY - selfAt.y, e.clientX - selfAt.x); });
   }
   // keys by where they are on the keyboard (e.code), so a modifier (shift, option) or another layout never leaves one
-  // stuck down: WASD or the arrows walk, space fires
+  // stuck down: WASD or the arrows walk, Space / Shift dashes
   const DIRS = { KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' };
   const keyInput = () => { mv.dx = (keys.r ? 1 : 0) - (keys.l ? 1 : 0); mv.dy = (keys.d ? 1 : 0) - (keys.u ? 1 : 0); };
-  const releaseAll = () => { for (const k in keys) keys[k] = 0; keyInput(); };
+  const releaseAll = () => { for (const k in keys) keys[k] = 0; dashQueued = false; keyInput(); };
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || e.metaKey) return;   // ⌘-shortcuts are the browser's (and a Mac sends no key-up under ⌘)
+    if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') { e.preventDefault(); if (!e.repeat) dashQueued = true; return; }
     const d = DIRS[e.code]; if (!d) return;
     e.preventDefault(); keys[e.code] = 1; keys[d] = 1; keyInput();
   });
@@ -387,7 +391,9 @@ function predictSelf() {   // once your drone is in the state, its movement runs
     step: (ctx, state, cmd) => {
       const p = meState(); if (!p || p.s !== 'in' || !phys) return;
       const half = room.state.size / 2;
-      let r = S.moveDrone(phys, myCol, state.x, state.y, cmd.dx, cmd.dy, S.speedOf(p, p.stim, cmd.s), ctx.dt, half);
+      let r = cmd.dashing
+        ? S.moveDrone(phys, myCol, state.x, state.y, cmd.ddx, cmd.ddy, S.DASH.speed, ctx.dt, half)
+        : S.moveDrone(phys, myCol, state.x, state.y, cmd.dx, cmd.dy, S.speedOf(p, p.stim, cmd.s), ctx.dt, half);
       // then out of any drone it now overlaps, as the server does (other drones at their latest server positions)
       room.state.players.forEach(o => { if (o !== p && o.s === 'in') r = S.pushApart(phys, myCol, r, o, ctx.dt, half); });
       state.x = r.x; state.y = r.y;
@@ -397,8 +403,15 @@ function predictSelf() {   // once your drone is in the state, its movement runs
 function sendSteps() {   // one input per fixed step that's due
   predictSelf();
   const n = predict.tick(performance.now()), self = meState(), W = self && self.s === 'in' && GEAR[self.weapon];
+  if (!self || self.s !== 'in') { dashQueued = false; dashN = 0; dashCd = 0; }
   for (let i = 0; i < n; i++) {
     const f = autoFire, slowed = recoilN > 0; recoilN--;
+    const wantDash = dashQueued; dashQueued = false;
+    if (self && self.s === 'in' && wantDash && dashN <= 0 && dashCd <= 0) {
+      const dir = S.dashDir(mv.dx, mv.dy, facing());
+      dashDx = dir.x; dashDy = dir.y; dashN = S.DASH.steps; dashCd = S.DASH.cd;
+    }
+    const dashing = dashN > 0;
     if (W) {   // as the server's playerFire (and loaded)
       pull = pull || f; cool -= S.STEP; mag.idle += S.STEP;
       if (mag.of !== self.weapon) Object.assign(mag, { of: self.weapon, ammo: W.mag, rl: 0 });
@@ -407,8 +420,10 @@ function sendSteps() {   // one input per fixed step that's due
       else if (mag.ammo < W.mag && mag.idle > S.RELOAD_IDLE) { mag.rl = W.reload; ready = false; }
       if (pull && cool <= 0 && ready && mag.ammo > 0) { cool = 1 / W.rate; recoilN = S.RECOIL; pull = false; mag.ammo--; mag.idle = 0; if (mag.ammo <= 0) mag.rl = W.reload; }
     }
-    Object.assign(moveInput.data, { dx: mv.dx, dy: mv.dy, a: aimA ?? 0, aiming: aimA !== null, f, s: slowed });
+    Object.assign(moveInput.data, { dx: mv.dx, dy: mv.dy, a: aimA ?? 0, aiming: aimA !== null, f, s: slowed, dash: wantDash, dashing, ddx: dashDx, ddy: dashDy });
     moveInput.send();
+    if (dashN > 0) dashN--;
+    if (dashCd > 0) dashCd--;
   }
 }
 // the screen's size in CSS pixels: the layout viewport, which a pinch zoom doesn't change (innerWidth does, on iPhone)
@@ -667,7 +682,7 @@ class Battle extends Phaser.Scene {
     this.wallImgs = []; this.wallU = 0; this.mapKey = '';
     this.atlas = new Atlas(this);
     this.camX = 0; this.camY = 0; this.camSet = false;
-    this.seen = {}; this.shots = []; this.rings = []; this.decals = []; this.casings = []; this.flashT = {}; this.leadX = 0; this.leadY = 0; this.lastShot = {}; this.hitMark = 0; this.cutT = -1e9; this.cutLen = 1; this.cutLabel = ''; this.cutPow = 0; this.prevS = ''; this.kickT = -1e9; this.kickX = 0; this.kickY = 0; this.kickLen = 1; this.hurtT = -1e9;
+    this.seen = {}; this.shots = []; this.rings = []; this.decals = []; this.casings = []; this.ghosts = []; this.lastGhost = {}; this.flashT = {}; this.leadX = 0; this.leadY = 0; this.lastShot = {}; this.hitMark = 0; this.cutT = -1e9; this.cutLen = 1; this.cutLabel = ''; this.cutPow = 0; this.prevS = ''; this.kickT = -1e9; this.kickX = 0; this.kickY = 0; this.kickLen = 1; this.hurtT = -1e9;
 
     // sparks, dust and blood: Phaser particle emitters, fired in bursts
     const em = (tints, speed, life, scale = 1) => { const e = this.add.particles(0, 0, 'dot', { speed: { min: speed * 0.3, max: speed }, angle: { min: 0, max: 360 },
@@ -675,6 +690,7 @@ class Battle extends Phaser.Scene {
     this.fx = {
       h: em(['#fff4c0', '#ffb030', '#ff6a2a'], 40, 0.25), w: em(['#8a8278', '#5a544c'], 20, 0.3),
       x: em(['#c03028', '#6a1a14', '#3a2a20', '#8a7a5c'], 30, 0.7, 2), stim: em(['#ffd23f'], 2, 0.3),
+      dash: em(['#7fe0ff', '#bfe8ff', '#d8d0c0'], 35, 0.22),
     };
 
 
@@ -711,7 +727,7 @@ class Battle extends Phaser.Scene {
     const pool = this.pools.wimg; let o = pool[this.ni++];
     if (!o) { o = this.add.image(0, 0, f.tex, f.frame); this.world.add(o); pool.push(o); }
     if (o.texture.key !== f.tex || (f.frame !== undefined && o.frame.name !== f.frame)) o.setTexture(f.tex, f.frame);
-    return o.setPosition(x, y).setOrigin(Math.round(canvas.width / 2) / canvas.width, 1).setDepth(depth).setVisible(true);
+    return o.setPosition(x, y).setOrigin(Math.round(canvas.width / 2) / canvas.width, 1).setDepth(depth).setAlpha(1).clearTint().setVisible(true);
   }
   text(layer, s, x, y, sc, col, align = 'left', depth = 1e6 + 1) {
     const pool = layer === 'w' ? this.pools.wtxt : this.pools.htxt, i = layer === 'w' ? this.nw++ : this.nh++;
@@ -739,7 +755,7 @@ class Battle extends Phaser.Scene {
   // ---- messages from the room ----
   onWalls(ws) {
     walls = ws || [];
-    this.wallU = 0; this.shots = []; this.decals = []; this.casings = [];   // a new city: last match's oil and shells are gone
+    this.wallU = 0; this.shots = []; this.decals = []; this.casings = []; this.ghosts = [];   // a new city: last match's oil and shells are gone
   }
   onEvents(evs) {
     const U = this.U, near = (x, y) => Math.hypot(x - this.camX, y - this.camY) < 700;
@@ -780,6 +796,12 @@ class Battle extends Phaser.Scene {
         this.fx.x.explode(18, x / U, y / U - 4); this.fx.h.explode(10, x / U, y / U - 4); this.shockwave(x, y); this.splat(x, y, 8, e[3] * 0.6);
         if (near(x, y)) { sfx('wreck', 0.7); const m = meState(); if (m && m.s === 'in' && Math.hypot(m.x - x, m.y - y) < 400) this.kick(m.x - x, m.y - y, 3, 220); }
       } else if (k === 'w') this.fx.w.explode(2, x / U, y / U - 4);
+      else if (k === 'D') {   // a dash: [D, x, y, who]
+        const who = e[3], p = room.state.players.get(String(who));
+        this.fx.dash.explode(8, x / U, y / U - 2);
+        if (near(x, y)) sfx(p && p.side === 'visitor' ? 'vdash' : 'dash', who === me ? 0.7 : 0.35);
+        if (who === me) this.kick(-dashDx, -dashDy, 1.5, 110);
+      }
       else if (k === 'X') {   // a Seal sentry downed: [X, x, y, by, sentry]
         this.fx.x.explode(16, x / U, y / U - 4); this.splat(x, y, 6, 16); this.decals.push({ x, y, k: 'w' });
         if (near(x, y)) { sfx('wreck', 0.6); this.shockwave(x, y); }
@@ -1033,7 +1055,7 @@ class Battle extends Phaser.Scene {
     }
     if (this.prevS === 'in' && self.s !== 'in') this.leftT = now;   // downed or extracted: the big message shows a moment, then gets out of the way
     if (this.prevS === 'in' && self.s === 'dead') { this.cut(0.9, '', 1); sfx('lost'); }
-    if (this.prevS && this.prevS !== 'in' && self.s === 'in') { this.cut(0.45, 'FEED ONLINE', 0.8); watchId = 0; mag.of = ''; payout = null; this.pocket = ''; }
+    if (this.prevS && this.prevS !== 'in' && self.s === 'in') { this.cut(0.45, 'FEED ONLINE', 0.8); watchId = 0; mag.of = ''; dashN = 0; dashCd = 0; dashQueued = false; payout = null; this.pocket = ''; }
     this.prevS = self.s;
     const kk = fade(now, this.kickT, this.kickLen) ** 2;   // the recoil, easing out
     this.cameras.main.centerOn(Math.round(this.camX / U + this.kickX * kk), Math.round(this.camY / U + this.kickY * kk));
@@ -1092,12 +1114,18 @@ class Battle extends Phaser.Scene {
       if (!c.open && c.t > 0) { top.fillStyle(0x0b0a08, 1); top.fillRect(P(c.x) - 5, P(c.y) - 8, 11, 3); top.fillStyle(c.v ? 0xbfe8ff : 0xe8b830, 1); top.fillRect(P(c.x) - 4, P(c.y) - 7, Math.round(9 * Math.min(1, c.t)), 1); }
       if (c.v && !c.open) this.text('w', 'VAULT', P(c.x), P(c.y) + 6, 1, '#bfe8ff', 'center');
     });
+    // dash afterimages: fading cyan silhouettes behind a dashing rig
+    this.ghosts = this.ghosts.filter(g => now - g.t0 < 160);
+    for (const g of this.ghosts) {
+      this.img(g.key, g.spr, g.X, g.Y, g.depth - 0.05).setAlpha(0.45 * (1 - (now - g.t0) / 160)).setTint(0x7fe0ff);
+    }
     for (const p of players) if (p.s === 'in') {
       const s = pos(p), X = Math.round(s.rx / U), Y = Math.round(s.ry / U);
       if (p.stim && Math.random() < 0.6) this.fx.stim.explode(1, X + (Math.random() - 0.5) * 4, Y - 2);
+      const isDashing = p.id === me ? dashN > 0 : p.dash;
       const aim = p.id === me ? facing() : p.aim;   // your own aim shows instantly
       // a moving drone faces the way it's going (legs stepping with the ground it covers); a still one faces its aim
-      const moving = now - s.moving < 150, frame = moving ? 1 + (Math.floor(s.walk / 9) % 4) : 0;
+      const moving = now - s.moving < 150, frame = isDashing ? 1 : moving ? 1 + (Math.floor(s.walk / 9) % 4) : 0;
       const flip = moving ? (Math.abs(s.vx) > 0.05 ? s.vx < 0 : !!s.flip) : Math.cos(aim) < 0; s.flip = flip;
       const back = moving && s.vy < 0 && Math.abs(s.vy) > Math.abs(s.vx) * 1.2, gunBehind = back ? Math.sin(aim) > 0 : Math.sin(aim) < 0;
       const bob = p.side !== 'visitor' && (frame === 2 || frame === 4) ? 1 : 0;   // the body rises as a foot lifts (Visitors hover)
@@ -1107,6 +1135,7 @@ class Battle extends Phaser.Scene {
         for (let i = 0; i < 24 * p.ext / 100; i++) { const a = -Math.PI / 2 + (i / 24) * Math.PI * 2; top.fillRect(Math.round(X + Math.cos(a) * 9), Math.round(Y - 2 + Math.sin(a) * 9), 1, 1); }
       }
       const spr = raiderSpr(p.color, frame, flip, p.hurt || now - (this.flashT[p.id] ?? -1e9) < 90, false, p.side === 'visitor', back);   // a bot looks like anyone else
+      if (isDashing && now - (this.lastGhost[p.id] || 0) >= 25) { this.lastGhost[p.id] = now; this.ghosts.push({ key: spr.key, spr, X, Y: Y + 4 - bob, depth: s.ry / U, t0: now }); }
       this.img(spr.key, spr, X, Y + 4 - bob, s.ry / U);
       const gg = this.gfx(s.ry / U + (gunBehind ? -0.01 : 0.01));   // the gun, pointing where they aim
       const shotAgo = now - (this.lastShot[p.id] ?? -1e9), rk = shotAgo < 50 ? 2 : shotAgo < 100 ? 1 : 0;   // the gun kicks back after a shot
@@ -1201,6 +1230,11 @@ class Battle extends Phaser.Scene {
       if (p.id === me && p.rl) {   // your reload: a bar under your feet filling up
         top.fillStyle(0x0b0a08, 1); top.fillRect(X - 7, Y + 2, 15, 3); top.fillStyle(0xe8dcc0, 1); top.fillRect(X - 6, Y + 3, Math.max(1, Math.round(13 * p.rl / 100)), 1);
       }
+      const myDashPct = p.id === me ? (dashCd > 0 ? Math.max(1, Math.round(100 * (1 - dashCd / S.DASH.cd))) : p.dashCd) : 0;
+      if (myDashPct) {   // dash recharging: a slim cyan bar under your feet
+        const dy = p.rl ? Y + 6 : Y + 2;
+        top.fillStyle(0x0b0a08, 1); top.fillRect(X - 7, dy, 15, 3); top.fillStyle(0x3ddbd9, 1); top.fillRect(X - 6, dy + 1, Math.max(1, Math.round(13 * myDashPct / 100)), 1);
+      }
     }
     // ---------- screen space, in art pixels (drawn PX times bigger on the HUD camera) ----------
     const sc = this.screen, rect = (x, y, ww, hh, col, a = 1) => { sc.fillStyle(col, a); sc.fillRect(x * PX, y * PX, ww * PX, hh * PX); };
@@ -1290,6 +1324,11 @@ class Battle extends Phaser.Scene {
       ui.fillStyle(0x0b0a08, 1); ui.fillRect(10, 10, 84, 10); ui.fillStyle(0x3a0c10, 1); ui.fillRect(12, 12, 80, 6);
       ui.fillStyle(self.hp < 30 && blink ? 0xff8a8a : 0xd8232e, 1); ui.fillRect(12, 12, Math.round(80 * self.hp / 100), 6);
       if (self.ar) { ui.fillStyle(0x7ab8ff, 1); ui.fillRect(12, 12, Math.round(80 * self.ar / 100), 2); }
+      { // dash readiness bar under health (full bright cyan when ready, filling while recharging)
+        const f = dashCd > 0 ? 1 - dashCd / S.DASH.cd : (self.dashCd ? self.dashCd / 100 : 1);
+        ui.fillStyle(0x0b0a08, 1); ui.fillRect(10, 21, 84, 3);
+        ui.fillStyle(f >= 1 ? 0x7fe0ff : 0x2a7a80, 1); ui.fillRect(12, 22, Math.max(1, Math.round(80 * f)), 1);
+      }
       const kitRows = kitOf(self).filter(v => GEAR[v]);
       kitRows.forEach((v, i) => {
         const tw = this.text('h', GEAR[v].name, 10, 26 + i * 9, 1, GEAR[v].color);
@@ -1412,8 +1451,12 @@ class Battle extends Phaser.Scene {
 // ---------- the sticks: two Rex virtual joysticks, fixed in the bottom corners, drawn over the game ----------
 // Their own scene, whose camera shows screen (CSS) pixels, so a thumb's position needs no converting.
 // Left: move (how far you push is how fast). Right: drag to aim; the gun fires while the aim is locked on something.
-const STICK_R = 56, STICK_IN = 24, STICK_UP = 40;   // stick radius; its gap from the side and from the bottom
-const stickAt = (w, h) => ({ lx: STICK_IN + STICK_R, rx: w - STICK_IN - STICK_R, y: h - STICK_UP - STICK_R, top: h - STICK_UP - 2 * STICK_R });
+const STICK_R = 56, STICK_IN = 24, STICK_UP = 40, DASH_R = 26;   // stick radius; its gap from the side and from the bottom; dash button radius
+// dash sits tucked up-left of the right stick (~89 px away, top at h - 162 so it clears #offer at 168 px)
+const stickAt = (w, h) => {
+  const lx = STICK_IN + STICK_R, rx = w - STICK_IN - STICK_R, y = h - STICK_UP - STICK_R;
+  return { lx, rx, y, top: h - STICK_UP - 2 * STICK_R, dx: Math.max(lx + 80, rx - 80), dy: y - 40 };
+};
 // a circle (filled or not) with a stroke centred on its edge, painted once as an image. Phaser traces a stroked circle
 // again every frame, and the five on screen cost a phone more than every wall in view. Painted pixel by pixel,
 // unsmoothed, like the shape it stands in for (fill: null for a bare ring)
@@ -1457,17 +1500,38 @@ class Sticks extends Phaser.Scene {
       if (aiming) facing();
       aiming = false; aimA = null;
     });
+    // dedicated dash button tucked up-left of the right stick: fires immediately on pointerdown, with a generous hit circle
+    this.dash = ring(this, DASH_R, 0x3ddbd9, 0.22, 3, 0x7fe0ff, 0.85);
+    const hr = this.dash.width / 2;
+    this.dash.setInteractive(new Phaser.Geom.Circle(hr, hr, DASH_R + 6), Phaser.Geom.Circle.Contains);
+    this.dash.on('pointerdown', () => { const self = meState(); if (self && self.s === 'in') dashQueued = true; });
+    this.dashGfx = this.add.graphics();
     this.place(); this.scale.on('resize', () => this.place());
   }
   place() {   // after the game's own resize: the camera shows CSS pixels, the sticks sit in the corners
     const w = screenW(), h = screenH(), dpr = resOf();
     this.cameras.main.setSize(this.scale.width, this.scale.height).setOrigin(0, 0).setZoom(dpr).setScroll(0, 0);
-    const at = stickAt(w, h); this.move.setPosition(at.lx, at.y); this.aim.setPosition(at.rx, at.y);
+    const at = stickAt(w, h); this.move.setPosition(at.lx, at.y); this.aim.setPosition(at.rx, at.y); this.dash.setPosition(at.dx, at.dy);
   }
   update() {   // only while your drone is in the field (the build picker and results need the screen)
     if (!this.move) return;
     const self = meState(), on = !!(self && self.s === 'in');
-    if (this.move.visible !== on) { this.move.visible = on; this.aim.visible = on; if (!on) { mv.dx = mv.dy = 0; aimA = null; aiming = false; autoFire = false; } }
+    if (this.move.visible !== on) {
+      this.move.visible = on; this.aim.visible = on; this.dash.visible = on; this.dashGfx.setVisible(on);
+      if (!on) { mv.dx = mv.dy = 0; aimA = null; aiming = false; autoFire = false; dashQueued = false; }
+    }
+    if (!on) return;
+    const f = dashCd > 0 ? 1 - dashCd / S.DASH.cd : (self.dashCd ? self.dashCd / 100 : 1), ready = f >= 1;
+    this.dash.setAlpha(ready ? 1 : 0.35);
+    const g = this.dashGfx.clear(), cx = this.dash.x, cy = this.dash.y;
+    // crisp double-chevron (>>) icon inside the button
+    g.fillStyle(ready ? 0xe8ffff : 0x7fe0ff, ready ? 0.95 : 0.45);
+    for (const ox of [-6, 2]) for (let i = -5; i <= 5; i++) g.fillRect(Math.round(cx + ox + (5 - Math.abs(i))), Math.round(cy + i), 2, 1);
+    // cooldown arc sweeping clockwise from 12 o'clock while recharging
+    if (!ready) {
+      g.lineStyle(3, 0x7fe0ff, 0.9);
+      g.beginPath(); g.arc(cx, cy, DASH_R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f, false); g.strokePath();
+    }
   }
 }
 

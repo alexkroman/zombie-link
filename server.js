@@ -13,7 +13,7 @@ const { Server, Room, validate, ServerError } = require('colyseus');
 const { WebSocketTransport } = require('@colyseus/ws-transport');
 const { schema, t, StateView } = require('@colyseus/schema');
 const { init, createMatch, TICK, EXTRACT, armorOf, GEAR } = require('./game');
-const { BUILDS, PLATING, BOUNTY_IDS } = require('./shared/sim');
+const { BUILDS, PLATING, BOUNTY_IDS, DASH } = require('./shared/sim');
 const { navPool } = require('./navworker');
 // every room's new cities get their navigation mesh from these workers, so building one doesn't stall the others
 // (NAV_WORKERS=0 builds on the game's thread, as the tools and tests do). One by default: a build takes about 100 ms, so one
@@ -32,6 +32,7 @@ const PORT = +process.env.PORT || 3000;
 const Player = schema({
   id: t.uint16().default(0), name: t.string().default(''), color: t.string().default(''), s: t.string().default('spec'),
   x: t.float32().default(0), y: t.float32().default(0), aim: t.float32().default(0), hurt: t.boolean().default(false), stim: t.boolean().default(false),
+  dash: t.boolean().default(false), dashCd: t.uint8().default(0),   // currently dashing; dash cooldown progress (0 when ready, 1-100 while recharging)
   hp: t.uint8().default(100), ar: t.uint8().default(0), arMax: t.uint8().default(0),
   weapon: t.string().default(''), armor: t.string().default(''), gadget: t.string().default(''), offer: t.uint32().default(0),
   kills: t.uint8().default(0), score: t.uint16().default(0), place: t.uint8().default(0), killer: t.string().default(''), killerId: t.uint16().default(0), build: t.string().default(''), side: t.string().default('human'), bot: t.boolean().default(false),
@@ -62,7 +63,8 @@ const State = schema({
 // server fires on the same step the phone predicted. s: the phone's own guess that this step is slowed by recoil,
 // which only its prediction uses (the server works the slowdown out itself)
 const MoveInput = schema({ dx: t.float32().default(0), dy: t.float32().default(0), a: t.float32().default(0), aiming: t.boolean().default(false),
-  f: t.boolean().default(false), s: t.boolean().default(false) }, 'MoveInput');
+  f: t.boolean().default(false), s: t.boolean().default(false),
+  dash: t.boolean().default(false), dashing: t.boolean().default(false), ddx: t.float32().default(0), ddy: t.float32().default(0) }, 'MoveInput');
 
 // every other message is checked before it reaches the game (zod); Colyseus disconnects a phone that sends a malformed one
 const Equip = z.object({ id: z.number().int().positive() });
@@ -87,6 +89,7 @@ const copy = (s, table, src, m) => { for (const k in table) set(s, k, table[k](s
 const PLAYER = {
   id: p => p.id, name: p => p.name, color: p => p.color, s: p => p.state,
   x: p => p.x, y: p => p.y, aim: p => Math.round(p.aim * 50) / 50, hurt: (p, m) => m.time - p.hitT < 0.15, stim: p => p.stimT > 0,
+  dash: p => (p.dashN || 0) > 0, dashCd: p => (p.dashCd || 0) > 0 ? Math.max(1, Math.round(100 * (1 - p.dashCd / DASH.cd))) : 0,
   hp: p => Math.max(0, Math.ceil(p.hp)), ar: p => Math.ceil(p.ar), arMax: p => armorOf(p),
   weapon: p => p.kit.weapon, armor: p => p.kit.armor, gadget: p => p.kit.gadget, offer: p => (p.offer ? p.offer.id : 0),
   kills: p => p.kills, score: p => (p.bounty || 0) + (p.banked || 0), place: p => p.place,   // score: bounties plus what you got out
@@ -167,12 +170,12 @@ const DRAIN = +process.env.DRAIN_SECS || 280;   // seconds a deploy lets a match
 const RECONNECT = 30;   // seconds a dropped phone has to come back to its rig (the phone retries about as long)
 // the events that happen somewhere (shots, hits, sparks, wrecks) carry x, y at [1], [2]; the rest are
 // about one drone, whose id is at [1]
-const PLACED = new Set(['b', 'h', 'w', 'x', 'B', 'X']);
+const PLACED = new Set(['b', 'h', 'w', 'x', 'B', 'X', 'D']);
 // a phone's eye: its drone while it's in the field. Out of it (waiting, watching, between matches) it sees everything.
 // whether a shot, hit or wreck is your own (as shooter or target), wherever it is
-const involves = (e, id) => (e[0] === 'b' ? e[6] === id : (e[0] === 'h' || e[0] === 'x') && (e[3] === id || e[4] === id));
+const involves = (e, id) => (e[0] === 'b' ? e[6] === id : e[0] === 'D' ? e[3] === id : (e[0] === 'h' || e[0] === 'x') && (e[3] === id || e[4] === id));
 // a rig whose phone has gone (put away, or dropped): it stops where it is, not firing, until the phone's next input
-const halt = (m, p) => { if (p) { m.input(p, 'input', { dx: 0, dy: 0, a: 0, aiming: false, f: false }); p.pull = false; } };
+const halt = (m, p) => { if (p) { m.input(p, 'input', { dx: 0, dy: 0, a: 0, aiming: false, f: false, dash: false }); p.pull = false; } };
 const eyeOf = (m, p) => (m.phase === 'live' && p && p.state === 'in' ? p : null);
 
 class BattleRoom extends Room {
