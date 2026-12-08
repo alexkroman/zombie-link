@@ -204,13 +204,22 @@ function wallCanvas(w, U) {
     for (let i = 0; i < L; i += 7) horiz ? px(i, 0, '#3a4048', 1, H + F) : px(0, i, '#3a4048', W, 1);
     horiz ? px(0, 0, '#a8b4bc', W, 1) : px(0, 0, '#a8b4bc', 1, H);
     c.see = true;
-  } else {   // a burnt-out car: mostly rust, some still showing their old paint
-    const horiz = W > H, paint = [['#8f4c28', '#a8603a'], ['#8f4c28', '#a8603a'], ['#4a6a8a', '#6a8aa8'], ['#a8a496', '#c4c0b2'], ['#5a6a3a', '#748452'], ['#8a2a22', '#a8443a']][Math.floor(r() * 6)];
-    px(0, 0, '#1a1210', W, H); px(1, 1, paint[0], W - 2, H - 2); px(2, 1, paint[1], W - 4, 1);
-    for (let i = 0; i < (W * H) / 25; i++) px(ri(1, W - 2), ri(1, H - 2), r() < 0.6 ? '#5c3018' : '#b06a40', ri(1, 3), 1);
-    if (horiz) { const a = Math.round(W * 0.28), b = Math.round(W * 0.62); px(a, 2, '#2a2f36', 2, H - 4); px(b, 2, '#2a2f36', 2, H - 4); px(a, 2, '#7a8490'); }
-    else { const a = Math.round(H * 0.28), b = Math.round(H * 0.62); px(2, a, '#2a2f36', W - 4, 2); px(2, b, '#2a2f36', W - 4, 2); px(2, a, '#7a8490'); }
-    px(0, H, '#1a1210', W, F); px(1, H, '#4a2a18', W - 2, F - 1); px(1, H, '#0a0807', 2, F); px(W - 3, H, '#0a0807', 2, F);
+  } else {   // a burnt-out car, seen from above: a painted body with a tyre at each corner, a pale windscreen across
+    // it, a dark back window, headlights at the front. Rust, red, white or grey, never a crate's olive or a vault's
+    // steel blue, so it can't pass for loot
+    const horiz = W > H, L = horiz ? W : H, T = horiz ? H : W, at = (i, j, col, a = 1, b = 1) => (horiz ? px(i, j, col, a, b) : px(j, i, col, b, a));
+    const flip = r() < 0.5, x = i => (flip ? L - 1 - i : i), run = (i, n, j, m, col) => { for (let k = 0; k < n; k++) at(x(i + k), j, col, 1, m); };   // (facing either way)
+    const [base, light, dark] = [['#9a5a30', '#b06e40', '#6a3a1e'], ['#9a5a30', '#b06e40', '#6a3a1e'], ['#963a2e', '#b04e3e', '#62241c'], ['#b8b4a6', '#d4d0c2', '#7e7a6e'], ['#74787e', '#8e9298', '#4c5056']][Math.floor(r() * 5)];
+    const tl = Math.max(2, Math.round(L * 0.2));   // tyres, poking out at the corners
+    for (const i of [Math.round(L * 0.1), L - Math.round(L * 0.1) - tl]) { run(i, tl, 0, 1, '#0c0a08'); run(i, tl, T - 1, 1, '#0c0a08'); }
+    run(0, L, 1, T - 2, base); run(0, L, 1, 1, light); if (T > 5) run(0, L, T - 2, 1, dark);   // the body, lit from above
+    for (let i = 0; i < (W * H) / 30; i++) at(ri(0, L), ri(1, T - 1), r() < 0.6 ? '#5c3018' : dark);   // rust and scorch (under the glass)
+    const rw = Math.round(L * 0.22), ws = Math.round(L * 0.56), wsw = Math.max(1, Math.round(L * 0.12));
+    run(rw, Math.max(1, Math.round(L * 0.1)), 1, T - 2, '#232a32');                 // back window
+    run(rw + Math.max(1, Math.round(L * 0.1)), ws - rw - Math.max(1, Math.round(L * 0.1)), 1, T - 2, light);   // the roof
+    run(ws, wsw, 1, T - 2, '#9cc0d0'); if (T > 4) run(ws, 1, 1, 1, '#e4f2f8');      // windscreen, catching the light
+    run(L - 1, 1, 1, 1, '#f0e6b0'); run(L - 1, 1, T - 2, 1, '#f0e6b0');             // headlights
+    px(0, H, '#0c0a08', W, F); px(1, H, '#2a1e16', W - 2, F - 1);
   }
   return c;
 }
@@ -291,6 +300,8 @@ const logFor = (n, sd) => { const own = L.LOGS[sd] || L.LOGS.human, all = [...ow
 // the voice on the link (Hale for Nine, Ixil for the Ember): k is launch, home or down
 const voiceFor = (n, sd, k) => { const ls = (L.VOICES[sd] || L.VOICES.human)[k]; return k === 'launch' ? (firstRun() ? ls[0] : ls[1 + (n % (ls.length - 1))]) : ls[n % ls.length]; };
 
+const NUM_LIFE = 700;   // ms a damage number stays up
+
 // ---------- sound: ZzFX, tiny synthesized effects, no audio files ----------
 const SFX = {   // ZzFX parameter lists: volume, randomness, frequency, attack, sustain, release, shape, curve, slide, ...
   pistol: [0.5, 0.05, 900, 0, 0.01, 0.07, 2, 1, -9, 0, 0, 0, 0, 0, 0, 0.1],
@@ -304,6 +315,9 @@ const SFX = {   // ZzFX parameter lists: volume, randomness, frequency, attack, 
   lost: [0.9, 0, 120, 0, 0.25, 0.6, 4, 1, -2, 0, 0, 0, 0, 0.8],
   seal: [0.35, 0.02, 700, 0, 0.01, 0.07, 2, 2, -30],   // a sentry's shot: a dry electric snap
   lift: [0.5, 0, 330, 0.02, 0.2, 0.3, 1, 1, 0, 0, 220, 0.12, 0.25],   // a lift called: a rising two-tone
+  crit: [0.45, 0, 2600, 0, 0.01, 0.08, 1, 1, 0, 0, 900, 0.02],   // your shot hit a core: a bright ping a step up
+  crack: [0.8, 0.1, 1500, 0, 0.02, 0.22, 4, 2, 0, 0, -600, 0.03, 0, 0.9],   // armor broken: a glassy shatter
+  kill: [1, 0.05, 70, 0, 0.06, 0.3, 2, 2, -2, 0, 0, 0, 0, 0.4],   // you downed it: a low thunk
 };
 // Visitor tools hum: the same shot as a soft sine, higher, with a little warble (cutters and riveters, not guns)
 for (const k of ['pistol', 'rifle', 'scatter', 'rail']) { const p = [...SFX[k]]; p[0] *= 0.8; p[2] *= 1.5; p[6] = 0; p[13] = 0; p[10] = 0; p[11] = 0; p[14] = 6; SFX['v' + k] = p; }
@@ -667,13 +681,14 @@ class Battle extends Phaser.Scene {
     this.wallImgs = []; this.wallU = 0; this.mapKey = '';
     this.atlas = new Atlas(this);
     this.camX = 0; this.camY = 0; this.camSet = false;
-    this.seen = {}; this.shots = []; this.rings = []; this.decals = []; this.casings = []; this.flashT = {}; this.leadX = 0; this.leadY = 0; this.lastShot = {}; this.hitMark = 0; this.cutT = -1e9; this.cutLen = 1; this.cutLabel = ''; this.cutPow = 0; this.prevS = ''; this.kickT = -1e9; this.kickX = 0; this.kickY = 0; this.kickLen = 1; this.hurtT = -1e9;
+    this.seen = {}; this.shots = []; this.rings = []; this.decals = []; this.casings = []; this.flashT = {}; this.leadX = 0; this.leadY = 0; this.lastShot = {}; this.hitMark = 0; this.cutT = -1e9; this.cutLen = 1; this.cutLabel = ''; this.cutPow = 0; this.prevS = ''; this.kickT = -1e9; this.kickX = 0; this.kickY = 0; this.kickLen = 1; this.hurtT = -1e9; this.nums = []; this.stopT = -1e9; this.critMark = false; this.crackT = -1e9;
 
     // sparks, dust and blood: Phaser particle emitters, fired in bursts
     const em = (tints, speed, life, scale = 1) => { const e = this.add.particles(0, 0, 'dot', { speed: { min: speed * 0.3, max: speed }, angle: { min: 0, max: 360 },
       lifespan: { min: life * 500, max: life * 1000 }, tint: tints.map(hex), scale, alpha: { start: 1, end: 0.3 }, emitting: false }); e.setDepth(1e6 - 1); this.world.add(e); return e; };
     this.fx = {
       h: em(['#fff4c0', '#ffb030', '#ff6a2a'], 40, 0.25), w: em(['#8a8278', '#5a544c'], 20, 0.3),
+      c: em(['#ffffff', '#bfe0ff', '#7ab8ff'], 90, 0.35),   // armor shards: the crack
       x: em(['#c03028', '#6a1a14', '#3a2a20', '#8a7a5c'], 30, 0.7, 2), stim: em(['#ffd23f'], 2, 0.3),
     };
 
@@ -713,7 +728,7 @@ class Battle extends Phaser.Scene {
     if (o.texture.key !== f.tex || (f.frame !== undefined && o.frame.name !== f.frame)) o.setTexture(f.tex, f.frame);
     return o.setPosition(x, y).setOrigin(Math.round(canvas.width / 2) / canvas.width, 1).setDepth(depth).setVisible(true);
   }
-  text(layer, s, x, y, sc, col, align = 'left', depth = 1e6 + 1) {
+  text(layer, s, x, y, sc, col, align = 'left', depth = 1e6 + 1, alpha = 1) {
     const pool = layer === 'w' ? this.pools.wtxt : this.pools.htxt, i = layer === 'w' ? this.nw++ : this.nh++;
     let o = pool[i];
     if (!o) {
@@ -725,7 +740,7 @@ class Battle extends Phaser.Scene {
     const w = s.length * 4 * sc - sc, x0 = Math.round(x - (align === 'center' ? w / 2 : align === 'right' ? w : 0));
     for (const [t, off] of [[o.sh, sc], [o.tx, 0]]) {
       if (t.text !== s) t.setText(s);
-      t.setScale(sc).setOrigin(0, 0).setPosition(x0 + off, Math.round(y) + off).setDepth(depth).setVisible(true);
+      t.setScale(sc).setOrigin(0, 0).setPosition(x0 + off, Math.round(y) + off).setDepth(depth).setAlpha(alpha).setVisible(true);
     }
     o.tx.setTint(hex(col));
     return w;
@@ -765,15 +780,31 @@ class Battle extends Phaser.Scene {
             this.casings.push({ x, y, vx: -Math.sin(a) * side * v - Math.cos(a) * 15, vy: Math.cos(a) * side * v - Math.sin(a) * 15, z: 6, vz: 50 + Math.random() * 30, t: 0 });
           }
         }
-      } else if (k === 'h') {   // a hit: [h, x, y, shooter, victim]
-        this.fx.h.explode(6, x / U, y / U - 4);
+      } else if (k === 'h') {   // a hit: [h, x, y, shooter, victim, damage, flags] (flags: 1 crit, 2 broke armor, 4 on health, 8 downed it)
+        const [, , , by, vic, dmg = 0, fl = 0] = e, crit = fl & 1, crack = fl & 2, mine = by === me;
+        this.fx.h.explode(crit ? 10 : 6, x / U, y / U - 4);
         const i = this.shots.findIndex(s => Math.hypot(s.x - x, s.y - y) < 40 && s.k !== 'nailer'); if (i >= 0) this.shots.splice(i, 1);   // a nail flies on
-        this.flashT[e[4]] = this.time.now;   // the rig hit flashes white
+        this.flashT[vic] = this.time.now;   // the rig hit flashes white
         this.splat(x, y, 2 + ((Math.random() * 2) | 0), 10);   // oil spatters the ground
-        if (e[3] === me) { this.hitMark = this.time.now; sfx('hit'); }
-        if (e[4] === me) {   // you were hit: a red flash at the edges and a small recoil away from the shooter (no random shake: on a phone it jitters)
+        // damage numbers, Destiny's way: the shooter's own (or, watching, the feed's): white on armor, red once it's
+        // gone, yellow and bigger for a crit. They tell you you're winning before the kill lands
+        if (dmg && (mine || (meState()?.s !== 'in' && by === watchId))) {
+          const st = this.nums.filter(n => n.vic === vic && this.time.now - n.t0 < 350).length % 4;   // a burst fans up and out to the right of the rig, clear of its name (in art px)
+          this.nums.push({ x: x + U * (12 + st * 3 + Math.random() * 3), y: y - U * (4 + st * 6), v: dmg, vic, t0: this.time.now, crit, red: fl & 4, big: crit });
+          if (this.nums.length > 40) this.nums.splice(0, this.nums.length - 40);
+        }
+        if (mine) { this.hitMark = this.time.now; this.critMark = !!crit; sfx(crit ? 'crit' : 'hit'); }
+        if (crack) {   // the armor broke: a burst of shards, a shatter, and the numbers go red from here on
+          this.fx.c.explode(16, x / U, y / U - 6); this.shockwave(x, y);
+          if (mine || vic === me || near(x, y)) sfx('crack', mine || vic === me ? 1 : 0.5);
+          if (vic === me) { this.crackT = this.time.now; this.floater('ARMOR BROKEN', '#ff5a3a'); }
+        }
+        if (vic === me) {   // you were hit: a red flash at the edges and a small recoil away from the shooter (no random shake: on a phone it jitters)
           sfx('hurt'); this.hurtT = this.time.now;
-          this.kickFrom(e[3], 2, 160, false);
+          this.kickFrom(by, 2, 160, false);
+        }
+        if ((fl & 8) && (mine || (meState()?.s !== 'in' && by === watchId))) {   // a kill: the world stops a beat (longer on a crit) and thunks
+          this.stopT = this.time.now + (crit ? 75 : 50); sfx('kill');
         }
       } else if (k === 'B') {   // a frag shell going off: [B, x, y, radius, shooter]
         const i = this.shots.findIndex(s => s.k === 'frag' && Math.hypot(s.x - x, s.y - y) < 60); if (i >= 0) this.shots.splice(i, 1);
@@ -966,6 +997,12 @@ class Battle extends Phaser.Scene {
   }
 
   update(now, delta) {
+    if (now < this.stopT) {   // hitstop: a kill freezes the picture a beat (the thumbs still go to the room)
+      if (room && predict) sendSteps();
+      this.tweens.timeScale = 0; for (const e of Object.values(this.fx)) e.timeScale = 0;
+      return;
+    }
+    if (!this.tweens.timeScale) { this.tweens.timeScale = 1; for (const e of Object.values(this.fx)) e.timeScale = 1; }
     const dt = Math.min(0.05, delta / 1000);
     this.ni = this.nw = this.nh = this.ng = 0;
     this.low.clear(); this.top.clear(); this.screen.clear(); this.ui.clear();
@@ -1191,6 +1228,12 @@ class Battle extends Phaser.Scene {
       for (let i = 3; i > 0; i--) { top.fillStyle(tc[3 - i], 1); top.fillRect(Math.round(X - (b.vx / l) * (i - 1) * 2), Math.round(Y - (b.vy / l) * (i - 1) * 2), 1, 1); }
       top.fillStyle(tc[2], 1); top.fillRect(X, Y, 2, 2);   // a chunky bright head
     }
+    // damage numbers: pop up off the hit, drift up and fade (crits bigger and yellow, white on armor, red on health)
+    this.nums = this.nums.filter(n => now - n.t0 < NUM_LIFE);
+    for (const n of this.nums) {
+      const k = (now - n.t0) / NUM_LIFE, rise = 12 * (1 - (1 - k) ** 3);
+      this.text('w', String(n.v), P(n.x), P(n.y) - rise, n.big ? 2 : 1, n.crit ? '#ffd23f' : n.red ? '#ff6a4a' : '#f4f0e6', 'center', 1e6 + 3 + k, k < 0.6 ? 1 : (1 - k) / 0.4);
+    }
     // names and health above raiders
     for (const p of players) if (p.s === 'in') {
       const s = pos(p), X = Math.round(s.rx / U), Y = Math.round(s.ry / U);
@@ -1290,6 +1333,7 @@ class Battle extends Phaser.Scene {
       ui.fillStyle(0x0b0a08, 1); ui.fillRect(10, 10, 84, 10); ui.fillStyle(0x3a0c10, 1); ui.fillRect(12, 12, 80, 6);
       ui.fillStyle(self.hp < 30 && blink ? 0xff8a8a : 0xd8232e, 1); ui.fillRect(12, 12, Math.round(80 * self.hp / 100), 6);
       if (self.ar) { ui.fillStyle(0x7ab8ff, 1); ui.fillRect(12, 12, Math.round(80 * self.ar / 100), 2); }
+      if (now - this.crackT < 500 && blink) { ui.fillStyle(0xffffff, 0.85); ui.fillRect(12, 10, 80, 1); ui.fillRect(12, 18, 80, 1); }   // your armor just broke: the bar flashes
       const kitRows = kitOf(self).filter(v => GEAR[v]);
       kitRows.forEach((v, i) => {
         const tw = this.text('h', GEAR[v].name, 10, 26 + i * 9, 1, GEAR[v].color);
@@ -1314,7 +1358,7 @@ class Battle extends Phaser.Scene {
         this.text('h', 'STAY ON THE PAD', w / 2, Math.round(h * 0.3) + 26, 2, '#8ce36a', 'center');
       }
       if (now - this.hitMark < 160) {   // hit marker: your shot landed
-        const cx = w / 2, cy = h / 2; ui.fillStyle(0xffffff, 0.9);
+        const cx = w / 2, cy = h / 2; ui.fillStyle(this.critMark ? 0xffd23f : 0xffffff, 0.9);
         for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let k = 5; k < 10; k++) ui.fillRect(cx + dx * k - 1, cy + dy * k - 1, 2, 2);
       }
     }

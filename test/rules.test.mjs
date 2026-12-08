@@ -23,11 +23,11 @@ run(1, () => { park(a, 0, 0); park(b, 150, 0); park(c, -900, 900); });
 ok(b.hp === 100 && a.hp === 100, 'nobody fires without pulling the trigger');
 a.aimA = Math.PI; a.trig = true; run(1, () => { park(a, 0, 0); park(b, 150, 0); park(c, -900, 900); });
 ok(b.hp === 100 && g.bullets.length + 0 >= 0 && Math.cos(a.aim) < -0.9, 'aiming away from someone misses them');
-a.aimA = 0; run(1.5, () => { park(a, 0, 0); park(b, 150, 0); park(c, -900, 900); });
+a.aimA = 0; run(0.5, () => { park(a, 0, 0); park(b, 150, 0); park(c, -900, 900); });   // (short: crits could down B)
 ok(b.hp < 100, `holding the trigger while aiming at someone hits them (B hp ${b.hp | 0})`);
 a.trig = false; a.aimA = null; b.hp = 100; run(1, () => { park(a, 0, 0); park(b, 150, 0); park(c, -900, 900); });
 const hp0 = b.hp; a.aim = 0; a.pull = true; run(0.5, () => { park(a, 0, 0); park(b, 150, 0); park(c, -900, 900); });
-ok(b.hp === hp0 - G.GEAR.pistol.dmg * G.TUNE.DMG, `a tap fires one shot the way you face (${hp0} -> ${b.hp | 0})`);
+ok([1, (await import('../shared/sim.js')).default.CRIT.mult].some(m => Math.abs(b.hp - (hp0 - G.GEAR.pistol.dmg * G.TUNE.DMG * m)) < 1e-6), `a tap fires one shot the way you face (${hp0} -> ${b.hp | 0})`);
 // Killer identity must survive duplicate display names, and reserved names cannot impersonate game actors.
 fresh();
 g.input(a, 'name', { name: 'same' }); g.input(c, 'name', { name: 'same' });
@@ -521,4 +521,29 @@ const S = (await import('../shared/sim.js')).default;
   const spreadOf = hit => { let sum = 0, n = 0; for (let k = 0; k < 40; k++) { x.ammo = P.mag; x.reloadT = 0; x.cool = 0; x.hurtT = hit ? gm.time : -9; x.trig = true; hold(); gm.update(); for (const e of gm.events) if (e[0] === 'b' && e[6] === x.id) { sum += Math.abs(e[3]); n++; } } return sum / Math.max(1, n); };
   const calm = spreadOf(false), shaken = spreadOf(true);
   ok(shaken > calm * 1.8, `a hit throws your aim off: shots spread wider right after one (${calm.toFixed(3)} -> ${shaken.toFixed(3)} rad)`);
+}
+
+// crits, the armor crack and falloff (Destiny's duel feel): a shot through a rig's core hits for CRIT.mult; a hit says
+// how much it did and whether it broke armor; each archetype falls off to its own floor past its range
+{
+  const S = (await import('../shared/sim.js')).default;
+  const gm = G.createMatch({ seed: 6 }), x = gm.addPlayer('X', false), y = gm.addPlayer('Y', false);
+  for (const p of [x, y]) p.build = '';
+  gm.newMatch(); gm.walls = []; gm.crates = []; gm.items = [];
+  const hold = () => { Object.assign(x, { x: 0, y: 0, dx: 0, dy: 0, lx: 0, ly: 0, trig: false, pull: false, aimA: null }); Object.assign(y, { x: 100, y: 0, dx: 0, dy: 0, lx: 100, ly: 0 }); };
+  const P = G.GEAR.pistol, body = P.dmg * G.TUNE.DMG;
+  const shoot = (off, ar = 0) => {   // one pistol round from just left of Y, passing `off` from its middle
+    hold(); y.hp = 100; y.ar = ar; gm.update(); hold();
+    gm.bullets.push({ x: 60, y: off, vx: P.speed, vy: 0, dmg: body, own: x, life: 0.2, W: P, bounce: 0, blast: 0, pierce: false, drain: 0, shred: 1, hit: null });
+    for (let i = 0; i < 3; i++) { hold(); gm.update(); const h = gm.events.find(e => e[0] === 'h' && e[4] === y.id); if (h) return h; }
+    return null;
+  };
+  const core = shoot(0), edge = shoot(S.CRIT.core + 3);
+  ok(core && core[6] & 1 && core[5] === Math.round(body * S.CRIT.mult) && edge && !(edge[6] & 1) && edge[5] === Math.round(body),
+    `a shot through the core crits for x${S.CRIT.mult} (${core && core[5]}), one off-center is a body shot (${edge && edge[5]})`);
+  const crack = shoot(S.CRIT.core + 3, 10), soaked = shoot(S.CRIT.core + 3, 50);
+  ok(crack && crack[6] & 2 && crack[6] & 4 && soaked && !(soaked[6] & 2) && !(soaked[6] & 4), 'a hit that empties armor says so (the crack); one armor soaks whole does not');
+  ok(Math.abs(S.farDmg(G.GEAR.smg, G.GEAR.smg.range + 100) - 0.25) < 1e-9 && Math.abs(S.farDmg(G.GEAR.rail, 400) - 0.8) < 1e-9 && Math.abs(S.farDmg(G.GEAR.pistol, 400) - 0.5) < 1e-9 && S.farDmg(G.GEAR.rifle, G.GEAR.rifle.range) === 1,
+    'falloff by archetype: SMG down to a quarter, pistol half, rail 80%, nothing inside range');
+  ok(G.GEAR.pistol.speed >= 1600 && G.GEAR.rifle.speed >= 1600 && G.GEAR.thorn.speed === G.GEAR.pistol.speed && G.GEAR.smg.speed < 1000, 'precision guns fly fast enough to land where you aimed; position guns stay slower');
 }
