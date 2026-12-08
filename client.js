@@ -1553,7 +1553,17 @@ document.getElementById('go').onclick = async () => {
     try { anon = localStorage.ranon || (localStorage.ranon = Math.random().toString(36).slice(2, 14).padEnd(10, '0')); first = localStorage.rfirst || (localStorage.rfirst = today()); } catch {}
     room = await client.joinOrCreate('battle', { name, build, side, job: job().id, have: archive, plate, carry, anon, first, touch: TOUCH });   // your picks come with you, in case you drop straight in
     startPrediction();
-  } catch (e) { console.error(e); setTimeout(() => location.reload(), 2000); return; }
+  } catch (e) {
+    console.error(e);
+    if (/FULL/.test(e && e.message)) {   // every game on this server is running and full: wait, then try again by itself
+      const d = document.createElement('div'); d.textContent = 'EVERY LIFT IS BUSY. TRYING AGAIN...';
+      d.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#e8d8a8;font:16px monospace;text-align:center;padding:24px;z-index:9';
+      document.body.appendChild(d);
+      try { sessionStorage.rjoin = '1'; } catch {}
+      setTimeout(() => location.reload(), 8000); return;
+    }
+    setTimeout(() => location.reload(), 2000); return;
+  }
   const scene = () => game.scene.getScene('battle');
   room.onMessage('you', d => { me = d.id; });
   // a deploy: this match plays on, then the room sends 'move' and the phone rejoins the new server by itself

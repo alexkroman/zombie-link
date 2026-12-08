@@ -9,7 +9,7 @@ const fs = require('fs');
 const zlib = require('zlib');
 const esbuild = require('esbuild');
 const { z } = require('zod');
-const { Server, Room, validate } = require('colyseus');
+const { Server, Room, validate, ServerError } = require('colyseus');
 const { WebSocketTransport } = require('@colyseus/ws-transport');
 const { schema, t, StateView } = require('@colyseus/schema');
 const { init, createMatch, TICK, EXTRACT, armorOf, GEAR } = require('./game');
@@ -21,6 +21,10 @@ const { navPool } = require('./navworker');
 // the difference between 16 games and 20 (tools/load.js)
 const NAV_WORKERS = process.env.NAV_WORKERS !== undefined ? +process.env.NAV_WORKERS : 1;
 const buildNav = NAV_WORKERS > 0 ? navPool(NAV_WORKERS) : null;
+// MAX_GAMES: the most rooms one server runs. The load test (tools/load.js) on 0.5 CPU / 512 MB held full speed to 20 games
+// and slowed at 24, so 18 leaves room. Past it a new room is refused, and the phone waits and tries again.
+const MAX_GAMES = +process.env.MAX_GAMES || 18;
+let games = 0;
 
 const PORT = +process.env.PORT || 3000;
 
@@ -191,6 +195,8 @@ class BattleRoom extends Room {
   };
 
   async onCreate() {
+    if (games >= MAX_GAMES) { stat('full', { games }); throw new ServerError(503, 'FULL'); }
+    games++; this.counted = true;
     this.state = new State();
     // SEED=<n> starts the room on that seed: a match the log names replays, as far as bots go (people never play the same twice)
     this.match = createMatch({ seed: process.env.SEED ? +process.env.SEED >>> 0 : undefined, buildNav, onWalls: (walls, districts = []) => {
@@ -317,7 +323,7 @@ class BattleRoom extends Room {
     this.clock.setTimeout(() => this.disconnect().catch(() => {}), 500);   // (the message first)
   }
 
-  onDispose() { this.disposed = true; load.rooms.delete(this); this.match.dispose(); }
+  onDispose() { if (this.counted) { games--; this.counted = false; } this.disposed = true; load.rooms.delete(this); this.match.dispose(); }
 }
 
 // the play log: one JSON line per event, which tools/logs.js reads back from the host's logs

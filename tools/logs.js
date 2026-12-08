@@ -135,6 +135,8 @@ if (jobbed.length) {
 }
 // why phones leave: the LEAVE button, a closed tab, a lost line, a deploy (lines from before this was logged have no 'how')
 { const how = leaves.filter(l => l.how); if (how.length) console.log(`  leaves          ${tally2(how, l => l.how)}`); }
+// the server at its game cap (MAX_GAMES): each line is a phone told to wait and try again
+{ const full = ev.filter(e => e.t === 'full'); if (full.length) console.log(`  server full     ${full.length} times a phone was turned away (the cap is ${Math.max(...full.map(e => e.games))} games)`); }
 const downs = lives.filter(l => l.outcome === 'down' && l.by !== 'gates'), tally = (a, f) => { const o = {}; for (const l of a) { const k = f(l) || '?'; o[k] = (o[k] || 0) + 1; } return Object.entries(o).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${(100 * v / a.length).toFixed(0)}%`).join(', '); };
 if (downs.length) {
   console.log(`  downed where    ${tally(downs, l => l.where)}`);
