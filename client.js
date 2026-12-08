@@ -319,10 +319,17 @@ document.getElementById('stash').textContent = stashLine();
 saveStash();
 
 // operator logs, one shown while waiting for each launch: the world the drones fight over
-// the operator log on the launch screen: your side's lines, and now and then one that reads either way (shared/lore.js)
+// keyed to how your last life ended (endLife -> 'L' event -> localStorage.rlast), skipping lines shown recently
 // a brand-new keeper's first launch shows each list's first line (the first minute of the story); localStorage.rheard is set once a life ends
+let lastLife = null, seenLogs = [], shownReactive = '';
+try {
+  const rl = JSON.parse(localStorage.rlast || 'null'); if (rl && typeof rl === 'object' && rl.outcome) lastLife = rl;
+  const rs = JSON.parse(localStorage.rseen || '[]'); if (Array.isArray(rs)) seenLogs = rs.filter(x => typeof x === 'string').slice(-24);
+} catch {}
+const saveReactive = () => { try { Object.assign(localStorage, { rlast: JSON.stringify(lastLife), rseen: JSON.stringify(seenLogs) }); } catch {} };
+const noteSeen = line => { if (!line) return; seenLogs = [...seenLogs.filter(x => x !== line), line].slice(-24); saveReactive(); };
 const firstRun = () => !localStorage.rheard;
-const logFor = (n, sd) => { const own = L.LOGS[sd] || L.LOGS.human, all = [...own, ...L.LOGS.either]; return firstRun() ? own[0] : all[n % all.length]; };
+const logFor = (n, sd) => { const p = L.pickLog(n, sd, lastLife, { first: firstRun(), seen: seenLogs }); shownReactive = p.reactive ? p.text : ''; return p; };
 // the voice on the link (Hale for Nine, Ixil for the Ember): k is launch, home or down
 const voiceFor = (n, sd, k) => { const ls = (L.VOICES[sd] || L.VOICES.human)[k]; return k === 'launch' ? (firstRun() ? ls[0] : ls[1 + (n % (ls.length - 1))]) : ls[n % ls.length]; };
 
@@ -898,7 +905,8 @@ class Battle extends Phaser.Scene {
         this.floater(e[4] === 'half' ? `BOUNTY DONE +${pay}: GET OUT FOR MORE` : e[4] === 'rest' ? `BOUNTY PAID IN FULL: +${pay}` : `BOUNTY DONE: ${e[3]} +${pay}`, '#ffd27a'); sfx('pickup');
         if (rep && rep.rankedUp) this.floater(`STANDING UP: ${rep.buyer.name} R${rep.rank.level} ${rep.rank.name}`, '#ffbf3f');
       } else if (k === 'p' && e[1] === me) { this.floater(e[2], e[3]); sfx('pickup'); }
-      else if (k === 'l' && e[1] === me) { jobDone = false; launchedJob = S.bountyById(e[4]) || null; if (launchedJob) this.floater(`BOUNTY: ${launchedJob.desc}`, '#ffd27a'); if (!e[3]) stash = Math.max(0, stash - S.buildCost(e[2], standing[side])); carry = null; saveStash(); pickBuild(build); }   // launched: pay for the build (discounted by buyer standing; free when carrying gear in)
+      else if (k === 'l' && e[1] === me) { if (shownReactive) { noteSeen(shownReactive); shownReactive = ''; } jobDone = false; launchedJob = S.bountyById(e[4]) || null; if (launchedJob) this.floater(`BOUNTY: ${launchedJob.desc}`, '#ffd27a'); if (!e[3]) stash = Math.max(0, stash - S.buildCost(e[2], standing[side])); carry = null; saveStash(); pickBuild(build); }   // launched: pay for the build (discounted by buyer standing; free when carrying gear in)
+      else if (k === 'L' && e[1] === me) { lastLife = e[2] || null; saveReactive(); }   // life ended: keep its summary so the next launch's operator log reacts to it
       else if (k === 'e' && e[1] === me) {   // you got out: [e, who, salvage, relics by name, the gear you got out with, named materials]
         carry = keepable(e[4]); saveStash();
         if (carry) this.floater(`KEPT FOR NEXT RUN: ${carryNames()}`, '#8ce36a');
@@ -1512,7 +1520,7 @@ class Battle extends Phaser.Scene {
     if (st.phase === 'lobby') {   // (the flavour line only if it clears the build picker)
       const ls = [['MATCHMAKING', 3, '#e8b830'], [`LAUNCH IN ${st.next}`, 2, '#ffd27a'], [`STASH: ${stash} SALVAGE  ARCHIVE ${archive.length}/${S.RELICS.length}`, 1, '#bfe8ff']];
       if (bandY + 24 + 4 * 24 + 6 < (this.barTop ?? h) - 6) ls.push([voiceFor(st.deal + st.match, self.side, 'launch'), 1, '#e8dcc0']);
-      if (bandY + 24 + 5 * 24 + 6 < (this.barTop ?? h) - 6) ls.push([logFor(st.deal + st.match, self.side), 1, '#a89f8e']);
+      if (bandY + 24 + 5 * 24 + 6 < (this.barTop ?? h) - 6) { const lg = logFor(st.deal + st.match, self.side); ls.push([lg.text, 1, lg.reactive ? '#d8c69a' : '#a89f8e']); }
       msg(ls);
     }
     else if (st.phase === 'over') {
@@ -1627,7 +1635,7 @@ function bank(salvage, got, gotMats = [], flew = side, pocket = false) {   // po
     else {
       archive.push(r); notes.push([theirs ? `NEW IN ARCHIVE: ${r}` : `NEW IN ARCHIVE: ${r} (A ${ownerOf(r) === 'visitor' ? 'VISITOR' : 'HUMAN'} THING)`, '#bfe8ff']);
       const set = S.ARCHIVE.find(a => a.relics.includes(r));
-      if (set.relics.every(x => archive.includes(x))) notes.push([`SET ${set.name} DONE: ${rewardName(set.reward)} UNLOCKED`, '#8ce36a']);
+      if (set.relics.every(x => archive.includes(x))) { const dn = L.docsForSet(set.name).length; notes.push([`SET ${set.name} DONE: ${rewardName(set.reward)} + ${dn} FILES UNLOCKED`, '#8ce36a']); }
     }
     if (r === S.wantedOn(today())) { pay += S.DUPE_PAY * S.WANTED_PAY; notes.push([`WANTED TODAY! +${S.DUPE_PAY * S.WANTED_PAY}`, '#ffd27a']); }
   }
@@ -1647,11 +1655,15 @@ const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const relicNote = r => { const v = ownerOf(r) === 'visitor', who = v ? 'VISITOR' : 'HUMAN';
   return `<details><summary>${esc(r)}</summary>${read.has(r) ? `<p class="rd"><b>${who}:</b> ${esc(L.RELIC_NOTES[r].story)}</p>`
     : `<p class="rd no"><b>${who}:</b> ? ? ? Only the ${v ? 'Visitors' : 'humans'} know what this is. Get one out for them to hear its story.</p>`}</details>`; };
+// a long lore document unlocked by completing its relic set of four
+const docNote = d => { const tag = d.side === 'visitor' ? 'VISITOR' : d.side === 'seal' ? 'SEAL' : 'HUMAN';
+  return `<details class="doc"><summary><em class="tag ${d.side}">${tag}</em>${esc(d.title)}</summary>${d.note ? `<p class="dnote">${esc(d.note)}</p>` : ''}${d.body.map(p => `<p class="dbody">${esc(p)}</p>`).join('')}</details>`; };
 function openArchive() {
   const want = S.wantedOn(today());
   const next = S.PLATING[plate];
-  archiveEl.innerHTML = `<button class="x">✕</button><h2>ARCHIVE ${archive.length}/${S.RELICS.length}</h2>
-    <p>Relics come only from vaults. Each set of four unlocks something for good. One you already have pays ${S.DUPE_PAY} salvage. Each relic is a human thing or a Visitor thing, and only its owners know its story: get it out for them to hear it. Tap a relic to read it.</p>
+  const openDocs = S.setsDone(archive).reduce((sum, s) => sum + L.docsForSet(s.name).length, 0);
+  archiveEl.innerHTML = `<button class="x">✕</button><h2>ARCHIVE ${archive.length}/${S.RELICS.length} · FILES ${openDocs}/${L.DOCUMENTS.length}</h2>
+    <p>Relics come only from vaults. Each set of four unlocks something for good and opens its sealed archive files. One you already have pays ${S.DUPE_PAY} salvage. Each relic is a human thing or a Visitor thing, and only its owners know its story: get it out for them to hear it. Tap a relic or file to read it.</p>
     <p class="want">WANTED TODAY: ${esc(want)} (+${S.DUPE_PAY * S.WANTED_PAY} salvage)</p>
     <p>Stash ${stash} salvage${streakNow() ? ` · ${streakNow()}-day streak` : ''}${bonusDay !== today() ? ' · first extraction today pays double' : ''}</p>
     <div class="set"><b>BUYER STANDING</b><i>INDEPENDENT PER BUYER — HIGHER RANKS RAISE PAY &amp; CUT BUILD COSTS</i>
@@ -1661,9 +1673,10 @@ function openArchive() {
         const prog = r.next ? `${r.pts}/${r.next} TO ${r.nextName}` : 'MAX RANK';
         return `<span>${b.name} (${b.org}): R${r.level} ${r.name} · ${perks} · ${prog}</span>`;
       }).join('')}</div>
-    ${S.ARCHIVE.map(a => { const n = a.relics.filter(r => archive.includes(r)).length, done = n === 4;
-      return `<div class="set${done ? ' done' : ''}"><b>${a.name} ${n}/4</b><i>${done ? 'UNLOCKED' : 'UNLOCKS'}: ${rewardName(a.reward)}${S.PERKS[a.reward] ? ' (' + S.PERKS[a.reward].desc + ')' : ''}</i>
-        ${a.relics.map(r => archive.includes(r) ? relicNote(r) : '<span class="no">? ? ?</span>').join('')}</div>`; }).join('')}
+    ${S.ARCHIVE.map(a => { const n = a.relics.filter(r => archive.includes(r)).length, done = n === 4, docs = L.docsForSet(a.name);
+      return `<div class="set${done ? ' done' : ''}"><b>${a.name} ${n}/4</b><i>${done ? 'UNLOCKED' : 'UNLOCKS'}: ${rewardName(a.reward)}${S.PERKS[a.reward] ? ' (' + S.PERKS[a.reward].desc + ')' : ''} · ${docs.length} ${docs.length === 1 ? 'FILE' : 'FILES'}</i>
+        ${a.relics.map(r => archive.includes(r) ? relicNote(r) : '<span class="no">? ? ?</span>').join('')}
+        ${done ? `<div class="docs">${docs.map(docNote).join('')}</div>` : `<span class="doc-lock">SEALED FILES (${docs.length}): COMPLETE ${a.name} TO OPEN</span>`}</div>`; }).join('')}
     <div class="set"><b>PLATING ${plate}/${S.PLATING.length}</b><i>YOUR RIG STARTS WITH ${S.platingAr(plate)} ARMOR</i>
       ${next ? `<button class="buy"${stash < next.cost ? ' disabled' : ''}>+${next.ar - S.platingAr(plate)} ARMOR: ${next.cost} SALVAGE</button>` : '<span>FULLY PLATED</span>'}</div>`;
   archiveEl.style.display = 'block';

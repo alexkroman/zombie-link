@@ -478,8 +478,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       kills: rec.kills, salvage: rec.salvage, relics: rec.relics, mats: rec.mats,
       taken: rec.taken, low: rec.low, vaults: rec.vaults, sentries: rec.sentries, wardens: p.wardensDowned || 0,
       pocket: rec.pocket, gates: rec.gates, foeHp: rec.foeHp, reloading: rec.reloading,
-      holding: !!p.holding, wardenKill: !!(src && src.elite),
-      foe: src && !src.sentry ? src.name : '', foeSide: src && !src.sentry ? src.side : '',
+      holding: !!p.holding, foe: src && !src.sentry ? src.name : '', foeSide: src && !src.sentry ? src.side : '',
       jobDone: rec.jobDone,
     }]);
   }

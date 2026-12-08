@@ -727,3 +727,71 @@ const S = (await import('../shared/sim.js')).default;
     'found gear carries a fence price (0 for sidearms, highest for Seal boss gear, scaled by standing)');
   gw.dispose();
 }
+
+// reactive lore: endLife summary event, priority-ordered per-launch reactive logs, anti-repetition, and set-unlocked LORE.md documents
+{
+  const fs = await import('node:fs');
+  const loreMd = fs.readFileSync(new URL('../LORE.md', import.meta.url), 'utf8');
+  const setNames = new Set(S.ARCHIVE.map(a => a.name));
+
+  // every long document in shared/lore.js belongs to a valid set, every set unlocks >= 2 files, and every paragraph matches LORE.md verbatim
+  ok(L.DOCUMENTS.length === 17 && L.DOCUMENTS.every(d => d.id && setNames.has(d.set) && ['human', 'visitor', 'seal'].includes(d.side) && d.title && d.body.length > 0),
+    `all 17 long documents map to valid archive sets (${L.DOCUMENTS.length})`);
+  ok(S.ARCHIVE.every(a => L.docsForSet(a.name).length >= 2), 'every relic set unlocks at least two long archive documents');
+  ok(L.DOCUMENTS.every(d => loreMd.includes(`**${d.title}**`) && d.body.every(p => loreMd.includes(p))),
+    'every archive document title and paragraph matches LORE.md verbatim');
+  const doneOne = S.setsDone(S.ARCHIVE[0].relics);
+  ok(doneOne.length === 1 && L.docsForSet(doneOne[0].name).length === 2 && S.setsDone(S.ARCHIVE[0].relics.slice(0, 3)).length === 0,
+    'completing all four relics in a set unlocks its archive documents');
+
+  // every reactive log matches LORE.md verbatim, starts with LOG:, fits on a phone screen, and uses only pixel-font glyphs
+  const allowedGlyph = /^[A-Z0-9/.,!?:+\-'#() ]+$/;
+  const allReactive = Object.values(L.REACTIVE_LOGS).flatMap(b => [...(b.human || []), ...(b.visitor || []), ...(b.either || [])]);
+  ok(allReactive.length >= 90 && allReactive.every(l => l.startsWith('LOG: ') && l.length <= 80 && allowedGlyph.test(l)),
+    `all reactive operator logs fit the pixel font and phone line width (${allReactive.length} lines)`);
+  ok(allReactive.every(l => loreMd.includes(l)), 'every reactive operator log matches LORE.md verbatim');
+
+  // endLife emits a compact 'L' summary event for people (never bots) with the fields reactive logs key on
+  const gl = makeMatch({ seed: 13 }), H = gl.addPlayer('H', false), K = gl.addPlayer('Kade', true), V = gl.addPlayer('V', false, [['side', { id: 'visitor' }]]);
+  gl.newMatch(); gl.walls = []; gl.crates = []; gl.items = []; gl.events.length = 0;
+  const sentry = gl.sentries[0];
+  gl.damageRaider(H, 999, sentry);
+  const sEv = gl.events.find(e => e[0] === 'L' && e[1] === H.id);
+  ok(sEv && sEv[2].outcome === 'down' && sEv[2].by === 'seal' && sEv[2].side === 'human',
+    'downed by a Seal sentry emits an endLife summary keyed to seal');
+  ok(!gl.events.some(e => e[0] === 'L' && e[1] === K.id), 'bots never emit per-player endLife summary events');
+
+  // downed by a named lore rig + safe pocket relic + mid-reload
+  gl.newMatch(); gl.walls = []; gl.crates = []; gl.items = []; gl.events.length = 0;
+  H.relics = ['A FAMILY PHOTO']; H.reloadT = 0.5;
+  gl.damageRaider(H, 999, K);
+  const kEv = gl.events.find(e => e[0] === 'L' && e[1] === H.id);
+  ok(kEv && kEv[2].foe === 'Kade' && kEv[2].pocket === 'relic' && kEv[2].reloading === true,
+    'endLife summary captures named foe, safe-pocket relic, and mid-reload state');
+  const kTrigs = L.reactiveTriggers(kEv[2], 'human');
+  ok(kTrigs[0] === 'by_kade' && kTrigs.includes('pocket_relic') && kTrigs.includes('reloading'),
+    `reactiveTriggers orders named rig ahead of secondary triggers (${kTrigs.slice(0, 4).join(', ')})`);
+
+  // extracted unhurt & clean with a relic
+  gl.newMatch(); gl.walls = []; gl.crates = []; gl.items = []; gl.events.length = 0;
+  V.salvage = 150; V.relics = ['A WATCH LOG'];
+  gl.extract(V);
+  const eEv = gl.events.find(e => e[0] === 'L' && e[1] === V.id);
+  ok(eEv && (eEv[2].outcome === 'out' || eEv[2].outcome === 'won') && eEv[2].taken === 0 && eEv[2].relics === 1,
+    'extracting emits an endLife summary with taken damage and relics');
+
+  // pickLog: first run stays on the opening line; subsequent runs pick reactive lines, skip seen ones, switch sides, and fall back to LOGS
+  const firstPick = L.pickLog(5, 'human', sEv[2], { first: true });
+  ok(!firstPick.reactive && firstPick.text === L.LOGS.human[0], 'a brand-new keeper still sees the first-minute opening log');
+  const p1 = L.pickLog(0, 'human', sEv[2]);
+  const p2 = L.pickLog(0, 'human', sEv[2], { seen: [p1.text] });
+  ok(p1.reactive && p1.trigger === 'by_seal' && p2.reactive && p2.trigger === 'by_seal' && p2.text !== p1.text,
+    'pickLog rotates through unseen reactive lines for the same trigger');
+  const pFall = L.pickLog(0, 'human', { outcome: 'down', by: 'seal', side: 'human', life: 60 }, { seen: L.REACTIVE_LOGS.by_seal.human });
+  ok(!pFall.reactive && (L.LOGS.human.includes(pFall.text) || L.LOGS.either.includes(pFall.text)),
+    'when all matching reactive lines have been seen recently, pickLog falls back to the general operator logs');
+  const pSwitch = L.pickLog(0, 'visitor', { outcome: 'out', side: 'human', salvage: 50, taken: 30, kills: 1, gates: 90, low: 70 });
+  ok(pSwitch.reactive && pSwitch.trigger === 'switched' && L.REACTIVE_LOGS.switched.visitor.includes(pSwitch.text),
+    'switching buyers between launches triggers a buyer-switch reactive log');
+  gl.dispose();
+}
