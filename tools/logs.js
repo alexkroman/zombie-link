@@ -14,7 +14,7 @@ const { execFileSync } = require('child_process');
 const fs = require('fs');
 const S = require('../shared/sim');
 
-const SERVICE = 'srv-dcahvi0jo6nc73bf0fa0', OWNER = 'tea-cspv7jggph6c73d096tg';
+const SERVICE = process.env.RENDER_SERVICE || 'srv-dcbof7brjlhs73c6896g', OWNER = 'tea-cspv7jggph6c73d096tg';   // braking-light.onrender.com (RENDER_SERVICE=srv-dcahvi0jo6nc73bf0fa0 reads the old rustfall.onrender.com)
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const DAYS = Math.min(30, +arg('days', 7)), FILE = arg('file', '');
 
