@@ -7,7 +7,7 @@ const G = require('../game');
 const S = require('../shared/sim');
 
 const WEAPONS = Object.keys(G.GEAR).filter(k => G.GEAR[k].slot === 'weapon');
-const LOOT_WEAPONS = WEAPONS.filter(k => !S.SIDEARMS.includes(k));
+const LOOT_WEAPONS = WEAPONS.filter(k => !S.SIDEARMS.includes(k) && !G.GEAR[k].boss);
 const ARMORS = ['', ...Object.keys(G.GEAR).filter(k => G.GEAR[k].slot === 'armor')];
 const GADGETS = ['', 'stim', 'medic'];
 const BUILDS = Object.keys(G.BUILDS);
@@ -62,7 +62,7 @@ function placeFighter(g, p, kit, plate, x, y, aim) {
     bounty: 0, sentriesDowned: 0, alone: false, stimT: 0, stimCd: 0, offer: null,
     cool: 0, acq: 0, tgt: null, foe: null, goal: null, path: null,
     hurtT: -9, hitT: -9, shotT: -9, aim, face: aim, aimA: null, trig: false, pull: false,
-    lock: null, recoilN: 0, hitBy: {}, killer: '', killerId: 0, magOf: null, reloadT: 0, log: null,
+    lock: null, recoilN: 0, dashN: 0, dashCd: 0, _wKey: '', hitBy: {}, killer: '', killerId: 0, magOf: null, reloadT: 0, log: null,
   });
   p.ar = G.armorOf(p);
   if (!p.col) p.col = S.addDrone(g.phys, x, y, p);
@@ -172,7 +172,7 @@ function runDuels({ rounds = 2, seed = 101 } = {}) {
   for (let i = 0; i < WEAPONS.length; i++) {
     for (let j = i + 1; j < WEAPONS.length; j++) {
       const wa = WEAPONS[i], wb = WEAPONS[j];
-      const bothLoot = !S.SIDEARMS.includes(wa) && !S.SIDEARMS.includes(wb);
+      const bothLoot = !S.SIDEARMS.includes(wa) && !S.SIDEARMS.includes(wb) && !G.GEAR[wa].boss && !G.GEAR[wb].boss;
       for (const range of RANGES) {
         for (const armor of armorsForWeapons) {
           for (let r = 0; r < rounds; r++) {
@@ -320,13 +320,13 @@ function duelReport(res, indent = '  ') {
   lines.push(`${indent}weapons (1v1 win %, loot guns target 35%-65% vs other loot guns):`);
   const sortedW = Object.entries(res.weapons)
     .map(([k, s]) => {
-      const sidearm = S.SIDEARMS.includes(k);
-      const rate = sidearm ? s.w / s.n : s.vsLoot.w / s.vsLoot.n;
-      return [k, s, rate, sidearm];
+      const sidearm = S.SIDEARMS.includes(k), boss = !!G.GEAR[k].boss;
+      const rate = sidearm || boss ? s.w / s.n : s.vsLoot.w / s.vsLoot.n;
+      return [k, s, rate, sidearm, boss];
     })
     .sort((a, b) => b[2] - a[2]);
-  for (const [k, s, rate, sidearm] of sortedW) {
-    const mark = sidearm ? '  (sidearm)' : rate < 0.35 ? '  LOW' : rate > 0.65 ? '  HIGH' : '';
+  for (const [k, s, rate, sidearm, boss] of sortedW) {
+    const mark = sidearm ? '  (sidearm)' : boss ? '  (boss)' : rate < 0.35 ? '  LOW' : rate > 0.65 ? '  HIGH' : '';
     const byR = RANGES.map(r => pc(s.byRange[r].w, s.byRange[r].n).padStart(4)).join('/');
     const draws = s.d && s.d / s.n >= 0.05 ? `  (${pc(s.d, s.n)} draws)` : '';
     lines.push(
@@ -348,7 +348,8 @@ function duelReport(res, indent = '  ') {
 
   lines.push(`${indent}armors (1v1 win % across mixed guns):`);
   for (const [k, s] of Object.entries(res.armors).sort((a, b) => b[1].w / b[1].n - a[1].w / a[1].n)) {
-    const mark = k !== 'none' && s.w / s.n < 0.35 ? '  LOW' : k !== 'none' && s.w / s.n > 0.72 ? '  HIGH' : '';
+    const boss = !!(G.GEAR[k] && G.GEAR[k].boss);
+    const mark = boss ? '  (boss)' : k !== 'none' && s.w / s.n < 0.35 ? '  LOW' : k !== 'none' && s.w / s.n > 0.72 ? '  HIGH' : '';
     lines.push(`${indent}  ${k.padEnd(10)} ${pc(s.w, s.n).padStart(4)}   (${s.n} duels)${mark}`);
   }
 
