@@ -158,7 +158,8 @@ const LOGS = {
     "LOG: GRANDDAD HAS A DEED TO A FIELD IN THE EAST HILLS. HE KEEPS IT IN HIS BOOT.",
     "LOG: FLEW FOR THE CAMP. NO FEET. REACHED FOR MY MUG AFTER AND MISSED.",
     "LOG: TRADER FROM PAST EXIT TWELVE WANTED TWICE AS MUCH FOR LEAGUE WIRE.",
-    "LOG: PULLED A UNION-STAMPED CELL OUT OF A COMPACT RIG. BOTH WORK."
+    "LOG: PULLED A UNION-STAMPED CELL OUT OF A COMPACT RIG. BOTH WORK.",
+    "LOG: BEA CLAMPED A VISITOR GIMBAL ONTO MY RAIL LANCE. ONLY TOOK TWO BOLTS."
   ],
   "visitor": [
     "LOG: A HUMAN RIG AND I WANTED THE SAME PUMP. IT GOT THERE FIRST.",
@@ -182,7 +183,8 @@ const LOGS = {
     "LOG: FLEW FOR NINE. HIGH LENS, NARROW VIEW. THE STREET HAD A BACK TO IT.",
     "LOG: WE PUT HER UNDER THE GREEN. ON THE EMBER SHE WOULD HAVE FED US.",
     "LOG: THESSA SAYS THE SHORE HAS NO LAST CABIN. TAVI SAYS THE AIR DOES.",
-    "LOG: THEY BURNED THEIR OWN SHORE. HESH SAYS THAT IS LETTING GO OF IT."
+    "LOG: THEY BURNED THEIR OWN SHORE. HESH SAYS THAT IS LETTING GO OF IT.",
+    "LOG: FITTED A HUMAN RIOT COLLAR ONTO A SEED BLOOM. THEIR GAUGES MATCH OURS."
   ],
   "either": [
     "LOG: FLOWERS GROW BEST IN THE CRATERS.",
@@ -192,7 +194,8 @@ const LOGS = {
     "LOG: THE BIRDS CAME BACK TO THE OVERPASS.",
     "LOG: FOUND A KETTLE ON A STOVE, LID STILL ON. LEFT IT.",
     "LOG: NOBODY ASKS WHO YOU FLY FOR. THAT'S THE RULE.",
-    "LOG: POST 31 WENT QUIET. WE CHECK ON IT NEXT STAND-DOWN."
+    "LOG: POST 31 WENT QUIET. WE CHECK ON IT NEXT STAND-DOWN.",
+    "LOG: STRIP-BAY BENCH HAD A NAIL DRIVER RAIL TAPED TO A HULL STITCHER. IT RAN."
   ]
 };
 // the voices on the link: Hale (Nine) and Ixil (the camp) give the keeper jobs. The first launch line is a new player's first
@@ -492,6 +495,38 @@ const BOUNTIES = {
 const BUYERS = {
   human: { id: 'human', name: 'HALE', org: 'NINE', rigs: 'HUMAN RIGS' },
   visitor: { id: 'visitor', name: 'IXIL', org: 'THE CAMP', rigs: 'VISITOR RIGS' },
+};
+// gun and attachment origins, taken word for word from LORE.md (Guns and attachments)
+const GUN_NOTES = {
+  pistol:   "The standard Compact forearm sidearm, bolted into every surplus humanoid frame before it left the factory. Short, reliable, and stamped in the hundreds of thousands for quiet-war patrols.",
+  rifle:    "The quiet wars' line rifle, stamped by the tens of thousands in Compact and Union depots. Built to trade fire down depot lanes at mid range and keep cycling in dust.",
+  scatter:  "A close-quarters breach gun built for factory-floor and stairwell fights in the border wars. Heavy recoil, short reach, six heavy shot per cycle.",
+  smg:      "Not a weapon at all—a high-speed steel-decking riveter from Carrow's high-rise sites, with the contact safety wired down so it sprays fasteners down a street.",
+  bouncer:  "Carrow municipal riot-control gear, built to skip hard composite slugs round street corners and behind barricades. The city's precinct lockers were still full of them when the gates shut.",
+  frag:     "A Compact squad-support launcher built to lob slow, high-explosive shells over low walls and into sandbag bunkers. Heavy enough that a rig braces hard before it fires.",
+  nailer:   "A framing driver from the port and rail yards, wound to sink steel spikes through hardwood and I-beam webs. Straight, flat, and built to punch clean through one frame into the next.",
+  rail:     "The quiet wars' anti-rig rifle. Slow to charge and heavy on the leg servos, built to drop another machine across an open yard in two shots before it could duck behind a wall.",
+  thorn:    "A light seed-injector built to drive pioneer seed into packed dirt and gravel without a rig having to kneel. Every Visitor frame starts with one on its lower rail.",
+  chorus:   "A rapid-cycling hull-repair riveter from the Ember's maintenance decks, built to stitch patch plate over micrometeorite scars. High rate, sharp bite against metal plating.",
+  bloom:    "A wide-bore broadcast planter built to puff six coated pioneer seeds at once across broken rock. The hard seed hulls skip off flat stone before they settle.",
+  swarm:    "A fine-bore root-aerator and nutrient injector pulled from the ship's hydroponics bays, with the depth stop ground off so its needles fly fast and straight through thin casing.",
+  echo:     "A long-arm sealant and splice launcher from the Ember's cargo trusses, built to bank a patch plug off a girder into a joint a straight line could not reach.",
+  pod:      "A heavy pioneer-pod launcher built to lob a whole soil-binder cluster from a ridge onto a crater floor. Slow in the air, wide when it bursts.",
+  spear:    "A focused cutting laser from the Ember's shipwright bays, built to slice structural ribs clean through in vacuum. It hums instead of banging and leaves no brass on the asphalt.",
+  greeting: "A heavy thermal beam built to section damaged deck bulkheads from a safe distance. Slow to cycle and heavy on a rig's lift fans, made to part thick plate from across a street.",
+  seal_carbine: "Heavy twin-bolt repeater stripped off a downed Seal Warden. Never packed into city crates; built to chew through rig armor down long quarantine lanes.",
+};
+const MOD_NOTES = {
+  shred_tip:    "Hardened tungsten-carbide tips and riveter collars stripped from Compact yard depots and steel-site guns.",
+  siphon_tap:   "A hull-repair feed line spliced onto a weapon collar, the kind of hasty field refit east-wall mechanics ran through the war.",
+  bank_choke:   "An angled steel muzzle collar pulled off Carrow's old riot-control ricochet guns to skip rounds off brick and concrete.",
+  bore_rail:    "A high-voltage magnetic sleeve salvaged from yard nail drivers, wound to accelerate slugs faster through a frame.",
+  long_barrel:  "An extended rifled shroud or emitter sleeve taken off long-lane depot rigs; reaches farther and tightens a pattern at the cost of front weight.",
+  drum_mag:     "An oversized drum feed or paired capacitor pack strapped under the receiver; holds half again as many rounds and takes longer to top up.",
+  quick_feed:   "A spring-loaded strip feed and fast-swap latch pulled off Carrow's security-depot arms.",
+  hair_trigger: "A pioneer-seeder timing valve wired into a weapon's feed to cycle faster, trading a tight pattern for volume.",
+  gyro_mount:   "A stabilized gimbal off a hovering Visitor planter, built to hold a tool level over uneven ground while moving.",
+  heavy_charge: "Over-packed propellant casings or over-driven emitter cells pressed on a strip-bay bench—harder hits, shorter bursts, sharper kick.",
 };
 // the bots who appear in the lore fly for their own side (the rest pick either)
 const LORE_SIDES = { Kade: 'human', Juno: 'human', Ixil: 'visitor', Thessa: 'visitor' };
@@ -976,4 +1011,4 @@ function pickLog(n, side = 'human', last = null, { first = false, seen = null } 
   }
   return { text: all[idx % all.length], reactive: false, trigger: '' };
 }
-module.exports = { RELIC_NOTES, LOGS, VOICES, BOUNTIES, BUYERS, LORE_SIDES, DOCUMENTS, docsForSet, REACTIVE_LOGS, reactiveTriggers, pickLog };
+module.exports = { RELIC_NOTES, GUN_NOTES, MOD_NOTES, LOGS, VOICES, BOUNTIES, BUYERS, LORE_SIDES, DOCUMENTS, docsForSet, REACTIVE_LOGS, reactiveTriggers, pickLog };

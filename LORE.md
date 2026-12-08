@@ -258,9 +258,10 @@ Every rule in the game should either have a real reason in the world or be hones
 ### Gear
 
 - **Two makes, and anyone can use either.** Through the war, both sides rebuilt their rigs out of whatever they could take off the other's wrecks, so the mounts are the same now. Most rigs in the city carry gear of both makes by now. A downed Warden also drops heavy Seal-make parts (repeater, shell, optic) that never turn up in ordinary crates.
-- **Human gear is military, security and building-site salvage.** The pulse rifle, scatter cannon, rail lance and frag tube are the old armies' own rig weapons. The rivet SMG and nail driver are construction tools. The ricochet gun was for riot control. Repair nanites, the overclock and the sensor suite came off security robots.
-- **Visitor gear is colony equipment, rebuilt in haste for fighting in the war:** the Ember carried no weapons, only the tools a colony needs. The thorn spitter and seed bloom plant seed by firing it into hard ground. The hull stitcher is a hull-repair riveter, and the hull cutter and light spear are cutting lasers, which is why their shots are beams that hum, not bullets. Mending moss patches a hull, and the hull mic listens through it. Visitor armor is grown and woven, not forged.
-- **The special effects of each piece of gear (healing on a hit, tearing armor, bouncing) are game rules.** Don't explain them with made-up tech.
+- **Human gear is military, security and building-site salvage.** The arm pistol, pulse rifle, scatter cannon, rail lance and frag tube are the old armies' own rig weapons. The rivet SMG and nail driver are construction tools. The ricochet gun was for riot control. Repair nanites, the overclock and the sensor suite came off security robots.
+- **Visitor gear is colony equipment, rebuilt in haste for fighting in the war:** the Ember carried no weapons, only the tools a colony needs. The thorn spitter, seed bloom and seed pod plant seed into hard ground or across craters. The hull stitcher and graft sling are hull-repair tools, the needle swarm is a hydroponics root-aerator, and the hull cutter and light spear are cutting lasers, which is why their shots are beams that hum, not bullets. Mending moss patches a hull, and the hull mic listens through it. Visitor armor is grown and woven, not forged.
+- **Two attachment mounts on every gun.** During the quiet wars, Compact, Union and League armories built rig weapons around the same two-point rail-and-collar mount so depots could swap barrels, feeds and collars without rebuilding a frame. In the war, Visitor machinists milled their tools to the same gauge off wrecked human frames, and human mechanics copied Visitor gimbals and timing valves back. Any gun—human or Visitor—takes two different attachments, pulled from crates, vaults and wrecks in the city or bolted on at Bea's bench before launch. Swapping guns inside the city keeps your fitted attachments on the rig's weapon harness so they clamp straight onto the new gun.
+- **The combat traits and stat numbers of each piece of gear and attachment (drain, shred, pierce, ricochet, blast, regrow, blastproof) are game rules.** Don't explain them with made-up tech. See [Guns and attachments](#guns-and-attachments) for what each gun and part actually is in the world.
 
 ### Loot
 
@@ -313,9 +314,9 @@ Every rule in the game should either have a real reason in the world or be hones
 ### At the mast
 
 - **The stash.** The post's pay, in parts, kept in the room under the mast. It keeps the crew too.
-- **The gear you get out with is your next kit—or fenced for salvage.** A rig that comes home comes back with its gear fitted, and it goes on your next rig whichever side you work for. Before launching you can also strip any carried piece at the mast for its fence price in salvage.
+- **The gear you get out with is your next kit—or fenced for salvage.** A rig that comes home comes back with its gear and weapon attachments fitted, and they go on your next rig whichever side you work for. Before launching you can also strip any carried piece at the mast for its fence price in salvage.
 - **Standing with Hale and Ixil.** Delivering loads, finishing bounties, and bringing home the named parts a buyer needs raises your standing with that buyer—from New up to First Call. Standing is independent per buyer ("nobody asks who you fly for"): higher ranks raise what that buyer pays and cut what their builds cost.
-- **Builds cost salvage each launch.** The buyer sends a war-surplus frame in its own makers' shape, and Bea fits it out in the workshop with parts from the stash. The scavenger is the bare frame, as it arrives.
+- **Builds and bench fittings cost salvage each launch.** The buyer sends a war-surplus frame in its own makers' shape, and Bea fits it out in the workshop with parts from the stash—including up to two weapon attachments from the post's rack. The scavenger is the bare frame, as it arrives.
 - **Plating.** Armor the workshop fits to every rig it builds.
 - **The archive is your record of what you've brought home.** The relic itself goes to your buyer. Each relic belongs to one side, and only they know what it is: bring it home for them and they tell you its story. Bring it home for the other side and they pay for it, but they can't tell you anything. Finishing all four relics of a set also opens its sealed documents in the archive.
 - **The day's wanted relic.** One of the buyers is asking for it today.
@@ -327,7 +328,7 @@ These are how the game is played. Don't write a reason for them into the world:
 
 - the controls, aim assist, the loot card, the score and results screen, and the LEAVE button;
 - how long the countdowns between matches last, and how bots are tuned against people;
-- the stats and special effects of each piece of gear;
+- the stats, visible traits (drain, shred, pierce, ricochet, blast, regrow, blastproof) and stacking rules of each piece of gear and attachment;
 - which relic sets unlock which builds and perks, and what things cost;
 - finding the same relic more than once, a relic you already have paying salvage, the first extraction of the day paying double, and the streak;
 - the bonus for the last rig standing, and the kill bounty reaching your stash even if your rig goes down later;
@@ -485,6 +486,53 @@ Inside the wall, the city is divided into sectors along the stretches of wall th
 The wrecks are from two places. The olive tanks and trucks are human, from the Night. Most of the rest are from the war: the dark, round shells are Visitor rigs, and the grey humanoid ones are human. A Visitor rig was built to plant things, and refitted to fight. A human rig was built to fight, and never did anything else.
 
 The flowers grow best in the craters, and thickest in the hills east of the city, along the line where the Ember's debris came down. They stand knee-high, with grey-felted leaves, and bleed a blue-green sap where they're cut. A stand smells of wet coins, and people who cart cut stems get stained fingers that crack. Nothing eats them: no leaf in a stand is ever chewed. Left wild, each autumn the dead leaves lay the metal back down as a skin on the surface, so a wild stand only cycles the poison up; ground stays clean only when the stems are cut and buried deep before the leaves drop. The birds at the overpass live off the bean beds. The ones that took to flower seed in the craters lay eggs that break under them.
+
+---
+
+## Guns and attachments
+
+Nobody manufactures rig weapons anymore. Everything fired inside Carrow is either pre-Night human hardware pulled from depots, construction yards and police armories, or Visitor ship and colony equipment refitted in the third year of the war.
+
+**The two-clamp standard.** Before the Night, Compact, Union and League armories all built rig arms around the same two-point rail-and-collar mount so an automated depot could refit a frame between quiet-war treaties without swapping the arm actuator. When the Visitors began arming their planting rigs in the war, their machinists milled the same two collars straight off wrecked human frames; human crews on the wall copied Visitor gimbals and timing valves back. That is why every gun still in Carrow carries two universal attachment mounts, and why Bea can clamp a Visitor planter gimbal onto a Compact rail lance in ten minutes at the north mast bench.
+
+### Human make
+
+- **Arm Pistol.** The standard Compact forearm sidearm, bolted into every surplus humanoid frame before it left the factory. Short, reliable, and stamped in the hundreds of thousands for quiet-war patrols.
+- **Pulse Rifle.** The quiet wars' line rifle, stamped by the tens of thousands in Compact and Union depots. Built to trade fire down depot lanes at mid range and keep cycling in dust.
+- **Scatter Cannon.** A close-quarters breach gun built for factory-floor and stairwell fights in the border wars. Heavy recoil, short reach, six heavy shot per cycle.
+- **Rivet SMG.** Not a weapon at all—a high-speed steel-decking riveter from Carrow's high-rise sites, with the contact safety wired down so it sprays fasteners down a street.
+- **Ricochet Gun.** Carrow municipal riot-control gear, built to skip hard composite slugs round street corners and behind barricades. The city's precinct lockers were still full of them when the gates shut.
+- **Frag Tube.** A Compact squad-support launcher built to lob slow, high-explosive shells over low walls and into sandbag bunkers. Heavy enough that a rig braces hard before it fires.
+- **Nail Driver.** A framing driver from the port and rail yards, wound to sink steel spikes through hardwood and I-beam webs. Straight, flat, and built to punch clean through one frame into the next.
+- **Rail Lance.** The quiet wars' anti-rig rifle. Slow to charge and heavy on the leg servos, built to drop another machine across an open yard in two shots before it could duck behind a wall.
+
+### Visitor make
+
+The Ember left home for an empty shore and carried no weapons. Everything below was a hull tool, a shipwright's cutter, or a planting machine until the third year of the war, when the east valley burned and the camp's mechanics fitted them onto rigs.
+
+- **Thorn Spitter.** A light seed-injector built to drive pioneer seed into packed dirt and gravel without a rig having to kneel. Every Visitor frame starts with one on its lower rail.
+- **Hull Stitcher.** A rapid-cycling hull-repair riveter from the Ember's maintenance decks, built to stitch patch plate over micrometeorite scars. High rate, sharp bite against metal plating.
+- **Seed Bloom.** A wide-bore broadcast planter built to puff six coated pioneer seeds at once across broken rock. The hard seed hulls skip off flat stone before they settle.
+- **Needle Swarm.** A fine-bore root-aerator and nutrient injector pulled from the ship's hydroponics bays, with the depth stop ground off so its needles fly fast and straight through thin casing.
+- **Graft Sling.** A long-arm sealant and splice launcher from the Ember's cargo trusses, built to bank a patch plug off a girder into a joint a straight line could not reach.
+- **Seed Pod.** A heavy pioneer-pod launcher built to lob a whole soil-binder cluster from a ridge onto a crater floor. Slow in the air, wide when it bursts.
+- **Light Spear.** A focused cutting laser from the Ember's shipwright bays, built to slice structural ribs clean through in vacuum. It hums instead of banging and leaves no brass on the asphalt.
+- **Hull Cutter.** A heavy thermal beam built to section damaged deck bulkheads from a safe distance. Slow to cycle and heavy on a rig's lift fans, made to part thick plate from across a street.
+
+### Attachments (the two-slot bench)
+
+Every gun carries two standard mounts, and no two copies of the same attachment can share a frame. Crews pull them loose out of crates, vaults and downed rigs inside Carrow, or have Bea bolt them on from the post's rack before a stand-down. What a fitted attachment does in a fight—its trait or stat shift—is a game rule; what it is on the bench is plain salvage:
+
+- **Carbide Feed** *(human)* — Hardened tungsten-carbide tips and riveter collars stripped from Compact yard depots and steel-site guns.
+- **Siphon Line** *(Visitor)* — A hull-repair feed line spliced onto a weapon collar, the kind of hasty field refit east-wall mechanics ran through the war.
+- **Deflector Choke** *(human)* — An angled steel muzzle collar pulled off Carrow's old riot-control ricochet guns to skip rounds off brick and concrete.
+- **Overdrive Rail** *(human)* — A high-voltage magnetic sleeve salvaged from yard nail drivers, wound to accelerate slugs faster through a frame.
+- **Long Barrel** *(human)* — An extended rifled shroud or emitter sleeve taken off long-lane depot rigs; reaches farther and tightens a pattern at the cost of front weight.
+- **Extended Mag** *(human)* — An oversized drum feed or paired capacitor pack strapped under the receiver; holds half again as many rounds and takes longer to top up.
+- **Quick Feed** *(human)* — A spring-loaded strip feed and fast-swap latch pulled off Carrow's security-depot arms.
+- **Cycler** *(Visitor)* — A pioneer-seeder timing valve wired into a weapon's feed to cycle faster, trading a tight pattern for volume.
+- **Gyro Mount** *(Visitor)* — A stabilized gimbal off a hovering Visitor planter, built to hold a tool level over uneven ground while moving.
+- **Hot Load** *(human)* — Over-packed propellant casings or over-driven emitter cells pressed on a strip-bay bench—harder hits, shorter bursts, sharper kick.
 
 ---
 
@@ -979,6 +1027,7 @@ One line each, shown on the launch screen: lines from the logs pilots keep, the 
     LOG: FLEW FOR THE CAMP. NO FEET. REACHED FOR MY MUG AFTER AND MISSED.
     LOG: TRADER FROM PAST EXIT TWELVE WANTED TWICE AS MUCH FOR LEAGUE WIRE.
     LOG: PULLED A UNION-STAMPED CELL OUT OF A COMPACT RIG. BOTH WORK.
+    LOG: BEA CLAMPED A VISITOR GIMBAL ONTO MY RAIL LANCE. ONLY TOOK TWO BOLTS.
 
 **Visitors**
 
@@ -1004,6 +1053,7 @@ One line each, shown on the launch screen: lines from the logs pilots keep, the 
     LOG: WE PUT HER UNDER THE GREEN. ON THE EMBER SHE WOULD HAVE FED US.
     LOG: THESSA SAYS THE SHORE HAS NO LAST CABIN. TAVI SAYS THE AIR DOES.
     LOG: THEY BURNED THEIR OWN SHORE. HESH SAYS THAT IS LETTING GO OF IT.
+    LOG: FITTED A HUMAN RIOT COLLAR ONTO A SEED BLOOM. THEIR GAUGES MATCH OURS.
 
 **Either side**
 
@@ -1015,6 +1065,7 @@ One line each, shown on the launch screen: lines from the logs pilots keep, the 
     LOG: FOUND A KETTLE ON A STOVE, LID STILL ON. LEFT IT.
     LOG: NOBODY ASKS WHO YOU FLY FOR. THAT'S THE RULE.
     LOG: POST 31 WENT QUIET. WE CHECK ON IT NEXT STAND-DOWN.
+    LOG: STRIP-BAY BENCH HAD A NAIL DRIVER RAIL TAPED TO A HULL STITCHER. IT RAN.
 
 ### Reactive logs
 
