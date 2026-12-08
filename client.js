@@ -342,9 +342,14 @@ try {
 const saveReactive = () => { try { Object.assign(localStorage, { rlast: JSON.stringify(lastLife), rseen: JSON.stringify(seenLogs) }); } catch {} };
 const noteSeen = line => { if (!line) return; seenLogs = [...seenLogs.filter(x => x !== line), line].slice(-24); saveReactive(); };
 const firstRun = () => !localStorage.rheard;
-const logFor = (n, sd) => { const p = L.pickLog(n, sd, lastLife, { first: firstRun(), seen: seenLogs }); shownReactive = p.reactive ? p.text : ''; return p; };
-// the voice on the link (Hale for Nine, Ixil for the Ember): k is launch, home or down
-const voiceFor = (n, sd, k) => { const ls = (L.VOICES[sd] || L.VOICES.human)[k]; return k === 'launch' ? (firstRun() ? ls[0] : ls[1 + (n % (ls.length - 1))]) : ls[n % ls.length]; };
+const logFor = (n, sd) => { const p = L.pickLog(n, sd, lastLife, { first: firstRun(), seen: seenLogs, relics: archive.length }); shownReactive = p.reactive ? p.text : ''; return p; };
+// the voice on the link (Hale for Nine, Ixil for the camp) and, every third run, the north mast crew (Oren, Bea, Tomas, Sef): k is launch, home or down
+const voiceFor = (n, sd, k) => {
+  const ls = (L.VOICES[sd] || L.VOICES.human)[k];
+  if (k === 'launch' && firstRun()) return ls[0];
+  if (!firstRun() && n % 3 === 2 && L.CREW && L.CREW[k] && L.CREW[k].length) return L.CREW[k][Math.floor(n / 3) % L.CREW[k].length];
+  return k === 'launch' ? ls[1 + (n % (ls.length - 1))] : ls[n % ls.length];
+};
 
 const NUM_LIFE = 700;   // ms a damage number stays up
 
@@ -1845,7 +1850,7 @@ let payout = null;   // what your last extraction paid, for the EXTRACTED screen
 // you got out with salvage, relics, and named materials: into the stash, archive, and buyer standing.
 // Buyer standing raises payouts; named materials pay a bonus (and standing) to the buyer who wants them
 function bank(salvage, got, gotMats = [], flew = side, pocket = false) {   // pocket: kept by the safe pocket going down (no daily double, no streak)
-  const notes = [], had = rewards(), rk = S.standingRank(standing[flew]), buyer = S.BUYERS[flew] || S.BUYERS.human;
+  const notes = [], had = rewards(), before = archive.length, rk = S.standingRank(standing[flew]), buyer = S.BUYERS[flew] || S.BUYERS.human;
   let pay = Math.round(salvage * rk.pay);
   if (had.has('pockets')) pay = Math.round(pay * S.PERKS.pockets.pay);
   if (!pocket && bonusDay !== today() && pay) { bonusDay = today(); pay *= 2; notes.push(['FIRST OUT TODAY: SALVAGE X2', '#ffd27a']); }
@@ -1868,6 +1873,7 @@ function bank(salvage, got, gotMats = [], flew = side, pocket = false) {   // po
     }
     if (r === S.wantedOn(today())) { pay += S.DUPE_PAY * S.WANTED_PAY; notes.push([`WANTED TODAY! +${S.DUPE_PAY * S.WANTED_PAY}`, '#ffd27a']); }
   }
+  if (L.DOCUMENTS.some(d => d.minRelics && before < d.minRelics && archive.length >= d.minRelics)) notes.push(['MAST FILE OPENED IN ARCHIVE', '#ffd27a']);
   if (repGain > 0) {
     const rep = addStanding(flew, repGain);
     if (rep && rep.rankedUp) notes.push([`STANDING UP: ${buyer.name} R${rep.rank.level} ${rep.rank.name}`, '#ffbf3f']);
@@ -1884,13 +1890,14 @@ const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const relicNote = r => { const v = ownerOf(r) === 'visitor', who = v ? 'VISITOR' : 'HUMAN';
   return `<details><summary>${esc(r)}</summary>${read.has(r) ? `<p class="rd"><b>${who}:</b> ${esc(L.RELIC_NOTES[r].story)}</p>`
     : `<p class="rd no"><b>${who}:</b> ? ? ? Only the ${v ? 'Visitors' : 'humans'} know what this is. Get one out for them to hear its story.</p>`}</details>`; };
-// a long lore document unlocked by completing its relic set of four
+// a long lore document unlocked by completing its relic set of four (or reaching its relic milestone)
 const docNote = d => { const tag = d.side === 'visitor' ? 'VISITOR' : d.side === 'seal' ? 'SEAL' : 'HUMAN';
   return `<details class="doc"><summary><em class="tag ${d.side}">${tag}</em>${esc(d.title)}</summary>${d.note ? `<p class="dnote">${esc(d.note)}</p>` : ''}${d.body.map(p => `<p class="dbody">${esc(p)}</p>`).join('')}</details>`; };
 function openArchive() {
   const want = S.wantedOn(today());
   const next = S.PLATING[plate];
-  const openDocs = S.setsDone(archive).reduce((sum, s) => sum + L.docsForSet(s.name).length, 0);
+  const mastDocs = L.DOCUMENTS.filter(d => d.minRelics);
+  const openDocs = S.setsDone(archive).reduce((sum, s) => sum + L.docsForSet(s.name).length, 0) + mastDocs.filter(d => archive.length >= d.minRelics).length;
   archiveEl.innerHTML = `<button class="x">✕</button><h2>ARCHIVE ${archive.length}/${S.RELICS.length} · FILES ${openDocs}/${L.DOCUMENTS.length}</h2>
     <p>Relics come only from vaults. Each set of four unlocks something for good and opens its sealed archive files. One you already have pays ${S.DUPE_PAY} salvage. Each relic is a human thing or a Visitor thing, and only its owners know its story: get it out for them to hear it. Tap a relic or file to read it.</p>
     <p class="want">WANTED TODAY: ${esc(want)} (+${S.DUPE_PAY * S.WANTED_PAY} salvage)</p>
@@ -1902,6 +1909,8 @@ function openArchive() {
         const prog = r.next ? `${r.pts}/${r.next} TO ${r.nextName}` : 'MAX RANK';
         return `<span>${b.name} (${b.org}): R${r.level} ${r.name} · ${perks} · ${prog}</span>`;
       }).join('')}</div>
+    ${mastDocs.length ? `<div class="set"><b>NORTH MAST FILES</b><i>ON THE HIGH SHELF BY OREN'S BOARD</i>
+      ${mastDocs.map(d => archive.length >= d.minRelics ? docNote(d) : `<span class="doc-lock">SEALED MAST FILE: REACH ${d.minRelics} RELICS TO OPEN</span>`).join('')}</div>` : ''}
     ${S.ARCHIVE.map(a => { const n = a.relics.filter(r => archive.includes(r)).length, done = n === 4, docs = L.docsForSet(a.name);
       return `<div class="set${done ? ' done' : ''}"><b>${a.name} ${n}/4</b><i>${done ? 'UNLOCKED' : 'UNLOCKS'}: ${rewardName(a.reward)}${S.PERKS[a.reward] ? ' (' + S.PERKS[a.reward].desc + ')' : ''} · ${docs.length} ${docs.length === 1 ? 'FILE' : 'FILES'}</i>
         ${a.relics.map(r => archive.includes(r) ? relicNote(r) : '<span class="no">? ? ?</span>').join('')}
