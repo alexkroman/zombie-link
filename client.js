@@ -4,6 +4,7 @@
 // Bundled by esbuild when the server starts (server.js); Phaser itself comes from its own script tag.
 import { Client } from '@colyseus/sdk';
 import { Predict } from '@colyseus/sdk/predict';
+import { html, render, nothing } from 'lit-html';
 import VirtualJoyStick from 'phaser4-rex-plugins/plugins/virtualjoystick.js';
 import { zzfx, ZZFX } from 'zzfx';
 import * as S from './shared/sim.js';
@@ -93,8 +94,8 @@ for (const visitor of [false, true]) for (const back of [false, true]) for (let 
   RROWS[(visitor ? 'v' : '') + (back ? 'b' : '') + f] = back ? backOf(rows) : rows;
 }
 // how hard your own shot jolts your view (art px), by gun: heavier guns harder
-const SHAKE = { pistol: 2, rifle: 1.5, scatter: 4, rail: 5, smg: 1, bouncer: 2, frag: 6, nailer: 3 };
-const SND = {};   // Visitor guns map to their sung twin ('v' + like)
+const SHAKE = { pistol: 2, rifle: 1.5, scatter: 4, rail: 5, smg: 1, bouncer: 2, frag: 6, nailer: 3, seal_carbine: 3 };
+const SND = { seal_carbine: 'seal' };   // Visitor guns map to their sung twin ('v' + like)
 for (const [k, g] of Object.entries(GEAR)) if (g.like && g.slot === 'weapon') { SHAKE[k] ??= SHAKE[g.like]; SND[k] = 'v' + g.like; }   // Visitor guns: their human twin's kick, a sung version of its sound
 function raiderSpr(color, frame, flip, hurt, auto, visitor, back) {
   const v = (visitor ? 'v' : '') + (back ? 'b' : ''), rows = RROWS[v + frame];
@@ -105,6 +106,10 @@ function raiderSpr(color, frame, flip, hurt, auto, visitor, back) {
 const SENTRY_ROWS = ['..kkkkk..', '.kyykyyk.', 'kyyLELyyk', 'kkkLELkkk', 'kbbbbbbbk', '.kbkbkbk.', '..k...k..'];
 const sentrySpr = (on, hurt) => sprite('sentry' + (hurt ? 'h' : on ? 'o' : 'i'), SENTRY_ROWS, hurt ? { k: '#ffffff', y: '#ffffff', b: '#ffffff', L: '#ffffff', E: '#ffffff' }
   : { k: '#0d0b09', y: '#e8b830', b: '#3a3530', L: '#5a1a10', E: on ? '#ff3a2a' : '#ff9f1c' });
+// the Warden: heavy elite Seal enforcer (wider armored chassis, twin-bar hazard striping, crimson core)
+const WARDEN_ROWS = ['...kkkkkkk...', '.kkyykkkyykk.', 'kyybbLLLbbbyk', 'kykLLEEELkykk', 'kkybbLLLbbkyk', 'kkbbbbbbbbbkk', '.kbykbbbkbyk.', '.kk.kbbbk.kk.', '....k...k....'];
+const wardenSpr = (on, hurt) => sprite('warden' + (hurt ? 'h' : on ? 'o' : 'i'), WARDEN_ROWS, hurt ? { k: '#ffffff', y: '#ffffff', b: '#ffffff', L: '#ffffff', E: '#ffffff' }
+  : { k: '#0d0b09', y: '#ffbf3f', b: '#2c2824', L: '#6a120a', E: on ? '#ff2a1a' : '#ff7a2a' });
 const CRATE = ['kkkkkkkkk', 'kGGGGGGGk', 'kggyyyggk', 'kGGGGGGGk', 'kgggggggk', 'kgggggggk', 'kkkkkkkkk'];
 const CRATE_OPEN = ['kkkkkkkkk', 'kdddddddk', 'kdddddddk', 'kgggggggk', 'kgggggggk', 'kgggggggk', 'kkkkkkkkk'];
 const crateSpr = open => sprite('crate' + open, open ? CRATE_OPEN : CRATE, { k: '#141008', G: '#6e7a44', g: '#56603a', y: '#e8b830', d: '#1e1a12' });
@@ -112,8 +117,21 @@ const vaultSpr = open => sprite('vault' + open, open ? CRATE_OPEN : CRATE, { k: 
 const ITEMS = {
   r: () => sprite('relic', ['..w..', '.wbw.', 'wbBbw', '.wbw.', '..w..'], { w: '#f0f4ff', b: '#7fc8ff', B: '#ffffff' }),   // a relic: something from before
   s: () => sprite('salv', ['.kkk.', 'kyoyk', 'koyok', 'kyoyk', '.kkk.'], { k: '#141008', y: '#e8b830', o: '#a8641e' }),   // salvage
+  m: key => {   // rare named material (buyer-preferred hardware or Warden Core)
+    const m = S.MATERIALS[key] || { color: '#ffae42' }, c = m.color, d = mix(c, '#000000', 0.45);
+    return sprite('mat' + key, ['.kkkkk.', 'kdcCcdk', 'kcCCCck', 'kdcCcdk', '.kkkkk.'], { k: '#0d0b09', c, d, C: '#fff3cf' });
+  },
+  d: key => {   // weapon attachment (mod): clamped rail module with bright trait/tuning core
+    const m = S.MODS[key] || { color: '#7ff0c8' }, c = m.color, d = mix(c, '#000000', 0.45);
+    return sprite('mod' + key, ['.kkkkk.', 'kssCssk', 'kdcCcdk', 'kssCssk', '.kkkkk.'], { k: '#0d0b09', s: '#767b84', d, c, C: '#ffffff' });
+  },
   g: key => {   // gear: an icon for its slot, in its colour
     const g = GEAR[key] || { slot: 'weapon', color: '#cccccc' }, c = g.color, d = mix(c, '#000000', 0.45);
+    if (g.make === 'seal') {   // Seal boss gear: heavy hazard-gold silhouette
+      if (g.slot === 'weapon') return sprite('gw' + key, ['kkkkkkkk', 'kykccckk', 'kkcCCck.', '..kkk...'], { k: '#0d0b09', y: '#e8b830', c, C: '#fff3cf' });
+      if (g.slot === 'armor') return sprite('ga' + key, ['kkkkkkk', 'kycCcyk', 'kccCcck', '.kycyk.', '..kkk..'], { k: '#0d0b09', y: '#e8b830', c, C: '#fff3cf' });
+      return sprite('gg' + key, ['.kkkkk.', 'kycCcyk', 'kcCCCck', '.kdddk.', '..kkk..'], { k: '#0d0b09', y: '#e8b830', c, C: '#fff3cf', d });
+    }
     if (g.make === 'visitor') {   // Visitor make: grown, not machined (rounded, a bright core)
       if (g.slot === 'weapon') return sprite('gw' + key, ['.kkkkk..', 'kddcCck.', '.kkdckkk', '...kk...'], { k: '#0d0b09', d, c, C: '#ffffff' });
       if (g.slot === 'armor') return sprite('ga' + key, ['.kkkkk.', 'kdcCcdk', 'kcdcdck', '.kcdck.', '..kkk..'], { k: '#0d0b09', c, C: '#ffffff', d });
@@ -126,7 +144,7 @@ const ITEMS = {
 };
 
 // ---------- the ruins, each pre-rendered once per zoom level ----------
-function rng(seed) { let a = seed | 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const rng = S.seeded;
 // ivy hanging down a ruin's face and moss along its top: the city is slowly going green
 function vines(g, r, W, H) {
   for (let x = 1; x < W - 1; x++) {
@@ -204,13 +222,22 @@ function wallCanvas(w, U) {
     for (let i = 0; i < L; i += 7) horiz ? px(i, 0, '#3a4048', 1, H + F) : px(0, i, '#3a4048', W, 1);
     horiz ? px(0, 0, '#a8b4bc', W, 1) : px(0, 0, '#a8b4bc', 1, H);
     c.see = true;
-  } else {   // a burnt-out car: mostly rust, some still showing their old paint
-    const horiz = W > H, paint = [['#8f4c28', '#a8603a'], ['#8f4c28', '#a8603a'], ['#4a6a8a', '#6a8aa8'], ['#a8a496', '#c4c0b2'], ['#5a6a3a', '#748452'], ['#8a2a22', '#a8443a']][Math.floor(r() * 6)];
-    px(0, 0, '#1a1210', W, H); px(1, 1, paint[0], W - 2, H - 2); px(2, 1, paint[1], W - 4, 1);
-    for (let i = 0; i < (W * H) / 25; i++) px(ri(1, W - 2), ri(1, H - 2), r() < 0.6 ? '#5c3018' : '#b06a40', ri(1, 3), 1);
-    if (horiz) { const a = Math.round(W * 0.28), b = Math.round(W * 0.62); px(a, 2, '#2a2f36', 2, H - 4); px(b, 2, '#2a2f36', 2, H - 4); px(a, 2, '#7a8490'); }
-    else { const a = Math.round(H * 0.28), b = Math.round(H * 0.62); px(2, a, '#2a2f36', W - 4, 2); px(2, b, '#2a2f36', W - 4, 2); px(2, a, '#7a8490'); }
-    px(0, H, '#1a1210', W, F); px(1, H, '#4a2a18', W - 2, F - 1); px(1, H, '#0a0807', 2, F); px(W - 3, H, '#0a0807', 2, F);
+  } else {   // a burnt-out car, seen from above: a painted body with a tyre at each corner, a pale windscreen across
+    // it, a dark back window, headlights at the front. Rust, red, white or grey, never a crate's olive or a vault's
+    // steel blue, so it can't pass for loot
+    const horiz = W > H, L = horiz ? W : H, T = horiz ? H : W, at = (i, j, col, a = 1, b = 1) => (horiz ? px(i, j, col, a, b) : px(j, i, col, b, a));
+    const flip = r() < 0.5, x = i => (flip ? L - 1 - i : i), run = (i, n, j, m, col) => { for (let k = 0; k < n; k++) at(x(i + k), j, col, 1, m); };   // (facing either way)
+    const [base, light, dark] = [['#9a5a30', '#b06e40', '#6a3a1e'], ['#9a5a30', '#b06e40', '#6a3a1e'], ['#963a2e', '#b04e3e', '#62241c'], ['#b8b4a6', '#d4d0c2', '#7e7a6e'], ['#74787e', '#8e9298', '#4c5056']][Math.floor(r() * 5)];
+    const tl = Math.max(2, Math.round(L * 0.2));   // tyres, poking out at the corners
+    for (const i of [Math.round(L * 0.1), L - Math.round(L * 0.1) - tl]) { run(i, tl, 0, 1, '#0c0a08'); run(i, tl, T - 1, 1, '#0c0a08'); }
+    run(0, L, 1, T - 2, base); run(0, L, 1, 1, light); if (T > 5) run(0, L, T - 2, 1, dark);   // the body, lit from above
+    for (let i = 0; i < (W * H) / 30; i++) at(ri(0, L), ri(1, T - 1), r() < 0.6 ? '#5c3018' : dark);   // rust and scorch (under the glass)
+    const rw = Math.round(L * 0.22), ws = Math.round(L * 0.56), wsw = Math.max(1, Math.round(L * 0.12));
+    run(rw, Math.max(1, Math.round(L * 0.1)), 1, T - 2, '#232a32');                 // back window
+    run(rw + Math.max(1, Math.round(L * 0.1)), ws - rw - Math.max(1, Math.round(L * 0.1)), 1, T - 2, light);   // the roof
+    run(ws, wsw, 1, T - 2, '#9cc0d0'); if (T > 4) run(ws, 1, 1, 1, '#e4f2f8');      // windscreen, catching the light
+    run(L - 1, 1, 1, 1, '#f0e6b0'); run(L - 1, 1, T - 2, 1, '#f0e6b0');             // headlights
+    px(0, H, '#0c0a08', W, F); px(1, H, '#2a1e16', W - 2, F - 1);
   }
   return c;
 }
@@ -239,10 +266,20 @@ function groundCanvas() {
 // kept on the phone: your wins, your salvage stash (each launch's build costs some), your archive of relics (a full
 // set unlocks a build or a perk for good), the plating you've bought, and your run of days with an extraction
 let wins = 0, stash = 300, archive = [], plate = 0, streak = 0, lastDay = '', bonusDay = '', unlocked = new Set(['scavenger']);
-// and the gear you last got out with: your next launch carries it in (lost if you go down; the build costs nothing then)
-let carry = null;
-const keepable = kit => { const k = {}; for (const sl of SLOTS) { const v = kit && kit[sl]; if (GEAR[v] && GEAR[v].slot === sl && !S.SIDEARMS.includes(v)) k[sl] = v; } return Object.keys(k).length ? k : null; };
-const carryNames = () => carry ? SLOTS.map(sl => carry[sl] && GEAR[carry[sl]].name).filter(Boolean).join(' · ') : '';
+// standing with each buyer (Hale for Nine, Ixil for the camp): independent per buyer
+let standing = { human: 0, visitor: 0 };
+// and the gear & gun mods you last got out with: your next launch carries them in (lost if you go down; carried gear makes any build free)
+let carry = null, modPick = [];
+const keepable = kit => {
+  const k = {};
+  for (const sl of SLOTS) { const v = kit && kit[sl]; if (GEAR[v] && GEAR[v].slot === sl && !S.SIDEARMS.includes(v)) k[sl] = v; }
+  const ms = S.cleanMods(kit && kit.mods);
+  if (ms.length) k.mods = ms;
+  return Object.keys(k).length ? k : null;
+};
+const carriedGear = () => !!(carry && SLOTS.some(sl => carry[sl]));
+const carriedMods = () => (carry && carry.mods ? carry.mods : []);
+const carryNames = () => carry ? [...SLOTS.map(sl => carry[sl] && GEAR[carry[sl]].name), ...(carry.mods || []).map(id => S.MODS[id] && S.MODS[id].name)].filter(Boolean).join(' · ') : '';
 const dayOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => dayOf(new Date()), yesterday = () => dayOf(new Date(Date.now() - 864e5));
 try {
@@ -251,6 +288,8 @@ try {
   archive = JSON.parse(localStorage.rarchive || '[]').filter(r => S.RELICS.includes(r));
   plate = Math.min(S.PLATING.length, +localStorage.rplate || 0);
   carry = keepable(JSON.parse(localStorage.rcarry || 'null'));
+  { const st = JSON.parse(localStorage.rstanding || '{}'); standing.human = Math.max(0, +st.human || 0); standing.visitor = Math.max(0, +st.visitor || 0); }
+  modPick = S.cleanMods(JSON.parse(localStorage.rmods || 'null') || carriedMods());
   streak = +localStorage.rstreak || 0; lastDay = localStorage.rday || ''; bonusDay = localStorage.rbonus || '';
   for (const id of JSON.parse(localStorage.runlocked || '[]')) if (S.BUILDS[id]) unlocked.add(id);   // unlocked with relics before the archive: kept
   if (+localStorage.rrelics > 0) stash += +localStorage.rrelics * S.DUPE_PAY;   // unnamed relics from before the archive: paid out as salvage, once
@@ -276,20 +315,54 @@ try { if (localStorage.rrelicv !== '2') {
 } } catch {}
 const isOpen = id => { const b = S.BUILDS[id], ids = b && b.twin ? [id, b.twin] : [id]; return (b && !b.cost) || ids.some(i => unlocked.has(i) || rewards().has(i)); };   // a build and its twin open together
 const streakNow = () => (lastDay === today() || lastDay === yesterday() ? streak : 0);
-const saveStash = () => { try { Object.assign(localStorage, { rstash: stash, rarchive: JSON.stringify(archive), rplate: plate, rstreak: streak, rday: lastDay, rbonus: bonusDay, runlocked: JSON.stringify([...unlocked]), rcarry: JSON.stringify(carry), rread: JSON.stringify([...read]) }); } catch {} };
-// each part stays whole when the line wraps, and the dot stays with the part before it
-const stashLine = () => [`Stash: ${stash} salvage`, carry && `Carrying in: ${carryNames()}`, `Archive ${archive.length}/${S.RELICS.length}`, streakNow() && `${streakNow()}-day streak`, wins && `Wins: ${wins}`]
-  .filter(Boolean).map(t => t.replace(/ /g, '\u00a0')).join('\u00a0· ');
-document.getElementById('stash').textContent = stashLine();
+const saveStash = () => { try { Object.assign(localStorage, { rstash: stash, rarchive: JSON.stringify(archive), rplate: plate, rstreak: streak, rday: lastDay, rbonus: bonusDay, runlocked: JSON.stringify([...unlocked]), rcarry: JSON.stringify(carry), rmods: JSON.stringify(modPick), rread: JSON.stringify([...read]), rstanding: JSON.stringify(standing) }); } catch {} };
+function addStanding(sd, pts) {
+  if (!pts || !S.BUYERS[sd]) return null;
+  const before = S.standingRank(standing[sd]);
+  standing[sd] = (standing[sd] || 0) + pts;
+  const after = S.standingRank(standing[sd]);
+  return { pts, rankedUp: after.level > before.level, rank: after, buyer: S.BUYERS[sd] };
+}
+const renderStash = () => {
+  const el = document.getElementById('stash');
+  if (el) {
+    const hr = S.standingRank(standing.human), ir = S.standingRank(standing.visitor);
+    render(html`
+      <span class="pill gold">${stash} SALVAGE</span>
+      <span class="pill blue">ARCHIVE ${archive.length}/${S.RELICS.length}</span>
+      ${carry ? html`<span class="pill green">CARRY: ${carryNames()}</span>` : nothing}
+      ${(hr.level > 1 || ir.level > 1) ? html`<span class="pill">HALE R${hr.level} · IXIL R${ir.level}</span>` : nothing}
+      ${streakNow() ? html`<span class="pill gold">${streakNow()}-DAY STREAK</span>` : nothing}
+      ${wins ? html`<span class="pill">${wins} ${wins === 1 ? 'WIN' : 'WINS'}</span>` : nothing}
+    `, el);
+  }
+  const ab = document.getElementById('open-archive');
+  if (ab) ab.textContent = `ARMOR & ARCHIVE (${archive.length}/${S.RELICS.length})`;
+};
+renderStash();
 saveStash();
 
 // operator logs, one shown while waiting for each launch: the world the drones fight over
-// the operator log on the launch screen: your side's lines, and now and then one that reads either way (shared/lore.js)
+// keyed to how your last life ended (endLife -> 'L' event -> localStorage.rlast), skipping lines shown recently
 // a brand-new keeper's first launch shows each list's first line (the first minute of the story); localStorage.rheard is set once a life ends
+let lastLife = null, seenLogs = [], shownReactive = '';
+try {
+  const rl = JSON.parse(localStorage.rlast || 'null'); if (rl && typeof rl === 'object' && rl.outcome) lastLife = rl;
+  const rs = JSON.parse(localStorage.rseen || '[]'); if (Array.isArray(rs)) seenLogs = rs.filter(x => typeof x === 'string').slice(-24);
+} catch {}
+const saveReactive = () => { try { Object.assign(localStorage, { rlast: JSON.stringify(lastLife), rseen: JSON.stringify(seenLogs) }); } catch {} };
+const noteSeen = line => { if (!line) return; seenLogs = [...seenLogs.filter(x => x !== line), line].slice(-24); saveReactive(); };
 const firstRun = () => !localStorage.rheard;
-const logFor = (n, sd) => { const own = L.LOGS[sd] || L.LOGS.human, all = [...own, ...L.LOGS.either]; return firstRun() ? own[0] : all[n % all.length]; };
-// the voice on the link (Hale for Nine, Ixil for the Ember): k is launch, home or down
-const voiceFor = (n, sd, k) => { const ls = (L.VOICES[sd] || L.VOICES.human)[k]; return k === 'launch' ? (firstRun() ? ls[0] : ls[1 + (n % (ls.length - 1))]) : ls[n % ls.length]; };
+const logFor = (n, sd) => { const p = L.pickLog(n, sd, lastLife, { first: firstRun(), seen: seenLogs, relics: archive.length }); shownReactive = p.reactive ? p.text : ''; return p; };
+// the voice on the link (Hale for Nine, Ixil for the camp) and, every third run, the north mast crew (Oren, Bea, Tomas, Sef): k is launch, home or down
+const voiceFor = (n, sd, k) => {
+  const ls = (L.VOICES[sd] || L.VOICES.human)[k];
+  if (k === 'launch' && firstRun()) return ls[0];
+  if (!firstRun() && n % 3 === 2 && L.CREW && L.CREW[k] && L.CREW[k].length) return L.CREW[k][Math.floor(n / 3) % L.CREW[k].length];
+  return k === 'launch' ? ls[1 + (n % (ls.length - 1))] : ls[n % ls.length];
+};
+
+const NUM_LIFE = 700;   // ms a damage number stays up
 
 // ---------- sound: ZzFX, tiny synthesized effects, no audio files ----------
 const SFX = {   // ZzFX parameter lists: volume, randomness, frequency, attack, sustain, release, shape, curve, slide, ...
@@ -303,9 +376,6 @@ const SFX = {   // ZzFX parameter lists: volume, randomness, frequency, attack, 
   rail: [0.6, 0, 2200, 0.01, 0.05, 0.25, 1, 2, -40, 0, 0, 0, 0, 0, 2],
   hit: [0.4, 0, 1800, 0, 0, 0.05, 0],
   hitAr: [0.42, 0.02, 2400, 0, 0.005, 0.055, 2, 1.5, 4],   // metallic clink on armor
-  arBreak: [0.75, 0.05, 1100, 0, 0.02, 0.22, 4, 1.4, -18, 0, 600, 0.03, 0, 0.6],   // Destiny-style shield shatter
-  crit: [0.55, 0, 2600, 0, 0.01, 0.09, 0, 1.2, 0, 0, 650, 0.025],   // bright precision ping
-  kill: [0.65, 0, 880, 0, 0.03, 0.16, 1, 1.2, 0, 0, 440, 0.04],   // crisp kill-confirm chime
   reloadDone: [0.38, 0, 950, 0, 0.005, 0.04, 2, 1.2, 8, 0, 500, 0.025],   // mechanical click on reload finish
   hurt: [0.7, 0, 170, 0, 0.03, 0.12, 2, 1, -5],
   wreck: [1, 0.1, 90, 0, 0.1, 0.45, 4, 1, 0, 0, 0, 0, 0, 1.2],
@@ -313,6 +383,11 @@ const SFX = {   // ZzFX parameter lists: volume, randomness, frequency, attack, 
   lost: [0.9, 0, 120, 0, 0.25, 0.6, 4, 1, -2, 0, 0, 0, 0, 0.8],
   seal: [0.35, 0.02, 700, 0, 0.01, 0.07, 2, 2, -30],   // a sentry's shot: a dry electric snap
   lift: [0.5, 0, 330, 0.02, 0.2, 0.3, 1, 1, 0, 0, 220, 0.12, 0.25],   // a lift called: a rising two-tone
+  dash: [0.55, 0.05, 280, 0.01, 0.04, 0.14, 4, 1.5, -12, 0, 0, 0, 0, 0.4],   // a crisp thruster burst
+  vdash: [0.45, 0.03, 520, 0.01, 0.05, 0.14, 0, 1.2, -16, 0, 0, 0, 0, 0, 8],   // Visitor dash: a soft descending hum
+  crit: [0.45, 0, 2600, 0, 0.01, 0.08, 1, 1, 0, 0, 900, 0.02],   // your shot hit a core: a bright ping a step up
+  crack: [0.8, 0.1, 1500, 0, 0.02, 0.22, 4, 2, 0, 0, -600, 0.03, 0, 0.9],   // armor broken: a glassy shatter
+  kill: [1, 0.05, 70, 0, 0.06, 0.3, 2, 2, -2, 0, 0, 0, 0, 0.4],   // you downed it: a low thunk
 };
 // Visitor tools hum: the same shot as a soft sine, higher, with a little warble (cutters and riveters, not guns)
 for (const k of ['pistol', 'rifle', 'smg', 'scatter', 'bouncer', 'frag', 'nailer', 'rail']) { const p = [...SFX[k]]; p[0] *= 0.8; p[2] *= 1.5; p[6] = 0; p[13] = 0; p[10] = 0; p[11] = 0; p[14] = 6; SFX['v' + k] = p; }
@@ -330,6 +405,7 @@ const DEAD = 0.15;
 // your trigger, sent with each step (a tap is one step's pull); the phone runs the server's cooldown on the same
 // steps, so it knows which steps a shot's recoil slows (see S.RECOIL)
 let pull = false, cool = 0, recoilN = 0;
+let dashQueued = false, dashN = 0, dashCd = 0, dashDx = 0, dashDy = 0;   // step-counted dash prediction, mirroring game.js
 const mag = { of: '', ammo: 0, rl: 0, idle: 0 };   // the magazine, kept as the server's loaded() keeps it (so a reload predicts no shots)
 // there's no trigger, on a phone or with a mouse: the gun fires on its own while your aim is locked on a rig or a
 // sentry (in range, in sight: the brackets on the aim line, the same lock the server bends the shot onto). You aim;
@@ -347,6 +423,22 @@ const facing = () => {
   return face ?? (m ? m.aim : 0);
 };
 const TOUCH = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;   // any touch screen gets the sticks
+const isMobile = () => TOUCH || document.documentElement.clientWidth <= 768;
+if (TOUCH) document.body.classList.add('touch');
+const syncHints = () => {
+  const ch = document.getElementById('ctrl-hint');
+  if (ch) ch.textContent = TOUCH ? 'Left thumb moves. Right thumb aims & dashes — auto-fires when locked on.' : 'WASD / Arrows move, Space/Shift dashes. Mouse aims — auto-fires when locked on.';
+  const lh = document.getElementById('loot-hint');
+  if (lh) lh.textContent = TOUCH ? 'Stand by crates & blue vaults to open them. Tap gear to equip.' : 'Stand by crates & blue vaults to open them. Press E to equip (Q cycles).';
+  const lb = document.getElementById('leave');
+  if (lb) lb.textContent = TOUCH ? '✕ EXIT' : '✕ EXIT [ESC]';
+};
+syncHints();
+addEventListener('resize', syncHints);
+{
+  const nm = document.getElementById('name');
+  if (nm) nm.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('go').click(); } });
+}
 function bindInput(canvas) {
   // with a mouse: aim from your drone, wherever the pointer is; there's no button to fire, as there's none on a phone
   // (the gun fires while the aim is locked on something). The right-click menu never opens over the game.
@@ -356,12 +448,13 @@ function bindInput(canvas) {
     addEventListener('pointermove', e => { if (!room) return; mouseAim = true; aimA = Math.atan2(e.clientY - selfAt.y, e.clientX - selfAt.x); });
   }
   // keys by where they are on the keyboard (e.code), so a modifier (shift, option) or another layout never leaves one
-  // stuck down: WASD or the arrows walk, space fires
+  // stuck down: WASD or the arrows walk, Space / Shift dashes
   const DIRS = { KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' };
   const keyInput = () => { mv.dx = (keys.r ? 1 : 0) - (keys.l ? 1 : 0); mv.dy = (keys.d ? 1 : 0) - (keys.u ? 1 : 0); };
-  const releaseAll = () => { for (const k in keys) keys[k] = 0; keyInput(); };
+  const releaseAll = () => { for (const k in keys) keys[k] = 0; dashQueued = false; keyInput(); };
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || e.metaKey) return;   // ⌘-shortcuts are the browser's (and a Mac sends no key-up under ⌘)
+    if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') { e.preventDefault(); if (!e.repeat) dashQueued = true; return; }
     const d = DIRS[e.code]; if (!d) return;
     e.preventDefault(); keys[e.code] = 1; keys[d] = 1; keyInput();
   });
@@ -383,6 +476,7 @@ function buildPhysics(ws) { if (phys) phys.world.free(); phys = S.makeWorld(ws |
 function startPrediction() {
   predict = Predict.get(room, { mode: 'lerp', delay: 80 });
   predict.attachAll('players', { fields: ['x', 'y'], snap: 150 });
+  predict.attachAll('sentries', { fields: ['x', 'y'], snap: 150 });
   moveInput = room.input({ mode: 'reliable' });
 }
 function predictSelf() {   // once your drone is in the state, its movement runs here too
@@ -396,7 +490,9 @@ function predictSelf() {   // once your drone is in the state, its movement runs
     step: (ctx, state, cmd) => {
       const p = meState(); if (!p || p.s !== 'in' || !phys) return;
       const half = room.state.size / 2;
-      let r = S.moveDrone(phys, myCol, state.x, state.y, cmd.dx, cmd.dy, S.speedOf(p, p.stim, cmd.s), ctx.dt, half);
+      let r = cmd.dashing
+        ? S.moveDrone(phys, myCol, state.x, state.y, cmd.ddx, cmd.ddy, S.DASH.speed, ctx.dt, half)
+        : S.moveDrone(phys, myCol, state.x, state.y, cmd.dx, cmd.dy, S.speedOf(p, p.stim, cmd.s), ctx.dt, half);
       // then out of any drone it now overlaps, as the server does (other drones at their latest server positions)
       room.state.players.forEach(o => { if (o !== p && o.s === 'in') r = S.pushApart(phys, myCol, r, o, ctx.dt, half); });
       state.x = r.x; state.y = r.y;
@@ -405,19 +501,29 @@ function predictSelf() {   // once your drone is in the state, its movement runs
 }
 function sendSteps() {   // one input per fixed step that's due
   predictSelf();
-  const n = predict.tick(performance.now()), self = meState(), W = self && self.s === 'in' && GEAR[self.weapon];
+  const n = predict.tick(performance.now()), self = meState(), W = self && self.s === 'in' && S.weaponStats(self.weapon, self.mods);
+  const mk = self ? `${self.weapon}|${self.mods || ''}` : '';
+  if (!self || self.s !== 'in') { dashQueued = false; dashN = 0; dashCd = 0; }
   for (let i = 0; i < n; i++) {
     const f = autoFire, slowed = recoilN > 0; recoilN--;
+    const wantDash = dashQueued; dashQueued = false;
+    if (self && self.s === 'in' && wantDash && dashN <= 0 && dashCd <= 0) {
+      const dir = S.dashDir(mv.dx, mv.dy, facing());
+      dashDx = dir.x; dashDy = dir.y; dashN = S.DASH.steps; dashCd = S.DASH.cd;
+    }
+    const dashing = dashN > 0;
     if (W) {   // as the server's playerFire (and loaded)
       pull = pull || f; cool -= S.STEP; mag.idle += S.STEP;
-      if (mag.of !== self.weapon) Object.assign(mag, { of: self.weapon, ammo: W.mag, rl: 0 });
+      if (mag.of !== mk) Object.assign(mag, { of: mk, ammo: W.mag, rl: 0 });
       let ready = true;
       if (mag.rl > 0) { mag.rl -= S.STEP; if (mag.rl <= 0) { mag.rl = 0; mag.ammo = W.mag; } ready = false; }
       else if (mag.ammo < W.mag && mag.idle > S.RELOAD_IDLE) { mag.rl = W.reload; ready = false; }
       if (pull && cool <= 0 && ready && mag.ammo > 0) { cool = 1 / W.rate; recoilN = S.RECOIL; pull = false; mag.ammo--; mag.idle = 0; if (mag.ammo <= 0) mag.rl = W.reload; }
     }
-    Object.assign(moveInput.data, { dx: mv.dx, dy: mv.dy, a: aimA ?? 0, aiming: aimA !== null, f, s: slowed });
+    Object.assign(moveInput.data, { dx: mv.dx, dy: mv.dy, a: aimA ?? 0, aiming: aimA !== null, f, s: slowed, dash: wantDash, dashing, ddx: dashDx, ddy: dashDy });
     moveInput.send();
+    if (dashN > 0) dashN--;
+    if (dashCd > 0) dashCd--;
   }
 }
 // the screen's size in CSS pixels: the layout viewport, which a pinch zoom doesn't change (innerWidth does, on iPhone)
@@ -426,7 +532,7 @@ const screenW = () => document.documentElement.clientWidth, screenH = () => docu
 // every touch's default (pinch, double-tap zoom, the magnifier) is cancelled before anything else sees it.
 // The sticks and the Equip button run on pointer events, which still fire.
 // Touches on the game's canvas are left to Phaser, which cancels them itself (and skips any touch already cancelled).
-const noDefault = e => { if (!e.target.closest || !(e.target.closest('#join') || e.target.tagName === 'CANVAS')) e.preventDefault(); };
+const noDefault = e => { if (!e.target.closest || !(e.target.closest('#join,#archive,#modbench') || e.target.tagName === 'CANVAS')) e.preventDefault(); };
 for (const ev of ['touchstart', 'touchmove', 'touchend', 'dblclick', 'gesturestart', 'gesturechange', 'gestureend']) addEventListener(ev, noDefault, { passive: false, capture: true });
 // and if the phone zooms anyway, setting the viewport again snaps it back to 1x
 const viewport = document.querySelector('meta[name=viewport]'), VIEW = viewport.content;
@@ -436,136 +542,264 @@ if (window.visualViewport) visualViewport.addEventListener('resize', () => {
 
 const shown = p => ({ x: predict.value(p, 'x'), y: predict.value(p, 'y') });   // where to draw a drone
 
-// the starter builds: a button each, shown while you wait for a launch; your pick is kept on the phone
+// the starter builds, side, and bounties: configured calmly on the Join screen, with a focused Mission + quick-swap drawer in Lobby/Results
 let build = 'scavenger'; try { if (S.BUILDS[localStorage.rbuild]) build = localStorage.rbuild; } catch {}
 const buildBar = document.getElementById('builds');
-// whose job you take this launch (LORE.md, Picking a side): Nine's, with human rigs, or the Visitors' camp's, with Visitor rigs.
-// It sets your rig's look and builds; everyone fights everyone
 let side = 'human'; try { if (localStorage.rside === 'visitor') side = 'visitor'; } catch {}
-const sides = {};
-for (const [id, label, rigs] of [['human', 'NINE', 'HUMAN RIGS'], ['visitor', 'THE CAMP', 'VISITOR RIGS']]) {
-  const btn = sides[id] = document.createElement('button'); btn.className = 'side';
-  btn.innerHTML = `<b>${label}<i>${rigs}</i></b>`;
-  btn.addEventListener('pointerdown', e => { e.preventDefault(); pickSide(id); });
-  buildBar.appendChild(btn);
-}
-function pickSide(id) {
-  side = id; try { localStorage.rside = id; } catch {}
-  for (const k in sides) sides[k].classList.toggle('on', k === id);
-  if (room) room.send('side', { id });
-  if (typeof pickBuild === 'function' && buildsReady) pickBuild(S.buildFor(build, id));   // each side has its own builds: the twin of your pick
-  if (jobsReady) pickJob(jobs[id]);   // and its own bounties
-}
-let buildsReady = false, jobsReady = false;
-// the bounty you take for the next launch: one of the three this match offers your side (shared/sim.js bountiesOn,
-// the same draw as the server's), kept on the phone per side while it's still offered
+const SIDE_META = [['human', 'NINE', 'HUMAN RIGS'], ['visitor', 'THE CAMP', 'VISITOR RIGS']];
+const sideLabel = id => (id === 'visitor' ? 'THE CAMP' : 'NINE');
+let drawerOpen = false;
 const jobs = { human: '', visitor: '' }; try { Object.assign(jobs, JSON.parse(localStorage.rjobs || '{}')); } catch {}
 let jobsOf = 1;   // the match the offer is for: the next one to launch (the room's number, plus one between matches)
 let deal = 0;   // the room's start in the bounty draw (state.deal): offers are for match deal + jobsOf
 const job = () => S.bountyFor(jobs[side], side, deal + jobsOf);
 let jobDone = false, launchedJob = null;   // this life's bounty (as the server set it at launch), and whether it's done
-const jobBar = document.createElement('div'); jobBar.className = 'jobs'; buildBar.appendChild(jobBar);
-const jobWhy = document.createElement('div'); jobWhy.className = 'why'; buildBar.appendChild(jobWhy);   // the buyer's reason (LORE.md)
-let jobKey = '';
-function renderJobs() {   // the offer's three buttons, rebuilt when the match or your side changes
-  const key = side + (deal + jobsOf); if (key === jobKey) return; jobKey = key;
-  jobBar.innerHTML = '';
-  for (const b of S.bountiesOn(deal + jobsOf, side)) {
-    const btn = document.createElement('button'); btn.className = 'job'; btn.dataset.job = b.id;
-    const t = S.TIERS[b.tier] || S.TIERS[0];   // easy, medium, hard: one of each
-    btn.innerHTML = `<b>${b.name}<i>${t.name} +${b.pay}${t.relic ? ' +RELIC' : ''}</i></b>${b.desc}`;
-    btn.addEventListener('pointerdown', e => { e.preventDefault(); pickJob(b.id); });
-    jobBar.appendChild(btn);
+const buildLaunchCost = id => (carriedGear() ? 0 : S.buildCost(id, standing[side]));
+const modLaunchCost = (ms = modPick) => S.cleanMods(ms).reduce((s, id) => s + (carriedMods().includes(id) ? 0 : (S.MODS[id]?.cost || 0)), 0);
+const launchWeapon = () => (carry && carry.weapon) || (S.BUILDS[build] ? S.BUILDS[build].kit.weapon : S.STARTERS[side].weapon);
+const canLaunch = id => isOpen(id) && (buildLaunchCost(id) <= stash);   // carrying gear in, any open build is free
+function trimMods() {
+  modPick = S.cleanMods(modPick);
+  const avail = Math.max(0, stash - buildLaunchCost(build));
+  while (modLaunchCost(modPick) > avail) {
+    const idx = [...modPick].reverse().findIndex(id => !carriedMods().includes(id));
+    if (idx < 0) break;
+    modPick.splice(modPick.length - 1 - idx, 1);
   }
+}
+function sendMods() { if (room) room.send('mods', { mods: modPick }); }
+function fenceCarry(sl) {
+  if (!carry) return;
+  let gained = 0;
+  if (sl === 'all') {
+    for (const s of SLOTS) if (carry[s]) { gained += S.fencePrice(carry[s], standing[side]); delete carry[s]; }
+    carry = keepable(carry);
+  } else if (carry[sl]) {
+    gained = S.fencePrice(carry[sl], standing[side]);
+    delete carry[sl];
+    carry = keepable(carry);
+  }
+  if (!gained) return;
+  stash += gained; saveStash(); sfx('pickup');
+  if (room) room.send('carry', { kit: carry });
+  pickBuild(build);
+}
+const buildDesc = b => {
+  const arm = GEAR[S.STARTERS[b.side].weapon].name;
+  const extra = SLOTS.map(sl => b.kit[sl]).filter(k => k && !S.SIDEARMS.includes(k)).map(k => GEAR[k].name);
+  return extra.length ? (S.SIDEARMS.includes(b.kit.weapon) ? arm + ' + ' : '') + extra.join(' + ') : arm;
+};
+const tap = fn => e => { e.preventDefault(); e.stopPropagation(); fn(); };
+function renderJoinLoadout(openBuilds, lockedN) {
+  const joinSidesEl = document.getElementById('join-sides');
+  const joinRigsEl = document.getElementById('join-rigs');
+  const joinCarryEl = document.getElementById('join-carry');
+  const joinRigHintEl = document.getElementById('join-rig-hint');
+  if (joinSidesEl) {
+    render(html`${SIDE_META.map(([id, label, rigs]) => html`
+      <button type="button" class="${id === 'visitor' ? 'visitor' : ''} ${side === id ? 'on' : ''}" @click=${() => pickSide(id)}>
+        <b>${label}</b><i>${rigs}</i>
+      </button>
+    `)}`, joinSidesEl);
+  }
+  if (joinRigsEl) {
+    const hasGear = carriedGear(), stPts = standing[side];
+    render(html`${openBuilds.map(([id, d]) => {
+      const cost = S.buildCost(id, stPts), costTxt = !cost || hasGear ? 'FREE' : `${cost} SALVAGE`;
+      const cls = [(openBuilds.length === 1 || !d.cost) && 'full', id === build && 'on', !hasGear && cost > stash && 'poor'].filter(Boolean).join(' ');
+      return html`<button type="button" class=${cls} @click=${() => pickBuild(id)}>
+        <b><span>${d.name}</span><i>${costTxt}</i></b>
+        <span>${buildDesc(d)}</span>
+        ${d.trait ? html`<span class="trait">${d.trait}</span>` : nothing}
+      </button>`;
+    })}`, joinRigsEl);
+  }
+  if (joinCarryEl) {
+    joinCarryEl.style.display = carry ? 'block' : 'none';
+    if (carry) render(html`<b>KEEPING LAST GEAR:</b> ${carryNames()} (free launch)`, joinCarryEl);
+  }
+  if (joinRigHintEl) joinRigHintEl.textContent = lockedN ? `Unlock ${lockedN} more in Archive` : 'All rigs unlocked';
+}
+function renderBuilds() {
+  const offered = S.bountiesOn(deal + jobsOf, side), pickedJob = job();
+  const sideBuilds = Object.entries(S.BUILDS).filter(([, d]) => d.side === side);
+  const openBuilds = sideBuilds.filter(([id]) => isOpen(id));
+  const lockedN = sideBuilds.length - openBuilds.length;
+  const hasGear = carriedGear(), stPts = standing[side], cm = carriedMods();
+  const held = carry ? SLOTS.filter(sl => carry[sl]) : [];
+  const totalFence = held.reduce((s, sl) => s + S.fencePrice(carry[sl], stPts), 0);
+  const cur = S.BUILDS[build] || openBuilds[0][1];
+  const curCost = S.buildCost(build, stPts), curCostTxt = !curCost || hasGear ? 'FREE' : `${curCost} SALVAGE`;
+  render(html`
+    ${carry ? html`<div class="carry">
+      <b>KEEPING LAST GEAR:</b> ${carryNames()}<br>
+      <i>${hasGear ? 'Free launch · lost if downed — or sell for salvage:' : 'Carried mods stay free'}</i>
+      ${held.length ? html`<div class="chips">
+        ${held.map(sl => html`<button class="fence" @pointerdown=${tap(() => fenceCarry(sl))}>SELL ${GEAR[carry[sl]].name} +${S.fencePrice(carry[sl], stPts)}</button>`)}
+        ${held.length > 1 ? html`<button class="fence" @pointerdown=${tap(() => fenceCarry('all'))}>SELL ALL +${totalFence}</button>` : nothing}
+      </div>` : nothing}
+    </div>` : nothing}
+    <div class="sec-lbl">PICK MATCH MISSION<span>Bonus salvage · auto-launches at 0</span></div>
+    <div class="jobs">
+      ${offered.map(b => {
+        const t = S.TIERS[b.tier] || S.TIERS[0];
+        return html`<button class="job ${pickedJob.id === b.id ? 'on' : ''}" @pointerdown=${tap(() => pickJob(b.id))}>
+          <b>${b.name}</b>
+          <span class="tier"><span class="t${b.tier}">${t.name} +${b.pay}</span>${t.relic ? html`<span class="relic-tag">+RELIC</span>` : nothing}</span>
+          <span>${b.desc}</span>
+        </button>`;
+      })}
+    </div>
+    <button class="loadout-bar" @pointerdown=${tap(() => { drawerOpen = !drawerOpen; renderBuilds(); })}>
+      <div class="lo-info">
+        <b>RIG: ${sideLabel(side)} · ${cur.name} (${curCostTxt})</b>
+        <span>${carry ? 'CARRYING: ' + carryNames() : buildDesc(cur)}</span>
+      </div>
+      <span class="lo-act">${drawerOpen ? 'DONE ▴' : 'CHANGE ▾'}</span>
+    </button>
+    <div class="lo-drawer ${drawerOpen ? 'open' : ''}">
+      ${SIDE_META.map(([id, label, rigs]) => html`
+        <button class="side ${id === 'visitor' ? 'visitor' : ''} ${side === id ? 'on' : ''}" @pointerdown=${tap(() => pickSide(id))}>
+          <b>${label}<i>${rigs}</i></b>
+        </button>
+      `)}
+      ${openBuilds.map(([id, d]) => {
+        const cost = S.buildCost(id, stPts), price = !cost || hasGear ? 'FREE' : `${cost} SALVAGE`;
+        const cls = [!d.cost && 'scav', id === build && 'on', !hasGear && cost > stash && 'poor'].filter(Boolean).join(' ');
+        return html`<button class=${cls} @pointerdown=${tap(() => pickBuild(id))}>
+          <b>${d.name}<i>${price}</i></b><span>${buildDesc(d)}</span>${d.trait ? html`<span class="trait">${d.trait}</span>` : nothing}
+        </button>`;
+      })}
+      <div class="modrow">
+        ${[0, 1].map(i => {
+          const id = modPick[i], m = id && S.MODS[id], kept = id && cm.includes(id);
+          return html`<button class="mslot ${kept ? 'kept' : ''}" @pointerdown=${tap(() => openModBench(i))}>
+            ${m ? html`<b style="color:${m.color}">MOD ${i + 1}: ${m.name}<i>${kept ? 'KEPT' : `${m.cost}S`}</i></b>${m.trait ? S.TRAITS[m.trait].name : m.desc.split(',')[0]}`
+              : html`<b>MOD SLOT ${i + 1}<i>EMPTY</i></b>TAP FOR BEA'S BENCH`}
+          </button>`;
+        })}
+      </div>
+    </div>
+    <button class="arch-btn" @pointerdown=${tap(openArchive)}>
+      <b>ARMOR &amp; ARCHIVE (${archive.length}/${S.RELICS.length})</b>
+      <span class="wanted">${lockedN ? `UNLOCK ${lockedN} MORE RIGS ›` : `BONUS: ${S.wantedOn(today())} ›`}</span>
+    </button>
+  `, buildBar);
+  renderJoinLoadout(openBuilds, lockedN);
+  renderStash();
+}
+function pickSide(id) {
+  side = id; try { localStorage.rside = id; } catch {}
+  if (room) room.send('side', { id });
+  pickBuild(S.buildFor(build, id));   // each side has its own builds: the twin of your pick
+  pickJob(jobs[id]);   // and its own bounties
 }
 function pickJob(id) {
-  renderJobs();
   const b = S.bountyFor(id, side, deal + jobsOf); jobs[side] = b.id; try { localStorage.rjobs = JSON.stringify(jobs); } catch {}
-  for (const btn of jobBar.children) btn.classList.toggle('on', btn.dataset.job === b.id);
-  jobWhy.textContent = b.why || '';
+  renderBuilds();
   if (room) room.send('job', { id: b.id });
 }
-jobsReady = true;
-pickSide(side);
-for (const [id, b] of Object.entries(S.BUILDS)) {
-  const btn = document.createElement('button'); btn.dataset.id = id; if (!b.cost) btn.className = 'scav';
-  const arm = GEAR[S.STARTERS[b.side].weapon].name, extra = SLOTS.map(sl => b.kit[sl]).filter(k => k && !S.SIDEARMS.includes(k)).map(k => GEAR[k]);
-  btn.innerHTML = `<b>${b.name}<i></i></b>${extra.length ? (S.SIDEARMS.includes(b.kit.weapon) ? arm + ' + ' : '') + extra.map(g => g.name).join(' + ') : arm}${b.trait ? '<br>' + b.trait : ''}`;
-  btn.addEventListener('pointerdown', e => {   // a locked build shows the archive set that unlocks it
-    e.preventDefault();
-    if (!isOpen(id)) openArchive(); else pickBuild(id);
-  });
-  buildBar.appendChild(btn);
-}
-const canLaunch = id => isOpen(id) && (S.BUILDS[id].cost <= stash || !!carry);   // carrying gear in, any open build is free
-// what you're carrying in, over the builds
-const carryBar = document.createElement('div'); carryBar.className = 'carry'; buildBar.prepend(carryBar);
-// the ARCHIVE button, under the builds
-const archiveBtn = document.createElement('button'); archiveBtn.className = 'scav';
-archiveBtn.addEventListener('pointerdown', e => { e.preventDefault(); openArchive(); });
-buildBar.appendChild(archiveBtn);
-// each card shows its price (or what unlocking it takes); one you can't use yet is dimmed, and picking it keeps your current pick
 function pickBuild(id) {
-  id = S.buildFor(id, side); const mine = S.buildFor(build, side);   // only your side's builds
+  id = S.buildFor(id, side); const mine = S.buildFor(build, side);
   if (!canLaunch(id)) id = canLaunch(mine) ? mine : S.buildFor('scavenger', side);
   build = id; try { localStorage.rbuild = id; } catch {}
-  for (const b of buildBar.children) if (b.dataset.id) {
-    const d = S.BUILDS[b.dataset.id], open = isOpen(b.dataset.id), set = S.ARCHIVE.find(a => a.name === d.set);
-    b.querySelector('i').textContent = !d.cost || (open && carry) ? 'FREE' : open ? `${d.cost} SALVAGE` : `${d.set} ${set.relics.filter(r => archive.includes(r)).length}/4`;
-    b.classList.toggle('on', b.dataset.id === id);
-    b.classList.toggle('locked', !open);
-    b.classList.toggle('poor', open && !carry && d.cost > stash);
-    b.style.display = d.side === side ? '' : 'none';   // the other side's builds are theirs
-  }
-  carryBar.style.display = carry ? 'block' : 'none';
-  carryBar.innerHTML = carry ? `<b>CARRYING IN</b> ${carryNames()}<br><i>lost if you go down; any build is free</i>` : '';
-  { const el = document.getElementById('stash'); if (el) el.textContent = stashLine(); }   // (the join screen, while it's there)
-  archiveBtn.innerHTML = `<b>ARCHIVE ${archive.length}/${S.RELICS.length}</b>WANTED TODAY: ${S.wantedOn(today())}`;
-  if (room) room.send('build', { id });
+  trimMods(); saveStash();
+  renderBuilds();
+  if (room) { room.send('build', { id }); sendMods(); }
 }
-buildsReady = true;
-pickBuild(build);
+pickSide(side);
 
 // ---------- the loot card ----------
-// Every piece of gear within reach gets a tab; the picked one is shown against what you have in that slot, stat by
-// stat, with bars (scaled to the best of that slot's gear) and an arrow where the new one is better or worse.
-const card = document.getElementById('offer'), tabsEl = card.querySelector('.tabs'), equipBtn = card.querySelector(':scope > button:not(.x)'), closeBtn = card.querySelector('.x');
-let lootIds = [], lootPick = 0, cardKey = '';
+// Every piece of gear or weapon mod within reach gets a tab; the picked one is shown against what you have, stat by
+// stat, with visible trait pills, bars (scaled to the best of that slot's gear) and an arrow where the new one is better or worse.
+const card = document.getElementById('offer');
+let lootIds = [], lootPick = 0, cardKey = '', lootCurKind = 'g';
 // closed (✕, Esc, or after you equip): the card stays away from the gear in reach then, and from what a swap puts
 // down in the next moment, until you walk off or something new comes into reach
 let hushed = null;   // { ids: Set, until: time a swap's drop still counts as part of it }
 let fightT = -1e9;   // the last time you aimed or fired: the card stays out of the way in a fight, and a moment after
 const REACH = 70;   // a little inside the server's 72 (GRAB in game.js), so the button never offers what the server would refuse
 const statsOf = g => !g ? [] : g.slot === 'weapon'
-  ? [['HIT', g.dmg * (g.pellets || 1) + (g.blast ? g.dmg * 0.5 : 0)], ['RATE', g.rate], ['RANGE', g.range], ['AIM', 1 - g.spread * 4], ['SPEED', 1 + (g.move || 0)]]   // HIT: one shot, every pellet (a blast counts a bit more: it hits a crowd)
+  ? [['HIT', g.dmg * (g.pellets || 1) + (g.blast ? g.dmg * 0.5 : 0)], ['RATE', g.rate], ['RANGE', g.range], ['AIM', 1 - g.spread * 4], ['MAG', g.mag || 0], ['SPEED', 1 + (g.move || 0)]]   // HIT: one shot, every pellet (a blast counts a bit more: it hits a crowd)
   : g.slot === 'armor' ? [['ARMOR', g.ar], ['SPEED', 1 + (g.move || 0)]] : [];
 const TOP = {};   // the best of each stat in each slot, for the bars
 for (const g of Object.values(GEAR)) for (const [k, v] of statsOf(g)) TOP[g.slot + k] = Math.max(TOP[g.slot + k] || 0, v);
-function gearCol(g, other, head) {
+function traitPills(keyOrObj, mods) {
+  const ts = S.traitsOf(keyOrObj, mods);
+  return html`<div class="traits">${ts.map(t => html`<span class="tr" style="color:${t.color};border-color:${t.color}">${t.tag}</span>`)}</div>`;
+}
+function statRows(g, other, showMarks) {
+  if (!g) return nothing;
   const st = statsOf(g), ot = Object.fromEntries(statsOf(other));
-  const rows = st.map(([k, v]) => {
-    const top = TOP[g.slot + k], w = Math.max(4, Math.round(100 * Math.max(0, v) / top)), o = ot[k] ?? (k === 'SPEED' ? 1 : 0);
-    const mark = head === 'NEW' && Math.abs(v - o) > top * 0.02 ? (v > o ? '<b class="up">▲</b>' : '<b class="dn">▼</b>') : '<b></b>';
-    return `<div class="st">${k}<div class="bar"><i style="width:${w}%;background:${g.color}"></i></div>${mark}</div>`;
-  }).join('');
-  return `<div class="hd">${head}</div><div class="nm" style="color:${g ? g.color : '#6a6052'}">${g ? g.name : 'NOTHING'}</div><div class="ds">${g ? (g.make === 'visitor' ? 'VISITOR MAKE · ' : '') + g.desc : ''}</div>${rows}`;
+  return st.map(([k, v]) => {
+    const top = TOP[g.slot + k] || 1, w = Math.max(4, Math.min(100, Math.round(100 * Math.max(0, v) / top))), o = ot[k] ?? (k === 'SPEED' ? 1 : 0);
+    const diff = showMarks && Math.abs(v - o) > top * 0.02;
+    return html`<div class="st">${k}<div class="bar"><i style="width:${w}%;background:${g.color}"></i></div>${diff ? (v > o ? html`<b class="up">▲</b>` : html`<b class="dn">▼</b>`) : html`<b></b>`}</div>`;
+  });
+}
+function gearCol(k, otherK, head, mods = [], slotHint = '') {
+  const g = GEAR[k], other = GEAR[otherK];
+  if (!g) {
+    return html`
+      <div class="hd">${head}</div>
+      <div class="nm" style="color:#6a6052">NOTHING</div>
+      <div class="empty-slot">${(slotHint || '').toUpperCase()} SLOT EMPTY</div>
+    `;
+  }
+  const eff = g.slot === 'weapon' ? S.weaponStats(g, mods) : g;
+  const oEff = other && other.slot === 'weapon' ? S.weaponStats(other, mods) : other;
+  const makeBadge = g.make === 'visitor' ? html`<span class="mk">VISITOR</span>` : g.make === 'seal' ? html`<span class="mk">SEAL</span>` : nothing;
+  const fp = S.fencePrice(k, standing[side]);
+  return html`
+    <div class="hd">${head}</div>
+    <div class="nm" style="color:${g.color}">${g.name}</div>
+    <div class="ds">${makeBadge}${g.desc}</div>
+    ${fp ? html`<div class="fc">SELL VALUE ${fp} SALVAGE</div>` : nothing}
+    ${traitPills(eff)}
+    ${g.slot === 'weapon' && mods.length ? html`<div class="ms">MODS: ${mods.map(id => S.MODS[id]?.name).filter(Boolean).join(' + ')}</div>` : nothing}
+    ${statRows(eff, oEff, head === 'ON GROUND')}
+  `;
+}
+function modColNow(weaponKey, mods) {
+  const base = GEAR[weaponKey], eff = S.weaponStats(weaponKey, mods);
+  const slotTxt = [0, 1].map(i => `${i + 1}:${mods[i] ? S.MODS[mods[i]].name : 'EMPTY'}`).join(' · ');
+  return html`
+    <div class="hd">YOU HAVE</div>
+    <div class="nm" style="color:${base ? base.color : '#6a6052'}">${base ? base.name : 'NOTHING'}</div>
+    <div class="ms">${slotTxt}</div>
+    ${traitPills(eff)}
+    ${statRows(eff, eff, false)}
+  `;
+}
+function modColNew(weaponKey, mods, modId) {
+  const m = S.MODS[modId], curEff = S.weaponStats(weaponKey, mods);
+  const nextMods = mods.length < S.MOD_SLOTS ? [...mods, modId] : [modId, mods[1]].filter(Boolean);
+  const nextEff = S.weaponStats(weaponKey, nextMods);
+  return html`
+    <div class="hd">ON GROUND (MOD)</div>
+    <div class="nm" style="color:${m.color}">${m.name}</div>
+    <div class="ds">${m.make === 'visitor' ? html`<span class="mk">VISITOR</span>` : nothing}${m.desc}</div>
+    ${traitPills(nextEff)}
+    ${statRows(nextEff, curEff, true)}
+  `;
 }
 function pickLoot(i) { lootPick = lootIds[(i + lootIds.length) % lootIds.length] || 0; cardKey = ''; }
 function hush(swap) { hushed = { ids: new Set(lootIds), until: swap ? performance.now() + 800 : 0 }; card.style.display = 'none'; cardKey = ''; }
-function equipLoot() { if (room && lootPick) { room.send('equip', { id: lootPick }); hush(true); } }
-closeBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); hush(false); });
-equipBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); equipLoot(); });
-tabsEl.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation(); lootPick = +b.dataset.id; cardKey = ''; });
-addEventListener('keydown', e => {   // on a keyboard: E takes it, Q looks at the next one
+function equipLoot(slot) { if (room && lootPick) { room.send('equip', slot === undefined ? { id: lootPick } : { id: lootPick, slot }); hush(true); } }
+addEventListener('keydown', e => {   // on a keyboard: E takes it (or swaps mod slot 1), R swaps mod slot 2, Q looks at the next one
   if (e.target.tagName === 'INPUT' || e.metaKey || !lootIds.length || hushed) return;
-  if (e.code === 'KeyE') { e.preventDefault(); equipLoot(); }
+  if (e.code === 'KeyE') { e.preventDefault(); equipLoot(lootCurKind === 'd' ? 0 : undefined); }
+  if (e.code === 'KeyR' && lootCurKind === 'd') { e.preventDefault(); equipLoot(1); }
   if (e.code === 'KeyQ') { e.preventDefault(); pickLoot(lootIds.indexOf(lootPick) + 1); }
   if (e.code === 'Escape') { e.preventDefault(); hush(false); }
 });
-// what's in reach, and the card for it (rebuilt only when something on it changes)
+// what's in reach, and the card for it (re-rendered only when something on it changes)
 function updateLoot(self, st, at) {
-  const near = [];
-  if (self.s === 'in') st.items.forEach((it, id) => { if (it.k === 'g' && GEAR[it.v] && Math.hypot(it.x - at.x, it.y - at.y) < REACH && !(phys && S.lineBlocked(phys, at, it))) near.push({ id: +id, v: it.v, d: Math.hypot(it.x - at.x, it.y - at.y) }); });
+  const myMods = S.cleanMods(self.mods), near = [];
+  if (self.s === 'in') st.items.forEach((it, id) => {
+    const ok = (it.k === 'g' && GEAR[it.v]) || (it.k === 'd' && S.MODS[it.v] && !myMods.includes(it.v));
+    if (ok && Math.hypot(it.x - at.x, it.y - at.y) < REACH && !(phys && S.lineBlocked(phys, at, it))) near.push({ id: +id, k: it.k, v: it.v, d: Math.hypot(it.x - at.x, it.y - at.y) });
+  });
   near.sort((a, b) => a.d - b.d);
   const ids = near.map(n => n.id);
   if (ids.join() !== lootIds.join()) {   // the pick stays while it's in reach; else the server's offer (never what you just put down), else the nearest
@@ -579,22 +813,98 @@ function updateLoot(self, st, at) {
   }
   if (aiming || autoFire) fightT = performance.now();
   if (!lootIds.length || hushed || performance.now() - fightT < 600) { if (card.style.display !== 'none') { card.style.display = 'none'; cardKey = ''; } return; }
-  const kit = [self.weapon, self.armor, self.gadget], it = near.find(n => n.id === lootPick), g = GEAR[it.v], cur = GEAR[kit[SLOTS.indexOf(g.slot)]];
-  const key = [lootIds.join(), lootPick, kit.join()].join('|');
+  const kit = [self.weapon, self.armor, self.gadget], it = near.find(n => n.id === lootPick);
+  const key = [lootIds.join(), lootPick, kit.join(), self.mods || '', standing[side]].join('|');
   if (key === cardKey) return;
   cardKey = key;
-  card.style.display = 'block'; card.style.borderColor = g.color;
-  tabsEl.innerHTML = near.length > 1 ? near.map(n => `<button data-id="${n.id}" class="${n.id === lootPick ? 'on' : ''}" style="color:${GEAR[n.v].color}">${GEAR[n.v].name}</button>`).join('') : '';
-  card.querySelector('.now').innerHTML = gearCol(cur, g, 'EQUIPPED');
-  card.querySelector('.new').innerHTML = gearCol(g, cur, 'NEW');
-  equipBtn.textContent = (cur ? 'SWAP FOR ' : 'EQUIP ') + g.name + (TOUCH ? '' : ' [E]');
+  lootCurKind = it.k;
+  const isMod = it.k === 'd', m = isMod ? S.MODS[it.v] : null, g = isMod ? null : GEAR[it.v];
+  const curK = g ? kit[SLOTS.indexOf(g.slot)] : '', cur = GEAR[curK];
+  card.style.display = 'block';
+  card.style.borderColor = (m || g).color;
+  render(html`
+    <button class="x" aria-label="Close" @pointerdown=${tap(() => hush(false))}>✕</button>
+    <div class="tabs">${near.length > 1 ? html`${near.map(n => {
+      const obj = n.k === 'd' ? S.MODS[n.v] : GEAR[n.v];
+      return html`<button class=${n.id === lootPick ? 'on' : ''} style="color:${obj.color}" @pointerdown=${tap(() => { lootPick = n.id; cardKey = ''; })}>${n.k === 'd' ? 'MOD: ' : ''}${obj.name}</button>`;
+    })}${TOUCH ? nothing : html`<span class="hint">[Q]</span>`}` : nothing}</div>
+    <div class="cmp">
+      <div class="now">${isMod ? modColNow(self.weapon, myMods) : gearCol(curK, it.v, 'YOU HAVE', myMods, g.slot)}</div>
+      <div class="new">${isMod ? modColNew(self.weapon, myMods, it.v) : gearCol(it.v, curK, 'ON GROUND', myMods, g.slot)}</div>
+    </div>
+    <div class="acts">${isMod
+      ? (myMods.length < S.MOD_SLOTS
+        ? html`<button @pointerdown=${tap(() => equipLoot())}>FIT ${m.name}${TOUCH ? '' : ' [E]'}</button>`
+        : html`<button @pointerdown=${tap(() => equipLoot(0))}>SWAP 1: ${S.MODS[myMods[0]].name}${TOUCH ? '' : ' [E]'}</button><button @pointerdown=${tap(() => equipLoot(1))}>SWAP 2: ${S.MODS[myMods[1]].name}${TOUCH ? '' : ' [R]'}</button>`)
+      : html`<button @pointerdown=${tap(() => equipLoot())}>${(cur ? 'SWAP FOR ' : 'EQUIP ') + g.name + (TOUCH ? '' : ' [E]')}</button>`}</div>
+  `, card);
+}
+
+// ---------- Bea's mod bench: fit up to 2 attachments onto your launch gun ----------
+const benchEl = document.getElementById('modbench');
+let benchSlot = 0;
+function openModBench(slotIdx = 0) {
+  benchSlot = Math.max(0, Math.min(S.MOD_SLOTS - 1, slotIdx));
+  const wKey = launchWeapon(), base = GEAR[wKey], eff = S.weaponStats(wKey, modPick), cm = carriedMods();
+  const availForSlot = Math.max(0, stash - buildLaunchCost(build) - modLaunchCost(modPick.filter((_, i) => i !== benchSlot)));
+  const pickMod = id => {
+    if (!S.MODS[id]) return;
+    if (modPick[benchSlot] === id) modPick.splice(benchSlot, 1);
+    else {
+      const next = [...modPick];
+      if (benchSlot < next.length) next[benchSlot] = id; else next.push(id);
+      modPick = S.cleanMods(next);
+    }
+    trimMods(); saveStash(); pickBuild(build); openModBench(benchSlot);
+  };
+  const clearSlot = () => {
+    modPick.splice(benchSlot, 1); modPick = S.cleanMods(modPick); saveStash(); pickBuild(build); openModBench(benchSlot);
+  };
+  render(html`
+    <button class="x" @pointerdown=${tap(() => { benchEl.style.display = 'none'; })}>✕</button>
+    <h2>BEA'S BENCH</h2>
+    <p>Every gun carries two standard mounts. Fit salvage attachments from the post's rack before launching, or strip loose ones inside Carrow. Stash: ${stash} salvage (launch cost: ${buildLaunchCost(build) + modLaunchCost(modPick)}).</p>
+    <div class="gunbox">
+      <div class="nm" style="color:${base.color}">${base.name} (${base.make === 'seal' ? 'SEAL MAKE' : base.make === 'visitor' ? 'VISITOR MAKE' : 'HUMAN MAKE'})</div>
+      <div class="lore">${L.GUN_NOTES[wKey] || ''}</div>
+      ${traitPills(eff)}
+      ${statsOf(eff).map(([k, v]) => {
+        const top = TOP['weapon' + k] || 1, pct = Math.max(4, Math.min(100, Math.round(100 * Math.max(0, v) / top)));
+        const val = k === 'AIM' || k === 'SPEED' ? `${Math.round(v * 100)}%` : Number(v.toFixed(1));
+        return html`<div class="st">${k}<div class="bar"><i style="width:${pct}%;background:${base.color}"></i></div><span>${val}</span></div>`;
+      })}
+    </div>
+    <div class="slots">
+      ${[0, 1].map(i => {
+        const id = modPick[i], m = id && S.MODS[id], kept = id && cm.includes(id);
+        return html`<button class=${i === benchSlot ? 'on' : ''} @pointerdown=${tap(() => openModBench(i))}>
+          <b style="color:${m ? m.color : '#8a8070'}">SLOT ${i + 1}: ${m ? m.name : 'EMPTY'}</b>${m ? (kept ? 'KEPT (FREE)' : `${m.cost} SALVAGE`) : 'TAP A MOD BELOW'}
+        </button>`;
+      })}
+    </div>
+    ${modPick[benchSlot] ? html`<button class="clear" @pointerdown=${tap(clearSlot)}>CLEAR SLOT ${benchSlot + 1} (${S.MODS[modPick[benchSlot]].name})</button>` : nothing}
+    <div class="grid">
+      ${S.MOD_IDS.map(id => {
+        const m = S.MODS[id], inThis = modPick[benchSlot] === id, inOther = modPick.includes(id) && !inThis;
+        const kept = cm.includes(id), cost = kept ? 0 : m.cost, poor = !inThis && !inOther && cost > availForSlot;
+        const status = inThis ? 'FITTED IN THIS SLOT' : inOther ? 'IN OTHER SLOT' : kept ? 'CARRIED IN (FREE)' : `${cost} SALVAGE`;
+        return html`<button class="mcard ${inThis ? 'on' : ''} ${inOther || poor ? 'dim' : ''}" ?disabled=${inOther || poor} @pointerdown=${tap(() => pickMod(id))}>
+          <b style="color:${m.color}">${m.name}</b>
+          ${m.trait ? html`<div class="traits"><span class="tr" style="color:${S.TRAITS[m.trait].color};border-color:${S.TRAITS[m.trait].color}">${S.TRAITS[m.trait].name}</span></div>` : nothing}
+          <div>${m.desc}</div><div class="pr">${status}</div><div class="ml">${L.MOD_NOTES[id] || ''}</div>
+        </button>`;
+      })}
+    </div>
+  `, benchEl);
+  benchEl.style.display = 'block';
 }
 
 // ---------- one texture for the world's sprites ----------
 // Drones, guns, crates, loot and walls are all painted on canvases. Each used to be its own texture, and on a
 // phone Phaser batches only sprites that share one (render.autoMobileTextures: one texture a draw), so a city
-// cost ~450 draw calls a frame. They're packed into shared 2048-pixel pages instead: a whole street of walls and
-// the drones between them is a handful of draws. A new sprite uploads only its own corner of the page.
+// cost ~450 draw calls a frame. They're packed into shared 2048-pixel Phaser DynamicTexture pages instead: a
+// whole street of walls and the drones between them is a handful of draws, and each new sprite stamps directly
+// onto the GPU page through Phaser's public API without re-uploading the whole 2048x2048 page.
 const ATLAS = 2048, ATLAS_PAD = 2;   // (transparent pixels around each sprite, so a neighbour never bleeds in)
 let atlasPages = 0;   // texture keys stay unique if the scene starts again
 class Atlas {
@@ -611,27 +921,19 @@ class Atlas {
     if (pg && pg.x + w > ATLAS) { pg.x = 0; pg.y += pg.row; pg.row = 0; }   // the next shelf
     if (!pg || pg.y + h > ATLAS) pg = this.page();
     const x = pg.x + ATLAS_PAD, y = pg.y + ATLAS_PAD;
-    pg.ct.context.drawImage(canvas, x, y);
-    pg.ct.add(key, 0, x, y, canvas.width, canvas.height);
-    this.upload(pg, canvas, x, y);
+    const tmp = '__atlas_stamp';
+    if (this.scene.textures.exists(tmp)) this.scene.textures.remove(tmp);
+    this.scene.textures.addCanvas(tmp, canvas);
+    pg.dt.stamp(tmp, undefined, x, y, { originX: 0, originY: 0 }).render();
+    this.scene.textures.remove(tmp);
+    pg.dt.add(key, 0, x, y, canvas.width, canvas.height);
     pg.x += w; pg.row = Math.max(pg.row, h); pg.used += w * h;
     f = { tex: pg.key, frame: key }; this.frames.set(key, f); return f;
   }
   page() {
-    const key = `atlas${++atlasPages}`, ct = this.scene.textures.createCanvas(key, ATLAS, ATLAS);
-    ct.refresh();
-    const pg = { key, ct, x: 0, y: 0, row: 0, used: 0 }; this.pages.push(pg); return pg;
-  }
-  // just the new sprite's rectangle to the GPU (the whole page would be 16 MB a time). Phaser's canvas textures are
-  // stored flipped, so the rectangle's y counts from the bottom; its own wrappers bind and set the unpack flags, so
-  // what it thinks is bound stays true. Without WebGL the canvas renderer draws from the page canvas as it is.
-  upload(pg, canvas, x, y) {
-    const r = this.scene.game.renderer, gl = r.gl, tw = pg.ct.source[0].glTexture;
-    if (!gl || !tw) return;
-    if (!r.glTextureUnits || !r.glWrapper) { pg.ct.refresh(); return; }
-    r.glTextureUnits.bind(tw, 0);
-    r.glWrapper.updateTexturing({ texturing: { flipY: tw.flipY, premultiplyAlpha: tw.pma } });
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, x, tw.flipY ? ATLAS - y - canvas.height : y, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    const key = `atlas${++atlasPages}`, dt = this.scene.textures.addDynamicTexture(key, ATLAS, ATLAS);
+    dt.clear().render();
+    const pg = { key, dt, x: 0, y: 0, row: 0, used: 0 }; this.pages.push(pg); return pg;
   }
   // how full the pages are (0..n): a new city starts the atlas again once it's past a page or so of old walls
   get fill() { return this.pages.reduce((a, pg) => a + pg.used / (ATLAS * ATLAS), 0); }
@@ -669,6 +971,8 @@ class Battle extends Phaser.Scene {
     this.top = this.add.graphics().setDepth(1e6); this.world.add(this.top);      // tracers, bars
     this.screen = this.add.graphics().setDepth(-1); this.hud.add(this.screen);    // screen-space dust, haze, markers (art px)
     this.ui = this.add.graphics().setDepth(1); this.hud.add(this.ui);             // HUD bars, panels and sticks
+    this.feedTxt = this.add.bitmapText(0, 0, 'px', '').setOrigin(1, 0).setRightAlign().setLineSpacing(4).setTint(hex('#d8c8a8')).setDropShadow(1, 1, 0x000000, 1).setDepth(1e6 + 1).setVisible(false);
+    this.hud.add(this.feedTxt);
     this.vignette = null;
 
     // object pools, refilled every frame: images and text in each layer
@@ -676,7 +980,7 @@ class Battle extends Phaser.Scene {
     this.wallImgs = []; this.wallU = 0; this.mapKey = '';
     this.atlas = new Atlas(this);
     this.camX = 0; this.camY = 0; this.camSet = false;
-    this.seen = {}; this.shots = []; this.rings = []; this.decals = []; this.casings = []; this.flashT = {}; this.leadX = 0; this.leadY = 0; this.lastShot = {}; this.marks = []; this.wasRl = false; this.rlWep = ''; this.cutT = -1e9; this.cutLen = 1; this.cutLabel = ''; this.cutPow = 0; this.prevS = ''; this.kickT = -1e9; this.kickX = 0; this.kickY = 0; this.kickLen = 1; this.hurtT = -1e9;
+    this.seen = {}; this.shots = []; this.rings = []; this.decals = []; this.casings = []; this.ghosts = []; this.lastGhost = {}; this.flashT = {}; this.leadX = 0; this.leadY = 0; this.lastShot = {}; this.marks = []; this.wasRl = false; this.rlWep = ''; this.cutT = -1e9; this.cutLen = 1; this.cutLabel = ''; this.cutPow = 0; this.prevS = ''; this.kickT = -1e9; this.kickX = 0; this.kickY = 0; this.kickLen = 1; this.hurtT = -1e9; this.nums = []; this.stopT = -1e9; this.crackT = -1e9;
 
     // sparks, dust and blood: Phaser particle emitters, fired in bursts
     const em = (tints, speed, life, scale = 1) => { const e = this.add.particles(0, 0, 'dot', { speed: { min: speed * 0.3, max: speed }, angle: { min: 0, max: 360 },
@@ -684,7 +988,9 @@ class Battle extends Phaser.Scene {
     this.fx = {
       h: em(['#fff4c0', '#ffb030', '#ff6a2a'], 40, 0.25), w: em(['#8a8278', '#5a544c'], 20, 0.3),
       ar: em(['#e0f4ff', '#7ab8ff', '#3da0ff'], 48, 0.28), cr: em(['#ffffff', '#ffe870', '#ffb830'], 52, 0.3),
+      c: em(['#ffffff', '#bfe0ff', '#7ab8ff'], 90, 0.35),   // armor shards: the crack
       x: em(['#c03028', '#6a1a14', '#3a2a20', '#8a7a5c'], 30, 0.7, 2), stim: em(['#ffd23f'], 2, 0.3),
+      dash: em(['#7fe0ff', '#bfe8ff', '#d8d0c0'], 35, 0.22),
     };
 
 
@@ -721,23 +1027,19 @@ class Battle extends Phaser.Scene {
     const pool = this.pools.wimg; let o = pool[this.ni++];
     if (!o) { o = this.add.image(0, 0, f.tex, f.frame); this.world.add(o); pool.push(o); }
     if (o.texture.key !== f.tex || (f.frame !== undefined && o.frame.name !== f.frame)) o.setTexture(f.tex, f.frame);
-    return o.setPosition(x, y).setOrigin(Math.round(canvas.width / 2) / canvas.width, 1).setDepth(depth).setVisible(true);
+    return o.setPosition(x, y).setOrigin(Math.round(canvas.width / 2) / canvas.width, 1).setDepth(depth).setAlpha(1).clearTint().setVisible(true);
   }
-  text(layer, s, x, y, sc, col, align = 'left', depth = 1e6 + 1) {
+  text(layer, s, x, y, sc, col, align = 'left', depth = 1e6 + 1, alpha = 1) {
     const pool = layer === 'w' ? this.pools.wtxt : this.pools.htxt, i = layer === 'w' ? this.nw++ : this.nh++;
     let o = pool[i];
     if (!o) {
-      o = { sh: this.add.bitmapText(0, 0, 'px', ''), tx: this.add.bitmapText(0, 0, 'px', '') };
-      o.sh.setTint(0x000000);
-      (layer === 'w' ? this.world : this.hud).add([o.sh, o.tx]); pool.push(o);
+      o = this.add.bitmapText(0, 0, 'px', '').setDropShadow(1, 1, 0x000000, 1);
+      (layer === 'w' ? this.world : this.hud).add(o); pool.push(o);
     }
     s = clean(s);
     const w = s.length * 4 * sc - sc, x0 = Math.round(x - (align === 'center' ? w / 2 : align === 'right' ? w : 0));
-    for (const [t, off] of [[o.sh, sc], [o.tx, 0]]) {
-      if (t.text !== s) t.setText(s);
-      t.setScale(sc).setOrigin(0, 0).setPosition(x0 + off, Math.round(y) + off).setDepth(depth).setVisible(true);
-    }
-    o.tx.setTint(hex(col));
+    if (o.text !== s) o.setText(s);
+    o.setScale(sc).setOrigin(0, 0).setPosition(x0, Math.round(y)).setDepth(depth).setTint(hex(col)).setAlpha(alpha).setVisible(true);
     return w;
   }
   gfx(depth) {   // a graphics object drawn in the world at a depth (guns sort with their raider)
@@ -749,7 +1051,7 @@ class Battle extends Phaser.Scene {
   // ---- messages from the room ----
   onWalls(ws) {
     walls = ws || [];
-    this.wallU = 0; this.shots = []; this.decals = []; this.casings = [];   // a new city: last match's oil and shells are gone
+    this.wallU = 0; this.shots = []; this.decals = []; this.casings = []; this.ghosts = [];   // a new city: last match's oil and shells are gone
   }
   onEvents(evs) {
     const U = this.U, near = (x, y) => Math.hypot(x - this.camX, y - this.camY) < 700;
@@ -758,8 +1060,9 @@ class Battle extends Phaser.Scene {
       if (k === 'b') {   // a shot: [b, x, y, angle, speed, range, shooter, crit]
         const [, , , a, speed, range, who, crit] = e;
         const sh = room.state.players.get(String(who)), seal = !sh && room.state.sentries.has(String(who));   // a rig's shot, or a Seal sentry's
-        const W = sh && GEAR[sh.weapon];
-        this.shots.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: range / speed, beam: !!W && W.make === 'visitor', k: seal ? 'seal' : sh && sh.weapon, bounce: (W && W.bounce) || 0, crit: !!crit });
+        const W = sh && S.weaponStats(sh.weapon, sh.mods);
+        const pc = W ? (typeof W.pierce === 'number' ? W.pierce : (W.pierce ? 1 : 0)) : 0;
+        this.shots.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: range / speed, beam: !!W && W.make === 'visitor', k: seal ? 'seal' : sh && sh.weapon, bounce: (W && W.bounce) || 0, pierce: pc, blast: (W && W.blast) || 0, crit: !!crit });
         if (this.lastShot[who] !== this.time.now) {   // once a shot (a scatter blast is several pellets)
           this.lastShot[who] = this.time.now;
           if (seal && near(x, y)) sfx('seal', 0.5);
@@ -783,41 +1086,62 @@ class Battle extends Phaser.Scene {
             this.casings.push({ x, y, vx: -Math.sin(a) * side * v - Math.cos(a) * 15, vy: Math.cos(a) * side * v - Math.sin(a) * 15, z: 6, vz: 50 + Math.random() * 30, t: 0 });
           }
         }
-      } else if (k === 'h') {   // a hit: [h, x, y, shooter, victim, flags]
-        const hf = e[5] || 0;
-        if (hf & S.HIT.BREAK) { this.fx.ar.explode(14, x / U, y / U - 4); this.shockwave(x, y, 0x7ab8ff, 22); }
-        else if (hf & S.HIT.ARMOR) this.fx.ar.explode(6, x / U, y / U - 4);
-        else this.fx.h.explode(6, x / U, y / U - 4);
-        if (hf & S.HIT.CRIT) this.fx.cr.explode(7, x / U, y / U - 4);
-        const i = this.shots.findIndex(s => Math.hypot(s.x - x, s.y - y) < 40 && s.k !== 'nailer'); if (i >= 0) this.shots.splice(i, 1);   // a nail flies on
-        this.flashT[e[4]] = this.time.now;   // the rig hit flashes white
+      } else if (k === 'h') {   // a hit: [h, x, y, shooter, victim, damage, flags] (flags: 1 crit, 2 broke armor, 4 on health, 8 downed it)
+        const [, , , by, vic, dmg = 0, fl = 0] = e, crit = fl & S.HIT.CRIT, crack = fl & S.HIT.BREAK, armorHit = !(fl & S.HIT.HEALTH), mine = by === me;
+        if (armorHit && !crack) this.fx.ar.explode(6, x / U, y / U - 4);
+        else this.fx.h.explode(crit ? 10 : 6, x / U, y / U - 4);
+        if (crit) this.fx.cr.explode(7, x / U, y / U - 4);
+        const i = this.shots.findIndex(s => Math.hypot(s.x - x, s.y - y) < 40);
+        if (i >= 0) { if (this.shots[i].pierce > 0) this.shots[i].pierce--; else this.shots.splice(i, 1); }   // piercing shots fly on
+        this.flashT[vic] = this.time.now;   // the rig hit flashes white
         this.splat(x, y, 2 + ((Math.random() * 2) | 0), 10);   // oil spatters the ground
-        if (e[3] === me) {
-          this.marks.push({ x, y, t: this.time.now, hf });
+        // damage numbers, Destiny's way: the shooter's own (or, watching, the feed's): white on armor, red once it's
+        // gone, yellow and bigger for a crit. They tell you you're winning before the kill lands
+        if (dmg && (mine || (meState()?.s !== 'in' && by === watchId))) {
+          const st = this.nums.filter(n => n.vic === vic && this.time.now - n.t0 < 350).length % 4;   // a burst fans up and out to the right of the rig, clear of its name (in art px)
+          this.nums.push({ x: x + U * (12 + st * 3 + Math.random() * 3), y: y - U * (4 + st * 6), v: dmg, vic, t0: this.time.now, crit, red: fl & S.HIT.HEALTH, big: crit });
+          if (this.nums.length > 40) this.nums.splice(0, this.nums.length - 40);
+        }
+        if (mine) {
+          this.marks.push({ x, y, t: this.time.now, hf: fl });
           if (this.marks.length > 8) this.marks.shift();
-          if (hf & S.HIT.BREAK) { sfx('arBreak', 0.85); this.kick(Math.random() - 0.5, Math.random() - 0.5, 2, 130); }
-          else if (hf & S.HIT.CRIT) sfx('crit', 0.9);
-          else if (hf & S.HIT.ARMOR) sfx('hitAr', 0.85);
-          else sfx('hit');
-          if (hf & S.HIT.KILL) sfx('kill', 0.85);
+          sfx(crit ? 'crit' : armorHit ? 'hitAr' : 'hit');
+          if (fl & S.HIT.KILL) sfx('kill', 0.85);
         }
-        if (e[4] === me) {   // you were hit: a red flash at the edges and a small recoil away from the shooter (no random shake: on a phone it jitters)
-          sfx('hurt'); if (hf & S.HIT.BREAK) sfx('arBreak', 0.75); this.hurtT = this.time.now;
-          this.kickFrom(e[3], 2, 160, false);
+        if (crack) {   // the armor broke: a burst of shards, a shatter, and the numbers go red from here on
+          this.fx.c.explode(16, x / U, y / U - 6); this.shockwave(x, y, 0x7ab8ff, 22);
+          if (mine || vic === me || near(x, y)) sfx('crack', mine || vic === me ? 1 : 0.5);
+          if (mine) this.kick(Math.random() - 0.5, Math.random() - 0.5, 2, 130);
+          if (vic === me) { this.crackT = this.time.now; this.floater('ARMOR BROKEN', '#ff5a3a'); }
         }
-      } else if (k === 'B') {   // a frag shell going off: [B, x, y, radius, shooter]
-        const i = this.shots.findIndex(s => s.k === 'frag' && Math.hypot(s.x - x, s.y - y) < 60); if (i >= 0) this.shots.splice(i, 1);
+        if (vic === me) {   // you were hit: a red flash at the edges and a small recoil away from the shooter (no random shake: on a phone it jitters)
+          sfx('hurt'); this.hurtT = this.time.now;
+          this.kickFrom(by, 2, 160, false);
+        }
+        if ((fl & 8) && (mine || (meState()?.s !== 'in' && by === watchId))) {   // a kill: the world stops a beat (longer on a crit) and thunks
+          this.stopT = this.time.now + (crit ? 75 : 50); sfx('kill');
+        }
+      } else if (k === 'B') {   // a frag shell or seed pod going off: [B, x, y, radius, shooter]
+        const i = this.shots.findIndex(s => s.blast > 0 && Math.hypot(s.x - x, s.y - y) < 60); if (i >= 0) this.shots.splice(i, 1);
         this.fx.x.explode(18, x / U, y / U - 4); this.fx.h.explode(10, x / U, y / U - 4); this.shockwave(x, y); this.splat(x, y, 8, e[3] * 0.6);
         if (near(x, y)) { sfx('wreck', 0.7); const m = meState(); if (m && m.s === 'in' && Math.hypot(m.x - x, m.y - y) < 400) this.kick(m.x - x, m.y - y, 3, 220); }
       } else if (k === 'w') this.fx.w.explode(2, x / U, y / U - 4);
-      else if (k === 'X') {   // a Seal sentry downed: [X, x, y, by, sentry]
-        this.fx.x.explode(16, x / U, y / U - 4); this.splat(x, y, 6, 16); this.decals.push({ x, y, k: 'w' });
-        if (near(x, y)) { sfx('wreck', 0.6); this.shockwave(x, y); }
-        if (e[3] === me) this.floater('SENTRY DOWN', '#e8b830');
+      else if (k === 'D') {   // a dash: [D, x, y, who]
+        const who = e[3], p = room.state.players.get(String(who));
+        this.fx.dash.explode(8, x / U, y / U - 2);
+        if (near(x, y)) sfx(p && p.side === 'visitor' ? 'vdash' : 'dash', who === me ? 0.7 : 0.35);
+        if (who === me) this.kick(-dashDx, -dashDy, 1.5, 110);
       }
-      else if (k === 'k' && e[1] === me) {   // going down, the safe pocket kept one slot: [k, who, salvage, relics]
-        const pk = bank(e[2], e[3] || [], (meState() || {}).side || side, true);
-        this.pocket = [e[2] ? `SAFE POCKET KEPT ${e[2]} SALVAGE` : `SAFE POCKET KEPT ${(e[3] || [])[0]}`, ...pk.notes.map(n => n[0])].join(' · ');
+      else if (k === 'X') {   // a Seal sentry (or Warden, e[5]) downed: [X, x, y, by, sentry, wardenName?]
+        const boss = !!e[5];
+        this.fx.x.explode(boss ? 28 : 16, x / U, y / U - 4); this.splat(x, y, boss ? 12 : 6, boss ? 24 : 16); this.decals.push({ x, y, k: 'w' });
+        if (near(x, y)) { sfx('wreck', boss ? 0.9 : 0.6); this.shockwave(x, y); }
+        if (e[3] === me) this.floater(boss ? `${e[5]} DOWN` : 'SENTRY DOWN', boss ? '#ffbf3f' : '#e8b830');
+      }
+      else if (k === 'k' && e[1] === me) {   // going down, the safe pocket kept one slot: [k, who, salvage, relics, mats]
+        const km = e[4] || [], pk = bank(e[2], e[3] || [], km, (meState() || {}).side || side, true);
+        const kept = e[2] ? `SAFE POCKET KEPT ${e[2]} SALVAGE` : km.length ? `SAFE POCKET KEPT ${(S.MATERIALS[km[0]] || {}).name || km[0]}` : `SAFE POCKET KEPT ${(e[3] || [])[0]}`;
+        this.pocket = [kept, ...pk.notes.map(n => n[0])].join(' · ');
       }
       else if (k === 'x') {   // a death: [x, x, y, killer, victim]
         this.fx.x.explode(22, x / U, y / U - 4);
@@ -826,15 +1150,26 @@ class Battle extends Phaser.Scene {
         if (near(x, y)) { sfx('wreck', 0.8); this.shockwave(x, y); }
         if (e[3] === me) { this.floater('RIG DOWN', '#ff5a3a'); stash += S.KILL_BOUNTY; saveStash(); pickBuild(build); }   // the bounty is yours at once
         if (e[4] === me) this.kickFrom(e[3], 4, 320);
-      } else if (k === 'J' && e[1] === me) {   // your bounty: [J, who, pay, its name, half | rest | paid]: half when it's done, the rest when you get out
-        jobDone = e[4] === 'half' ? 'half' : true; stash += e[2]; saveStash(); pickBuild(build);
-        this.floater(e[4] === 'half' ? `BOUNTY DONE +${e[2]}: GET OUT FOR +${e[2]} MORE` : e[4] === 'rest' ? `BOUNTY PAID IN FULL: +${e[2]}` : `BOUNTY DONE: ${e[3]} +${e[2]}`, '#ffd27a'); sfx('pickup');
+      } else if (k === 'J' && e[1] === me) {   // your bounty: [J, who, pay, its name, half | rest | paid, tier]: half when it's done, the rest when you get out
+        const flew = (meState() || {}).side || side, pay = Math.round(e[2] * S.standingRank(standing[flew]).pay);
+        jobDone = e[4] === 'half' ? 'half' : true; stash += pay;
+        const rep = e[4] !== 'rest' ? addStanding(flew, S.STANDING_REP.bounty[e[5] ?? 0] || 15) : null;
+        saveStash(); pickBuild(build);
+        this.floater(e[4] === 'half' ? `BOUNTY DONE +${pay}: GET OUT FOR MORE` : e[4] === 'rest' ? `BOUNTY PAID IN FULL: +${pay}` : `BOUNTY DONE: ${e[3]} +${pay}`, '#ffd27a'); sfx('pickup');
+        if (rep && rep.rankedUp) this.floater(`STANDING UP: ${rep.buyer.name} R${rep.rank.level} ${rep.rank.name}`, '#ffbf3f');
       } else if (k === 'p' && e[1] === me) { this.floater(e[2], e[3]); sfx('pickup'); }
-      else if (k === 'l' && e[1] === me) { jobDone = false; launchedJob = S.bountyById(e[4]) || null; if (launchedJob) this.floater(`BOUNTY: ${launchedJob.desc}`, '#ffd27a'); if (!e[3]) stash = Math.max(0, stash - (S.BUILDS[e[2]] || { cost: 0 }).cost); carry = null; saveStash(); pickBuild(build); }   // launched: pay for the build (not when carrying gear in); the kept gear is in the field now
-      else if (k === 'e' && e[1] === me) {   // you got out: [e, who, salvage, relics by name, the gear you got out with]
-        carry = keepable(e[4]); saveStash();
+      else if (k === 'l' && e[1] === me) {
+        if (shownReactive) { noteSeen(shownReactive); shownReactive = ''; }
+        jobDone = false; launchedJob = S.bountyById(e[4]) || null; if (launchedJob) this.floater(`BOUNTY: ${launchedJob.desc}`, '#ffd27a');
+        if (!e[3]) stash = Math.max(0, stash - S.buildCost(e[2], standing[side]));
+        for (const mId of e[5] || []) stash = Math.max(0, stash - (S.MODS[mId]?.cost || 0));
+        carry = null; benchEl.style.display = 'none'; saveStash(); pickBuild(build);
+      }   // launched: pay for the build (discounted by buyer standing; free when carrying gear in) and any bench-fitted mods
+      else if (k === 'L' && e[1] === me) { lastLife = e[2] || null; saveReactive(); }   // life ended: keep its summary so the next launch's operator log reacts to it
+      else if (k === 'e' && e[1] === me) {   // you got out: [e, who, salvage, relics by name, the gear & mods you got out with, named materials]
+        carry = keepable(e[4]); modPick = carry && carry.mods ? [...carry.mods] : []; saveStash();
         if (carry) this.floater(`KEPT FOR NEXT RUN: ${carryNames()}`, '#8ce36a');
-        payout = bank(e[2], e[3] || [], (meState() || {}).side || side);
+        payout = bank(e[2], e[3] || [], e[5] || [], (meState() || {}).side || side);
         for (const [t, c] of payout.notes) this.floater(t, c);
         this.cut(0.6, 'EXTRACTED', 0.6); sfx('pickup');
       }
@@ -865,10 +1200,9 @@ class Battle extends Phaser.Scene {
   // floating text over you that rises and fades: a Phaser tween
   floater(s, col) {
     const U = this.U, x = Math.round(this.camX / U), y = Math.round(this.camY / U) - 30;
-    const t = this.add.bitmapText(x, y, 'px', clean(s)).setOrigin(0.5, 0).setTint(hex(col)).setDepth(1e6 + 2);
-    const sh = this.add.bitmapText(x + 1, y + 1, 'px', clean(s)).setOrigin(0.5, 0).setTint(0).setDepth(1e6 + 1.5);
-    this.world.add([sh, t]);
-    this.tweens.add({ targets: [t, sh], y: '-=22', alpha: 0, duration: 1300, ease: 'Cubic.easeOut', onComplete: () => { t.destroy(); sh.destroy(); } });
+    const t = this.add.bitmapText(x, y, 'px', clean(s)).setOrigin(0.5, 0).setTint(hex(col)).setDropShadow(1, 1, 0x000000, 1).setDepth(1e6 + 2);
+    this.world.add(t);
+    this.tweens.add({ targets: t, y: '-=22', alpha: 0, duration: 1300, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
   }
 
   // the floor and the barrier around the map, rebuilt when the map or zoom changes
@@ -996,6 +1330,12 @@ class Battle extends Phaser.Scene {
   }
 
   update(now, delta) {
+    if (now < this.stopT) {   // hitstop: a kill freezes the picture a beat (the thumbs still go to the room)
+      if (room && predict) sendSteps();
+      this.tweens.timeScale = 0; for (const e of Object.values(this.fx)) e.timeScale = 0;
+      return;
+    }
+    if (!this.tweens.timeScale) { this.tweens.timeScale = 1; for (const e of Object.values(this.fx)) e.timeScale = 1; }
     const dt = Math.min(0.05, delta / 1000);
     this.ni = this.nw = this.nh = this.ng = 0;
     this.low.clear(); this.top.clear(); this.screen.clear(); this.ui.clear();
@@ -1003,8 +1343,8 @@ class Battle extends Phaser.Scene {
     if (room && room.state && room.state.pads && me) this.draw(now, dt);
     this.perf(delta);
     for (const o of this.pools.wimg.slice(this.ni)) o.setVisible(false);
-    for (const o of this.pools.wtxt.slice(this.nw)) { o.sh.setVisible(false); o.tx.setVisible(false); }
-    for (const o of this.pools.htxt.slice(this.nh)) { o.sh.setVisible(false); o.tx.setVisible(false); }
+    for (const o of this.pools.wtxt.slice(this.nw)) o.setVisible(false);
+    for (const o of this.pools.htxt.slice(this.nh)) o.setVisible(false);
     for (const o of this.pools.wgfx.slice(this.ng)) o.setVisible(false);
   }
 
@@ -1063,7 +1403,7 @@ class Battle extends Phaser.Scene {
     }
     if (this.prevS === 'in' && self.s !== 'in') this.leftT = now;   // downed or extracted: the big message shows a moment, then gets out of the way
     if (this.prevS === 'in' && self.s === 'dead') { this.cut(0.9, '', 1); sfx('lost'); }
-    if (this.prevS && this.prevS !== 'in' && self.s === 'in') { this.cut(0.45, 'FEED ONLINE', 0.8); watchId = 0; mag.of = ''; payout = null; this.pocket = ''; this.wasRl = false; this.rlWep = self.weapon; }
+    if (this.prevS && this.prevS !== 'in' && self.s === 'in') { this.cut(0.45, 'FEED ONLINE', 0.8); watchId = 0; mag.of = ''; dashN = 0; dashCd = 0; dashQueued = false; payout = null; this.pocket = ''; this.wasRl = false; this.rlWep = self.weapon; }
     this.prevS = self.s;
     if (self.s === 'in') {   // crisp mechanical click when a reload finishes
       if (this.wasRl && !self.rl && this.rlWep === self.weapon) sfx('reloadDone', 0.7);
@@ -1091,9 +1431,9 @@ class Battle extends Phaser.Scene {
     });
 
     // loot on the ground
-    let near = null, nd = 130;   // only the nearest piece of gear shows its name
-    { const sp = pos(self);   // (gear in reach is named on the loot card instead)
-      st.items.forEach((it, id) => { const d = Math.hypot(it.x - sp.rx, it.y - sp.ry); if (it.k === 'g' && d > REACH && d < nd) { nd = d; near = id; } }); }
+    let near = null, nd = 130;   // only the nearest piece of gear or mod shows its name (items in reach are named on the loot card instead)
+    const sp = pos(self);
+    st.items.forEach((it, id) => { const d = Math.hypot(it.x - sp.rx, it.y - sp.ry); if ((it.k === 'g' || it.k === 'd') && d > REACH && d < nd) { nd = d; near = id; } });
     st.items.forEach((it, id) => {
       const X = P(it.x), Y = P(it.y) + Math.round(Math.sin(now / 250 + it.x) * 0.8);
       lo.fillStyle(0, 0.45); lo.fillRect(X - 3, P(it.y) + 1, 7, 1);
@@ -1101,6 +1441,13 @@ class Battle extends Phaser.Scene {
       if (it.k === 'g') {
         if ((now + it.x * 7) % 1400 < 120) { top.fillStyle(0xffffff, 1); top.fillRect(X + 2, Y - 6, 1, 1); }   // a glint draws the eye
         if (near === id && GEAR[it.v]) this.text('w', GEAR[it.v].name, X, Y + 5, 1, GEAR[it.v].color, 'center');
+      } else if (it.k === 'm') {
+        const mat = S.MATERIALS[it.v];
+        if ((now + it.x * 5) % 900 < 150) { top.fillStyle(0xfff3cf, 1); top.fillRect(X + 2, Y - 5, 1, 1); }
+        if (mat && (mat.boss || Math.hypot(it.x - sp.rx, it.y - sp.ry) < 180)) this.text('w', mat.name, X, Y + 5, 1, mat.color, 'center');
+      } else if (it.k === 'd') {
+        if ((now + it.x * 5) % 1100 < 140) { top.fillStyle(0xffffff, 1); top.fillRect(X + 2, Y - 5, 1, 1); }
+        if (near === id && S.MODS[it.v]) this.text('w', `MOD: ${S.MODS[it.v].name}`, X, Y + 5, 1, S.MODS[it.v].color, 'center');
       }
     });
     // wall shadows
@@ -1117,21 +1464,30 @@ class Battle extends Phaser.Scene {
       for (let i = 0; i < n; i += 2) { const a = (i / n) * Math.PI * 2 + (on ? now / (d.call ? 300 : 1500) : 0); lo.fillRect(Math.round(X + Math.cos(a) * r), Math.round(Y + Math.sin(a) * r), 1, 1); }
       lo.fillStyle(col, 0.8); lo.fillRect(X - 2, Y, 5, 1); lo.fillRect(X, Y - 2, 1, 5);
       const mine = d.call && self.s === 'in' && self.ext > 0 && Math.hypot(d.x - self.x, d.y - self.y) < PAD_R + 10;   // the one you're holding: the HUD counts it
-      if (!mine) this.text('w', d.call ? `LIFT IN ${d.call}` : d.shut ? 'SHUT' : d.open ? 'CALL LIFT' : `OPENS ${d.in}`, X, Y + Math.round(r) + 3, 1, d.call ? '#bff8ff' : d.shut ? '#c86a4a' : d.open ? '#8ce36a' : '#c8bca0', 'center');
+      if (!mine) this.text('w', d.call ? `LIFT IN ${d.call}: STAND HERE` : d.shut ? 'PAD CLOSED' : d.open ? 'STAND HERE TO EXTRACT' : `EXTRACT PAD OPENS IN ${d.in}`, X, Y + Math.round(r) + 3, 1, d.call ? '#bff8ff' : d.shut ? '#c86a4a' : d.open ? '#8ce36a' : '#c8bca0', 'center');
     });
 
     // crates and raiders sort by depth with the walls, so nearer things overlap farther ones
     st.crates.forEach(c => {
       const cs = (c.v ? vaultSpr : crateSpr)(c.open); this.img(cs.key, cs, P(c.x), P(c.y) + 3, c.y / U);
       if (!c.open && c.t > 0) { top.fillStyle(0x0b0a08, 1); top.fillRect(P(c.x) - 5, P(c.y) - 8, 11, 3); top.fillStyle(c.v ? 0xbfe8ff : 0xe8b830, 1); top.fillRect(P(c.x) - 4, P(c.y) - 7, Math.round(9 * Math.min(1, c.t)), 1); }
-      if (c.v && !c.open) this.text('w', 'VAULT', P(c.x), P(c.y) + 6, 1, '#bfe8ff', 'center');
+      const close = self.s === 'in' && !c.open && Math.hypot(c.x - self.x, c.y - self.y) < 140;
+      if (!c.open && c.t > 0) this.text('w', c.v ? 'CRACKING VAULT...' : 'SEARCHING...', P(c.x), P(c.y) + 6, 1, c.v ? '#bfe8ff' : '#e8b830', 'center');
+      else if (c.v && !c.open) this.text('w', close ? 'VAULT: STAND CLOSE' : 'VAULT', P(c.x), P(c.y) + 6, 1, '#bfe8ff', 'center');
+      else if (close) this.text('w', 'STAND CLOSE TO SEARCH', P(c.x), P(c.y) + 6, 1, '#e8b830', 'center');
     });
+    // dash afterimages: fading cyan silhouettes behind a dashing rig
+    this.ghosts = this.ghosts.filter(g => now - g.t0 < 160);
+    for (const g of this.ghosts) {
+      this.img(g.key, g.spr, g.X, g.Y, g.depth - 0.05).setAlpha(0.45 * (1 - (now - g.t0) / 160)).setTint(0x7fe0ff);
+    }
     for (const p of players) if (p.s === 'in') {
       const s = pos(p), X = Math.round(s.rx / U), Y = Math.round(s.ry / U);
       if (p.stim && Math.random() < 0.6) this.fx.stim.explode(1, X + (Math.random() - 0.5) * 4, Y - 2);
+      const isDashing = p.id === me ? dashN > 0 : p.dash;
       const aim = p.id === me ? facing() : p.aim;   // your own aim shows instantly
       // a moving drone faces the way it's going (legs stepping with the ground it covers); a still one faces its aim
-      const moving = now - s.moving < 150, frame = moving ? 1 + (Math.floor(s.walk / 9) % 4) : 0;
+      const moving = now - s.moving < 150, frame = isDashing ? 1 : moving ? 1 + (Math.floor(s.walk / 9) % 4) : 0;
       const flip = moving ? (Math.abs(s.vx) > 0.05 ? s.vx < 0 : !!s.flip) : Math.cos(aim) < 0; s.flip = flip;
       const back = moving && s.vy < 0 && Math.abs(s.vy) > Math.abs(s.vx) * 1.2, gunBehind = back ? Math.sin(aim) > 0 : Math.sin(aim) < 0;
       const bob = p.side !== 'visitor' && (frame === 2 || frame === 4) ? 1 : 0;   // the body rises as a foot lifts (Visitors hover)
@@ -1141,6 +1497,7 @@ class Battle extends Phaser.Scene {
         for (let i = 0; i < 24 * p.ext / 100; i++) { const a = -Math.PI / 2 + (i / 24) * Math.PI * 2; top.fillRect(Math.round(X + Math.cos(a) * 9), Math.round(Y - 2 + Math.sin(a) * 9), 1, 1); }
       }
       const spr = raiderSpr(p.color, frame, flip, p.hurt || now - (this.flashT[p.id] ?? -1e9) < 90, false, p.side === 'visitor', back);   // a bot looks like anyone else
+      if (isDashing && now - (this.lastGhost[p.id] || 0) >= 25) { this.lastGhost[p.id] = now; this.ghosts.push({ key: spr.key, spr, X, Y: Y + 4 - bob, depth: s.ry / U, t0: now }); }
       this.img(spr.key, spr, X, Y + 4 - bob, s.ry / U);
       const gg = this.gfx(s.ry / U + (gunBehind ? -0.01 : 0.01));   // the gun, pointing where they aim
       const shotAgo = now - (this.lastShot[p.id] ?? -1e9), rk = shotAgo < 50 ? 2 : shotAgo < 100 ? 1 : 0;   // the gun kicks back after a shot
@@ -1153,20 +1510,26 @@ class Battle extends Phaser.Scene {
       }
     }
 
-    // the Seal's sentries: hovering, a lens sweeping the way it looks (red when it has a rig in its sights)
+    // the Seal's sentries (and the sector's named Warden): hovering, smoothed by Colyseus Predict, a lens sweeping the way it looks
     const sents = [];
     st.sentries.forEach((q, id) => {
-      const k = 's' + id, s = this.seen[k] || (this.seen[k] = { rx: q.x, ry: q.y });
-      const f = Math.min(1, dt * 10); s.rx += (q.x - s.rx) * f; s.ry += (q.y - s.ry) * f;
+      const k = 's' + id, r = shown(q), s = this.seen[k] || (this.seen[k] = { rx: r.x, ry: r.y });
+      s.rx = r.x; s.ry = r.y;
       const o = (this.sobj ||= {})[k] || (this.sobj[k] = { id: k }); Object.assign(o, { x: q.x, y: q.y, s: 'in' }); sents.push(o);
-      const X = Math.round(s.rx / U), Y = Math.round(s.ry / U), bob = Math.round(Math.sin(now / 300 + X) * 1);
-      lo.fillStyle(0, 0.45); lo.fillRect(X - 4, Y + 3, 9, 2);
-      const spr = sentrySpr(q.on, q.hurt || now - (this.flashT[+id] ?? -1e9) < 90); this.img(spr.key, spr, X, Y - 1 + bob, s.ry / U);
-      top.fillStyle(q.on ? 0xff3a2a : 0xffc040, q.on ? 0.7 : 0.3);   // its lens sweeping
+      const X = Math.round(r.x / U), Y = Math.round(r.y / U), bob = Math.round(Math.sin(now / 300 + X) * 1), boss = !!q.e;
+      lo.fillStyle(0, 0.45); lo.fillRect(X - (boss ? 6 : 4), Y + 3, boss ? 13 : 9, 2);
+      const hurt = q.hurt || now - (this.flashT[+id] ?? -1e9) < 90;
+      const spr = boss ? wardenSpr(q.on, hurt) : sentrySpr(q.on, hurt); this.img(spr.key, spr, X, Y - 1 + bob, r.y / U);
+      top.fillStyle(q.on ? 0xff3a2a : boss ? 0xff9f2a : 0xffc040, q.on ? 0.7 : 0.35);   // its lens sweeping
       const sw = q.on ? 0 : Math.sin(now / 700 + X) * 0.6;
-      for (let i = 6; i < (q.on ? 40 : 26); i += 3) top.fillRect(Math.round(X + Math.cos(q.a + sw) * i), Math.round(Y - 5 + bob + Math.sin(q.a + sw) * i), 1, 1);
-      this.text('w', 'SENTRY', X, Y - 17 + bob, 1, q.on ? '#ff7a5a' : '#e8b830', 'center');
-      if (q.hp < 255) { top.fillStyle(0x0b0a08, 1); top.fillRect(X - 5, Y - 12, 11, 3); top.fillStyle(0xe8b830, 1); top.fillRect(X - 4, Y - 11, Math.max(1, Math.round(9 * q.hp / 280)), 1); }
+      for (let i = 6; i < (q.on ? (boss ? 48 : 40) : (boss ? 32 : 26)); i += 3) top.fillRect(Math.round(X + Math.cos(q.a + sw) * i), Math.round(Y - 5 + bob + Math.sin(q.a + sw) * i), 1, 1);
+      this.text('w', boss ? (q.name || 'WARDEN') : 'SENTRY', X, Y - (boss ? 21 : 17) + bob, 1, boss ? (q.on ? '#ff5a3a' : '#ffbf3f') : (q.on ? '#ff7a5a' : '#e8b830'), 'center');
+      const hpMax = q.hpMax || 280;
+      if (boss || q.hp < hpMax) {
+        const bw = boss ? 17 : 11, bx = X - Math.floor(bw / 2), by = Y - (boss ? 15 : 12);
+        top.fillStyle(0x0b0a08, 1); top.fillRect(bx, by, bw, 3);
+        top.fillStyle(boss ? 0xff6a3a : 0xe8b830, 1); top.fillRect(bx + 1, by + 1, Math.max(1, Math.round((bw - 2) * Math.min(1, q.hp / hpMax))), 1);
+      }
     });
     // your aim line while you aim: a dotted line out to S.REACH, as far as any shot flies; past your gun's range it thins
     // out (shots there go wide and hit for less)
@@ -1174,7 +1537,7 @@ class Battle extends Phaser.Scene {
     if (aimA === null) this.lock = null;
     if (!(self.s === 'in' && aimA !== null && GEAR[self.weapon])) autoFire = false;
     if (self.s === 'in' && aimA !== null && GEAR[self.weapon]) {
-      const W = GEAR[self.weapon], s = pos(self), X = Math.round(s.rx / U), Y = Math.round(s.ry / U) - 3;
+      const W = S.weaponStats(self.weapon, self.mods), s = pos(self), X = Math.round(s.rx / U), Y = Math.round(s.ry / U) - 3;
       const lock = phys && S.assistTarget(self, aimA, S.REACH + S.RAIDER_R, [...players.filter(p => p.s === 'in' && p.id !== me), ...sents], (a, b) => S.lineBlocked(phys, a, b), { prev: this.lock && this.lock.s === 'in' ? this.lock : null });
       this.lock = lock;   // the same sticky lock the server keeps, so the brackets match where your shots go
       autoFire = !!lock;
@@ -1210,21 +1573,28 @@ class Battle extends Phaser.Scene {
     for (const m of this.marks) {
       const dur = (m.hf & (S.HIT.KILL | S.HIT.BREAK)) ? 280 : 190, k = (now - m.t) / dur;
       const mx = P(m.x), my = P(m.y) - 4, big = !!(m.hf & (S.HIT.KILL | S.HIT.BREAK));
-      const col = (m.hf & S.HIT.KILL) ? 0xff3a2a : (m.hf & S.HIT.BREAK) ? 0x9ee8ff : (m.hf & S.HIT.CRIT) ? 0xffd23f : (m.hf & S.HIT.ARMOR) ? 0x7ab8ff : 0xffffff;
+      const col = (m.hf & S.HIT.KILL) ? 0xff3a2a : (m.hf & S.HIT.BREAK) ? 0x9ee8ff : (m.hf & S.HIT.CRIT) ? 0xffd23f : !(m.hf & S.HIT.HEALTH) ? 0x7ab8ff : 0xffffff;
       const r0 = Math.round((big ? 3 : 2) + k * 2), r1 = r0 + (big ? 4 : (m.hf & S.HIT.CRIT) ? 3 : 2);
       top.fillStyle(col, Math.min(1, 1.2 * (1 - k)));
       for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let j = r0; j <= r1; j++) top.fillRect(mx + dx * j, my + dy * j, 1, 1);
     }
-    // shots: tracers moved along from the shot events, stopped by walls
+    // shots: tracers moved along from the shot events, stopped or bounced by solid walls (Rapier ignores chain-link fences)
     this.shots = this.shots.filter(b => {
       b.life -= dt;
-      const nx = b.x + b.vx * dt, ny = b.y + b.vy * dt;
-      const inW = (x, y) => Math.abs(x) > half || Math.abs(y) > half || walls.some(wl => x > wl.x && x < wl.x + wl.w && y > wl.y && y < wl.y + wl.h);
       if (b.life <= 0) return false;
-      if (inW(nx, ny)) {   // a ricochet flips off the wall the way the server's does; anything else stops
+      const hit = phys && S.castWallRay(phys, b.x, b.y, b.vx, b.vy, dt);
+      if (hit) {
         if (!(b.bounce > 0)) return false;
-        b.bounce--; const fx = inW(nx, b.y), fy = inW(b.x, ny);
-        if (fx || !fy) b.vx = -b.vx; if (fy || !fx) b.vy = -b.vy;
+        b.bounce--;
+        const ix = b.x + b.vx * hit.t, iy = b.y + b.vy * hit.t, dot = b.vx * hit.nx + b.vy * hit.ny;
+        if (dot < 0) { b.vx -= 2 * dot * hit.nx; b.vy -= 2 * dot * hit.ny; } else { b.vx = -b.vx; b.vy = -b.vy; }
+        b.x = ix + hit.nx * 0.5; b.y = iy + hit.ny * 0.5;
+        return true;
+      }
+      const nx = b.x + b.vx * dt, ny = b.y + b.vy * dt;
+      if (Math.abs(nx) > half || Math.abs(ny) > half) {
+        if (!(b.bounce > 0)) return false;
+        b.bounce--; if (Math.abs(nx) > half) b.vx = -b.vx; if (Math.abs(ny) > half) b.vy = -b.vy;
         return true;
       }
       b.x = nx; b.y = ny; return true;
@@ -1236,6 +1606,12 @@ class Battle extends Phaser.Scene {
       for (let i = 3; i > 0; i--) { top.fillStyle(tc[3 - i], 1); top.fillRect(Math.round(X - (b.vx / l) * (i - 1) * 2), Math.round(Y - (b.vy / l) * (i - 1) * 2), 1, 1); }
       top.fillStyle(b.crit ? 0xfff4a0 : tc[2], 1); top.fillRect(X, Y, 2, 2);   // a chunky bright head (gold-white on precision crit)
     }
+    // damage numbers: pop up off the hit, drift up and fade (crits bigger and yellow, white on armor, red on health)
+    this.nums = this.nums.filter(n => now - n.t0 < NUM_LIFE);
+    for (const n of this.nums) {
+      const k = (now - n.t0) / NUM_LIFE, rise = 12 * (1 - (1 - k) ** 3);
+      this.text('w', String(n.v), P(n.x), P(n.y) - rise, n.big ? 2 : 1, n.crit ? '#ffd23f' : n.red ? '#ff6a4a' : '#f4f0e6', 'center', 1e6 + 3 + k, k < 0.6 ? 1 : (1 - k) / 0.4);
+    }
     // names and health above raiders
     for (const p of players) if (p.s === 'in') {
       const s = pos(p), X = Math.round(s.rx / U), Y = Math.round(s.ry / U);
@@ -1245,6 +1621,11 @@ class Battle extends Phaser.Scene {
       if (p.ar) { top.fillStyle(0x7ab8ff, 1); top.fillRect(X - 6, Y - 15, Math.max(1, Math.round(13 * p.ar / 100)), 1); }
       if (p.id === me && p.rl) {   // your reload: a bar under your feet filling up
         top.fillStyle(0x0b0a08, 1); top.fillRect(X - 7, Y + 2, 15, 3); top.fillStyle(0xe8dcc0, 1); top.fillRect(X - 6, Y + 3, Math.max(1, Math.round(13 * p.rl / 100)), 1);
+      }
+      const myDashPct = p.id === me ? (dashCd > 0 ? Math.max(1, Math.round(100 * (1 - dashCd / S.DASH.cd))) : p.dashCd) : 0;
+      if (myDashPct) {   // dash recharging: a slim cyan bar under your feet
+        const dy = p.rl ? Y + 6 : Y + 2;
+        top.fillStyle(0x0b0a08, 1); top.fillRect(X - 7, dy, 15, 3); top.fillStyle(0x3ddbd9, 1); top.fillRect(X - 6, dy + 1, Math.max(1, Math.round(13 * myDashPct / 100)), 1);
       }
     }
     // ---------- screen space, in art pixels (drawn PX times bigger on the HUD camera) ----------
@@ -1273,29 +1654,119 @@ class Battle extends Phaser.Scene {
     const X0 = bx, X1 = LW - bx, Y1 = LH - by;   // what's in view
     const ox = LW / 2 - this.camX / U, oy = LH / 2 - this.camY / U;   // world (art px) to screen (art px)
     const BOT = Math.min(Y1, TOUCH ? Math.floor((stickAt(w, h).top - 12) / PX) : LH);   // edge markers stay above the thumb sticks
-    // a point off screen gets a marker at the edge: where (or null when it's in view); lo/hi keep the marker's size inside
-    const edge = (X, Y, lo, hi) => (X > X0 + 3 && X < X1 - 3 && Y > Math.max(20, by + 3) && Y < Y1 - 3 ? null
-      : [Math.round(Math.max(X0 + lo, Math.min(X1 - hi, X))), Math.round(Math.max(Math.max(30, by) + lo, Math.min(BOT - hi, Y)))]);
+    const ui = this.ui, live = self.s === 'in';
+    const hudSc = w >= 620 ? 2 : 1, feedSc = w >= 920 ? 2 : 1;
+    const ctrW = w >= 620 ? 210 : 162, ctrH = w >= 620 ? 62 : 56;
+    const STRIP_Y = ctrH + 10, STRIP_H = 36;   // the watching strip under the HUD; clears the top-center plate
+    const wrapPx = (str, maxChars) => {
+      const out = []; let cur = '';
+      for (const word of String(str).split(' ')) {
+        if (cur && (cur + ' ' + word).length > maxChars) { out.push(cur); cur = word; }
+        else cur = cur ? cur + ' ' + word : word;
+      }
+      if (cur) out.push(cur);
+      return out;
+    };
+    const feedCol = s => /EXTRACTED/i.test(s) ? '#8ce36a' : /LIFT|PAD/i.test(s) ? '#bff8ff' : /VAULT/i.test(s) ? '#7fe0ff' : /DOWNED/i.test(s) ? '#ff8a6a' : /GATES/i.test(s) ? '#ff9a5a' : '#d8c8a8';
+    // pre-compute feed & corner HUD safe bounds so off-screen edge markers never collide with HUD panels
+    const feedLines = [];
+    if (st.phase !== 'over') {
+      const fit = Math.max(14, Math.floor((w / 2 - ctrW / 2 - 14) / (4 * feedSc)));
+      for (const f of st.feed.toArray().slice(-4)) {
+        const col = feedCol(f);
+        for (const ln of wrapPx(f, fit)) feedLines.push([ln, col]);
+      }
+    }
+    const shownFeed = feedLines.slice(-5), feedLineH = feedSc === 2 ? 14 : 9;
+    const feedY0 = st.phase === 'live' && self.s !== 'in' ? STRIP_Y + STRIP_H + 8 : st.phase === 'live' ? MINI_Y + MINI + 8 : 28;
+    const feedMaxW = shownFeed.reduce((m, [t]) => Math.max(m, clean(t).length * 4 * feedSc), 0);
+    const rightSafeW = st.phase === 'live' ? Math.max(MINI + 16, feedMaxW + 22) : 0;
+    const rightSafeH = st.phase === 'live' ? Math.max(MINI_Y + MINI + 8, shownFeed.length ? feedY0 + shownFeed.length * feedLineH + 10 : MINI_Y + MINI + 8) : 0;
+
+    // pre-compute top-left live HUD dimensions
+    const kitRows = live ? kitOf(self).filter(v => GEAR[v]) : [];
+    const myMods = live ? S.cleanMods(self.mods) : [];
+    const curW = live ? S.weaponStats(self.weapon, myMods) : null;
+    const activeTraits = live ? [...S.traitsOf(self.weapon, myMods), ...S.traitsOf(self.armor)] : [];
+    const kitLH = hudSc === 2 ? 13 : 9, slotSz = hudSc === 2 ? 12 : 9, slotStep = slotSz + 2;
+    const barW = hudSc === 2 ? 116 : 68, barH = hudSc === 2 ? 10 : 8, arH = self.ar ? (hudSc === 2 ? 4 : 3) : 0, dashH = 3;
+    const matsN = live ? (self.mats || 0) : 0;
+    const usedBag = live ? S.bagUsed(self.salvage, self.relics, matsN) : 0, bagFull = usedBag >= S.BAG;
+    const bountyRaw = launchedJob ? (jobDone === 'half' ? 'MISSION DONE: EXTRACT' : jobDone ? 'MISSION DONE' : `MISSION: ${launchedJob.desc}`) : '';
+    const maxLeft = Math.max(96, Math.floor(w / 2 - ctrW / 2 - 12));
+    const bountyMaxW = Math.max(100, Math.min(maxLeft, hudSc === 2 ? 250 : 120));
+    const bountyLines = bountyRaw ? wrapPx(bountyRaw, Math.max(14, Math.floor((bountyMaxW - 12) / (4 * hudSc)))).slice(0, hudSc === 1 ? 3 : 2) : [];
+    const hpRowH = barH + 4 + (arH ? arH + 2 : 0) + dashH + 2;
+    const kitTop = 11 + hpRowH + 5;
+    const extraKitRows = (myMods.length ? 1 : 0) + (activeTraits.length ? 1 : 0);
+    const bagLblTop = kitTop + (kitRows.length + extraKitRows) * kitLH + 3;
+    const bagTop = bagLblTop + (hudSc === 2 ? 12 : 8);
+    const infoTop = bagTop + slotSz + 6;
+    const leftHudH = live ? infoTop + (1 + bountyLines.length) * kitLH + 6 : 0;
+    const hpTextLen = String(self.hp).length + (self.ar ? String(self.ar).length + 2 : 0);
+    const leftHudW = live ? Math.min(maxLeft, Math.max(
+      barW + hpTextLen * 4 * hudSc + 20,
+      S.BAG * slotStep + 16,
+      ...kitRows.map(v => (clean(GEAR[v].name).length + (v === self.weapon && curW && curW.mag ? 8 : 0)) * 4 * hudSc + 20),
+      ...bountyLines.map(ln => clean(ln).length * 4 * hudSc + 18),
+      13 * 4 * hudSc + 18
+    )) : 0;
+
+    // a point off screen gets a marker at the edge: where (or null when it's in view); avoids corner HUD panels
+    const edge = (X, Y, lo, hi, padLab = 0) => {
+      if (X > X0 + 3 && X < X1 - 3 && Y > Math.max(20, by + 3) && Y < Y1 - 3) return null;
+      let mx = Math.round(Math.max(X0 + lo, Math.min(X1 - hi, X)));
+      let my = Math.round(Math.max(Math.max(20, by) + lo, Math.min(BOT - hi, Y)));
+      const xPx = mx * PX, yPx = my * PX;
+      const topCenterClear = Math.ceil((ctrH + 18) / PX);
+      if (st.phase === 'live' && Math.abs(xPx - w / 2) < ctrW / 2 + 16 + padLab && yPx < ctrH + 18) my = Math.max(my, topCenterClear);
+      if (rightSafeW && xPx > w - rightSafeW - 14 - padLab && yPx < rightSafeH + 22) {
+        const pushDown = Math.ceil((rightSafeH + 24) / PX);
+        if (pushDown <= BOT - hi) my = Math.max(my, pushDown);
+        else mx = Math.min(mx, Math.floor((w - rightSafeW - 18 - padLab) / PX));
+      }
+      if (leftHudW && xPx < leftHudW + 16 + padLab && yPx < leftHudH + 22) {
+        const pushDown = Math.ceil((leftHudH + 24) / PX);
+        if (pushDown <= BOT - hi) my = Math.max(my, pushDown);
+        else mx = Math.max(mx, Math.ceil((leftHudW + 20 + padLab) / PX));
+      }
+      return [Math.max(X0 + lo, Math.min(X1 - hi, mx)), Math.max(Math.max(18, by) + lo, Math.min(BOT - hi, my))];
+    };
     const lab = (mx, m) => Math.max(X0 + m, Math.min(X1 - m, mx)) * PX;   // a marker's label, kept in view
+    const edgeLabel = (str, cx, yPx, col) => {
+      const tw = clean(str).length * 4 * PX;
+      ui.fillStyle(0x0b0a08, 0.76); ui.fillRect(Math.round(cx - tw / 2 - 4), Math.round(yPx - 3), tw + 8, 5 * PX + 6);
+      this.text('h', str, cx, yPx, PX, col, 'center');
+    };
     { // the nearest extraction pad (announced or open), when it's out of view
       const d = self.s === 'in' && [...st.pads].filter(p => !p.shut).sort((a, b) => (b.call ? 1 : 0) - (a.call ? 1 : 0) || Math.hypot(a.x - self.x, a.y - self.y) - Math.hypot(b.x - self.x, b.y - self.y))[0];   // a called lift first
       const X = d && P(d.x) + ox, Y = d && P(d.y) + oy;
-      const at = d && edge(X, Y, 6, 7);
+      const at = d && edge(X, Y, 6, 7, 34);
       if (at) {
         const [mx, my] = at;
         rect(mx - 4, my - 4, 9, 9, 0x0b0a08); rect(mx - 3, my - 3, 7, 7, d.call ? (blink ? 0xbff8ff : 0x3ddbd9) : d.open ? 0x8ce36a : 0x8a8070); rect(mx - 1, my - 3, 1, 7, 0x0b0a08); rect(mx - 3, my - 1, 7, 1, 0x0b0a08);
-        this.text('h', d.call ? `LIFT IN ${d.call}` : d.open ? 'CALL LIFT' : `OPENS ${d.in}`, lab(mx, 20), (my < LH / 2 ? my + 7 : my - 12) * PX, PX, d.call ? '#bff8ff' : d.open ? '#8ce36a' : '#c8bca0', 'center');
+        edgeLabel(d.call ? `LIFT ${d.call}S` : d.open ? 'LIFT OPEN' : `PAD IN ${d.in}S`, lab(mx, 22), (my < LH / 2 ? my + 7 : my - 12) * PX, d.call ? '#bff8ff' : d.open ? '#8ce36a' : '#c8bca0');
       }
     }
     if (self.s === 'in') st.vaults.forEach(v => {   // vaults not yet cracked, at the screen edge; one being cracked blinks
       if (v.open) return;
-      const at = edge(P(v.x) + ox, P(v.y) + oy, 5, 6); if (!at) return;
-      const [mx, my] = at, hot = v.t > 0;
+      const hot = v.t > 0;
+      const at = edge(P(v.x) + ox, P(v.y) + oy, 5, 6, hot ? 24 : 0); if (!at) return;
+      const [mx, my] = at;
       rect(mx - 3, my - 3, 7, 7, 0x0b0a08); rect(mx - 2, my - 2, 5, 5, hot && blink ? 0xff5a3a : 0x6a86a8); rect(mx, my - 1, 1, 3, 0xbfe8ff);
-      if (hot) this.text('h', 'VAULT!', lab(mx, 12), (my < LH / 2 ? my + 6 : my - 11) * PX, PX, '#ff7a5a', 'center');   // the label only while someone's at it
+      if (hot) edgeLabel('VAULT!', lab(mx, 14), (my < LH / 2 ? my + 6 : my - 11) * PX, '#ff7a5a');   // the label only while someone's at it
     });
+    if (self.s === 'in' && st.wup) {   // the sector's named Warden, at the screen edge while alive
+      const at = edge(P(st.wx) + ox, P(st.wy) + oy, 6, 7);
+      if (at) {
+        const [mx, my] = at;
+        rect(mx - 4, my - 4, 9, 9, 0x0b0a08); rect(mx - 3, my - 3, 7, 7, st.whot && blink ? 0xff3a2a : 0xff9f2a); rect(mx - 1, my - 1, 3, 3, 0x0b0a08); rect(mx, my, 1, 1, 0xff3a2a);
+        this.text('h', st.wname || 'WARDEN', lab(mx, 18), (my < LH / 2 ? my + 7 : my - 12) * PX, PX, st.whot ? '#ff7a5a' : '#ffbf3f', 'center');
+      }
+    }
+    const scanR = (GEAR[self.gadget] || {}).scan || 700;
     if (self.s === 'in' && S.does(self.gadget) === 'scanner') for (const p of players) {   // scanner: raiders nearby but out of view show at the edge
-      if (p.s !== 'in' || p.id === me || Math.hypot(p.x - self.x, p.y - self.y) > 700) continue;
+      if (p.s !== 'in' || p.id === me || Math.hypot(p.x - self.x, p.y - self.y) > scanR) continue;
       const X = P(p.x) + ox, Y = P(p.y) + oy;
       const at = edge(X, Y, 4, 5); if (!at) continue;
       const [mx, my] = at;
@@ -1322,130 +1793,190 @@ class Battle extends Phaser.Scene {
     if ((leaveBtn.style.display === 'block') !== canLeave) leaveBtn.style.display = canLeave ? 'block' : 'none';
 
     // ---------- HUD (screen pixels) ----------
-    const ui = this.ui, live = self.s === 'in';
-    if (st.phase === 'live') { this.ui.fillStyle(0x0b0a08, 0.45); this.ui.fillRect(w / 2 - 74, 6, 148, 42); }   // a plate under the title: world labels pass behind it
-    if (st.phase !== 'lobby') this.text('h', `${st.alive} ${st.alive === 1 ? 'RIG' : 'RIGS'} LEFT`, w / 2, 10, 3, '#e8dcc0', 'center');
     if (st.phase === 'live') {
+      ui.fillStyle(0x0b0a08, 0.72); ui.fillRect(w / 2 - ctrW / 2, 6, ctrW, ctrH);
+      ui.lineStyle(1, 0x3a2c1c, 1); ui.strokeRect(w / 2 - ctrW / 2, 6, ctrW, ctrH);
+      this.text('h', `${st.alive} ${st.alive === 1 ? 'RIG' : 'RIGS'} LEFT`, w / 2, 10, 3, '#e8dcc0', 'center');
       // the gates: always counting down; orange in the last minute, flashing red in the last 30 s
       const g = st.gates, late = g <= 30;
-      this.text('h', g > 0 ? `GATES CLOSE ${Math.floor(g / 60)}:${String(g % 60).padStart(2, '0')}` : 'GATES CLOSED', w / 2, 32, 2,
+      this.text('h', g > 0 ? `GATES CLOSE ${Math.floor(g / 60)}:${String(g % 60).padStart(2, '0')}` : 'GATES CLOSED', w / 2, 30, 2,
         late ? (blink ? '#ff5a3a' : '#ffd27a') : g <= 60 ? '#ff9a5a' : '#c8bca0', 'center');
+      // clear, live action directive telling the player what to do right now
+      const padsArr = [...st.pads];
+      const anyCall = padsArr.some(d => d.call && !d.shut), anyOpen = padsArr.some(d => d.open && !d.shut);
+      const [dirTxt, dirCol] = !live ? ['SPECTATING MATCH', '#a89f8e']
+        : self.ext > 0 ? ['HOLD PAD TO EXTRACT!', '#8ce36a']
+        : late ? ['EXTRACT NOW!', blink ? '#ff5a3a' : '#ffd27a']
+        : bagFull ? ['BAG FULL: GO TO LIFT', blink ? '#ff9f1c' : '#ffd27a']
+        : anyCall ? ['LIFT CALLED: EXTRACT', '#bff8ff']
+        : anyOpen ? ['LIFT OPEN: EXTRACT', '#8ce36a']
+        : ['LOOT CRATES + VAULTS', '#d8c8a8'];
+      this.text('h', dirTxt, w / 2, 46, w >= 620 ? 2 : 1, dirCol, 'center');
     }
     if (live) {
-      ui.fillStyle(0x0b0a08, 1); ui.fillRect(10, 10, 84, 10); ui.fillStyle(0x3a0c10, 1); ui.fillRect(12, 12, 80, 6);
-      ui.fillStyle(self.hp < 30 && blink ? 0xff8a8a : 0xd8232e, 1); ui.fillRect(12, 12, Math.round(80 * self.hp / 100), 6);
-      if (self.ar) { ui.fillStyle(0x7ab8ff, 1); ui.fillRect(12, 12, Math.round(80 * self.ar / 100), 2); }
-      const kitRows = kitOf(self).filter(v => GEAR[v]);
-      kitRows.forEach((v, i) => {
-        const tw = this.text('h', GEAR[v].name, 10, 26 + i * 9, 1, GEAR[v].color);
-        if (v === self.weapon && GEAR[v].mag) {   // rounds left, or RELOAD while it reloads
-          const empty = !self.rl && self.ammo <= Math.ceil(GEAR[v].mag / 4);
-          this.text('h', self.rl ? 'RELOAD' : `${self.ammo}/${GEAR[v].mag}`, 10 + tw + 6, 26 + i * 9, 1, self.rl ? (blink ? '#ffd27a' : '#a89f8e') : empty ? '#ff9a5a' : '#e8dcc0');
+      // framed dark HUD plate behind top-left rig status
+      ui.fillStyle(0x0b0a08, 0.72); ui.fillRect(6, 6, leftHudW, leftHudH - 4);
+      ui.lineStyle(1, 0x3a2c1c, 1); ui.strokeRect(6, 6, leftHudW, leftHudH - 4);
+      // health, armor & dash readiness bars
+      ui.fillStyle(0x0b0a08, 1); ui.fillRect(11, 11, barW + 4, hpRowH);
+      ui.fillStyle(0x3a0c10, 1); ui.fillRect(13, 13, barW, barH);
+      ui.fillStyle(self.hp < 30 && blink ? 0xff8a8a : 0xd8232e, 1); ui.fillRect(13, 13, Math.round(barW * self.hp / 100), barH);
+      if (now - this.crackT < 500 && blink) { ui.fillStyle(0xffffff, 0.85); ui.fillRect(13, 11, barW, 1); ui.fillRect(13, 13 + barH, barW, 1); }
+      const hpTx = 13 + barW + 5, hpTy = 13 + Math.floor((barH - 5 * hudSc) / 2);
+      const hpTw = this.text('h', String(self.hp), hpTx, hpTy, hudSc, self.hp < 30 && blink ? '#ff8a8a' : '#f0ece0');
+      let subBarY = 13 + barH + 2;
+      if (self.ar) {
+        ui.fillStyle(0x102234, 1); ui.fillRect(13, subBarY, barW, arH);
+        ui.fillStyle(0x7ab8ff, 1); ui.fillRect(13, subBarY, Math.round(barW * Math.min(100, self.ar) / 100), arH);
+        this.text('h', `+${self.ar}`, hpTx + hpTw + (hudSc === 2 ? 4 : 2), hpTy, hudSc, '#7ab8ff');
+        subBarY += arH + 2;
+      }
+      { // dash readiness bar
+        const f = dashCd > 0 ? 1 - dashCd / S.DASH.cd : (self.dashCd ? self.dashCd / 100 : 1);
+        ui.fillStyle(0x0d1b1e, 1); ui.fillRect(13, subBarY, barW, dashH);
+        ui.fillStyle(f >= 1 ? 0x7fe0ff : 0x2a7a80, 1); ui.fillRect(13, subBarY, Math.max(1, Math.round(barW * f)), dashH);
+      }
+      let ky = kitTop;
+      kitRows.forEach(v => {
+        const tw = this.text('h', GEAR[v].name, 12, ky, hudSc, GEAR[v].color);
+        if (v === self.weapon && curW && curW.mag) {   // rounds left, or RELOAD while it reloads
+          const empty = !self.rl && self.ammo <= Math.ceil(curW.mag / 4);
+          this.text('h', self.rl ? 'RELOAD' : `${self.ammo}/${curW.mag}`, 12 + tw + (hudSc === 2 ? 8 : 5), ky, hudSc, self.rl ? (blink ? '#ffd27a' : '#a89f8e') : empty ? '#ff9a5a' : '#e8dcc0');
+        }
+        ky += kitLH;
+        if (v === self.weapon && myMods.length) {
+          this.text('h', `MOD: ${myMods.map(id => S.MODS[id].name).join(' + ')}`, 12, ky, hudSc, '#bfe8ff');
+          ky += kitLH;
         }
       });
-      // the bag: a box a slot (relics first, then stacks of salvage, the last one part full); the first is the safe pocket
-      const by0 = 28 + kitRows.length * 9, used = S.bagUsed(self.salvage, self.relics), full = used >= S.BAG;
-      for (let i = 0; i < S.BAG; i++) {
-        const x = 10 + i * 12; ui.fillStyle(i === 0 ? 0x8ce36a : 0x5a5248, 1); ui.fillRect(x, by0, 10, 10); ui.fillStyle(0x0b0a08, 1); ui.fillRect(x + 1, by0 + 1, 8, 8);
-        if (i < self.relics) { ui.fillStyle(0xbfe8ff, 1); ui.fillRect(x + 3, by0 + 2, 4, 6); ui.fillRect(x + 2, by0 + 3, 6, 4); }
-        else if (i < used) { const left = self.salvage - (i - self.relics) * S.STACK, f = Math.min(1, left / S.STACK); ui.fillStyle(0xe8b830, 1); ui.fillRect(x + 2, by0 + 2 + Math.round(6 * (1 - f)), 6, Math.max(1, Math.round(6 * f))); }
+      if (activeTraits.length) {
+        this.text('h', activeTraits.map(t => t.tag).join('  '), 12, ky, hudSc, '#7ff0c8');
+        ky += kitLH;
       }
-      this.text('h', full ? 'BAG FULL: GET OUT' : `SALVAGE ${self.salvage}`, 10, by0 + 14, 1, full ? (blink ? '#ff9f1c' : '#ffd27a') : '#e8b830');
-      this.text('h', `SCORE ${self.score || 0}`, 10, by0 + 23, 1, '#f0ece0');   // bounties banked so far
-      if (launchedJob) this.text('h', jobDone === 'half' ? 'BOUNTY DONE: GET OUT FOR THE REST' : jobDone ? 'BOUNTY DONE' : `BOUNTY: ${launchedJob.desc}`, 10, by0 + 32, 1, jobDone ? '#8ce36a' : '#ffd27a');   // this launch's bounty
+      // the bag: clearly labeled, first green slot is safe pocket (relics, then named materials, then salvage)
+      this.text('h', `BAG ${usedBag}/${S.BAG}`, 12, bagLblTop, hudSc, bagFull ? '#ff9f1c' : '#a89f8e');
+      for (let i = 0; i < S.BAG; i++) {
+        const x = 12 + i * slotStep;
+        ui.fillStyle(i === 0 ? 0x8ce36a : 0x5a5248, 1); ui.fillRect(x, bagTop, slotSz, slotSz);
+        ui.fillStyle(0x0b0a08, 1); ui.fillRect(x + 1, bagTop + 1, slotSz - 2, slotSz - 2);
+        const inn = slotSz - 4;
+        if (i < self.relics) { ui.fillStyle(0xbfe8ff, 1); ui.fillRect(x + 3, bagTop + 2, inn - 2, inn); ui.fillRect(x + 2, bagTop + 3, inn, inn - 2); }
+        else if (i < self.relics + matsN) { ui.fillStyle(0xff8c42, 1); ui.fillRect(x + 2, bagTop + 2, inn, inn); ui.fillStyle(0xfff3cf, 1); ui.fillRect(x + 3, bagTop + 3, Math.max(1, inn - 2), Math.max(1, inn - 2)); }
+        else if (i < usedBag) { const left = self.salvage - (i - self.relics - matsN) * S.STACK, f = Math.min(1, left / S.STACK); ui.fillStyle(0xe8b830, 1); ui.fillRect(x + 2, bagTop + 2 + Math.round(inn * (1 - f)), inn, Math.max(1, Math.round(inn * f))); }
+      }
+      this.text('h', bagFull ? 'BAG FULL: EXTRACT!' : `SALVAGE ${self.salvage}`, 12, infoTop, hudSc, bagFull ? (blink ? '#ff9f1c' : '#ffd27a') : '#e8b830');
+      bountyLines.forEach((ln, i) => this.text('h', ln, 12, infoTop + (1 + i) * kitLH, hudSc, jobDone ? '#8ce36a' : '#ffd27a'));
       if (self.ext > 0) {   // on a called lift: the countdown, once, and what to do
-        ui.fillStyle(0x0b0a08, 0.7); ui.fillRect(w / 2 - 66, Math.round(h * 0.3) - 5, 132, 44);   // on a plate: sentries' and rigs' labels pass behind it
+        ui.fillStyle(0x0b0a08, 0.82); ui.fillRect(w / 2 - 80, Math.round(h * 0.3) - 6, 160, 48);
+        ui.lineStyle(1, 0x3ddbd9, 1); ui.strokeRect(w / 2 - 80, Math.round(h * 0.3) - 6, 160, 48);
         this.text('h', `LIFT IN ${Math.ceil(EXTRACT * (1 - self.ext / 100))}`, w / 2, Math.round(h * 0.3), 3, '#bff8ff', 'center', 2);
         this.text('h', 'STAY ON THE PAD', w / 2, Math.round(h * 0.3) + 26, 2, '#8ce36a', 'center');
       }
     }
-    if (st.phase !== 'lobby') this.text('h', `KILLS ${self.kills || 0}`, w - 10, 10, 2, '#c8bca0', 'right');
+    if (st.phase === 'live') {
+      const kTxt = `KILLS ${self.kills || 0}`, kW = Math.max(MINI, clean(kTxt).length * 8 + 12);
+      ui.fillStyle(0x0b0a08, 0.72); ui.fillRect(w - 10 - kW, 6, kW, 18);
+      ui.lineStyle(1, 0x3a2c1c, 1); ui.strokeRect(w - 10 - kW, 6, kW, 18);
+      this.text('h', kTxt, w - 15, 10, 2, '#e8dcc0', 'right');
+    }
     const miniOn = live && st.phase === 'live' && !!this.mini;
     if (this.mini) this.mini.setVisible(miniOn);
     if (miniOn) {   // the minimap, top right: you, the lifts, vaults not yet cracked; rigs only with a scanner, and shots you heard (never more than the edge markers show)
       const M = MINI, x0 = Math.round(w - 10 - M), y0 = MINI_Y, mm = (x, y) => [x0 + Math.round((x + half) / st.size * M), y0 + Math.round((y + half) / st.size * M)];
       this.mini.setPosition(x0, y0);
+      ui.lineStyle(1, 0x6a4a24, 1); ui.strokeRect(x0 - 1, y0 - 1, M + 2, M + 2);
       const dot = (x, y, r, c, a = 1) => { const [X, Y] = mm(x, y); ui.fillStyle(c, a); ui.fillRect(X - r, Y - r, r * 2 + 1, r * 2 + 1); };
       { const vw = (w / 2) * U / PX, vh = (h / 2) * U / PX, [ax, ay] = mm(this.camX - vw, this.camY - vh), [bx2, by2] = mm(this.camX + vw, this.camY + vh);   // what's on screen
         const cx0 = Math.max(x0, ax), cy0 = Math.max(y0, ay), cx1 = Math.min(x0 + M, bx2), cy1 = Math.min(y0 + M, by2);
         ui.fillStyle(0xe8dcc0, 0.35); ui.fillRect(cx0, cy0, cx1 - cx0, 1); ui.fillRect(cx0, cy1, cx1 - cx0, 1); ui.fillRect(cx0, cy0, 1, cy1 - cy0); ui.fillRect(cx1, cy0, 1, cy1 - cy0 + 1); }
       st.vaults.forEach(v => { if (!v.open) { dot(v.x, v.y, 2, 0x0b0a08); dot(v.x, v.y, 1, v.t > 0 && blink ? 0xff5a3a : 0x7aa0d0); } });
+      if (st.wup) { dot(st.wx, st.wy, 3, 0x0b0a08); dot(st.wx, st.wy, 2, st.whot && blink ? 0xff3a2a : 0xff9f2a); dot(st.wx, st.wy, 0, 0xfff3cf); }
       for (const d of st.pads) if (!d.shut) { dot(d.x, d.y, 3, 0x0b0a08); dot(d.x, d.y, 2, d.call ? (blink ? 0xbff8ff : 0x3ddbd9) : d.open ? 0x8ce36a : 0xa89f8e); }   // lifts: grey until they open
       for (const n of this.heard || []) if (now - n.t < 900) dot(n.x, n.y, 1, n.seal ? 0xff3a2a : 0xffb03a, 1 - (now - n.t) / 900);
-      if (S.does(self.gadget) === 'scanner') for (const p of players) if (p.s === 'in' && p.id !== me && Math.hypot(p.x - self.x, p.y - self.y) <= 700) dot(p.x, p.y, 1, blink ? 0xff3a2a : 0x7a1a10);
+      if (S.does(self.gadget) === 'scanner') for (const p of players) if (p.s === 'in' && p.id !== me && Math.hypot(p.x - self.x, p.y - self.y) <= scanR) dot(p.x, p.y, 1, blink ? 0xff3a2a : 0x7a1a10);
       const sp = pos(self); dot(sp.rx, sp.ry, 2, 0x0b0a08); dot(sp.rx, sp.ry, 1, 0xffffff);
       if (aimA !== null) { const [X, Y] = mm(sp.rx, sp.ry); ui.fillStyle(0xffffff, 0.8); ui.fillRect(X + Math.round(Math.cos(aimA) * 3), Y + Math.round(Math.sin(aimA) * 3), 1, 1); }
-    }
-    { // the feed readout: which drone's camera you're looking through
-      const fp = self.s === 'in' ? self : st.players.get(String(watchId));
-      if (fp) {
-        const x = this.text('h', `FEED ${String(fp.id).padStart(2, '0')}  ${clean(fp.name)}`, 22, h - 22, 1, '#d8d0c0');
-        if (blink) { ui.fillStyle(0xff3a2a, 1); ui.fillRect(10, h - 22, 5, 5); }
-      }
     }
     if (updating && !linkDown) this.text('h', st.phase === 'live' && self.s === 'in' ? 'UPDATE READY: AFTER THIS MATCH' : 'UPDATING...', w / 2, h - 22, 1, '#bff8ff', 'center');
     if (linkDown) { this.text('h', 'SIGNAL LOST', w / 2, Math.round(h * 0.42), 4, '#f0ece0', 'center', 3); this.text('h', 'RECONNECTING', w / 2, Math.round(h * 0.42) + 30, 2, blink ? '#c8bca0' : '#8a8070', 'center', 3); }
     else if (now - this.cutT < this.cutLen && this.cutLabel) this.text('h', this.cutLabel, w / 2, Math.round(h * 0.62), 3, '#f0ece0', 'center', 3);
-    const STRIP_Y = 44, STRIP_H = 30;   // the watching strip under the HUD; the feed moves below it while you watch
-    if (st.phase !== 'over') {   // the last few messages, wrapped so none runs into the rigs-left / gates readout in the middle
-      const fit = Math.max(16, Math.floor((w / 2 - 82) / 4)), lines = [];   // characters a line has, right of the middle (4 px a character)
-      for (const f of st.feed.toArray().slice(-4)) {
-        let cur = '';
-        for (const word of String(f).split(' ')) { if (cur && (cur + " " + word).length > fit) { lines.push(cur); cur = word; } else cur = cur ? cur + ' ' + word : word; }
-        if (cur) lines.push(cur);
-      }
-      const y0 = st.phase === 'live' && self.s !== 'in' ? STRIP_Y + STRIP_H + 8 : st.phase === 'live' ? MINI_Y + MINI + 6 : 28;
-      lines.slice(-7).forEach((t, i) => this.text('h', t, w - 10, y0 + i * 9, 1, '#d8c8a8', 'right'));
+    if (this.feedTxt) this.feedTxt.setVisible(false);
+    if (st.phase !== 'over' && shownFeed.length) {   // color-coded event feed on a clean translucent plate
+      const fpW = feedMaxW + 12, fpH = shownFeed.length * feedLineH + 6;
+      ui.fillStyle(0x0b0a08, 0.66); ui.fillRect(w - 10 - fpW, feedY0 - 3, fpW, fpH);
+      ui.lineStyle(1, 0x2c2218, 1); ui.strokeRect(w - 10 - fpW, feedY0 - 3, fpW, fpH);
+      shownFeed.forEach(([t, col], i) => this.text('h', t, w - 15, feedY0 + i * feedLineH + 1, feedSc, col, 'right'));
     }
 
     // big messages on a dark band
-    // the band's top (the results start high, to fit every row above the build picker); each line takes 24 px, plus 24 of padding
-    // the picker below changes height as its bounties and notes fill in: measure it every frame it shows, and keep the band
-    // (title, countdown, stash: 3 lines) clear above it
     if (buildBar.style.display === 'grid') this.barTop = buildBar.getBoundingClientRect().top;
-    const bandY = st.phase === 'over' ? 46 : Math.max(8, Math.min(h / 2 - 170, (this.barTop ?? h) - 6 - (24 + 3 * 24 + 6)));
-    const msg = lines => {
-      const y0 = bandY, hh = 24 + lines.length * 24;
-      ui.fillStyle(0x0e0a06, 0.82); ui.fillRect(0, y0, w, hh); ui.fillStyle(0x6a3a14, 1); ui.fillRect(0, y0, w, 2); ui.fillRect(0, y0 + hh - 2, w, 2);
-      lines.forEach(([s, size, c], i) => this.text('h', s, w / 2, y0 + 12 + i * 24 + (i ? 6 : 0), size, c, 'center', 2));
+    const bandY = st.phase === 'over' ? 48 : Math.max(48, Math.min(h / 2 - 170, (this.barTop ?? h) - 18 - (26 + 3 * 24)));
+    const msg = (lines, hiIdx = -1) => {
+      const flat = [];
+      let hiFlat = -1;
+      lines.forEach(([s, size, c], idx) => {
+        const maxCh = Math.max(18, Math.floor((w - 28) / (4 * size)));
+        if (clean(s).length > maxCh && size === 1) {
+          for (const ln of wrapPx(s, maxCh).slice(0, 2)) flat.push([ln, size, c]);
+        } else {
+          if (idx === hiIdx) hiFlat = flat.length;
+          flat.push([s, size, c]);
+        }
+      });
+      const y0 = bandY, hh = 26 + flat.length * 24;
+      ui.fillStyle(0x0e0a06, 0.88); ui.fillRect(0, y0, w, hh); ui.fillStyle(0x6a3a14, 1); ui.fillRect(0, y0, w, 2); ui.fillRect(0, y0 + hh - 2, w, 2);
+      flat.forEach(([s, size, c], i) => {
+        const ly = y0 + 12 + i * 24 + (i ? 6 : 0);
+        if (i === hiFlat) { ui.fillStyle(0xe8b830, 0.16); ui.fillRect(w / 2 - Math.min(180, w / 2 - 16), ly - 4, Math.min(360, w - 32), 18); }
+        this.text('h', s, w / 2, ly, size, c, 'center', 2);
+      });
     };
     // while you watch a match you're out of: one small strip under the HUD, so the feed stays visible
     const strip = (head, col) => {
       const fp = players.find(p => p.id === watchId && p.s === 'in'), y0 = STRIP_Y;
-      ui.fillStyle(0x0e0a06, 0.72); ui.fillRect(0, y0, w, STRIP_H); ui.fillStyle(0x6a3a14, 1); ui.fillRect(0, y0 + STRIP_H - 2, w, 2);
-      this.text('h', head + (fp ? `  WATCHING ${clean(fp.name)}` : ''), w / 2, y0 + 5, 1, col, 'center', 2);
-      this.text('h', st.next > 0 ? `NEXT LAUNCH IN ${st.next}` : 'WATCHING RIG FEEDS', w / 2, y0 + 17, 1, '#a89f8e', 'center', 2);
+      ui.fillStyle(0x0e0a06, 0.82); ui.fillRect(0, y0, w, STRIP_H); ui.fillStyle(0x6a3a14, 1); ui.fillRect(0, y0, w, 1); ui.fillRect(0, y0 + STRIP_H - 2, w, 2);
+      const sSc = w >= 540 ? 2 : 1;
+      this.text('h', head + (fp ? `  WATCHING ${clean(fp.name)}` : ''), w / 2, y0 + (sSc === 2 ? 6 : 8), sSc, col, 'center', 2);
+      this.text('h', st.next > 0 ? `NEXT MATCH IN ${st.next}S` : 'WATCHING UNTIL NEXT MATCH', w / 2, y0 + (sSc === 2 ? 22 : 20), 1, '#a89f8e', 'center', 2);
     };
     const settled = st.phase === 'live' && self.s !== 'in' && (self.s === 'spec' || now - (this.leftT ?? -1e9) > 2500);
-    const soon = st.next > 0 ? [[`NEXT LAUNCH IN ${st.next}`, 2, '#a89f8e']] : [['WATCHING RIG FEEDS', 1, '#a89f8e']];
-    if (st.phase === 'lobby') {   // (the flavour line only if it clears the build picker)
-      const ls = [['MATCHMAKING', 3, '#e8b830'], [`LAUNCH IN ${st.next}`, 2, '#ffd27a'], [`STASH: ${stash} SALVAGE  ARCHIVE ${archive.length}/${S.RELICS.length}`, 1, '#bfe8ff']];
-      if (bandY + 24 + 4 * 24 + 6 < (this.barTop ?? h) - 6) ls.push([voiceFor(st.deal + st.match, self.side, 'launch'), 1, '#e8dcc0']);
-      if (bandY + 24 + 5 * 24 + 6 < (this.barTop ?? h) - 6) ls.push([logFor(st.deal + st.match, self.side), 1, '#a89f8e']);
+    const soon = st.next > 0 ? [[`NEXT MATCH IN ${st.next}S`, 2, '#a89f8e']] : [['WATCHING UNTIL NEXT MATCH', 1, '#a89f8e']];
+    if (st.phase === 'lobby') {
+      const ls = [['PICK YOUR MISSION', 3, '#e8b830'], [`AUTO-LAUNCH IN ${st.next}S`, 2, '#ffd27a'], [`STASH: ${stash} SALVAGE   ARCHIVE: ${archive.length}/${S.RELICS.length}`, 1, '#bfe8ff']];
       msg(ls);
     }
     else if (st.phase === 'over') {
-      // as many rows as fit above the build picker; you're always on it
-      const lines = Math.floor(((this.barTop ?? h) - bandY - 24) / 24), fit = Math.max(2, Math.min(8, lines - 2));   // less the title and footer
+      // as many rows as fit comfortably above the build picker with breathing room; you're always on it
+      const lines = Math.floor(((this.barTop ?? h) - bandY - 42) / 24), fit = Math.max(2, Math.min(7, lines - 3));   // title, header, footer
       const ranked = players.filter(p => p.place).sort((a, b) => b.score - a.score || a.place - b.place);   // by score: bounties plus salvage got out
       let shownRows = ranked.slice(0, fit);
       if (!shownRows.some(p => p.id === me) && ranked.some(p => p.id === me)) shownRows = [...ranked.slice(0, fit - 1), ranked.find(p => p.id === me)];
       const rows = shownRows
-        .map(p => [`${ranked.indexOf(p) + 1}. ${clean(p.name)}  ${p.score}  ${p.kills}K`, 2, p.id === me ? '#ffffff' : p.color]);
+        .map(p => [`${ranked.indexOf(p) + 1}. ${clean(p.name)}  ${p.score} PTS  ${p.kills}K`, 2, p.id === me ? '#ffffff' : p.color]);
+      const meIdx = shownRows.findIndex(p => p.id === me);
       const top = ranked[0] && ranked[0].score > 0 ? ranked[0] : null;
-      msg([[top && top.id === me ? 'TOP SCORE!' : top ? `${clean(top.name)} TOPS IT` : 'MATCH OVER', 3, top && top.id === me ? '#8ce36a' : '#e8b830'], ...rows, [`NEXT LAUNCH IN ${st.over}`, 2, '#a89f8e']]);
-    } else if (settled) strip(self.s === 'dead' ? `SIGNAL LOST  SCORE ${self.score}` : self.s === 'out' ? `EXTRACTED  +${self.salvage}` : 'RIGS IN THE FIELD', self.s === 'dead' ? '#ff5a3a' : self.s === 'out' ? '#8ce36a' : '#e8b830');
-    else if (self.s === 'dead') msg([['SIGNAL LOST', 4, '#ff5a3a'], [`SCORE ${self.score}  ${self.kills} ${self.kills === 1 ? 'KILL' : 'KILLS'}`, 2, '#ffd27a'], [`DOWNED BY ${clean(self.killer)}`, 2, '#e8dcc0'], ['WHAT IT CARRIED LIES IN THE RUINS NOW', 1, '#a89f8e'], [voiceFor(st.deal + st.match, self.side, 'down'), 1, '#e8dcc0'], ...(this.pocket ? [[this.pocket, 1, '#8ce36a']] : []), ...soon]);
-    else if (self.s === 'out') msg([['EXTRACTED', 4, '#8ce36a'], [`SCORE ${self.score}  +${payout ? payout.pay : self.salvage} TO STASH`, 2, '#e8b830'],
-      ...(payout ? payout.notes.map(([t, c]) => [t, 1, c]) : []), [voiceFor(st.deal + st.match, self.side, 'home'), 1, '#e8dcc0'],
+      msg([
+        [top && top.id === me ? 'YOU WON THE MATCH!' : top ? `${clean(top.name)} WINS` : 'MATCH OVER', 3, top && top.id === me ? '#8ce36a' : '#e8b830'],
+        ['RANK   PILOT   SCORE   KILLS', 1, '#8a8070'],
+        ...rows,
+        [`NEXT LAUNCH IN ${st.over}S - PICK LOADOUT BELOW`, 1, '#ffd27a'],
+      ], meIdx >= 0 ? meIdx + 2 : -1);
+    } else if (settled) strip(self.s === 'dead' ? `RIG DOWN  SCORE ${self.score}` : self.s === 'out' ? `EXTRACTED  +${self.salvage}` : 'MATCH IN PROGRESS', self.s === 'dead' ? '#ff5a3a' : self.s === 'out' ? '#8ce36a' : '#e8b830');
+    else if (self.s === 'dead') msg([['RIG DESTROYED', 4, '#ff5a3a'], [`SCORE ${self.score}  ${self.kills} ${self.kills === 1 ? 'KILL' : 'KILLS'}`, 2, '#ffd27a'], [`DOWNED BY ${clean(self.killer)}`, 2, '#e8dcc0'], ['DROPPED SALVAGE LOST (SAFE POCKET KEPT)', 1, '#a89f8e'], ...(this.pocket ? [[this.pocket, 1, '#8ce36a']] : []), ...soon]);
+    else if (self.s === 'out') msg([['EXTRACTED!', 4, '#8ce36a'], [`+${payout ? payout.pay : self.salvage} SALVAGE BANKED`, 2, '#e8b830'],
+      ...(payout ? payout.notes.map(([t, c]) => [t, 1, c]) : []),
       ...soon]);
-    else if (self.s === 'spec') msg([['RIGS IN THE FIELD', 3, '#e8b830'], ...soon]);
+    else if (self.s === 'spec') msg([['MATCH IN PROGRESS', 3, '#e8b830'], ...soon]);
     if ((self.s === 'dead' || self.s === 'out') && !localStorage.rheard) localStorage.rheard = '1';   // (after this frame: the first life's lines still show)
 
-    // a crosshair on the aim stick while it's at rest, so it reads as the fire button
-    if (live && TOUCH && !aiming && aimA === null) {
-      const { rx: bx, y: by } = stickAt(w, h);
-      ui.fillStyle(0xfff3cf, 1); ui.fillRect(bx - 9, by - 1, 7, 2); ui.fillRect(bx + 3, by - 1, 7, 2); ui.fillRect(bx - 1, by - 9, 2, 7); ui.fillRect(bx - 1, by + 3, 2, 7);
+    // clear thumb-stick labels on mobile when sticks are at rest
+    if (live && TOUCH) {
+      const { lx, rx, y: sy } = stickAt(w, h);
+      if (!mv.dx && !mv.dy) this.text('h', 'MOVE', lx, sy + 28, 2, '#e8c896', 'center');
+      if (!aiming && aimA === null) {
+        ui.fillStyle(0xfff3cf, 1); ui.fillRect(rx - 9, sy - 1, 7, 2); ui.fillRect(rx + 3, sy - 1, 7, 2); ui.fillRect(rx - 1, sy - 9, 2, 7); ui.fillRect(rx - 1, sy + 3, 2, 7);
+        this.text('h', 'AIM', rx, sy + 28, 2, '#ffd27a', 'center');
+      }
     }
   }
 }
@@ -1453,25 +1984,22 @@ class Battle extends Phaser.Scene {
 // ---------- the sticks: two Rex virtual joysticks, fixed in the bottom corners, drawn over the game ----------
 // Their own scene, whose camera shows screen (CSS) pixels, so a thumb's position needs no converting.
 // Left: move (how far you push is how fast). Right: drag to aim; the gun fires while the aim is locked on something.
-const STICK_R = 56, STICK_IN = 24, STICK_UP = 40;   // stick radius; its gap from the side and from the bottom
-const stickAt = (w, h) => ({ lx: STICK_IN + STICK_R, rx: w - STICK_IN - STICK_R, y: h - STICK_UP - STICK_R, top: h - STICK_UP - 2 * STICK_R });
-// a circle (filled or not) with a stroke centred on its edge, painted once as an image. Phaser traces a stroked circle
-// again every frame, and the five on screen cost a phone more than every wall in view. Painted pixel by pixel,
-// unsmoothed, like the shape it stands in for (fill: null for a bare ring)
+const STICK_R = 56, STICK_IN = 24, STICK_UP = 40, DASH_R = 26;   // stick radius; its gap from the side and from the bottom; dash button radius
+// dash sits tucked up-left of the right stick (~89 px away, top at h - 162 so it clears #offer at 168 px)
+const stickAt = (w, h) => {
+  const lx = STICK_IN + STICK_R, rx = w - STICK_IN - STICK_R, y = h - STICK_UP - STICK_R;
+  return { lx, rx, y, top: h - STICK_UP - 2 * STICK_R, dx: Math.max(lx + 80, rx - 80), dy: y - 40 };
+};
+// a circle (filled or not) with a stroke centred on its edge, baked once into a Phaser texture via Graphics.generateTexture
 function ring(scene, r, fill, fa, lw, stroke, sa) {
   const key = `ring${r}-${fill}-${fa}-${lw}-${stroke}-${sa}`;
   if (!scene.textures.exists(key)) {
-    const S = 2 * Math.ceil(r + lw) + 2, c = document.createElement('canvas'); c.width = c.height = S;
-    const g = c.getContext('2d'), im = g.createImageData(S, S), d = im.data, rgb = v => [(v >> 16) & 255, (v >> 8) & 255, v & 255];
-    const F = rgb(fill || 0), T = rgb(stroke);
-    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-      const at = Math.hypot(i + 0.5 - S / 2, j + 0.5 - S / 2);
-      let a = 0, col = F;
-      if (fill !== null && at <= r) a = fa;
-      if (Math.abs(at - r) <= lw / 2) { const na = sa + a * (1 - sa); col = T.map((v, k) => (v * sa + F[k] * a * (1 - sa)) / na); a = na; }   // the stroke over the fill
-      const o = (j * S + i) * 4; d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = Math.round(a * 255);
-    }
-    g.putImageData(im, 0, 0); scene.textures.addCanvas(key, c);
+    const S = 2 * Math.ceil(r + lw) + 2, c = S / 2;
+    const g = scene.make.graphics({ add: false });
+    if (fill !== null) g.fillStyle(fill, fa).fillCircle(c, c, r);
+    g.lineStyle(lw, stroke, sa).strokeCircle(c, c, r);
+    g.generateTexture(key, S, S);
+    g.destroy();
   }
   return scene.add.image(0, 0, key);
 }
@@ -1480,37 +2008,57 @@ class Sticks extends Phaser.Scene {
   constructor() { super({ key: 'sticks', active: true }); }
   create() {
     if (!TOUCH) return;
-    const stick = (fill, thumb) => new VirtualJoyStick(this, { radius: STICK_R, forceMin: 0,
+    const stick = (fill, thumb, forceMin = 0) => new VirtualJoyStick(this, { radius: STICK_R, forceMin,
       base: ring(this, STICK_R, fill, 0.16, 3, fill, 0.4), thumb: ring(this, 24, thumb, 0.4, 3, thumb, 0.9) });   // see-through: a sentry or rig under your thumb still shows
     this.move = stick(0xe8c896, 0xe8b830);
     this.move.on('update', () => {
-      const t = this.move.touchCursor, f = Math.min(1, t.force / STICK_R);
-      mv.dx = t.force ? Math.cos(t.rotation) * f : 0; mv.dy = t.force ? Math.sin(t.rotation) * f : 0;
+      const s = Math.max(STICK_R, this.move.force);
+      mv.dx = this.move.force ? this.move.forceX / s : 0; mv.dy = this.move.force ? this.move.forceY / s : 0;
     });
-    this.aim = stick(0xff7850, 0xff5a3a);
+    this.aim = stick(0xff7850, 0xff5a3a, STICK_R * DEAD);
     this.aim.on('pointerdown', () => { aiming = false; });
     this.aim.on('update', () => {
-      const t = this.aim.touchCursor;
-      // a drag aims (and the gun fires while that aim is locked on something)
-      if (t.pointer && t.force / STICK_R > DEAD) { aiming = true; aimA = t.rotation; }
+      // a drag past forceMin aims (and the gun fires while that aim is locked on something)
+      if (this.aim.pointer && !this.aim.noKey) { aiming = true; aimA = this.aim.rotation; }
     });
     this.aim.on('pointerup', () => {   // letting go: the gun holds that way a moment (facing() notes when)
       if (aiming) facing();
       aiming = false; aimA = null;
     });
+    // dedicated dash button tucked up-left of the right stick: fires immediately on pointerdown, with a generous hit circle
+    this.dash = ring(this, DASH_R, 0x3ddbd9, 0.22, 3, 0x7fe0ff, 0.85);
+    const hr = this.dash.width / 2;
+    this.dash.setInteractive(new Phaser.Geom.Circle(hr, hr, DASH_R + 6), Phaser.Geom.Circle.Contains);
+    this.dash.on('pointerdown', () => { const self = meState(); if (self && self.s === 'in') dashQueued = true; });
+    this.dashGfx = this.add.graphics();
     this.rlGfx = this.add.graphics().setDepth(10); this.rlKey = '';
     this.place(); this.scale.on('resize', () => this.place());
   }
   place() {   // after the game's own resize: the camera shows CSS pixels, the sticks sit in the corners
     const w = screenW(), h = screenH(), dpr = resOf();
     this.cameras.main.setSize(this.scale.width, this.scale.height).setOrigin(0, 0).setZoom(dpr).setScroll(0, 0);
-    const at = stickAt(w, h); this.move.setPosition(at.lx, at.y); this.aim.setPosition(at.rx, at.y); this.at = at; this.rlKey = '';
+    const at = stickAt(w, h); this.move.setPosition(at.lx, at.y); this.aim.setPosition(at.rx, at.y); this.dash.setPosition(at.dx, at.dy); this.at = at; this.rlKey = '';
   }
   update() {   // only while your drone is in the field (the build picker and results need the screen)
     if (!this.move) return;
     const self = meState(), on = !!(self && self.s === 'in');
-    if (this.move.visible !== on) { this.move.visible = on; this.aim.visible = on; if (!on) { mv.dx = mv.dy = 0; aimA = null; aiming = false; autoFire = false; this.rlGfx.clear(); this.rlKey = ''; } }
-    if (!on || !this.at) return;
+    if (this.move.visible !== on) {
+      this.move.visible = on; this.aim.visible = on; this.dash.visible = on; this.dashGfx.setVisible(on);
+      if (!on) { mv.dx = mv.dy = 0; aimA = null; aiming = false; autoFire = false; dashQueued = false; this.rlGfx.clear(); this.rlKey = ''; }
+    }
+    if (!on) return;
+    const f = dashCd > 0 ? 1 - dashCd / S.DASH.cd : (self.dashCd ? self.dashCd / 100 : 1), ready = f >= 1;
+    this.dash.setAlpha(ready ? 1 : 0.35);
+    const g = this.dashGfx.clear(), cx = this.dash.x, cy = this.dash.y;
+    // crisp double-chevron (>>) icon inside the button
+    g.fillStyle(ready ? 0xe8ffff : 0x7fe0ff, ready ? 0.95 : 0.45);
+    for (const ox of [-6, 2]) for (let i = -5; i <= 5; i++) g.fillRect(Math.round(cx + ox + (5 - Math.abs(i))), Math.round(cy + i), 2, 1);
+    // cooldown arc sweeping clockwise from 12 o'clock while recharging
+    if (!ready) {
+      g.lineStyle(3, 0x7fe0ff, 0.9);
+      g.beginPath(); g.arc(cx, cy, DASH_R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f, false); g.strokePath();
+    }
+    if (!this.at) return;
     const rl = self.rl || 0, W = GEAR[self.weapon], low = !rl && W && W.mag && self.ammo <= Math.max(1, Math.ceil(W.mag / 4));
     const key = rl ? `r${rl}` : low ? 'low' : '';
     if (key === this.rlKey) return;
@@ -1529,21 +2077,36 @@ class Sticks extends Phaser.Scene {
 
 // ---------- the archive: what you got out, what it pays, what it unlocks ----------
 let payout = null;   // what your last extraction paid, for the EXTRACTED screen
-// you got out with salvage and relics: into the stash and the archive. A relic you have pays salvage instead, the
-// day's wanted relic pays extra, the first extraction each day pays double, and DEEP POCKETS pays a quarter more
-function bank(salvage, got, flew = side, pocket = false) {   // pocket: kept by the safe pocket going down (no daily double, no streak)   // flew: the side you got them out for (only a relic's owners tell its story)
-  const notes = [], had = rewards(); let pay = salvage;
+// you got out with salvage, relics, and named materials: into the stash, archive, and buyer standing.
+// Buyer standing raises payouts; named materials pay a bonus (and standing) to the buyer who wants them
+function bank(salvage, got, gotMats = [], flew = side, pocket = false) {   // pocket: kept by the safe pocket going down (no daily double, no streak)
+  const notes = [], had = rewards(), before = archive.length, rk = S.standingRank(standing[flew]), buyer = S.BUYERS[flew] || S.BUYERS.human;
+  let pay = Math.round(salvage * rk.pay);
   if (had.has('pockets')) pay = Math.round(pay * S.PERKS.pockets.pay);
   if (!pocket && bonusDay !== today() && pay) { bonusDay = today(); pay *= 2; notes.push(['FIRST OUT TODAY: SALVAGE X2', '#ffd27a']); }
+  let repGain = pocket ? 0 : S.STANDING_REP.extract;
+  for (const mId of gotMats || []) {
+    const m = S.MATERIALS[mId]; if (!m) continue;
+    const val = Math.round(S.matPay(mId, flew) * rk.pay * (had.has('pockets') ? S.PERKS.pockets.pay : 1));
+    pay += val;
+    const bonus = m.buyer === flew ? ` (${buyer.name} BONUS)` : '';
+    notes.push([`${m.name}: +${val}${bonus}`, m.color]);
+    repGain += S.matRep(mId, flew);
+  }
   for (const r of got) {
     const theirs = ownerOf(r) === flew, opens = theirs && !read.has(r); if (theirs) read.add(r);
     if (archive.includes(r)) { pay += S.DUPE_PAY; notes.push([opens ? `${r}: STORY OPENED, +${S.DUPE_PAY}` : `${r}: HAVE IT, +${S.DUPE_PAY}`, '#bfe8ff']); }
     else {
       archive.push(r); notes.push([theirs ? `NEW IN ARCHIVE: ${r}` : `NEW IN ARCHIVE: ${r} (A ${ownerOf(r) === 'visitor' ? 'VISITOR' : 'HUMAN'} THING)`, '#bfe8ff']);
       const set = S.ARCHIVE.find(a => a.relics.includes(r));
-      if (set.relics.every(x => archive.includes(x))) notes.push([`SET ${set.name} DONE: ${rewardName(set.reward)} UNLOCKED`, '#8ce36a']);
+      if (set.relics.every(x => archive.includes(x))) { const dn = L.docsForSet(set.name).length; notes.push([`SET ${set.name} DONE: ${rewardName(set.reward)} + ${dn} FILES UNLOCKED`, '#8ce36a']); }
     }
     if (r === S.wantedOn(today())) { pay += S.DUPE_PAY * S.WANTED_PAY; notes.push([`WANTED TODAY! +${S.DUPE_PAY * S.WANTED_PAY}`, '#ffd27a']); }
+  }
+  if (L.DOCUMENTS.some(d => d.minRelics && before < d.minRelics && archive.length >= d.minRelics)) notes.push(['MAST FILE OPENED IN ARCHIVE', '#ffd27a']);
+  if (repGain > 0) {
+    const rep = addStanding(flew, repGain);
+    if (rep && rep.rankedUp) notes.push([`STANDING UP: ${buyer.name} R${rep.rank.level} ${rep.rank.name}`, '#ffbf3f']);
   }
   if (!pocket && lastDay !== today()) { streak = lastDay === yesterday() ? streak + 1 : 1; lastDay = today(); if (streak > 1) notes.push([`${streak}-DAY STREAK`, '#e8b830']); }
   stash += pay; saveStash(); pickBuild(build);
@@ -1552,42 +2115,118 @@ function bank(salvage, got, flew = side, pocket = false) {   // pocket: kept by 
 }
 const rewardName = id => { const b = S.BUILDS[id]; return b ? (b.twin ? `${b.name} / ${S.BUILDS[b.twin].name}` : b.name) : S.PERKS[id].name; };   // a build unlocks with its twin
 const archiveEl = document.getElementById('archive');
-const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 // a relic you have: its name, and under it its story (tap to read), if you've got it out for the side it belongs to
-const relicNote = r => { const v = ownerOf(r) === 'visitor', who = v ? 'VISITOR' : 'HUMAN';
-  return `<details><summary>${esc(r)}</summary>${read.has(r) ? `<p class="rd"><b>${who}:</b> ${esc(L.RELIC_NOTES[r].story)}</p>`
-    : `<p class="rd no"><b>${who}:</b> ? ? ? Only the ${v ? 'Visitors' : 'humans'} know what this is. Get one out for them to hear its story.</p>`}</details>`; };
-function openArchive() {
-  const want = S.wantedOn(today());
+const relicNote = r => {
+  const v = ownerOf(r) === 'visitor', who = v ? 'VISITOR' : 'HUMAN';
+  return html`<details><summary><span>${r}</span><span class="side-tag${v ? ' v' : ''}">${who}</span></summary>${read.has(r)
+    ? html`<p class="rd"><b>${who}:</b> ${L.RELIC_NOTES[r].story}</p>`
+    : html`<p class="rd no"><b>${who}:</b> ? ? ? Only the ${v ? 'Visitors' : 'humans'} know what this is. Get one out for them to hear its story.</p>`}</details>`;
+};
+// a long lore document unlocked by completing its relic set of four (or reaching its relic milestone)
+const docNote = d => {
+  const tag = d.side === 'visitor' ? 'VISITOR' : d.side === 'seal' ? 'SEAL' : 'HUMAN';
+  return html`<details class="doc">
+    <summary><span><em class="tag ${d.side}">${tag}</em>${d.title}</span></summary>
+    ${d.note ? html`<p class="dnote">${d.note}</p>` : nothing}
+    ${d.body.map(p => html`<p class="dbody">${p}</p>`)}
+  </details>`;
+};
+function buyPlate() {
   const next = S.PLATING[plate];
-  archiveEl.innerHTML = `<button class="x">✕</button><h2>ARCHIVE ${archive.length}/${S.RELICS.length}</h2>
-    <p>Relics come only from vaults. Each set of four unlocks something for good. One you already have pays ${S.DUPE_PAY} salvage. Each relic is a human thing or a Visitor thing, and only its owners know its story: get it out for them to hear it. Tap a relic to read it.</p>
-    <p class="want">WANTED TODAY: ${esc(want)} (+${S.DUPE_PAY * S.WANTED_PAY} salvage)</p>
-    <p>Stash ${stash} salvage${streakNow() ? ` · ${streakNow()}-day streak` : ''}${bonusDay !== today() ? ' · first extraction today pays double' : ''}</p>
-    ${S.ARCHIVE.map(a => { const n = a.relics.filter(r => archive.includes(r)).length, done = n === 4;
-      return `<div class="set${done ? ' done' : ''}"><b>${a.name} ${n}/4</b><i>${done ? 'UNLOCKED' : 'UNLOCKS'}: ${rewardName(a.reward)}${S.PERKS[a.reward] ? ' (' + S.PERKS[a.reward].desc + ')' : ''}</i>
-        ${a.relics.map(r => archive.includes(r) ? relicNote(r) : '<span class="no">? ? ?</span>').join('')}</div>`; }).join('')}
-    <div class="set"><b>PLATING ${plate}/${S.PLATING.length}</b><i>YOUR RIG STARTS WITH ${S.platingAr(plate)} ARMOR</i>
-      ${next ? `<button class="buy"${stash < next.cost ? ' disabled' : ''}>+${next.ar - S.platingAr(plate)} ARMOR: ${next.cost} SALVAGE</button>` : '<span>FULLY PLATED</span>'}</div>`;
+  if (!next || stash < next.cost) return;
+  stash -= next.cost; plate++; saveStash(); pickBuild(build);
+  if (room) room.send('plate', { lvl: plate });
+  openArchive();
+}
+function openArchive() {
+  const scroll = archiveEl.scrollTop;
+  const want = S.wantedOn(today()), next = S.PLATING[plate];
+  const pct = Math.round(100 * archive.length / S.RELICS.length);
+  const mastDocs = L.DOCUMENTS.filter(d => d.minRelics);
+  const openDocs = S.setsDone(archive).reduce((sum, s) => sum + L.docsForSet(s.name).length, 0) + mastDocs.filter(d => archive.length >= d.minRelics).length;
+  render(html`<div class="arch-inner">
+    <div class="arch-head">
+      <div class="arch-title">
+        <h2>ARMOR &amp; ARCHIVE <small>${archive.length}/${S.RELICS.length} RELICS · ${openDocs}/${L.DOCUMENTS.length} FILES</small></h2>
+        <div class="arch-prog"><i style="width:${pct}%"></i></div>
+      </div>
+      <button class="x" aria-label="Close" @pointerdown=${tap(() => { archiveEl.style.display = 'none'; })}>✕ DONE</button>
+    </div>
+    <div class="arch-top">
+      <div class="arch-card plate-card">
+        <div class="plate-head"><b>1. PERMANENT ARMOR (${plate}/${S.PLATING.length})</b><span>+${S.platingAr(plate)} START</span></div>
+        <p>Start every match with extra armor. Bought permanently with salvage.</p>
+        <div class="plate-pips">${S.PLATING.map((pl, idx) => html`<div class="plate-pip ${idx < plate ? 'on' : ''}">+${pl.ar} ARMOR</div>`)}</div>
+        ${next ? html`<button class="buy" ?disabled=${stash < next.cost} @pointerdown=${tap(buyPlate)}>BUY +${next.ar - S.platingAr(plate)} ARMOR · ${next.cost} SALVAGE</button>` : html`<span class="stat-pill green" style="text-align:center">MAX ARMOR UNLOCKED</span>`}
+      </div>
+      <div class="arch-card">
+        <div class="want-bar">DAILY BONUS RELIC: ${want} (+${S.DUPE_PAY * S.WANTED_PAY})</div>
+        <p>Crack blue vaults in a match and extract relics to unlock new rigs, perks, and sealed files forever. Duplicates pay ${S.DUPE_PAY} salvage.</p>
+        <div class="stats-row">
+          <span class="stat-pill gold">STASH: ${stash} SALVAGE</span>
+          ${streakNow() ? html`<span class="stat-pill gold">${streakNow()}-DAY STREAK</span>` : nothing}
+          ${bonusDay !== today() ? html`<span class="stat-pill green">FIRST EXTRACT TODAY: 2× SALVAGE</span>` : nothing}
+        </div>
+      </div>
+    </div>
+    <div class="sec-hd">2. RELIC SETS <span>Collect 4 in a set to unlock its rig or perk</span></div>
+    <div class="arch-grid">
+      ${S.ARCHIVE.map(a => {
+        const n = a.relics.filter(r => archive.includes(r)).length, done = n === 4, docs = L.docsForSet(a.name);
+        return html`<div class="set ${done ? 'done' : ''}">
+          <div class="set-head"><b>${a.name}</b><span class="cnt">${n}/4</span></div>
+          <div class="pips">${[0, 1, 2, 3].map(i => html`<i class=${i < n ? 'on' : ''}></i>`)}</div>
+          <i class="rew">${done ? '✓ UNLOCKED' : 'UNLOCKS'}: ${rewardName(a.reward)}${S.PERKS[a.reward] ? ` (${S.PERKS[a.reward].desc})` : ''}</i>
+          <div class="relics-wrap">${a.relics.map(r => (archive.includes(r) ? relicNote(r) : html`<span class="no">? ? ?</span>`))}</div>
+          ${done ? html`<div class="docs">${docs.map(docNote)}</div>` : html`<span class="doc-lock">SEALED FILES (${docs.length}): COMPLETE ${a.name} TO OPEN</span>`}
+        </div>`;
+      })}
+      <div class="set">
+        <div class="set-head"><b>BUYER STANDING</b></div>
+        <i class="rew">HIGHER RANKS RAISE PAY &amp; CUT RIG COSTS</i>
+        ${['human', 'visitor'].map(sd => {
+          const b = S.BUYERS[sd], r = S.standingRank(standing[sd]);
+          const perks = [r.pay > 1 && `+${Math.round((r.pay - 1) * 100)}% PAY`, r.discount > 0 && `-${Math.round(r.discount * 100)}% BUILDS`].filter(Boolean).join(', ') || 'BASE TERMS';
+          const prog = r.next ? `${r.pts}/${r.next} TO ${r.nextName}` : 'MAX RANK';
+          return html`<div style="font-size:11px;color:#bfe8ff">${b.name} (${b.org}): R${r.level} ${r.name} · ${perks} · ${prog}</div>`;
+        })}
+      </div>
+      ${mastDocs.length ? html`<div class="set">
+        <div class="set-head"><b>NORTH MAST FILES</b></div>
+        <i class="rew">UNLOCKED BY TOTAL RELICS COLLECTED</i>
+        ${mastDocs.map(d => (archive.length >= d.minRelics ? docNote(d) : html`<span class="doc-lock">SEALED FILE: REACH ${d.minRelics} RELICS TO OPEN</span>`))}
+      </div>` : nothing}
+      <div class="set" style="grid-column:1/-1">
+        <div class="set-head"><b>GUNS &amp; ATTACHMENTS</b></div>
+        <i class="rew">TAP ANY GUN OR MOD FOR DETAILS</i>
+        ${Object.entries(GEAR).filter(([, g]) => g.slot === 'weapon').map(([k, g]) => {
+          const ts = S.traitsOf(k).map(t => t.tag).join(', ');
+          return html`<details><summary style="color:${g.color}"><span>${g.name} (${g.make === 'visitor' ? 'VISITOR' : 'HUMAN'}${ts ? ` · ${ts}` : ''})</span></summary><p class="rd">${L.GUN_NOTES[k] || g.desc}</p></details>`;
+        })}
+        ${S.MOD_IDS.map(id => {
+          const m = S.MODS[id];
+          return html`<details><summary style="color:${m.color}"><span>MOD: ${m.name} (${m.cost}S)</span></summary><p class="rd"><b>${m.desc}.</b> ${L.MOD_NOTES[id] || ''}</p></details>`;
+        })}
+      </div>
+    </div>
+  </div>`, archiveEl);
   archiveEl.style.display = 'block';
-  archiveEl.querySelector('.x').addEventListener('pointerdown', e => { e.preventDefault(); archiveEl.style.display = 'none'; });
-  const buy = archiveEl.querySelector('.buy');
-  if (buy) buy.addEventListener('pointerdown', e => {
-    e.preventDefault();
-    if (!next || stash < next.cost) return;
-    stash -= next.cost; plate++; saveStash(); pickBuild(build);
-    if (room) room.send('plate', { lvl: plate });
-    openArchive();
-  });
+  archiveEl.scrollTop = scroll;
 }
 document.getElementById('open-archive').addEventListener('click', openArchive);
 
 // leaving: out of the room and back to the join screen (the page reloads when the room is gone)
 const leaveBtn = document.getElementById('leave');
+leaveBtn.textContent = isMobile() ? '✕ EXIT' : '✕ EXIT [ESC]';
 let leaving = false;
 const leave = () => { leaving = true; leaveBtn.style.display = 'none'; if (room) { room.send('bye', {}); room.leave(true); } else location.reload(); };
 leaveBtn.addEventListener('pointerdown', e => { e.preventDefault(); leave(); });
-addEventListener('keydown', e => { if (e.code === 'Escape' && leaveBtn.style.display === 'block') leave(); });
+addEventListener('keydown', e => {
+  if (e.code !== 'Escape') return;
+  if (benchEl.style.display === 'block') { e.preventDefault(); benchEl.style.display = 'none'; return; }
+  if (archiveEl.style.display === 'block') { e.preventDefault(); archiveEl.style.display = 'none'; return; }
+  if (leaveBtn.style.display === 'block') leave();
+});
 
 // ---------- joining: Colyseus finds (or makes) a room with space and keeps its state in sync ----------
 document.getElementById('go').onclick = async () => {
@@ -1606,7 +2245,7 @@ document.getElementById('go').onclick = async () => {
     const client = new Client(location.origin);
     let anon = '', first = '';   // for the play log: a random id made up on this phone and the day it first played, nothing else
     try { anon = localStorage.ranon || (localStorage.ranon = Math.random().toString(36).slice(2, 14).padEnd(10, '0')); first = localStorage.rfirst || (localStorage.rfirst = today()); } catch {}
-    room = await client.joinOrCreate('battle', { name, build, side, job: job().id, have: archive, plate, carry, anon, first, touch: TOUCH });   // your picks come with you, in case you drop straight in
+    room = await client.joinOrCreate('battle', { name, build, side, job: job().id, have: archive, plate, carry, mods: modPick, anon, first, touch: TOUCH });   // your picks come with you, in case you drop straight in
     startPrediction();
   } catch (e) {
     console.error(e);
