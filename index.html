@@ -35,14 +35,19 @@
   #offer .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   #offer .hd { color: #8a8070; font-size: 9px; letter-spacing: 1px; }
   #offer .nm { font-weight: bold; font-size: 13px; min-height: 2.6em; }
-  #offer .ds { color: #a89f8e; font-size: 9px; line-height: 1.3; min-height: 2.6em; }
+  #offer .ds { color: #a89f8e; font-size: 9px; line-height: 1.3; min-height: 2.2em; }
+  .traits { display: flex; flex-wrap: wrap; gap: 3px; margin: 3px 0 4px; }
+  .traits:empty { display: none; }
+  .tr { display: inline-block; padding: 1px 4px; font-size: 8px; font-weight: bold; letter-spacing: 0.5px; border: 1px solid currentColor; background: #0d0a07; }
+  #offer .ms { color: #bfe8ff; font-size: 8px; margin: 2px 0; letter-spacing: 0.4px; }
   #offer .st { display: grid; grid-template-columns: 4.2em 1fr 1em; align-items: center; gap: 4px; font-size: 9px; color: #8a8070; margin-top: 3px; }
   #offer .bar { height: 5px; background: #2a2018; }
   #offer .bar i { display: block; height: 100%; }
   #offer .up { color: #8ce36a; } #offer .dn { color: #ff6a4a; }
-  #offer > button { margin-top: 8px; width: 100%; min-height: 44px; font: bold 14px ui-monospace, Menlo, Consolas, monospace; color: #1a1205;
-    background: repeating-linear-gradient(-45deg, #e8b830 0 12px, #d6a520 12px 24px); border: 3px solid #0c0a08; text-transform: uppercase; letter-spacing: 1px; }
-  #offer > button:active { transform: translate(2px, 2px); }
+  #offer .acts { display: flex; gap: 6px; margin-top: 8px; }
+  #offer .acts button { flex: 1; min-height: 44px; padding: 4px 6px; font: bold 12px ui-monospace, Menlo, Consolas, monospace; color: #1a1205;
+    background: repeating-linear-gradient(-45deg, #e8b830 0 12px, #d6a520 12px 24px); border: 3px solid #0c0a08; text-transform: uppercase; letter-spacing: 0.5px; }
+  #offer .acts button:active { transform: translate(2px, 2px); }
   #offer > button.x { position: absolute; top: 4px; right: 4px; margin: 0; width: 36px; min-height: 36px; padding: 0; font-size: 15px; letter-spacing: 0;
     background: #0e0a06; color: #d8c8a8; border: 2px solid #3a2c1c; }
   #offer .tabs, #offer .new .hd, #offer .new .nm { margin-right: 36px; }   /* clear of the close button */
@@ -74,12 +79,40 @@
   #builds .carry { grid-column: 1 / -1; padding: 5px 8px; background: #16110c; border: 3px solid #8ce36a; box-shadow: 3px 3px 0 #000; color: #d8c8a8; }
   #builds .carry b { color: #8ce36a; letter-spacing: 1px; margin-right: 4px; }
   #builds .carry i { font-style: normal; color: #8a8070; }
-  /* the archive: your relics by set, what each set unlocks, and plating to buy */
-  #archive { z-index: 5; position: fixed; inset: 0; display: none; overflow-y: auto; touch-action: pan-y; background: #110e0bf2; color: #d8c8a8;
+  /* compact 2-slot gun mod row in the launch bar */
+  #builds .modrow { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  #builds button.mslot { grid-column: auto; min-height: 38px; padding: 4px 6px; border-color: #3a5248; background: #121714; }
+  #builds button.mslot b { font-size: 10px; color: #7ff0c8; }
+  #builds button.mslot b i { display: inline; margin-left: 4px; font-size: 9px; color: #ffd27a; }
+  #builds button.mslot.kept { border-color: #8ce36a; }
+  /* the archive and Bea's mod bench: scrollable overlays */
+  #archive, #modbench { z-index: 5; position: fixed; inset: 0; display: none; overflow-y: auto; touch-action: pan-y; background: #110e0bf2; color: #d8c8a8;
     padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); box-sizing: border-box; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; }
-  #archive * { touch-action: pan-y; }
-  #archive h2 { margin: 0 0 6px; font-size: 18px; letter-spacing: 2px; color: #e8b830; }
-  #archive p { margin: 0 0 6px; max-width: 420px; }
+  #archive *, #modbench * { touch-action: pan-y; }
+  #archive h2, #modbench h2 { margin: 0 0 6px; font-size: 18px; letter-spacing: 2px; color: #e8b830; }
+  #archive p, #modbench p { margin: 0 0 6px; max-width: 420px; }
+  #modbench .x { position: sticky; top: 0; float: right; min-width: 44px; min-height: 40px; padding: 0 12px; font: bold 13px ui-monospace, Menlo, Consolas, monospace;
+    border: 3px solid #0c0a08; box-shadow: 3px 3px 0 #000; border-radius: 0; background: repeating-linear-gradient(-45deg, #e8b830 0 12px, #d6a520 12px 24px); color: #1a1205; }
+  #modbench .gunbox { max-width: 420px; padding: 8px 10px; margin: 8px 0; border: 2px solid #4a3a24; background: #16110c; }
+  #modbench .gunbox .nm { font-weight: bold; font-size: 14px; letter-spacing: 1px; }
+  #modbench .gunbox .lore { color: #b8ac94; font-size: 11px; margin: 4px 0 6px; }
+  #modbench .st { display: grid; grid-template-columns: 4.2em 1fr 2.8em; align-items: center; gap: 6px; font-size: 10px; color: #8a8070; margin-top: 3px; }
+  #modbench .bar { height: 6px; background: #2a2018; }
+  #modbench .bar i { display: block; height: 100%; }
+  #modbench .slots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-width: 420px; margin: 8px 0; }
+  #modbench .slots button { min-height: 42px; padding: 6px 8px; text-align: left; font: 11px/1.25 ui-monospace, Menlo, Consolas, monospace;
+    background: #16110c; color: #d8c8a8; border: 2px solid #3a2c1c; border-radius: 0; }
+  #modbench .slots button.on { border-color: #e8b830; background: #2a1f10; }
+  #modbench .slots button b { display: block; color: #7ff0c8; font-size: 11px; }
+  #modbench .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-width: 420px; margin: 8px 0 24px; }
+  #modbench .mcard { text-align: left; padding: 7px 8px; background: #16110c; color: #d8c8a8; border: 2px solid #3a2c1c; border-radius: 0; font: 10px/1.3 ui-monospace, Menlo, Consolas, monospace; }
+  #modbench .mcard.on { border-color: #8ce36a; background: #192416; }
+  #modbench .mcard.dim { opacity: 0.42; }
+  #modbench .mcard b { display: block; font-size: 11px; letter-spacing: 0.5px; }
+  #modbench .mcard .pr { color: #ffd27a; font-size: 9px; margin-top: 2px; }
+  #modbench .mcard .ml { color: #8a8070; font-size: 9px; margin-top: 3px; }
+  #modbench .clear { max-width: 420px; width: 100%; min-height: 36px; margin: 4px 0 8px; font: bold 11px ui-monospace, Menlo, Consolas, monospace;
+    background: #1c1410; color: #d8c8a8; border: 2px solid #5a3a28; border-radius: 0; }
   #archive .want { color: #ffd27a; }
   #archive .set { margin: 10px 0; padding: 8px; max-width: 400px; border: 2px solid #3a2c1c; background: #16110c; }
   #archive .set.done { border-color: #8ce36a; }
@@ -90,6 +123,13 @@
   #archive .set i { display: block; font-style: normal; color: #a89f8e; font-size: 11px; margin-bottom: 4px; }
   #archive .set span { display: block; color: #bfe8ff; }
   #archive .set span.no { color: #4a4238; }
+  #archive .docs { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #3a5c32; }
+  #archive .doc summary { color: #ffd27a; }
+  #archive .tag { font-style: normal; font-size: 10px; padding: 0 4px; margin-right: 5px; border: 1px solid currentColor; }
+  #archive .tag.human { color: #e8b830; } #archive .tag.visitor { color: #7fe0ff; } #archive .tag.seal { color: #ff8a5a; }
+  #archive .dnote { margin: 4px 0 4px 12px; font-size: 11px; color: #8a8070; font-style: italic; }
+  #archive .dbody { margin: 5px 0 5px 12px; font-size: 12px; line-height: 1.45; color: #e4d8be; border-left: 2px solid #3a2c1c; padding-left: 8px; }
+  #archive .set span.doc-lock { margin-top: 6px; padding-top: 5px; border-top: 1px dashed #2a2018; color: #6a6052; font-size: 11px; }
   #archive button { font: bold 13px ui-monospace, Menlo, Consolas, monospace; border: 3px solid #0c0a08; box-shadow: 3px 3px 0 #000; border-radius: 0;
     background: repeating-linear-gradient(-45deg, #e8b830 0 12px, #d6a520 12px 24px); color: #1a1205; min-height: 40px; padding: 0 12px; }
   #archive button:disabled { opacity: 0.4; }
@@ -99,8 +139,9 @@
 </head>
 <body>
 <div id="game"></div>
-<div id="offer"><button class="x" aria-label="Close">✕</button><div class="tabs"></div><div class="cmp"><div class="now"></div><div class="new"></div></div><button>Equip</button></div>
+<div id="offer"><button class="x" aria-label="Close">✕</button><div class="tabs"></div><div class="cmp"><div class="now"></div><div class="new"></div></div><div class="acts"></div></div>
 <div id="builds"></div>
+<div id="modbench"></div>
 <div id="archive"></div>
 <button id="leave">✕ LEAVE</button>
 <div id="join">

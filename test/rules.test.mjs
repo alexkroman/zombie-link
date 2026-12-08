@@ -23,11 +23,11 @@ run(1, () => { park(a, 0, 0); park(b, 150, 0); park(c, -900, 900); });
 ok(b.hp === 100 && a.hp === 100, 'nobody fires without pulling the trigger');
 a.aimA = Math.PI; a.trig = true; run(1, () => { park(a, 0, 0); park(b, 150, 0); park(c, -900, 900); });
 ok(b.hp === 100 && g.bullets.length + 0 >= 0 && Math.cos(a.aim) < -0.9, 'aiming away from someone misses them');
-a.aimA = 0; run(1.5, () => { park(a, 0, 0); park(b, 150, 0); park(c, -900, 900); });
+a.aimA = 0; run(0.5, () => { park(a, 0, 0); park(b, 150, 0); park(c, -900, 900); });   // (short: crits could down B)
 ok(b.hp < 100, `holding the trigger while aiming at someone hits them (B hp ${b.hp | 0})`);
 a.trig = false; a.aimA = null; b.hp = 100; run(1, () => { park(a, 0, 0); park(b, 150, 0); park(c, -900, 900); });
 const hp0 = b.hp; a.aim = 0; a.pull = true; run(0.5, () => { park(a, 0, 0); park(b, 150, 0); park(c, -900, 900); });
-ok(b.hp === hp0 - G.GEAR.pistol.dmg * G.TUNE.DMG, `a tap fires one shot the way you face (${hp0} -> ${b.hp | 0})`);
+ok([1, (await import('../shared/sim.js')).default.CRIT.mult].some(m => Math.abs(b.hp - (hp0 - G.GEAR.pistol.dmg * G.TUNE.DMG * m)) < 1e-6), `a tap fires one shot the way you face (${hp0} -> ${b.hp | 0})`);
 // Killer identity must survive duplicate display names, and reserved names cannot impersonate game actors.
 fresh();
 g.input(a, 'name', { name: 'same' }); g.input(c, 'name', { name: 'same' });
@@ -413,10 +413,40 @@ const S = (await import('../shared/sim.js')).default;
   ok(A.hp === 100, `repair nanites bring it back sooner and faster (hp ${A.hp | 0})`);
   A.kit.gadget = '';
   ok(!g.items.some(it => it.k === 'm'), 'nothing drops health to pick up');
-  // regrow: a seed husk grows back out of a fight
-  A.kit.armor = 'husk'; A.ar = 10; A.hurtT = -99;
-  for (let i = 0; i < 60; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
-  ok(A.ar > 10, `regrow: a seed husk grows back out of a fight (ar ${A.ar | 0})`);
+  // two-stage regen: armor trickles back only after HP is full and a +2.25 s stagger
+  A.kit.armor = 'vest'; A.hp = 100; A.ar = 20; g.damageRaider(A, 1, null);
+  for (let i = 0; i < 30 * 6; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  ok(A.ar === 19, `armor waits ${S.REGEN.delay + S.REGEN.arStagger} s after a hit even at full health (ar ${A.ar})`);
+  for (let i = 0; i < 30 * 2; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  ok(A.ar > 30 && A.ar < 55, `then armor trickles back at ${S.REGEN.arRate}/s (ar ${A.ar.toFixed(1)})`);
+  for (let i = 0; i < 30 * 3; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  ok(A.ar === 55, `and fills back to max armor (ar ${A.ar})`);
+  // armor waits until health is full even past the stagger
+  A.hp = 20; A.ar = 0; g.damageRaider(A, 1, null);
+  for (let i = 0; i < 30 * 6.5; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  ok(A.hp > 19 && A.hp < 100 && A.ar === 0, `armor holds while health is still refilling (hp ${A.hp | 0}, ar ${A.ar})`);
+  for (let i = 0; i < 30 * 1.5; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  ok(A.hp === 100 && A.ar > 0, `then armor starts once health hits full (hp ${A.hp}, ar ${A.ar.toFixed(1)})`);
+  // repair nanites shift the stagger earlier along with health delay
+  A.kit.gadget = 'medic'; A.hp = 100; A.ar = 20; g.damageRaider(A, 1, null);
+  for (let i = 0; i < 30 * 4; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  ok(A.ar === 19, `with nanites armor still waits ${S.REGEN_MEDIC.delay + S.REGEN_MEDIC.arStagger} s (ar ${A.ar})`);
+  for (let i = 0; i < 30 * 1; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  ok(A.ar > 19, `then nanites start armor trickle sooner (ar ${A.ar.toFixed(1)})`);
+  A.kit.gadget = '';
+  // regrow: a seed husk is the fast version of the universal rule (waits for full HP, starts sooner, climbs faster)
+  A.kit.armor = 'husk'; A.hp = 20; A.ar = 10; g.damageRaider(A, 1, null);
+  for (let i = 0; i < 30 * 6.5; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  ok(A.hp < 100 && A.ar === 9, `husk regrow still waits for full health (hp ${A.hp | 0}, ar ${A.ar})`);
+  A.hp = 100; A.ar = 10; g.damageRaider(A, 1, null);
+  for (let i = 0; i < 30 * 5.5; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  const huskAt55 = A.ar;
+  ok(huskAt55 > 15, `husk starts sooner and regrows faster than ordinary armor (ar ${huskAt55.toFixed(1)} at 5.5 s)`);
+  // plating-only armor also regens up to plating cap
+  A.kit.armor = ''; A.plate = 2; A.hp = 100; A.ar = 5; g.damageRaider(A, 1, null);
+  for (let i = 0; i < 30 * 8.5; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  ok(A.ar === S.platingAr(2), `plating armor also regenerates up to its cap (ar ${A.ar})`);
+  A.plate = 0;
   g.input(A, 'carry', { kit: { weapon: 'thorn' } });
   ok(A.carry === null, 'the thorn spitter is a sidearm: never "kept" either');
   g.dispose();
@@ -558,4 +588,293 @@ const S = (await import('../shared/sim.js')).default;
   for (let i = 0; i < S.DASH.steps; i++) { gd.update(); gd.input(p, 'input', { dx: 1, dy: 0, a: 0, aiming: false, f: false, dash: false }); }
   ok(p.x < 30 - S.RAIDER_R + 1, `a wall stops a dash cleanly (x=${p.x.toFixed(1)})`);
   gd.dispose();
+}
+
+// pacing: calm math + progress-triggered calm breaks, concurrent-attacker budget, L4D phase machine, Seal surge, final-30s crescendo
+{
+  const maxStyleCalm = Math.max(...Object.values(G.TUNE.STYLES).map(st => G.TUNE.BOT_CALM[1] * st.calm));
+  ok(maxStyleCalm < G.GATES, `no bot style has a calm timer past the gates (${maxStyleCalm}s < ${G.GATES}s)`);
+
+  // progress-triggered calm breaks: equipping gear and opening crates pull calm forward, while pacifist bounties stay calm
+  const gp = G.createMatch({ seed: 17 });
+  const b1 = gp.addPlayer('B1', true), b2 = gp.addPlayer('B2', true);
+  gp.newMatch(); gp.walls = []; gp.crates = []; gp.items = [];
+  b1.style = 'looter'; b1.st = { ...G.TUNE.STYLES.looter }; b1.calm = b1.calm0 = 110; b1.calmAt = null; b1.calmProg = false;
+  b2.style = 'looter'; b2.st = { ...G.TUNE.STYLES.looter, pacifist: true }; b2.calm = b2.calm0 = Infinity; b2.calmAt = null;
+  const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
+  gp.items = [{ id: 9701, x: 0, y: 0, k: 'g', v: 'rifle' }];
+  gp.equip(b1, gp.items[0]);
+  ok(b1.calm < b1.calm0 && b1.calmProg, `equipping gear pulls bot calm forward (${b1.calm0} -> ${b1.calm})`);
+  gp.crates = [{ x: 0, y: 0, open: false, t: 0 }];
+  const calmBeforeCrate = b1.calm;
+  for (let i = 0; i < 36; i++) { at(b1, 0, 0); at(b2, 1200, 1200); gp.update(); }
+  ok(gp.crates[0].open && b1.calm < calmBeforeCrate, `opening a crate shaves more calm (${calmBeforeCrate} -> ${b1.calm})`);
+  ok(b2.calm === Infinity, 'a pacifist bounty bot stays calm');
+  gp.dispose();
+
+  // concurrent-attacker budget: at most pace.budget bots lock onto a target; shooting a non-slotted bot gives it priority
+  const gb = G.createMatch({ seed: 19 });
+  const target = gb.addPlayer('T', false);
+  const bots = [1, 2, 3, 4].map(i => gb.addPlayer(`Bot${i}`, true));
+  gb.newMatch(); gb.walls = []; gb.crates = []; gb.items = [];
+  for (const b of bots) { b.calm = 0; b.calmAt = 0; b.st = { ...G.TUNE.STYLES.hunter }; b.kit.weapon = 'pistol'; b.hp = 100; b.ar = 0; }
+  target.hp = 100; target.ar = 0; target.build = '';
+  const ring = () => {
+    at(target, 0, 0); target.hp = 100; target.ar = 0;
+    bots.forEach((b, i) => { const a = i * Math.PI / 2; at(b, Math.cos(a) * 230, Math.sin(a) * 230); b.hp = 100; b.ar = 0; });
+  };
+  for (let i = 0; i < 30; i++) { ring(); gb.update(); }
+  const countTargeting = () => bots.filter(b => b.foe === target || b.tgt === target).length;
+  ok(countTargeting() <= gb.pace.budget && countTargeting() > 0, `concurrent attackers stay within budget (${countTargeting()} <= ${gb.pace.budget} in ${gb.pace.phase})`);
+  const bystander = bots.find(b => b.foe !== target && b.tgt !== target);
+  if (bystander) {
+    gb.damageRaider(bystander, 10, target);
+    ring(); gb.update();
+    ok((bystander.foe === target || bystander.tgt === target) && countTargeting() <= gb.pace.budget,
+      `a bot you shoot retaliates while total attackers stay capped (${countTargeting()} <= ${gb.pace.budget})`);
+  }
+  gb.dispose();
+
+  // lightweight phase machine: buildup -> peak -> sustain -> relax -> buildup, plus intensity curve in match log
+  const gd = G.createMatch({ seed: 23 });
+  const h = gd.addPlayer('H', false), f = gd.addPlayer('F', false);
+  gd.newMatch(); gd.walls = []; gd.crates = []; gd.items = [];
+  const seenPhases = new Set([gd.pace.phase]);
+  const park2 = () => { at(h, -400, 0); at(f, 400, 0); h.hp = 100; f.hp = 100; };
+  // spike intensity to trigger buildup -> peak -> sustain -> relax
+  gd.damageRaider(h, 80, f); h.hp = 100;
+  for (let i = 0; i < 30 * 35; i++) {
+    park2();
+    if (gd.pace.phase === 'peak' || (gd.pace.phase === 'sustain' && i < 30 * 10)) h.stress = 70;
+    gd.update();
+    seenPhases.add(gd.pace.phase);
+    if (seenPhases.has('relax') && gd.pace.phase === 'buildup') break;
+  }
+  ok(['buildup', 'peak', 'sustain', 'relax'].every(ph => seenPhases.has(ph)) && gd.pace.phase === 'buildup',
+    `phase machine cycles buildup -> peak -> sustain -> relax -> buildup (saw ${[...seenPhases].join(' -> ')})`);
+  gd.endMatch(h);
+  const [mRec] = gd.takeMatches();
+  ok(Array.isArray(mRec.curve) && mRec.curve.length >= 12 && mRec.peaks >= 1, `match log records intensity curve (${mRec.curve.length} bins, ${mRec.peaks} waves)`);
+  gd.dispose();
+
+  // final-minute Seal surge (60s left) and scheduled final-30s crescendo (30s left)
+  const gf = makeMatch({ seed: 29 });
+  const H = gf.addPlayer('H', false), L = gf.addPlayer('L', true);
+  gf.newMatch(); gf.walls = []; gf.crates = []; gf.items = [];
+  L.style = 'looter'; L.st = { ...G.TUNE.STYLES.looter }; L.calm = 175; L.calmAt = null;
+  const s0 = gf.sentries.length;
+  gf.time = G.GATES - G.TUNE.SEAL_SURGE.at + 0.1;
+  at(H, 0, 0); at(L, 800, 800); H.hp = L.hp = 100;
+  gf.update();
+  const surgedNear = gf.sentries.slice(s0).some(t => Math.hypot(t.x - H.x, t.y - H.y) < G.TUNE.SEAL.sight);
+  ok(gf.pace.surge && gf.sentries.length === s0 + G.TUNE.SEAL_SURGE.extra && !surgedNear && gf.feed.some(x => /SURGING/.test(x.text)),
+    `final-minute Seal surge reinforces safely (${s0} -> ${gf.sentries.length} sentries)`);
+  gf.time = G.GATES - G.TUNE.CRESCENDO.at + 0.1;
+  at(H, 0, 0); at(L, 800, 800); H.hp = L.hp = 100;
+  gf.update();
+  ok(gf.pace.crescendo && gf.pace.phase === 'crescendo' && gf.pace.budget === G.TUNE.PACE.budget.crescendo && L.calmAt !== null && L.calmBy === 'crescendo',
+    `final-30s crescendo locks phase, opens budget (${gf.pace.budget}), and breaks remaining calm (${L.calmBy})`);
+  gf.dispose();
+}
+
+// crits, the armor crack and falloff (Destiny's duel feel): a shot through a rig's core hits for CRIT.mult; a hit says
+// how much it did and whether it broke armor; each archetype falls off to its own floor past its range
+{
+  const S = (await import('../shared/sim.js')).default;
+  const gm = G.createMatch({ seed: 6 }), x = gm.addPlayer('X', false), y = gm.addPlayer('Y', false);
+  for (const p of [x, y]) p.build = '';
+  gm.newMatch(); gm.walls = []; gm.crates = []; gm.items = [];
+  const hold = () => { Object.assign(x, { x: 0, y: 0, dx: 0, dy: 0, lx: 0, ly: 0, trig: false, pull: false, aimA: null }); Object.assign(y, { x: 100, y: 0, dx: 0, dy: 0, lx: 100, ly: 0 }); };
+  const P = G.GEAR.pistol, body = P.dmg * G.TUNE.DMG;
+  const shoot = (off, ar = 0) => {   // one pistol round from just left of Y, passing `off` from its middle
+    hold(); y.hp = 100; y.ar = ar; gm.update(); hold();
+    gm.bullets.push({ x: 60, y: off, vx: P.speed, vy: 0, dmg: body, own: x, life: 0.2, W: P, bounce: 0, blast: 0, pierce: false, drain: 0, shred: 1, hit: null });
+    for (let i = 0; i < 3; i++) { hold(); gm.update(); const h = gm.events.find(e => e[0] === 'h' && e[4] === y.id); if (h) return h; }
+    return null;
+  };
+  const core = shoot(0), edge = shoot(S.CRIT.core + 3);
+  ok(core && core[6] & 1 && core[5] === Math.round(body * S.CRIT.mult) && edge && !(edge[6] & 1) && edge[5] === Math.round(body),
+    `a shot through the core crits for x${S.CRIT.mult} (${core && core[5]}), one off-center is a body shot (${edge && edge[5]})`);
+  const crack = shoot(S.CRIT.core + 3, 10), soaked = shoot(S.CRIT.core + 3, 50);
+  ok(crack && crack[6] & 2 && crack[6] & 4 && soaked && !(soaked[6] & 2) && !(soaked[6] & 4), 'a hit that empties armor says so (the crack); one armor soaks whole does not');
+  ok(Math.abs(S.farDmg(G.GEAR.smg, G.GEAR.smg.range + 100) - 0.25) < 1e-9 && Math.abs(S.farDmg(G.GEAR.rail, 400) - 0.8) < 1e-9 && Math.abs(S.farDmg(G.GEAR.pistol, 400) - 0.5) < 1e-9 && S.farDmg(G.GEAR.rifle, G.GEAR.rifle.range) === 1,
+    'falloff by archetype: SMG down to a quarter, pistol half, rail 80%, nothing inside range');
+  ok(G.GEAR.pistol.speed >= 1600 && G.GEAR.rifle.speed >= 1600 && G.GEAR.thorn.speed === G.GEAR.pistol.speed && G.GEAR.smg.speed < 1000, 'precision guns fly fast enough to land where you aimed; position guns stay slower');
+}
+
+// gun build layer: visible trait system, 2 mod slots, stat/trait stacking, field fitting, carry-in & bench mods, and gun/mod lore
+{
+  const S = (await import('../shared/sim.js')).default;
+  const L = (await import('../shared/lore.js')).default;
+  const weapons = Object.keys(S.GEAR).filter(k => S.GEAR[k].slot === 'weapon');
+
+  // 1. Visible traits promote existing gear twists and stack cleanly with mods
+  ok(Object.keys(S.TRAITS).length === 7 && ['drain', 'shred', 'pierce', 'bounce', 'blast', 'regrow', 'blastproof'].every(k => S.TRAITS[k]), 'all seven gear twists are visible traits');
+  ok(S.traitsOf('thorn').some(t => t.id === 'drain' && t.tag === 'DRAIN 25%'), 'thorn spitter exposes DRAIN trait');
+  ok(S.traitsOf('chorus').some(t => t.id === 'shred' && t.tag === 'SHRED 2X'), 'hull stitcher exposes SHRED trait');
+  ok(S.traitsOf('echo').map(t => t.id).sort().join(',') === 'bounce,drain', 'graft sling exposes both RICOCHET and DRAIN');
+  ok(S.traitsOf('husk').some(t => t.id === 'regrow') && S.traitsOf('carapace').some(t => t.id === 'blastproof'), 'Visitor armor exposes REGROW and BLASTPROOF traits');
+  ok(S.traitsOf('rifle', ['shred_tip', 'siphon_tap']).map(t => t.id).sort().join(',') === 'drain,shred', 'trait mods graft SHRED and DRAIN onto a plain pulse rifle');
+  ok(S.traitsOf('thorn', ['siphon_tap']).find(t => t.id === 'drain').tag === 'DRAIN 45%', 'SIPHON LINE stacks drain on thorn spitter (25% -> 45%)');
+  ok(S.traitsOf('nailer', ['bore_rail']).find(t => t.id === 'pierce').tag === 'PIERCE X2', 'OVERDRIVE RAIL stacks pierce on nail driver (x1 -> x2)');
+  ok(S.traitsOf('bouncer', ['bank_choke']).find(t => t.id === 'bounce').tag === 'RICOCHET X3', 'DEFLECTOR CHOKE stacks ricochet on ricochet gun (x2 -> x3)');
+
+  // 2. cleanMods deduplication, 2-slot cap, weaponStats and speedOf integration
+  ok(S.cleanMods(['shred_tip', 'shred_tip', 'drum_mag', 'long_barrel', 'bogus']).join(',') === 'shred_tip,drum_mag', 'cleanMods deduplicates, drops invalid ids, and caps at 2 slots');
+  const modRifle = S.weaponStats('rifle', ['long_barrel', 'drum_mag']);
+  ok(modRifle.range > S.GEAR.rifle.range && modRifle.spread < S.GEAR.rifle.spread && modRifle.mag === 45 && modRifle.reload > S.GEAR.rifle.reload, 'LONG BARREL + EXTENDED MAG reshape range, spread, magazine and reload');
+  const modFrag = S.weaponStats('frag', ['heavy_charge', 'bank_choke']);
+  ok(modFrag.dmg > S.GEAR.frag.dmg && modFrag.blast === S.GEAR.frag.blast + 15 && modFrag.bounce === 1, 'HOT LOAD + DEFLECTOR CHOKE boost frag damage, blast radius, and wall bounce');
+  const baseSpd = S.speedOf({ weapon: 'rail', armor: '', gadget: '', mods: [] }, false, true);
+  const gyroSpd = S.speedOf({ weapon: 'rail', armor: '', gadget: '', mods: ['gyro_mount'] }, false, true);
+  ok(gyroSpd > baseSpd, `GYRO MOUNT raises move speed and softens recoil slowdown (${baseSpd.toFixed(1)} -> ${gyroSpd.toFixed(1)})`);
+
+  // 3. In-match fitting, slot swapping, duplicate rejection, weapon swap preservation, vault drops, and death spill
+  const gm = G.createMatch({ seed: 31 }), A = gm.addPlayer('A', false), B = gm.addPlayer('B', false);
+  for (const p of [A, B]) p.build = '';
+  gm.newMatch(); gm.walls = []; gm.crates = []; gm.items = [];
+  const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
+  gm.items = [
+    { id: 9101, x: 0, y: 0, k: 'd', v: 'shred_tip' },
+    { id: 9102, x: 5, y: 0, k: 'd', v: 'drum_mag' },
+    { id: 9103, x: 10, y: 0, k: 'd', v: 'shred_tip' },
+    { id: 9104, x: 15, y: 0, k: 'd', v: 'quick_feed' },
+    { id: 9105, x: 20, y: 0, k: 'g', v: 'rifle' },
+  ];
+  at(A, 0, 0); at(B, 900, 900);
+  gm.input(A, 'equip', { id: 9101 });
+  gm.input(A, 'equip', { id: 9102 });
+  ok(A.kit.mods.join(',') === 'shred_tip,drum_mag', 'fitting two mods fills both slots');
+  gm.input(A, 'equip', { id: 9103 });   // duplicate rejected
+  ok(A.kit.mods.join(',') === 'shred_tip,drum_mag' && gm.items.some(i => i.id === 9103), 'cannot fit a duplicate mod');
+  gm.input(A, 'equip', { id: 9104, slot: 1 });   // swap slot 2
+  ok(A.kit.mods.join(',') === 'shred_tip,quick_feed' && gm.items.some(i => i.k === 'd' && i.v === 'drum_mag'), 'swapping slot 2 drops the old mod on the ground');
+  gm.input(A, 'equip', { id: 9105 });   // swap gun from pistol to rifle
+  ok(A.kit.weapon === 'rifle' && A.kit.mods.join(',') === 'shred_tip,quick_feed', 'swapping guns in the city keeps your fitted mods');
+
+  // vaults always drop a mod when cracked
+  gm.crates = [{ x: 100, y: 0, open: false, t: 0, vault: true }];
+  gm.items = [];
+  for (let i = 0; i < 30 * 4.5; i++) { at(A, 100, 0); at(B, 900, 900); gm.update(); }
+  ok(gm.crates[0].open && gm.items.some(i => i.k === 'd' && S.MODS[i.v]), 'cracking a vault always drops a weapon mod');
+
+  // 4. Combat effects: modded shred + drain on a plain rifle, double pierce on nailer, bank-shot frag
+  gm.walls = []; gm.crates = []; gm.items = [];
+  A.kit.weapon = 'rifle'; A.kit.mods = ['shred_tip', 'siphon_tap']; A._wKey = '';
+  A.hp = 60; B.hp = 100; B.ar = 55;
+  const Wmod = S.weaponStats('rifle', A.kit.mods);
+  gm.bullets.push({ x: 60, y: 0, vx: Wmod.speed, vy: 0, dmg: Wmod.dmg * G.TUNE.DMG, own: A, life: 0.2, W: Wmod, bounce: 0, blast: 0, pierce: 0, drain: Wmod.drain, shred: Wmod.shred, hit: null });
+  for (let i = 0; i < 3; i++) { at(A, 0, 0); at(B, 100, 0); gm.update(); }
+  ok(B.ar < 55 - Wmod.dmg * G.TUNE.DMG * 1.4 && A.hp > 60, `modded rifle shreds armor (ar ${B.ar.toFixed(1)}) and heals shooter via DRAIN (hp ${A.hp.toFixed(1)})`);
+
+  // double pierce (nailer + OVERDRIVE RAIL) passes through two rigs
+  const C = gm.addPlayer('C', false); C.build = ''; gm.deploy(C);
+  A.kit.weapon = 'nailer'; A.kit.mods = ['bore_rail']; A._wKey = '';
+  const Wn = S.weaponStats('nailer', A.kit.mods);
+  B.hp = 100; B.ar = 0; C.hp = 100; C.ar = 0;
+  gm.bullets.push({ x: 60, y: 0, vx: Wn.speed, vy: 0, dmg: Wn.dmg * G.TUNE.DMG, own: A, life: 0.5, W: Wn, bounce: 0, blast: 0, pierce: Wn.pierce, drain: 0, shred: 1, hit: null });
+  for (let i = 0; i < 12; i++) { at(A, 0, 0); at(B, 100, 0); at(C, 180, 0); gm.update(); }
+  ok(B.hp < 100 && C.hp < 100, `OVERDRIVE RAIL pierces through multiple rigs (B ${B.hp.toFixed(0)}, C ${C.hp.toFixed(0)})`);
+
+  // bank-shot frag (frag + DEFLECTOR CHOKE): bounces off a wall once before detonating
+  gm.walls = [{ x: 120, y: -100, w: 30, h: 200, k: 'w' }];
+  A.kit.weapon = 'frag'; A.kit.mods = ['bank_choke']; A._wKey = '';
+  const Wf = S.weaponStats('frag', A.kit.mods);
+  gm.bullets.push({ x: 90, y: 0, vx: Wf.speed, vy: 0, dmg: Wf.dmg * G.TUNE.DMG, own: A, life: 1.0, W: Wf, bounce: Wf.bounce, blast: Wf.blast, pierce: 0, drain: 0, shred: 1, hit: null });
+  let bounced = false, blastedEarly = false;
+  for (let i = 0; i < 8; i++) {
+    at(A, -500, -500); at(B, 900, 900); at(C, 900, -900); gm.update();
+    if (gm.events.some(e => e[0] === 'w')) bounced = true;
+    if (gm.events.some(e => e[0] === 'B')) blastedEarly = true;
+  }
+  ok(bounced && !blastedEarly && gm.bullets.length === 1 && gm.bullets[0].vx < 0, 'DEFLECTOR CHOKE lets a frag shell bounce off a wall once before detonating');
+
+  // 5. Death spills mods; extraction carries mods forward; bench mods charge only non-carried mods
+  gm.walls = []; gm.items = [];
+  A.kit.weapon = 'rifle'; A.kit.mods = ['shred_tip', 'quick_feed'];
+  gm.damageRaider(A, 999, B);
+  ok(gm.items.some(i => i.k === 'd' && i.v === 'shred_tip') && gm.items.some(i => i.k === 'd' && i.v === 'quick_feed'), 'going down spills fitted weapon mods');
+  B.kit.weapon = 'pistol'; B.kit.armor = ''; B.kit.gadget = ''; B.kit.mods = ['siphon_tap'];
+  gm.extract(B);
+  ok(B.carry && !B.carry.weapon && B.carry.mods?.join(',') === 'siphon_tap', 'extracting with a modded sidearm keeps the mods (never the sidearm)');
+  B.build = 'assault';
+  gm.input(B, 'mods', { mods: ['siphon_tap', 'drum_mag'] });
+  gm.events.length = 0;
+  gm.deploy(B);
+  const lev = gm.events.find(e => e[0] === 'l' && e[1] === B.id);
+  ok(B.kit.mods.join(',') === 'siphon_tap,drum_mag' && lev && lev[3] === 0 && lev[5]?.join(',') === 'drum_mag',
+    'launching with 1 carried mod + 1 bench mod keeps the carried mod free and charges only the bench mod (and charges the build when no gear was carried)');
+
+  // 6. Lore coverage: every gun and every mod has a lore note synced from LORE.md
+  ok(weapons.length === 16 && weapons.every(k => L.GUN_NOTES[k] && L.GUN_NOTES[k].length > 20), `all ${weapons.length} guns have lore notes in shared/lore.js`);
+  ok(S.MOD_IDS.length === 10 && S.MOD_IDS.every(k => L.MOD_NOTES[k] && L.MOD_NOTES[k].length > 20), `all ${S.MOD_IDS.length} gun mods have lore notes in shared/lore.js`);
+  gm.dispose();
+}
+
+// reactive lore: endLife summary event, priority-ordered per-launch reactive logs, anti-repetition, and set-unlocked LORE.md documents
+{
+  const fs = await import('node:fs');
+  const loreMd = fs.readFileSync(new URL('../LORE.md', import.meta.url), 'utf8');
+  const setNames = new Set(S.ARCHIVE.map(a => a.name));
+
+  // every long document in shared/lore.js belongs to a valid set, every set unlocks >= 2 files, and every paragraph matches LORE.md verbatim
+  ok(L.DOCUMENTS.length === 17 && L.DOCUMENTS.every(d => d.id && setNames.has(d.set) && ['human', 'visitor', 'seal'].includes(d.side) && d.title && d.body.length > 0),
+    `all 17 long documents map to valid archive sets (${L.DOCUMENTS.length})`);
+  ok(S.ARCHIVE.every(a => L.docsForSet(a.name).length >= 2), 'every relic set unlocks at least two long archive documents');
+  ok(L.DOCUMENTS.every(d => loreMd.includes(`**${d.title}**`) && d.body.every(p => loreMd.includes(p))),
+    'every archive document title and paragraph matches LORE.md verbatim');
+  const doneOne = S.setsDone(S.ARCHIVE[0].relics);
+  ok(doneOne.length === 1 && L.docsForSet(doneOne[0].name).length === 2 && S.setsDone(S.ARCHIVE[0].relics.slice(0, 3)).length === 0,
+    'completing all four relics in a set unlocks its archive documents');
+
+  // every reactive log matches LORE.md verbatim, starts with LOG:, fits on a phone screen, and uses only pixel-font glyphs
+  const allowedGlyph = /^[A-Z0-9/.,!?:+\-'#() ]+$/;
+  const allReactive = Object.values(L.REACTIVE_LOGS).flatMap(b => [...(b.human || []), ...(b.visitor || []), ...(b.either || [])]);
+  ok(allReactive.length >= 90 && allReactive.every(l => l.startsWith('LOG: ') && l.length <= 80 && allowedGlyph.test(l)),
+    `all reactive operator logs fit the pixel font and phone line width (${allReactive.length} lines)`);
+  ok(allReactive.every(l => loreMd.includes(l)), 'every reactive operator log matches LORE.md verbatim');
+
+  // endLife emits a compact 'L' summary event for people (never bots) with the fields reactive logs key on
+  const gl = makeMatch({ seed: 13 }), H = gl.addPlayer('H', false), K = gl.addPlayer('Kade', true), V = gl.addPlayer('V', false, [['side', { id: 'visitor' }]]);
+  gl.newMatch(); gl.walls = []; gl.crates = []; gl.items = []; gl.events.length = 0;
+  const sentry = gl.sentries[0];
+  gl.damageRaider(H, 999, sentry);
+  const sEv = gl.events.find(e => e[0] === 'L' && e[1] === H.id);
+  ok(sEv && sEv[2].outcome === 'down' && sEv[2].by === 'seal' && sEv[2].side === 'human',
+    'downed by a Seal sentry emits an endLife summary keyed to seal');
+  ok(!gl.events.some(e => e[0] === 'L' && e[1] === K.id), 'bots never emit per-player endLife summary events');
+
+  // downed by a named lore rig + safe pocket relic + mid-reload
+  gl.newMatch(); gl.walls = []; gl.crates = []; gl.items = []; gl.events.length = 0;
+  H.relics = ['A FAMILY PHOTO']; H.reloadT = 0.5;
+  gl.damageRaider(H, 999, K);
+  const kEv = gl.events.find(e => e[0] === 'L' && e[1] === H.id);
+  ok(kEv && kEv[2].foe === 'Kade' && kEv[2].pocket === 'relic' && kEv[2].reloading === true,
+    'endLife summary captures named foe, safe-pocket relic, and mid-reload state');
+  const kTrigs = L.reactiveTriggers(kEv[2], 'human');
+  ok(kTrigs[0] === 'by_kade' && kTrigs.includes('pocket_relic') && kTrigs.includes('reloading'),
+    `reactiveTriggers orders named rig ahead of secondary triggers (${kTrigs.slice(0, 4).join(', ')})`);
+
+  // extracted unhurt & clean with a relic
+  gl.newMatch(); gl.walls = []; gl.crates = []; gl.items = []; gl.events.length = 0;
+  V.salvage = 150; V.relics = ['A WATCH LOG'];
+  gl.extract(V);
+  const eEv = gl.events.find(e => e[0] === 'L' && e[1] === V.id);
+  ok(eEv && (eEv[2].outcome === 'out' || eEv[2].outcome === 'won') && eEv[2].taken === 0 && eEv[2].relics === 1,
+    'extracting emits an endLife summary with taken damage and relics');
+
+  // pickLog: first run stays on the opening line; subsequent runs pick reactive lines, skip seen ones, switch sides, and fall back to LOGS
+  const firstPick = L.pickLog(5, 'human', sEv[2], { first: true });
+  ok(!firstPick.reactive && firstPick.text === L.LOGS.human[0], 'a brand-new keeper still sees the first-minute opening log');
+  const p1 = L.pickLog(0, 'human', sEv[2]);
+  const p2 = L.pickLog(0, 'human', sEv[2], { seen: [p1.text] });
+  ok(p1.reactive && p1.trigger === 'by_seal' && p2.reactive && p2.trigger === 'by_seal' && p2.text !== p1.text,
+    'pickLog rotates through unseen reactive lines for the same trigger');
+  const pFall = L.pickLog(0, 'human', { outcome: 'down', by: 'seal', side: 'human', life: 60 }, { seen: L.REACTIVE_LOGS.by_seal.human });
+  ok(!pFall.reactive && (L.LOGS.human.includes(pFall.text) || L.LOGS.either.includes(pFall.text)),
+    'when all matching reactive lines have been seen recently, pickLog falls back to the general operator logs');
+  const pSwitch = L.pickLog(0, 'visitor', { outcome: 'out', side: 'human', salvage: 50, taken: 30, kills: 1, gates: 90, low: 70 });
+  ok(pSwitch.reactive && pSwitch.trigger === 'switched' && L.REACTIVE_LOGS.switched.visitor.includes(pSwitch.text),
+    'switching buyers between launches triggers a buyer-switch reactive log');
+  gl.dispose();
 }

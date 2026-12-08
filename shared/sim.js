@@ -12,8 +12,8 @@ const SLOTS = ['weapon', 'armor', 'gadget'];
 // gear: three slots, and every piece is a trade-off (balanced with npm run balance: each gun's and each armor's
 // average place within about 4-5 of 8, the rail slow so it can still down a rig in two)
 const GEAR = {
-  pistol:  { slot: 'weapon', name: 'ARM PISTOL', desc: 'RELIABLE SIDEARM', color: '#c8c0b0', range: 230, dmg: 7, rate: 2.6, spread: 0.05, speed: 700, kick: 0.85, score: 1 },
-  rifle:   { slot: 'weapon', name: 'PULSE RIFLE', desc: 'RAPID FIRE, MID RANGE', color: '#8ce36a', range: 300, dmg: 6, rate: 5, spread: 0.05, speed: 1000, kick: 0.8, score: 3 },
+  pistol:  { slot: 'weapon', name: 'ARM PISTOL', desc: 'RELIABLE SIDEARM', color: '#c8c0b0', range: 230, dmg: 7, rate: 2.6, spread: 0.05, speed: 1800, kick: 0.85, score: 1 },
+  rifle:   { slot: 'weapon', name: 'PULSE RIFLE', desc: 'RAPID FIRE, MID RANGE', color: '#8ce36a', range: 300, dmg: 6, rate: 5, spread: 0.05, speed: 1800, kick: 0.8, score: 3 },
   scatter: { slot: 'weapon', name: 'SCATTER CANNON', desc: 'DEVASTATING UP CLOSE', color: '#ff9f1c', range: 190, dmg: 7, rate: 1.5, spread: 0.16, speed: 700, pellets: 6, hold: 0.45, kick: 0.7, score: 3 },
   // guns with a trick of their own: bounce (off walls, this many times), blast (a radius that hurts everyone in it
   // who isn't behind a wall, the shooter spared), pierce (on through the first rig it hits)
@@ -34,17 +34,17 @@ const GEAR = {
   // older names, kept because phones save gear and builds by id: chorus, echo, greeting, choir, ear; chorister, herald.) Both makes lie in
   // the city, and anyone can carry either. Each piece fills the same role as a human one (like) with close stats and a
   // twist of its own: drain (heals the shooter by this share of the damage it does), shred (armor takes this many
-  // times the damage), regrow (armor that grows back, this much a second, out of a fight), blastproof (this share
+  // times the damage), regrow (faster armor stage of two-stage regen: { stagger, rate }), blastproof (this share
   // of a blast's damage shrugged off), does (a gadget that works like that human one), hear (the ear: rigs that fire)
-  thorn:   { slot: 'weapon', make: 'visitor', like: 'pistol', name: 'THORN SPITTER', desc: 'SIDEARM, HEALS A LITTLE ON A HIT', color: '#a8d08a', range: 230, dmg: 6.5, rate: 2.6, spread: 0.05, speed: 700, drain: 0.25, kick: 0.85, score: 1 },
-  chorus:  { slot: 'weapon', make: 'visitor', like: 'rifle', name: 'HULL STITCHER', desc: 'RAPID RIVETS THAT TEAR ARMOR', color: '#7ff0c8', range: 300, dmg: 5.5, rate: 5, spread: 0.05, speed: 1000, shred: 2, kick: 0.8, score: 3 },
+  thorn:   { slot: 'weapon', make: 'visitor', like: 'pistol', name: 'THORN SPITTER', desc: 'SIDEARM, HEALS A LITTLE ON A HIT', color: '#a8d08a', range: 230, dmg: 6.5, rate: 2.6, spread: 0.05, speed: 1800, drain: 0.25, kick: 0.85, score: 1 },
+  chorus:  { slot: 'weapon', make: 'visitor', like: 'rifle', name: 'HULL STITCHER', desc: 'RAPID RIVETS THAT TEAR ARMOR', color: '#7ff0c8', range: 300, dmg: 5.5, rate: 5, spread: 0.05, speed: 1800, shred: 2, kick: 0.8, score: 3 },
   bloom:   { slot: 'weapon', make: 'visitor', like: 'scatter', name: 'SEED BLOOM', desc: 'CLOSE BURST, SEEDS SKIP OFF WALLS', color: '#ffb86a', range: 190, dmg: 6.5, rate: 1.5, spread: 0.16, speed: 700, pellets: 6, bounce: 1, hold: 0.45, kick: 0.7, score: 3 },
   swarm:   { slot: 'weapon', make: 'visitor', like: 'smg', name: 'NEEDLE SWARM', desc: 'SPRAYS NEEDLES THROUGH RIGS', color: '#f0e08a', range: 240, dmg: 4.3, rate: 10, spread: 0.1, speed: 850, pierce: true, kick: 0.9, hold: 0.55, score: 3 },
   echo:    { slot: 'weapon', make: 'visitor', like: 'bouncer', name: 'GRAFT SLING', desc: 'BOUNCES ONCE, HEALS ON A HIT', color: '#8ad8ff', range: 360, dmg: 10, rate: 2.5, spread: 0.04, speed: 560, bounce: 1, drain: 0.3, kick: 0.85, hold: 0.6, score: 3 },
   pod:     { slot: 'weapon', make: 'visitor', like: 'frag', name: 'SEED POD', desc: 'SLOW POD, WIDE BLAST', color: '#ff8a6a', range: 320, dmg: 17, rate: 1, spread: 0.03, speed: 340, blast: 80, kick: 0.65, move: -0.05, hold: 0.75, score: 3 },
   spear:   { slot: 'weapon', make: 'visitor', like: 'nailer', name: 'LIGHT SPEAR', desc: 'FAST BOLT THAT TEARS ARMOR', color: '#e0c8ff', range: 340, dmg: 10, rate: 1.8, spread: 0.02, speed: 1100, shred: 2, kick: 0.75, hold: 0.7, score: 3 },
   greeting:{ slot: 'weapon', make: 'visitor', like: 'rail', name: 'HULL CUTTER', desc: 'LONG RANGE, HITS HARD, HEALS YOU', color: '#ffe0f0', range: 360, dmg: 17, rate: 0.55, spread: 0.01, speed: 1200, drain: 0.3, move: -0.1, kick: 0.6, score: 3 },
-  husk:    { slot: 'armor', make: 'visitor', like: 'vest', name: 'SEED HUSK', desc: '+50 ARMOR, REGROWS OUT OF A FIGHT', color: '#c8b88a', ar: 50, regrow: 3, score: 3 },
+  husk:    { slot: 'armor', make: 'visitor', like: 'vest', name: 'SEED HUSK', desc: '+50 ARMOR, REGROWS SOONER AND FASTER', color: '#c8b88a', ar: 50, regrow: { stagger: 1, rate: 18 }, score: 3 },
   carapace:{ slot: 'armor', make: 'visitor', like: 'plate', name: 'REEF CARAPACE', desc: '+60 ARMOR, SLOWER, SHRUGS OFF BLASTS', color: '#ff8ab8', ar: 60, move: -0.25, blastproof: 0.5, score: 3 },
   veil:    { slot: 'armor', make: 'visitor', like: 'rig', name: 'DRIFT VEIL', desc: '+30 ARMOR, FASTEST', color: '#b8f0ff', ar: 30, move: 0.25, score: 3 },
   choir:   { slot: 'gadget', make: 'visitor', like: 'medic', does: 'medic', name: 'MENDING MOSS', desc: 'HEALTH COMES BACK SOONER AND FASTER', color: '#ff9ac0', score: 2 },
@@ -56,7 +56,130 @@ for (const g of Object.values(GEAR)) g.make ||= 'human';
 // RELOAD_IDLE with a part-used one. A gun you pick up comes loaded. A Visitor gun has its human counterpart's
 const MAGS = { pistol: [12, 1.2], rifle: [30, 1.8], scatter: [4, 1.7], smg: [32, 1.6], bouncer: [10, 1.6], frag: [3, 2.0], nailer: [8, 1.6], rail: [3, 2.2] };
 const RELOAD_IDLE = 1.5;
-for (const [k, g] of Object.entries(GEAR)) if (g.slot === 'weapon') [g.mag, g.reload] = MAGS[k] || MAGS[g.like];
+// damage falloff past a gun's range, by archetype: [floor, over]: a shot that has flown `over` units past the gun's
+// range hits for `floor` of its damage, and less steeply on the way there. SMGs and scatter fall off a cliff, the
+// pistol hits a hard wall, the pulse rifle and ricochet gun hold, the rail barely notices (a Visitor gun falls off
+// like its human counterpart). Blasts don't fall off: a frag shell hits as hard wherever it lands
+const FALLOFF = { pistol: [0.5, 30], rifle: [0.5, 100], scatter: [0.25, 40], smg: [0.25, 40], bouncer: [0.5, 40], frag: [1, 1], nailer: [0.65, 60], rail: [0.8, 40] };
+for (const [k, g] of Object.entries(GEAR)) if (g.slot === 'weapon') {
+  [g.mag, g.reload] = MAGS[k] || MAGS[g.like];
+  [g.floor, g.fall] = FALLOFF[k] || FALLOFF[g.like];
+}
+
+// visible combat traits: promotes the existing gear twists (drain, shred, pierce, bounce, blast, regrow, blastproof)
+// into a first-class, inspectable trait layer shared across innate gear and weapon attachments (mods).
+const TRAITS = {
+  drain:      { id: 'drain',      name: 'DRAIN',      color: '#8ce36a', slot: 'weapon', desc: 'HEALS YOU ON A HIT' },
+  shred:      { id: 'shred',      name: 'SHRED',      color: '#7ff0c8', slot: 'weapon', desc: 'TEARS ARMOR FASTER' },
+  pierce:     { id: 'pierce',     name: 'PIERCE',     color: '#b8c8ff', slot: 'weapon', desc: 'PUNCHES THROUGH RIGS' },
+  bounce:     { id: 'bounce',     name: 'RICOCHET',   color: '#5ad8a0', slot: 'weapon', desc: 'SHOTS SKIP OFF WALLS' },
+  blast:      { id: 'blast',      name: 'BLAST',      color: '#ff7a4a', slot: 'weapon', desc: 'BLASTS AN AREA ON HIT' },
+  regrow:     { id: 'regrow',     name: 'REGROW',     color: '#c8e08a', slot: 'armor',  desc: 'ARMOR REGROWS FASTER' },
+  blastproof: { id: 'blastproof', name: 'BLASTPROOF', color: '#ff9ac0', slot: 'armor',  desc: 'SHRUGS OFF BLAST DAMAGE' },
+};
+
+// weapon attachments (mods): every gun carries MOD_SLOTS (2) standard mounts (LORE.md: the two-clamp standard from the
+// quiet wars and east-wall refits). Up to two distinct mods fit any weapon—human or Visitor—turning 16 fixed guns
+// into a build space. Four trait mods graft or deepen combat traits; six tuning mods reshape handling and cadence.
+const MOD_SLOTS = 2;
+const MODS = {
+  shred_tip:    { id: 'shred_tip',    name: 'CARBIDE FEED',    make: 'human',   trait: 'shred',  color: '#7ff0c8', cost: 55, score: 1.4, desc: '+SHRED (TEARS ARMOR), SLIGHTLY SLOWER',
+    shredAdd: 0.7, rateMul: 0.94 },
+  siphon_tap:   { id: 'siphon_tap',   name: 'SIPHON LINE',     make: 'visitor', trait: 'drain',  color: '#8ce36a', cost: 55, score: 1.4, desc: '+DRAIN (20% HEAL ON HIT), -5% DMG',
+    drainAdd: 0.2, dmgMul: 0.95 },
+  bank_choke:   { id: 'bank_choke',   name: 'DEFLECTOR CHOKE', make: 'human',   trait: 'bounce', color: '#5ad8a0', cost: 50, score: 1.1, desc: '+1 RICOCHET OFF WALLS, +10% RANGE',
+    bounceAdd: 1, rangeMul: 1.1 },
+  bore_rail:    { id: 'bore_rail',    name: 'OVERDRIVE RAIL',  make: 'human',   trait: 'pierce', color: '#b8c8ff', cost: 55, score: 1.2, desc: '+1 PIERCE THROUGH RIGS, +15% SPEED, -8% RATE',
+    pierceAdd: 1, speedMul: 1.15, rateMul: 0.92 },
+  long_barrel:  { id: 'long_barrel',  name: 'LONG BARREL',     make: 'human',   color: '#9ad0ff', cost: 50, score: 1.3, desc: '+22% RANGE, -30% SPREAD, -5% MOVE',
+    rangeMul: 1.22, spreadMul: 0.7, moveAdd: -0.05 },
+  drum_mag:     { id: 'drum_mag',     name: 'EXTENDED MAG',    make: 'human',   color: '#ffd27a', cost: 45, score: 1.1, desc: '+50% MAG SIZE, +15% RELOAD TIME',
+    magMul: 1.5, reloadMul: 1.15 },
+  quick_feed:   { id: 'quick_feed',   name: 'QUICK FEED',      make: 'human',   color: '#f0b86a', cost: 50, score: 1.2, desc: '-35% RELOAD TIME, +12% FIRE RATE',
+    reloadMul: 0.65, rateMul: 1.12 },
+  hair_trigger: { id: 'hair_trigger', name: 'CYCLER',          make: 'visitor', color: '#ff9f6a', cost: 55, score: 1.3, desc: '+25% FIRE RATE, +25% SPREAD',
+    rateMul: 1.25, spreadMul: 1.25 },
+  gyro_mount:   { id: 'gyro_mount',   name: 'GYRO MOUNT',      make: 'visitor', color: '#80e8ff', cost: 50, score: 1.2, desc: '-40% SPREAD, +6% MOVE, LESS KICK',
+    spreadMul: 0.6, moveAdd: 0.06, kickKeep: 0.5 },
+  heavy_charge: { id: 'heavy_charge', name: 'HOT LOAD',        make: 'human',   color: '#ff6a4a', cost: 60, score: 1.4, desc: '+20% DMG (+15 BLAST), -20% MAG',
+    dmgMul: 1.2, blastAdd: 15, magMul: 0.8, kickMul: 0.94 },
+};
+const MOD_IDS = Object.keys(MODS);
+function cleanMods(mods) {
+  const arr = typeof mods === 'string' ? (mods ? mods.split(',') : []) : Array.isArray(mods) ? mods : [];
+  const out = [];
+  for (const id of arr) {
+    if (typeof id === 'string' && MODS[id] && !out.includes(id)) {
+      out.push(id);
+      if (out.length >= MOD_SLOTS) break;
+    }
+  }
+  return out;
+}
+const modKey = mods => cleanMods(mods).join(',');
+function weaponStats(weaponKey, mods) {
+  const base = typeof weaponKey === 'string' ? GEAR[weaponKey] : weaponKey;
+  if (!base) return null;
+  const ms = cleanMods(mods).map(id => MODS[id]);
+  if (!ms.length) return base;
+  const w = { ...base, mods: ms.map(m => m.id) };
+  let dmg = base.dmg, rate = base.rate, range = base.range, spread = base.spread, speed = base.speed;
+  let mag = base.mag || 0, reload = base.reload || 0, move = base.move || 0, kick = base.kick ?? 1;
+  let bounce = base.bounce || 0, blast = base.blast || 0, drain = base.drain || 0, shred = base.shred || 1;
+  let pierce = typeof base.pierce === 'number' ? base.pierce : (base.pierce ? 1 : 0);
+  for (const m of ms) {
+    if (m.dmgMul) dmg *= m.dmgMul;
+    if (m.rateMul) rate *= m.rateMul;
+    if (m.rangeMul) range *= m.rangeMul;
+    if (m.spreadMul) spread *= m.spreadMul;
+    if (m.speedMul) speed *= m.speedMul;
+    if (m.magMul && mag) mag = Math.max(2, m.magMul > 1 ? Math.ceil(mag * m.magMul) : Math.floor(mag * m.magMul));
+    if (m.reloadMul && reload) reload *= m.reloadMul;
+    if (m.moveAdd) move += m.moveAdd;
+    if (m.kickMul) kick *= m.kickMul;
+    if (m.kickKeep) kick += (1 - kick) * m.kickKeep;
+    if (m.bounceAdd) bounce += m.bounceAdd;
+    if (m.blastAdd && blast > 0) blast += m.blastAdd;
+    if (m.drainAdd) drain += m.drainAdd;
+    if (m.shredAdd) shred += m.shredAdd;
+    if (m.pierceAdd) pierce += m.pierceAdd;
+  }
+  w.dmg = +dmg.toFixed(2);
+  w.rate = +rate.toFixed(2);
+  w.range = Math.min(REACH, Math.round(range));
+  w.spread = Math.max(0.005, +spread.toFixed(4));
+  w.speed = Math.round(speed);
+  if (mag) w.mag = mag;
+  if (reload) w.reload = Math.max(0.5, +reload.toFixed(2));
+  w.move = +move.toFixed(3);
+  w.kick = Math.max(0.45, Math.min(1, +kick.toFixed(3)));
+  w.bounce = bounce;
+  w.blast = blast;
+  w.drain = Math.min(0.65, +drain.toFixed(2));
+  w.shred = +shred.toFixed(2);
+  w.pierce = pierce;
+  return w;
+}
+function traitsOf(keyOrObj, mods) {
+  const g = typeof keyOrObj === 'string' ? GEAR[keyOrObj] : keyOrObj;
+  if (!g) return [];
+  const w = g.slot === 'weapon' ? weaponStats(g, mods) : g;
+  const out = [];
+  if (w.drain > 0) out.push({ ...TRAITS.drain, tag: `DRAIN ${Math.round(w.drain * 100)}%`, val: w.drain });
+  if (w.shred > 1) out.push({ ...TRAITS.shred, tag: `SHRED ${Number(w.shred.toFixed(1))}X`, val: w.shred });
+  const pc = typeof w.pierce === 'number' ? w.pierce : (w.pierce ? 1 : 0);
+  if (pc > 0) out.push({ ...TRAITS.pierce, tag: pc > 1 ? `PIERCE X${pc}` : 'PIERCE', val: pc });
+  if (w.bounce > 0) out.push({ ...TRAITS.bounce, tag: w.bounce > 1 ? `RICOCHET X${w.bounce}` : 'RICOCHET', val: w.bounce });
+  if (w.blast > 0) out.push({ ...TRAITS.blast, tag: `BLAST ${w.blast}`, val: w.blast });
+  if (w.regrow) out.push({ ...TRAITS.regrow, tag: 'REGROW', val: 1 });
+  if (w.blastproof > 0) out.push({ ...TRAITS.blastproof, tag: `BLASTPROOF ${Math.round(w.blastproof * 100)}%`, val: w.blastproof });
+  return out;
+}
+// crits, the duel skill: a shot whose line passes within CRIT.core of a rig's (or sentry's) middle hits its core for
+// CRIT.mult the damage. A still target in range takes a crit from about half of a steady pistol's shots; flinch, range,
+// a bad lead or a strafe turn them into body shots. Pellets and blasts never crit (they're position guns), nor does
+// the Seal. A pistol downs an unarmored rig in 3 crits (0.77 s) or 5 body shots (1.5 s)
+const CRIT = { mult: 1.6, core: 5 };
 // flinch: a hit throws your aim off, up to FLINCH.spread more spread, gone FLINCH.time seconds later
 const FLINCH = { spread: 0.12, time: 0.5 };
 // what a gadget does (a Visitor one works like its human counterpart, or its own way)
@@ -91,10 +214,15 @@ const OFFER = 3;
 // 400 hard, by how often rigs get it done: tools/balance.js), every match offers one of each, and a hard one also brings
 // home a relic you're missing. A job pays half when it's done and the rest when you get out (go down first and you
 // keep only the half)
-// health recharges, like Destiny's: after `delay` seconds without taking damage it climbs back at `rate` a second.
-// No pickups. Repair nanites and mending moss (does 'medic') start it sooner and run it faster. Armor doesn't come back.
-const REGEN = { delay: 4, rate: 25 }, REGEN_MEDIC = { delay: 2, rate: 40 };
-const regenOf = kit => does(kit.gadget) === 'medic' ? REGEN_MEDIC : REGEN;
+// two-stage regen, like Destiny 2's: after `delay` seconds without taking damage, health climbs back at `rate` a
+// second; once health is full and a +`arStagger` shield stagger has passed (`delay + arStagger`), armor trickles back
+// at `arRate` a second. Repair nanites and mending moss (does 'medic') start sooner and heal faster; a seed husk
+// (`regrow`) is the fast version of the armor stage.
+const REGEN = { delay: 4, rate: 25, arStagger: 2.25, arRate: 9 }, REGEN_MEDIC = { delay: 2, rate: 40, arStagger: 2.25, arRate: 9 };
+function regenOf(kit) {
+  const base = does(kit.gadget) === 'medic' ? REGEN_MEDIC : REGEN, r = (GEAR[kit.armor] || {}).regrow;
+  return r ? { delay: base.delay, rate: base.rate, arStagger: r.stagger ?? base.arStagger, arRate: r.rate ?? base.arRate } : base;
+}
 const TIERS = [{ name: 'EASY', pay: 100 }, { name: 'MEDIUM', pay: 200 }, { name: 'HARD', pay: 400, relic: true }];
 for (const b of Object.values(BOUNTIES).flat()) b.tier = Math.max(0, TIERS.findIndex(t => t.pay === b.pay));
 // the bounties offered in match n (the room's match number): one of each tier from the side's pool, easy first, the
@@ -171,8 +299,11 @@ const dashDir = (dx, dy, face) => {
   const l = Math.hypot(dx, dy);
   return l > 0.01 ? { x: dx / l, y: dy / l } : { x: Math.cos(face || 0), y: Math.sin(face || 0) };
 };
-const speedOf = (kit, stim, recoil) => SPEED * (1 + SLOTS.reduce((m, k) => m + ((GEAR[kit[k]] || {}).move || 0), 0)) * (stim ? 1.5 : 1)
-  * (recoil ? (GEAR[kit.weapon] || {}).kick || 1 : 1);
+const speedOf = (kit, stim, recoil) => {
+  const W = weaponStats(kit.weapon, kit.mods);
+  const move = ((W || {}).move || 0) + ((GEAR[kit.armor] || {}).move || 0) + ((GEAR[kit.gadget] || {}).move || 0);
+  return SPEED * (1 + move) * (stim ? 1.5 : 1) * (recoil ? (W || {}).kick || 1 : 1);
+};
 
 // collision groups: what a query or a collider is, and what it touches
 // a fence (k 'f', chain-link) stops a drone but not a shot or a look: it's in its own group, which only movement checks
@@ -254,10 +385,12 @@ const faceOf = (dx, dy, prev) => (Math.hypot(dx, dy) >= FACE_MIN ? Math.atan2(dy
 // about 85 units of the aim line and 52 degrees of it; a far rig still needs a steadier aim, since width is in world units)
 // how far you aim and every shot flies: the edge of what any screen shows (VIEW.short / 2). A gun's range is how far
 // it shoots true; past it, the farther the target the wider the shot goes (FAR.spread more, at REACH), and a shot that
-// has flown past its range hits for less (down to 1 - FAR.dmg at REACH). Any gun can reach; few hit from there
-const REACH = 400, FAR = { spread: 0.22, dmg: 0.5 };
+// has flown past its range hits for less (down to its archetype's floor: FALLOFF). Any gun can reach; few hit from there
+const REACH = 400, FAR = { spread: 0.22, dmg: 0.5 };   // (dmg: the falloff floor of a gun with none of its own)
 const past = (W, d) => Math.max(0, Math.min(1, (d - W.range) / Math.max(1, REACH - W.range)));   // 0 in range, 1 at REACH
-const farSpread = (W, d) => FAR.spread * past(W, d), farDmg = (W, d) => 1 - FAR.dmg * past(W, d);
+// damage falloff: down to the gun's floor `fall` units past its range (FALLOFF), eased so the drop comes late
+const farDmg = (W, d) => { const k = Math.max(0, Math.min(1, (d - W.range) / Math.max(1, W.fall || REACH - W.range))), fl = W.floor ?? 1 - FAR.dmg; return 1 - (1 - fl) * k * k * (3 - 2 * k); };
+const farSpread = (W, d) => FAR.spread * past(W, d);
 const ASSIST = { width: 85, cone: 0.9, sticky: { width: 110, cone: 1.1 }, tap: { width: 140, cone: 0.9 } };
 const angleOff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 // the drone to lock onto: in range, close to the aim line at angle a, not behind a wall
@@ -277,4 +410,4 @@ function assistTarget(me, a, range, others, blocked, { prev = null, tap = false 
 // move the server's drone colliders to where the drones now are, for the shot and sight queries
 function syncQueries(phys) { phys.world.step(); }
 
-module.exports = { REGEN, REGEN_MEDIC, regenOf, TIERS, RELOAD_IDLE, FLINCH, REACH, FAR, farSpread, farDmg, BAG, STACK, bagUsed, bagRoom, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, DASH, dashDir, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, syncQueries };
+module.exports = { CRIT, FALLOFF, REGEN, REGEN_MEDIC, regenOf, TIERS, RELOAD_IDLE, FLINCH, REACH, FAR, farSpread, farDmg, BAG, STACK, bagUsed, bagRoom, TRAITS, MOD_SLOTS, MODS, MOD_IDS, cleanMods, modKey, weaponStats, traitsOf, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, DASH, dashDir, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, syncQueries };
