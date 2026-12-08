@@ -93,8 +93,8 @@ for (const visitor of [false, true]) for (const back of [false, true]) for (let 
   RROWS[(visitor ? 'v' : '') + (back ? 'b' : '') + f] = back ? backOf(rows) : rows;
 }
 // how hard your own shot jolts your view (art px), by gun: heavier guns harder
-const SHAKE = { pistol: 2, rifle: 1.5, scatter: 4, rail: 5, smg: 1, bouncer: 2, frag: 6, nailer: 3 };
-const SND = { smg: 'rifle', bouncer: 'pistol', frag: 'scatter', nailer: 'rail' };   // the new guns borrow a sound
+const SHAKE = { pistol: 2, rifle: 1.5, scatter: 4, rail: 5, smg: 1, bouncer: 2, frag: 6, nailer: 3, seal_carbine: 3 };
+const SND = { smg: 'rifle', bouncer: 'pistol', frag: 'scatter', nailer: 'rail', seal_carbine: 'seal' };   // the new guns borrow a sound
 for (const [k, g] of Object.entries(GEAR)) if (g.like && g.slot === 'weapon') { SHAKE[k] ??= SHAKE[g.like]; SND[k] = 'v' + (SND[g.like] || g.like); }   // Visitor guns: their human twin's kick, a sung version of its sound
 function raiderSpr(color, frame, flip, hurt, auto, visitor, back) {
   const v = (visitor ? 'v' : '') + (back ? 'b' : ''), rows = RROWS[v + frame];
@@ -105,6 +105,10 @@ function raiderSpr(color, frame, flip, hurt, auto, visitor, back) {
 const SENTRY_ROWS = ['..kkkkk..', '.kyykyyk.', 'kyyLELyyk', 'kkkLELkkk', 'kbbbbbbbk', '.kbkbkbk.', '..k...k..'];
 const sentrySpr = (on, hurt) => sprite('sentry' + (hurt ? 'h' : on ? 'o' : 'i'), SENTRY_ROWS, hurt ? { k: '#ffffff', y: '#ffffff', b: '#ffffff', L: '#ffffff', E: '#ffffff' }
   : { k: '#0d0b09', y: '#e8b830', b: '#3a3530', L: '#5a1a10', E: on ? '#ff3a2a' : '#ff9f1c' });
+// the Warden: heavy elite Seal enforcer (wider armored chassis, twin-bar hazard striping, crimson core)
+const WARDEN_ROWS = ['...kkkkkkk...', '.kkyykkkyykk.', 'kyybbLLLbbbyk', 'kykLLEEELkykk', 'kkybbLLLbbkyk', 'kkbbbbbbbbbkk', '.kbykbbbkbyk.', '.kk.kbbbk.kk.', '....k...k....'];
+const wardenSpr = (on, hurt) => sprite('warden' + (hurt ? 'h' : on ? 'o' : 'i'), WARDEN_ROWS, hurt ? { k: '#ffffff', y: '#ffffff', b: '#ffffff', L: '#ffffff', E: '#ffffff' }
+  : { k: '#0d0b09', y: '#ffbf3f', b: '#2c2824', L: '#6a120a', E: on ? '#ff2a1a' : '#ff7a2a' });
 const CRATE = ['kkkkkkkkk', 'kGGGGGGGk', 'kggyyyggk', 'kGGGGGGGk', 'kgggggggk', 'kgggggggk', 'kkkkkkkkk'];
 const CRATE_OPEN = ['kkkkkkkkk', 'kdddddddk', 'kdddddddk', 'kgggggggk', 'kgggggggk', 'kgggggggk', 'kkkkkkkkk'];
 const crateSpr = open => sprite('crate' + open, open ? CRATE_OPEN : CRATE, { k: '#141008', G: '#6e7a44', g: '#56603a', y: '#e8b830', d: '#1e1a12' });
@@ -112,12 +116,21 @@ const vaultSpr = open => sprite('vault' + open, open ? CRATE_OPEN : CRATE, { k: 
 const ITEMS = {
   r: () => sprite('relic', ['..w..', '.wbw.', 'wbBbw', '.wbw.', '..w..'], { w: '#f0f4ff', b: '#7fc8ff', B: '#ffffff' }),   // a relic: something from before
   s: () => sprite('salv', ['.kkk.', 'kyoyk', 'koyok', 'kyoyk', '.kkk.'], { k: '#141008', y: '#e8b830', o: '#a8641e' }),   // salvage
+  m: key => {   // rare named material (buyer-preferred hardware or Warden Core)
+    const m = S.MATERIALS[key] || { color: '#ffae42' }, c = m.color, d = mix(c, '#000000', 0.45);
+    return sprite('mat' + key, ['.kkkkk.', 'kdcCcdk', 'kcCCCck', 'kdcCcdk', '.kkkkk.'], { k: '#0d0b09', c, d, C: '#fff3cf' });
+  },
   d: key => {   // weapon attachment (mod): clamped rail module with bright trait/tuning core
     const m = S.MODS[key] || { color: '#7ff0c8' }, c = m.color, d = mix(c, '#000000', 0.45);
     return sprite('mod' + key, ['.kkkkk.', 'kssCssk', 'kdcCcdk', 'kssCssk', '.kkkkk.'], { k: '#0d0b09', s: '#767b84', d, c, C: '#ffffff' });
   },
   g: key => {   // gear: an icon for its slot, in its colour
     const g = GEAR[key] || { slot: 'weapon', color: '#cccccc' }, c = g.color, d = mix(c, '#000000', 0.45);
+    if (g.make === 'seal') {   // Seal boss gear: heavy hazard-gold silhouette
+      if (g.slot === 'weapon') return sprite('gw' + key, ['kkkkkkkk', 'kykccckk', 'kkcCCck.', '..kkk...'], { k: '#0d0b09', y: '#e8b830', c, C: '#fff3cf' });
+      if (g.slot === 'armor') return sprite('ga' + key, ['kkkkkkk', 'kycCcyk', 'kccCcck', '.kycyk.', '..kkk..'], { k: '#0d0b09', y: '#e8b830', c, C: '#fff3cf' });
+      return sprite('gg' + key, ['.kkkkk.', 'kycCcyk', 'kcCCCck', '.kdddk.', '..kkk..'], { k: '#0d0b09', y: '#e8b830', c, C: '#fff3cf', d });
+    }
     if (g.make === 'visitor') {   // Visitor make: grown, not machined (rounded, a bright core)
       if (g.slot === 'weapon') return sprite('gw' + key, ['.kkkkk..', 'kddcCck.', '.kkdckkk', '...kk...'], { k: '#0d0b09', d, c, C: '#ffffff' });
       if (g.slot === 'armor') return sprite('ga' + key, ['.kkkkk.', 'kdcCcdk', 'kcdcdck', '.kcdck.', '..kkk..'], { k: '#0d0b09', c, C: '#ffffff', d });
@@ -252,6 +265,8 @@ function groundCanvas() {
 // kept on the phone: your wins, your salvage stash (each launch's build costs some), your archive of relics (a full
 // set unlocks a build or a perk for good), the plating you've bought, and your run of days with an extraction
 let wins = 0, stash = 300, archive = [], plate = 0, streak = 0, lastDay = '', bonusDay = '', unlocked = new Set(['scavenger']);
+// standing with each buyer (Hale for Nine, Ixil for the camp): independent per buyer
+let standing = { human: 0, visitor: 0 };
 // and the gear & gun mods you last got out with: your next launch carries them in (lost if you go down; carried gear makes any build free)
 let carry = null, modPick = [];
 const keepable = kit => {
@@ -272,6 +287,7 @@ try {
   archive = JSON.parse(localStorage.rarchive || '[]').filter(r => S.RELICS.includes(r));
   plate = Math.min(S.PLATING.length, +localStorage.rplate || 0);
   carry = keepable(JSON.parse(localStorage.rcarry || 'null'));
+  { const st = JSON.parse(localStorage.rstanding || '{}'); standing.human = Math.max(0, +st.human || 0); standing.visitor = Math.max(0, +st.visitor || 0); }
   modPick = S.cleanMods(JSON.parse(localStorage.rmods || 'null') || carriedMods());
   streak = +localStorage.rstreak || 0; lastDay = localStorage.rday || ''; bonusDay = localStorage.rbonus || '';
   for (const id of JSON.parse(localStorage.runlocked || '[]')) if (S.BUILDS[id]) unlocked.add(id);   // unlocked with relics before the archive: kept
@@ -298,10 +314,20 @@ try { if (localStorage.rrelicv !== '2') {
 } } catch {}
 const isOpen = id => { const b = S.BUILDS[id], ids = b && b.twin ? [id, b.twin] : [id]; return (b && !b.cost) || ids.some(i => unlocked.has(i) || rewards().has(i)); };   // a build and its twin open together
 const streakNow = () => (lastDay === today() || lastDay === yesterday() ? streak : 0);
-const saveStash = () => { try { Object.assign(localStorage, { rstash: stash, rarchive: JSON.stringify(archive), rplate: plate, rstreak: streak, rday: lastDay, rbonus: bonusDay, runlocked: JSON.stringify([...unlocked]), rcarry: JSON.stringify(carry), rmods: JSON.stringify(modPick), rread: JSON.stringify([...read]) }); } catch {} };
+const saveStash = () => { try { Object.assign(localStorage, { rstash: stash, rarchive: JSON.stringify(archive), rplate: plate, rstreak: streak, rday: lastDay, rbonus: bonusDay, runlocked: JSON.stringify([...unlocked]), rcarry: JSON.stringify(carry), rmods: JSON.stringify(modPick), rread: JSON.stringify([...read]), rstanding: JSON.stringify(standing) }); } catch {} };
+function addStanding(sd, pts) {
+  if (!pts || !S.BUYERS[sd]) return null;
+  const before = S.standingRank(standing[sd]);
+  standing[sd] = (standing[sd] || 0) + pts;
+  const after = S.standingRank(standing[sd]);
+  return { pts, rankedUp: after.level > before.level, rank: after, buyer: S.BUYERS[sd] };
+}
 // each part stays whole when the line wraps, and the dot stays with the part before it
-const stashLine = () => [`Stash: ${stash} salvage`, carry && `Carrying in: ${carryNames()}`, `Archive ${archive.length}/${S.RELICS.length}`, streakNow() && `${streakNow()}-day streak`, wins && `Wins: ${wins}`]
-  .filter(Boolean).map(t => t.replace(/ /g, '\u00a0')).join('\u00a0· ');
+const stashLine = () => {
+  const hr = S.standingRank(standing.human), ir = S.standingRank(standing.visitor);
+  return [`Stash: ${stash} salvage`, carry && `Carrying in: ${carryNames()}`, (hr.level > 1 || ir.level > 1) && `Hale R${hr.level} · Ixil R${ir.level}`, `Archive ${archive.length}/${S.RELICS.length}`, streakNow() && `${streakNow()}-day streak`, wins && `Wins: ${wins}`]
+    .filter(Boolean).map(t => t.replace(/ /g, '\u00a0')).join('\u00a0· ');
+};
 document.getElementById('stash').textContent = stashLine();
 saveStash();
 
@@ -480,18 +506,26 @@ const shown = p => ({ x: predict.value(p, 'x'), y: predict.value(p, 'y') });   /
 // the starter builds: a button each, shown while you wait for a launch; your pick is kept on the phone
 let build = 'scavenger'; try { if (S.BUILDS[localStorage.rbuild]) build = localStorage.rbuild; } catch {}
 const buildBar = document.getElementById('builds');
-// whose job you take this launch (LORE.md, Picking a side): Nine's, with human rigs, or the Visitors' camp's, with Visitor rigs.
-// It sets your rig's look and builds; everyone fights everyone
+// whose job you take this launch (LORE.md, Picking a side): Hale (Nine), with human rigs, or Ixil (the camp), with Visitor rigs.
+// It sets your rig's look, builds, and which buyer's standing you earn; everyone fights everyone
 let side = 'human'; try { if (localStorage.rside === 'visitor') side = 'visitor'; } catch {}
 const sides = {};
-for (const [id, label, rigs] of [['human', 'NINE', 'HUMAN RIGS'], ['visitor', 'THE CAMP', 'VISITOR RIGS']]) {
+for (const id of ['human', 'visitor']) {
   const btn = sides[id] = document.createElement('button'); btn.className = 'side';
-  btn.innerHTML = `<b>${label}<i>${rigs}</i></b>`;
   btn.addEventListener('pointerdown', e => { e.preventDefault(); pickSide(id); });
   buildBar.appendChild(btn);
 }
+function updateSides() {
+  for (const id of ['human', 'visitor']) {
+    const b = S.BUYERS[id], r = S.standingRank(standing[id]);
+    const perk = r.pay > 1 ? ` · +${Math.round((r.pay - 1) * 100)}% PAY` : '';
+    sides[id].innerHTML = `<b>${b.name} · ${b.org}<i>R${r.level} ${r.name}${perk}</i></b>`;
+  }
+}
+updateSides();
 function pickSide(id) {
   side = id; try { localStorage.rside = id; } catch {}
+  updateSides();
   for (const k in sides) sides[k].classList.toggle('on', k === id);
   if (room) room.send('side', { id });
   if (typeof pickBuild === 'function' && buildsReady) pickBuild(S.buildFor(build, id));   // each side has its own builds: the twin of your pick
@@ -523,7 +557,7 @@ function pickJob(id) {
   renderJobs();
   const b = S.bountyFor(id, side, deal + jobsOf); jobs[side] = b.id; try { localStorage.rjobs = JSON.stringify(jobs); } catch {}
   for (const btn of jobBar.children) btn.classList.toggle('on', btn.dataset.job === b.id);
-  jobWhy.textContent = b.why || '';
+  jobWhy.textContent = b.why ? `${S.BUYERS[side].name}: ${b.why}` : '';
   if (room) room.send('job', { id: b.id });
 }
 jobsReady = true;
@@ -538,7 +572,7 @@ for (const [id, b] of Object.entries(S.BUILDS)) {
   });
   buildBar.appendChild(btn);
 }
-const buildLaunchCost = id => (carriedGear() ? 0 : (S.BUILDS[id] ? S.BUILDS[id].cost : 0));
+const buildLaunchCost = id => (carriedGear() ? 0 : S.buildCost(id, standing[side]));
 const modLaunchCost = (ms = modPick) => S.cleanMods(ms).reduce((s, id) => s + (carriedMods().includes(id) ? 0 : (S.MODS[id]?.cost || 0)), 0);
 const launchWeapon = () => (carry && carry.weapon) || (S.BUILDS[build] ? S.BUILDS[build].kit.weapon : S.STARTERS[side].weapon);
 const canLaunch = id => isOpen(id) && (buildLaunchCost(id) <= stash);   // carrying gear in, any open build is free
@@ -551,8 +585,26 @@ function trimMods() {
     modPick.splice(modPick.length - 1 - idx, 1);
   }
 }
-// what you're carrying in, over the builds
+// what you're carrying in, over the builds (each gear piece can also be fenced for salvage before launching)
 const carryBar = document.createElement('div'); carryBar.className = 'carry'; buildBar.prepend(carryBar);
+carryBar.addEventListener('pointerdown', e => {
+  const btn = e.target.closest('button.fence'); if (!btn || !carry) return;
+  e.preventDefault();
+  const sl = btn.dataset.slot;
+  let gained = 0;
+  if (sl === 'all') {
+    for (const s of SLOTS) if (carry[s]) { gained += S.fencePrice(carry[s], standing[side]); delete carry[s]; }
+    carry = keepable(carry);
+  } else if (carry[sl]) {
+    gained = S.fencePrice(carry[sl], standing[side]);
+    delete carry[sl];
+    carry = keepable(carry);
+  }
+  if (!gained) return;
+  stash += gained; saveStash(); sfx('pickup');
+  if (room) room.send('carry', { kit: carry });
+  pickBuild(build);
+});
 // compact 2-slot gun mod row: tap either slot to open Bea's bench
 const modRow = document.createElement('div'); modRow.className = 'modrow'; buildBar.appendChild(modRow);
 const modSlotBtns = [0, 1].map(i => {
@@ -576,21 +628,27 @@ function renderModRow() {
 function sendMods() { if (room) room.send('mods', { mods: modPick }); }
 // each card shows its price (or what unlocking it takes); one you can't use yet is dimmed, and picking it keeps your current pick
 function pickBuild(id) {
+  updateSides();
   id = S.buildFor(id, side); const mine = S.buildFor(build, side);   // only your side's builds
   if (!canLaunch(id)) id = canLaunch(mine) ? mine : S.buildFor('scavenger', side);
   build = id; try { localStorage.rbuild = id; } catch {}
   trimMods(); saveStash();
-  const hasGear = carriedGear();
+  const hasGear = carriedGear(), stPts = standing[side];
   for (const b of buildBar.children) if (b.dataset.id) {
-    const d = S.BUILDS[b.dataset.id], open = isOpen(b.dataset.id), set = S.ARCHIVE.find(a => a.name === d.set);
-    b.querySelector('i').textContent = !d.cost || (open && hasGear) ? 'FREE' : open ? `${d.cost} SALVAGE` : `${d.set} ${set.relics.filter(r => archive.includes(r)).length}/4`;
+    const d = S.BUILDS[b.dataset.id], open = isOpen(b.dataset.id), set = S.ARCHIVE.find(a => a.name === d.set), cost = S.buildCost(b.dataset.id, stPts);
+    b.querySelector('i').textContent = !cost || (open && hasGear) ? 'FREE' : open ? `${cost} SALVAGE` : `${d.set} ${set.relics.filter(r => archive.includes(r)).length}/4`;
     b.classList.toggle('on', b.dataset.id === id);
     b.classList.toggle('locked', !open);
-    b.classList.toggle('poor', open && !hasGear && d.cost > stash);
+    b.classList.toggle('poor', open && !hasGear && cost > stash);
     b.style.display = d.side === side ? '' : 'none';   // the other side's builds are theirs
   }
   carryBar.style.display = carry ? 'block' : 'none';
-  carryBar.innerHTML = carry ? `<b>CARRYING IN</b> ${carryNames()}<br><i>lost if you go down${hasGear ? '; any build is free' : '; carried mods stay free'}</i>` : '';
+  if (carry) {
+    const held = SLOTS.filter(sl => carry[sl]), total = held.reduce((s, sl) => s + S.fencePrice(carry[sl], stPts), 0);
+    const chips = held.map(sl => `<button class="fence" data-slot="${sl}">FENCE ${GEAR[carry[sl]].name} +${S.fencePrice(carry[sl], stPts)}</button>`).join('')
+      + (held.length > 1 ? `<button class="fence" data-slot="all">FENCE ALL +${total}</button>` : '');
+    carryBar.innerHTML = `<b>CARRYING IN</b> ${carryNames()}<br><i>lost if you go down${hasGear ? '; any build is free — or fence for salvage:' : '; carried mods stay free'}</i>${chips ? `<div class="chips">${chips}</div>` : ''}`;
+  } else carryBar.innerHTML = '';
   renderModRow();
   { const el = document.getElementById('stash'); if (el) el.textContent = stashLine(); }   // (the join screen, while it's there)
   archiveBtn.innerHTML = `<b>ARCHIVE ${archive.length}/${S.RELICS.length}</b>WANTED TODAY: ${S.wantedOn(today())}`;
@@ -627,11 +685,14 @@ function statRows(g, other, showMarks) {
     return `<div class="st">${k}<div class="bar"><i style="width:${w}%;background:${g.color}"></i></div>${mark}</div>`;
   }).join('');
 }
-function gearCol(g, other, head, mods = []) {
+function gearCol(k, otherK, head, mods = []) {
+  const g = GEAR[k], other = GEAR[otherK];
   const eff = g && g.slot === 'weapon' ? S.weaponStats(g, mods) : g;
   const oEff = other && other.slot === 'weapon' ? S.weaponStats(other, mods) : other;
+  const makeTag = !g ? '' : g.make === 'seal' ? 'SEAL MAKE · ' : g.make === 'visitor' ? 'VISITOR MAKE · ' : '';
+  const fp = g ? S.fencePrice(k, standing[side]) : 0;
   const ms = g && g.slot === 'weapon' && mods.length ? `<div class="ms">MODS: ${mods.map(id => S.MODS[id]?.name).filter(Boolean).join(' + ')}</div>` : '';
-  return `<div class="hd">${head}</div><div class="nm" style="color:${g ? g.color : '#6a6052'}">${g ? g.name : 'NOTHING'}</div><div class="ds">${g ? (g.make === 'visitor' ? 'VISITOR MAKE · ' : '') + g.desc : ''}</div>${traitPills(eff)}${ms}${statRows(eff, oEff, head === 'NEW')}`;
+  return `<div class="hd">${head}</div><div class="nm" style="color:${g ? g.color : '#6a6052'}">${g ? g.name : 'NOTHING'}</div><div class="ds">${g ? makeTag + g.desc : ''}</div>${fp ? `<div class="fc">FENCE ${fp} SALVAGE</div>` : ''}${traitPills(eff)}${ms}${statRows(eff, oEff, head === 'NEW')}`;
 }
 function modColNow(weaponKey, mods) {
   const base = GEAR[weaponKey], eff = S.weaponStats(weaponKey, mods);
@@ -682,7 +743,7 @@ function updateLoot(self, st, at) {
   if (aiming || autoFire) fightT = performance.now();
   if (!lootIds.length || hushed || performance.now() - fightT < 600) { if (card.style.display !== 'none') { card.style.display = 'none'; cardKey = ''; } return; }
   const kit = [self.weapon, self.armor, self.gadget], it = near.find(n => n.id === lootPick);
-  const key = [lootIds.join(), lootPick, kit.join(), self.mods || ''].join('|');
+  const key = [lootIds.join(), lootPick, kit.join(), self.mods || '', standing[side]].join('|');
   if (key === cardKey) return;
   cardKey = key;
   lootCurKind = it.k;
@@ -699,10 +760,10 @@ function updateLoot(self, st, at) {
     if (myMods.length < S.MOD_SLOTS) actsEl.innerHTML = `<button>FIT ${m.name}${TOUCH ? '' : ' [E]'}</button>`;
     else actsEl.innerHTML = `<button data-slot="0">SWAP 1: ${S.MODS[myMods[0]].name}${TOUCH ? '' : ' [E]'}</button><button data-slot="1">SWAP 2: ${S.MODS[myMods[1]].name}${TOUCH ? '' : ' [R]'}</button>`;
   } else {
-    const g = GEAR[it.v], cur = GEAR[kit[SLOTS.indexOf(g.slot)]];
+    const g = GEAR[it.v], curK = kit[SLOTS.indexOf(g.slot)], cur = GEAR[curK];
     card.style.borderColor = g.color;
-    card.querySelector('.now').innerHTML = gearCol(cur, g, 'EQUIPPED', myMods);
-    card.querySelector('.new').innerHTML = gearCol(g, cur, 'NEW', myMods);
+    card.querySelector('.now').innerHTML = gearCol(curK, it.v, 'EQUIPPED', myMods);
+    card.querySelector('.new').innerHTML = gearCol(it.v, curK, 'NEW', myMods);
     actsEl.innerHTML = `<button>${(cur ? 'SWAP FOR ' : 'EQUIP ') + g.name + (TOUCH ? '' : ' [E]')}</button>`;
   }
 }
@@ -734,7 +795,7 @@ function openModBench(slotIdx = 0) {
   }).join('');
   benchEl.innerHTML = `<button class="x">✕</button><h2>BEA'S BENCH</h2>
     <p>Every gun carries two standard mounts. Fit salvage attachments from the post's rack before launching, or strip loose ones inside Carrow. Stash: ${stash} salvage (launch cost: ${buildLaunchCost(build) + modLaunchCost(modPick)}).</p>
-    <div class="gunbox"><div class="nm" style="color:${base.color}">${base.name} (${base.make === 'visitor' ? 'VISITOR MAKE' : 'HUMAN MAKE'})</div>
+    <div class="gunbox"><div class="nm" style="color:${base.color}">${base.name} (${base.make === 'seal' ? 'SEAL MAKE' : base.make === 'visitor' ? 'VISITOR MAKE' : 'HUMAN MAKE'})</div>
       <div class="lore">${esc(L.GUN_NOTES[wKey] || '')}</div>${traitPills(eff)}${statHtml}</div>
     <div class="slots">${slotBtns}</div>
     ${modPick[benchSlot] ? `<button class="clear">CLEAR SLOT ${benchSlot + 1} (${S.MODS[modPick[benchSlot]].name})</button>` : ''}
@@ -985,14 +1046,16 @@ class Battle extends Phaser.Scene {
         if (near(x, y)) sfx(p && p.side === 'visitor' ? 'vdash' : 'dash', who === me ? 0.7 : 0.35);
         if (who === me) this.kick(-dashDx, -dashDy, 1.5, 110);
       }
-      else if (k === 'X') {   // a Seal sentry downed: [X, x, y, by, sentry]
-        this.fx.x.explode(16, x / U, y / U - 4); this.splat(x, y, 6, 16); this.decals.push({ x, y, k: 'w' });
-        if (near(x, y)) { sfx('wreck', 0.6); this.shockwave(x, y); }
-        if (e[3] === me) this.floater('SENTRY DOWN', '#e8b830');
+      else if (k === 'X') {   // a Seal sentry (or Warden, e[5]) downed: [X, x, y, by, sentry, wardenName?]
+        const boss = !!e[5];
+        this.fx.x.explode(boss ? 28 : 16, x / U, y / U - 4); this.splat(x, y, boss ? 12 : 6, boss ? 24 : 16); this.decals.push({ x, y, k: 'w' });
+        if (near(x, y)) { sfx('wreck', boss ? 0.9 : 0.6); this.shockwave(x, y); }
+        if (e[3] === me) this.floater(boss ? `${e[5]} DOWN` : 'SENTRY DOWN', boss ? '#ffbf3f' : '#e8b830');
       }
-      else if (k === 'k' && e[1] === me) {   // going down, the safe pocket kept one slot: [k, who, salvage, relics]
-        const pk = bank(e[2], e[3] || [], (meState() || {}).side || side, true);
-        this.pocket = [e[2] ? `SAFE POCKET KEPT ${e[2]} SALVAGE` : `SAFE POCKET KEPT ${(e[3] || [])[0]}`, ...pk.notes.map(n => n[0])].join(' · ');
+      else if (k === 'k' && e[1] === me) {   // going down, the safe pocket kept one slot: [k, who, salvage, relics, mats]
+        const km = e[4] || [], pk = bank(e[2], e[3] || [], km, (meState() || {}).side || side, true);
+        const kept = e[2] ? `SAFE POCKET KEPT ${e[2]} SALVAGE` : km.length ? `SAFE POCKET KEPT ${(S.MATERIALS[km[0]] || {}).name || km[0]}` : `SAFE POCKET KEPT ${(e[3] || [])[0]}`;
+        this.pocket = [kept, ...pk.notes.map(n => n[0])].join(' · ');
       }
       else if (k === 'x') {   // a death: [x, x, y, killer, victim]
         this.fx.x.explode(22, x / U, y / U - 4);
@@ -1001,22 +1064,26 @@ class Battle extends Phaser.Scene {
         if (near(x, y)) { sfx('wreck', 0.8); this.shockwave(x, y); }
         if (e[3] === me) { this.floater('RIG DOWN', '#ff5a3a'); stash += S.KILL_BOUNTY; saveStash(); pickBuild(build); }   // the bounty is yours at once
         if (e[4] === me) this.kickFrom(e[3], 4, 320);
-      } else if (k === 'J' && e[1] === me) {   // your bounty: [J, who, pay, its name, half | rest | paid]: half when it's done, the rest when you get out
-        jobDone = e[4] === 'half' ? 'half' : true; stash += e[2]; saveStash(); pickBuild(build);
-        this.floater(e[4] === 'half' ? `BOUNTY DONE +${e[2]}: GET OUT FOR +${e[2]} MORE` : e[4] === 'rest' ? `BOUNTY PAID IN FULL: +${e[2]}` : `BOUNTY DONE: ${e[3]} +${e[2]}`, '#ffd27a'); sfx('pickup');
+      } else if (k === 'J' && e[1] === me) {   // your bounty: [J, who, pay, its name, half | rest | paid, tier]: half when it's done, the rest when you get out
+        const flew = (meState() || {}).side || side, pay = Math.round(e[2] * S.standingRank(standing[flew]).pay);
+        jobDone = e[4] === 'half' ? 'half' : true; stash += pay;
+        const rep = e[4] !== 'rest' ? addStanding(flew, S.STANDING_REP.bounty[e[5] ?? 0] || 15) : null;
+        saveStash(); pickBuild(build);
+        this.floater(e[4] === 'half' ? `BOUNTY DONE +${pay}: GET OUT FOR MORE` : e[4] === 'rest' ? `BOUNTY PAID IN FULL: +${pay}` : `BOUNTY DONE: ${e[3]} +${pay}`, '#ffd27a'); sfx('pickup');
+        if (rep && rep.rankedUp) this.floater(`STANDING UP: ${rep.buyer.name} R${rep.rank.level} ${rep.rank.name}`, '#ffbf3f');
       } else if (k === 'p' && e[1] === me) { this.floater(e[2], e[3]); sfx('pickup'); }
       else if (k === 'l' && e[1] === me) {
         if (shownReactive) { noteSeen(shownReactive); shownReactive = ''; }
         jobDone = false; launchedJob = S.bountyById(e[4]) || null; if (launchedJob) this.floater(`BOUNTY: ${launchedJob.desc}`, '#ffd27a');
-        if (!e[3]) stash = Math.max(0, stash - (S.BUILDS[e[2]] || { cost: 0 }).cost);
+        if (!e[3]) stash = Math.max(0, stash - S.buildCost(e[2], standing[side]));
         for (const mId of e[5] || []) stash = Math.max(0, stash - (S.MODS[mId]?.cost || 0));
         carry = null; benchEl.style.display = 'none'; saveStash(); pickBuild(build);
-      }   // launched: pay for the build (not when carrying gear in) and any bench-fitted mods
+      }   // launched: pay for the build (discounted by buyer standing; free when carrying gear in) and any bench-fitted mods
       else if (k === 'L' && e[1] === me) { lastLife = e[2] || null; saveReactive(); }   // life ended: keep its summary so the next launch's operator log reacts to it
-      else if (k === 'e' && e[1] === me) {   // you got out: [e, who, salvage, relics by name, the gear & mods you got out with]
+      else if (k === 'e' && e[1] === me) {   // you got out: [e, who, salvage, relics by name, the gear & mods you got out with, named materials]
         carry = keepable(e[4]); modPick = carry && carry.mods ? [...carry.mods] : []; saveStash();
         if (carry) this.floater(`KEPT FOR NEXT RUN: ${carryNames()}`, '#8ce36a');
-        payout = bank(e[2], e[3] || [], (meState() || {}).side || side);
+        payout = bank(e[2], e[3] || [], e[5] || [], (meState() || {}).side || side);
         for (const [t, c] of payout.notes) this.floater(t, c);
         this.cut(0.6, 'EXTRACTED', 0.6); sfx('pickup');
       }
@@ -1275,9 +1342,9 @@ class Battle extends Phaser.Scene {
     });
 
     // loot on the ground
-    let near = null, nd = 130;   // only the nearest piece of gear or mod shows its name
-    { const sp = pos(self);   // (items in reach are named on the loot card instead)
-      st.items.forEach((it, id) => { const d = Math.hypot(it.x - sp.rx, it.y - sp.ry); if ((it.k === 'g' || it.k === 'd') && d > REACH && d < nd) { nd = d; near = id; } }); }
+    let near = null, nd = 130;   // only the nearest piece of gear or mod shows its name (items in reach are named on the loot card instead)
+    const sp = pos(self);
+    st.items.forEach((it, id) => { const d = Math.hypot(it.x - sp.rx, it.y - sp.ry); if ((it.k === 'g' || it.k === 'd') && d > REACH && d < nd) { nd = d; near = id; } });
     st.items.forEach((it, id) => {
       const X = P(it.x), Y = P(it.y) + Math.round(Math.sin(now / 250 + it.x) * 0.8);
       lo.fillStyle(0, 0.45); lo.fillRect(X - 3, P(it.y) + 1, 7, 1);
@@ -1285,6 +1352,10 @@ class Battle extends Phaser.Scene {
       if (it.k === 'g') {
         if ((now + it.x * 7) % 1400 < 120) { top.fillStyle(0xffffff, 1); top.fillRect(X + 2, Y - 6, 1, 1); }   // a glint draws the eye
         if (near === id && GEAR[it.v]) this.text('w', GEAR[it.v].name, X, Y + 5, 1, GEAR[it.v].color, 'center');
+      } else if (it.k === 'm') {
+        const mat = S.MATERIALS[it.v];
+        if ((now + it.x * 5) % 900 < 150) { top.fillStyle(0xfff3cf, 1); top.fillRect(X + 2, Y - 5, 1, 1); }
+        if (mat && (mat.boss || Math.hypot(it.x - sp.rx, it.y - sp.ry) < 180)) this.text('w', mat.name, X, Y + 5, 1, mat.color, 'center');
       } else if (it.k === 'd') {
         if ((now + it.x * 5) % 1100 < 140) { top.fillStyle(0xffffff, 1); top.fillRect(X + 2, Y - 5, 1, 1); }
         if (near === id && S.MODS[it.v]) this.text('w', `MOD: ${S.MODS[it.v].name}`, X, Y + 5, 1, S.MODS[it.v].color, 'center');
@@ -1347,20 +1418,26 @@ class Battle extends Phaser.Scene {
       }
     }
 
-    // the Seal's sentries: hovering, a lens sweeping the way it looks (red when it has a rig in its sights)
+    // the Seal's sentries (and the sector's named Warden): hovering, a lens sweeping the way it looks
     const sents = [];
     st.sentries.forEach((q, id) => {
       const k = 's' + id, s = this.seen[k] || (this.seen[k] = { rx: q.x, ry: q.y });
       const f = Math.min(1, dt * 10); s.rx += (q.x - s.rx) * f; s.ry += (q.y - s.ry) * f;
       const o = (this.sobj ||= {})[k] || (this.sobj[k] = { id: k }); Object.assign(o, { x: q.x, y: q.y, s: 'in' }); sents.push(o);
-      const X = Math.round(s.rx / U), Y = Math.round(s.ry / U), bob = Math.round(Math.sin(now / 300 + X) * 1);
-      lo.fillStyle(0, 0.45); lo.fillRect(X - 4, Y + 3, 9, 2);
-      const spr = sentrySpr(q.on, q.hurt || now - (this.flashT[+id] ?? -1e9) < 90); this.img(spr.key, spr, X, Y - 1 + bob, s.ry / U);
-      top.fillStyle(q.on ? 0xff3a2a : 0xffc040, q.on ? 0.7 : 0.3);   // its lens sweeping
+      const X = Math.round(s.rx / U), Y = Math.round(s.ry / U), bob = Math.round(Math.sin(now / 300 + X) * 1), boss = !!q.e;
+      lo.fillStyle(0, 0.45); lo.fillRect(X - (boss ? 6 : 4), Y + 3, boss ? 13 : 9, 2);
+      const hurt = q.hurt || now - (this.flashT[+id] ?? -1e9) < 90;
+      const spr = boss ? wardenSpr(q.on, hurt) : sentrySpr(q.on, hurt); this.img(spr.key, spr, X, Y - 1 + bob, s.ry / U);
+      top.fillStyle(q.on ? 0xff3a2a : boss ? 0xff9f2a : 0xffc040, q.on ? 0.7 : 0.35);   // its lens sweeping
       const sw = q.on ? 0 : Math.sin(now / 700 + X) * 0.6;
-      for (let i = 6; i < (q.on ? 40 : 26); i += 3) top.fillRect(Math.round(X + Math.cos(q.a + sw) * i), Math.round(Y - 5 + bob + Math.sin(q.a + sw) * i), 1, 1);
-      this.text('w', 'SENTRY', X, Y - 17 + bob, 1, q.on ? '#ff7a5a' : '#e8b830', 'center');
-      if (q.hp < 255) { top.fillStyle(0x0b0a08, 1); top.fillRect(X - 5, Y - 12, 11, 3); top.fillStyle(0xe8b830, 1); top.fillRect(X - 4, Y - 11, Math.max(1, Math.round(9 * q.hp / 280)), 1); }
+      for (let i = 6; i < (q.on ? (boss ? 48 : 40) : (boss ? 32 : 26)); i += 3) top.fillRect(Math.round(X + Math.cos(q.a + sw) * i), Math.round(Y - 5 + bob + Math.sin(q.a + sw) * i), 1, 1);
+      this.text('w', boss ? (q.name || 'WARDEN') : 'SENTRY', X, Y - (boss ? 21 : 17) + bob, 1, boss ? (q.on ? '#ff5a3a' : '#ffbf3f') : (q.on ? '#ff7a5a' : '#e8b830'), 'center');
+      const hpMax = q.hpMax || 280;
+      if (boss || q.hp < hpMax) {
+        const bw = boss ? 17 : 11, bx = X - Math.floor(bw / 2), by = Y - (boss ? 15 : 12);
+        top.fillStyle(0x0b0a08, 1); top.fillRect(bx, by, bw, 3);
+        top.fillStyle(boss ? 0xff6a3a : 0xe8b830, 1); top.fillRect(bx + 1, by + 1, Math.max(1, Math.round((bw - 2) * Math.min(1, q.hp / hpMax))), 1);
+      }
     });
     // your aim line while you aim: a dotted line out to S.REACH, as far as any shot flies; past your gun's range it thins
     // out (shots there go wide and hit for less)
@@ -1488,8 +1565,17 @@ class Battle extends Phaser.Scene {
       rect(mx - 3, my - 3, 7, 7, 0x0b0a08); rect(mx - 2, my - 2, 5, 5, hot && blink ? 0xff5a3a : 0x6a86a8); rect(mx, my - 1, 1, 3, 0xbfe8ff);
       if (hot) this.text('h', 'VAULT!', lab(mx, 12), (my < LH / 2 ? my + 6 : my - 11) * PX, PX, '#ff7a5a', 'center');   // the label only while someone's at it
     });
+    if (self.s === 'in' && st.wup) {   // the sector's named Warden, at the screen edge while alive
+      const at = edge(P(st.wx) + ox, P(st.wy) + oy, 6, 7);
+      if (at) {
+        const [mx, my] = at;
+        rect(mx - 4, my - 4, 9, 9, 0x0b0a08); rect(mx - 3, my - 3, 7, 7, st.whot && blink ? 0xff3a2a : 0xff9f2a); rect(mx - 1, my - 1, 3, 3, 0x0b0a08); rect(mx, my, 1, 1, 0xff3a2a);
+        this.text('h', st.wname || 'WARDEN', lab(mx, 18), (my < LH / 2 ? my + 7 : my - 12) * PX, PX, st.whot ? '#ff7a5a' : '#ffbf3f', 'center');
+      }
+    }
+    const scanR = (GEAR[self.gadget] || {}).scan || 700;
     if (self.s === 'in' && S.does(self.gadget) === 'scanner') for (const p of players) {   // scanner: raiders nearby but out of view show at the edge
-      if (p.s !== 'in' || p.id === me || Math.hypot(p.x - self.x, p.y - self.y) > 700) continue;
+      if (p.s !== 'in' || p.id === me || Math.hypot(p.x - self.x, p.y - self.y) > scanR) continue;
       const X = P(p.x) + ox, Y = P(p.y) + oy;
       const at = edge(X, Y, 4, 5); if (!at) continue;
       const [mx, my] = at;
@@ -1554,12 +1640,13 @@ class Battle extends Phaser.Scene {
         this.text('h', activeTraits.map(t => t.tag).join('  '), 10, hudY, 1, '#7ff0c8');
         hudY += 9;
       }
-      // the bag: a box a slot (relics first, then stacks of salvage, the last one part full); the first is the safe pocket
-      const by0 = hudY + 2, used = S.bagUsed(self.salvage, self.relics), full = used >= S.BAG;
+      // the bag: a box a slot (relics first, then named materials, then stacks of salvage); the first is the safe pocket
+      const by0 = hudY + 2, matsN = self.mats || 0, used = S.bagUsed(self.salvage, self.relics, matsN), full = used >= S.BAG;
       for (let i = 0; i < S.BAG; i++) {
         const x = 10 + i * 12; ui.fillStyle(i === 0 ? 0x8ce36a : 0x5a5248, 1); ui.fillRect(x, by0, 10, 10); ui.fillStyle(0x0b0a08, 1); ui.fillRect(x + 1, by0 + 1, 8, 8);
         if (i < self.relics) { ui.fillStyle(0xbfe8ff, 1); ui.fillRect(x + 3, by0 + 2, 4, 6); ui.fillRect(x + 2, by0 + 3, 6, 4); }
-        else if (i < used) { const left = self.salvage - (i - self.relics) * S.STACK, f = Math.min(1, left / S.STACK); ui.fillStyle(0xe8b830, 1); ui.fillRect(x + 2, by0 + 2 + Math.round(6 * (1 - f)), 6, Math.max(1, Math.round(6 * f))); }
+        else if (i < self.relics + matsN) { ui.fillStyle(0xff8c42, 1); ui.fillRect(x + 2, by0 + 2, 6, 6); ui.fillStyle(0xfff3cf, 1); ui.fillRect(x + 4, by0 + 4, 2, 2); }
+        else if (i < used) { const left = self.salvage - (i - self.relics - matsN) * S.STACK, f = Math.min(1, left / S.STACK); ui.fillStyle(0xe8b830, 1); ui.fillRect(x + 2, by0 + 2 + Math.round(6 * (1 - f)), 6, Math.max(1, Math.round(6 * f))); }
       }
       this.text('h', full ? 'BAG FULL: GET OUT' : `SALVAGE ${self.salvage}`, 10, by0 + 14, 1, full ? (blink ? '#ff9f1c' : '#ffd27a') : '#e8b830');
       this.text('h', `SCORE ${self.score || 0}`, 10, by0 + 23, 1, '#f0ece0');   // bounties banked so far
@@ -1585,9 +1672,10 @@ class Battle extends Phaser.Scene {
         const cx0 = Math.max(x0, ax), cy0 = Math.max(y0, ay), cx1 = Math.min(x0 + M, bx2), cy1 = Math.min(y0 + M, by2);
         ui.fillStyle(0xe8dcc0, 0.35); ui.fillRect(cx0, cy0, cx1 - cx0, 1); ui.fillRect(cx0, cy1, cx1 - cx0, 1); ui.fillRect(cx0, cy0, 1, cy1 - cy0); ui.fillRect(cx1, cy0, 1, cy1 - cy0 + 1); }
       st.vaults.forEach(v => { if (!v.open) { dot(v.x, v.y, 2, 0x0b0a08); dot(v.x, v.y, 1, v.t > 0 && blink ? 0xff5a3a : 0x7aa0d0); } });
+      if (st.wup) { dot(st.wx, st.wy, 3, 0x0b0a08); dot(st.wx, st.wy, 2, st.whot && blink ? 0xff3a2a : 0xff9f2a); dot(st.wx, st.wy, 0, 0xfff3cf); }
       for (const d of st.pads) if (!d.shut) { dot(d.x, d.y, 3, 0x0b0a08); dot(d.x, d.y, 2, d.call ? (blink ? 0xbff8ff : 0x3ddbd9) : d.open ? 0x8ce36a : 0xa89f8e); }   // lifts: grey until they open
       for (const n of this.heard || []) if (now - n.t < 900) dot(n.x, n.y, 1, n.seal ? 0xff3a2a : 0xffb03a, 1 - (now - n.t) / 900);
-      if (S.does(self.gadget) === 'scanner') for (const p of players) if (p.s === 'in' && p.id !== me && Math.hypot(p.x - self.x, p.y - self.y) <= 700) dot(p.x, p.y, 1, blink ? 0xff3a2a : 0x7a1a10);
+      if (S.does(self.gadget) === 'scanner') for (const p of players) if (p.s === 'in' && p.id !== me && Math.hypot(p.x - self.x, p.y - self.y) <= scanR) dot(p.x, p.y, 1, blink ? 0xff3a2a : 0x7a1a10);
       const sp = pos(self); dot(sp.rx, sp.ry, 2, 0x0b0a08); dot(sp.rx, sp.ry, 1, 0xffffff);
       if (aimA !== null) { const [X, Y] = mm(sp.rx, sp.ry); ui.fillStyle(0xffffff, 0.8); ui.fillRect(X + Math.round(Math.cos(aimA) * 3), Y + Math.round(Math.sin(aimA) * 3), 1, 1); }
     }
@@ -1754,12 +1842,22 @@ class Sticks extends Phaser.Scene {
 
 // ---------- the archive: what you got out, what it pays, what it unlocks ----------
 let payout = null;   // what your last extraction paid, for the EXTRACTED screen
-// you got out with salvage and relics: into the stash and the archive. A relic you have pays salvage instead, the
-// day's wanted relic pays extra, the first extraction each day pays double, and DEEP POCKETS pays a quarter more
-function bank(salvage, got, flew = side, pocket = false) {   // pocket: kept by the safe pocket going down (no daily double, no streak)   // flew: the side you got them out for (only a relic's owners tell its story)
-  const notes = [], had = rewards(); let pay = salvage;
+// you got out with salvage, relics, and named materials: into the stash, archive, and buyer standing.
+// Buyer standing raises payouts; named materials pay a bonus (and standing) to the buyer who wants them
+function bank(salvage, got, gotMats = [], flew = side, pocket = false) {   // pocket: kept by the safe pocket going down (no daily double, no streak)
+  const notes = [], had = rewards(), rk = S.standingRank(standing[flew]), buyer = S.BUYERS[flew] || S.BUYERS.human;
+  let pay = Math.round(salvage * rk.pay);
   if (had.has('pockets')) pay = Math.round(pay * S.PERKS.pockets.pay);
   if (!pocket && bonusDay !== today() && pay) { bonusDay = today(); pay *= 2; notes.push(['FIRST OUT TODAY: SALVAGE X2', '#ffd27a']); }
+  let repGain = pocket ? 0 : S.STANDING_REP.extract;
+  for (const mId of gotMats || []) {
+    const m = S.MATERIALS[mId]; if (!m) continue;
+    const val = Math.round(S.matPay(mId, flew) * rk.pay * (had.has('pockets') ? S.PERKS.pockets.pay : 1));
+    pay += val;
+    const bonus = m.buyer === flew ? ` (${buyer.name} BONUS)` : '';
+    notes.push([`${m.name}: +${val}${bonus}`, m.color]);
+    repGain += S.matRep(mId, flew);
+  }
   for (const r of got) {
     const theirs = ownerOf(r) === flew, opens = theirs && !read.has(r); if (theirs) read.add(r);
     if (archive.includes(r)) { pay += S.DUPE_PAY; notes.push([opens ? `${r}: STORY OPENED, +${S.DUPE_PAY}` : `${r}: HAVE IT, +${S.DUPE_PAY}`, '#bfe8ff']); }
@@ -1769,6 +1867,10 @@ function bank(salvage, got, flew = side, pocket = false) {   // pocket: kept by 
       if (set.relics.every(x => archive.includes(x))) { const dn = L.docsForSet(set.name).length; notes.push([`SET ${set.name} DONE: ${rewardName(set.reward)} + ${dn} FILES UNLOCKED`, '#8ce36a']); }
     }
     if (r === S.wantedOn(today())) { pay += S.DUPE_PAY * S.WANTED_PAY; notes.push([`WANTED TODAY! +${S.DUPE_PAY * S.WANTED_PAY}`, '#ffd27a']); }
+  }
+  if (repGain > 0) {
+    const rep = addStanding(flew, repGain);
+    if (rep && rep.rankedUp) notes.push([`STANDING UP: ${buyer.name} R${rep.rank.level} ${rep.rank.name}`, '#ffbf3f']);
   }
   if (!pocket && lastDay !== today()) { streak = lastDay === yesterday() ? streak + 1 : 1; lastDay = today(); if (streak > 1) notes.push([`${streak}-DAY STREAK`, '#e8b830']); }
   stash += pay; saveStash(); pickBuild(build);
@@ -1793,6 +1895,13 @@ function openArchive() {
     <p>Relics come only from vaults. Each set of four unlocks something for good and opens its sealed archive files. One you already have pays ${S.DUPE_PAY} salvage. Each relic is a human thing or a Visitor thing, and only its owners know its story: get it out for them to hear it. Tap a relic or file to read it.</p>
     <p class="want">WANTED TODAY: ${esc(want)} (+${S.DUPE_PAY * S.WANTED_PAY} salvage)</p>
     <p>Stash ${stash} salvage${streakNow() ? ` · ${streakNow()}-day streak` : ''}${bonusDay !== today() ? ' · first extraction today pays double' : ''}</p>
+    <div class="set"><b>BUYER STANDING</b><i>INDEPENDENT PER BUYER — HIGHER RANKS RAISE PAY &amp; CUT BUILD COSTS</i>
+      ${['human', 'visitor'].map(sd => {
+        const b = S.BUYERS[sd], r = S.standingRank(standing[sd]);
+        const perks = [r.pay > 1 && `+${Math.round((r.pay - 1) * 100)}% PAY`, r.discount > 0 && `-${Math.round(r.discount * 100)}% BUILDS`].filter(Boolean).join(', ') || 'BASE TERMS';
+        const prog = r.next ? `${r.pts}/${r.next} TO ${r.nextName}` : 'MAX RANK';
+        return `<span>${b.name} (${b.org}): R${r.level} ${r.name} · ${perks} · ${prog}</span>`;
+      }).join('')}</div>
     ${S.ARCHIVE.map(a => { const n = a.relics.filter(r => archive.includes(r)).length, done = n === 4, docs = L.docsForSet(a.name);
       return `<div class="set${done ? ' done' : ''}"><b>${a.name} ${n}/4</b><i>${done ? 'UNLOCKED' : 'UNLOCKS'}: ${rewardName(a.reward)}${S.PERKS[a.reward] ? ' (' + S.PERKS[a.reward].desc + ')' : ''} · ${docs.length} ${docs.length === 1 ? 'FILE' : 'FILES'}</i>
         ${a.relics.map(r => archive.includes(r) ? relicNote(r) : '<span class="no">? ? ?</span>').join('')}

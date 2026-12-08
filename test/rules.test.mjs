@@ -149,7 +149,7 @@ const S = (await import('../shared/sim.js')).default;
   step(G.CALL_ARM); ok(g3.feed.some(f => /CALLED THE LIFT/.test(f.text)), 'standing on an open pad a moment calls the lift, and everyone is told');
   step(G.EXTRACT / 2); g3.damageRaider(A, 1, C); step(1);
   ok(A.state === 'in' && A.ext > G.EXTRACT / 2, 'a hit doesn\'t stop a called lift: hold the pad');
-  const carried = A.salvage; step(G.EXTRACT / 2);
+  const carried = A.salvage + (A.mats || []).reduce((s, m) => s + S.matPay(m, A.side), 0); step(G.EXTRACT / 2);
   ok(A.state === 'out' && A.banked === carried && g3.phase === 'live' && C.state === 'in', `still on the pad when the lift comes (${G.EXTRACT}s) gets you out with your salvage (and the match goes on for whoever's still in)`);
   ok(C.alone && C.salvage >= G.TUNE.LAST_BONUS, 'the last person left gets the bonus to carry');
   { const at2 = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y }); step(G.TUNE.GATES - g3.time + 0.5, () => at2(C, -600, 0)); }
@@ -702,6 +702,68 @@ const S = (await import('../shared/sim.js')).default;
   ok(G.GEAR.pistol.speed >= 1600 && G.GEAR.rifle.speed >= 1600 && G.GEAR.thorn.speed === G.GEAR.pistol.speed && G.GEAR.smg.speed < 1000, 'precision guns fly fast enough to land where you aimed; position guns stay slower');
 }
 
+// named things: elite Warden target with unique drops, named materials with buyer preference, named buyers with standing, and fence prices on gear
+{
+  const gw = makeMatch({ seed: 11 }), A = gw.addPlayer('A', false), B = gw.addPlayer('B', false);
+  gw.newMatch();
+  const wardens = gw.sentries.filter(t => t.elite);
+  ok(wardens.length === 1 && S.WARDEN_NAMES.includes(wardens[0].name) && gw.warden === wardens[0] && wardens[0].hp === G.TUNE.WARDEN.hp,
+    `each sector spawns one named Warden elite (${wardens[0] && wardens[0].name}, ${wardens[0] && wardens[0].hp} hp)`);
+  ok(wardens[0].post && wardens[0].post.vault, 'the Warden guards a vault');
+  ok(S.BOSS_GEAR.length === 3 && S.BOSS_GEAR.every(k => !G.LOOT.includes(k) && G.GEAR[k].make === 'seal'), 'boss-only Seal gear never spawns in ordinary crates');
+  for (const nm of ['WARDEN', 'THE WARDEN', 'WARDEN-04']) { gw.input(A, 'name', { name: nm }); ok(A.name === 'Raider', `reserved Warden name blocked (${nm})`); }
+  gw.input(A, 'name', { name: 'A' });
+  gw.walls = []; gw.crates = []; gw.items = [];
+  const w = wardens[0]; gw.sentries = [w];
+  A.job = S.bountyById('warden'); A.jobDone = false; A.bounty = 0;
+  const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
+  Object.assign(w, { x: 0, y: 0, lx: 0, ly: 0, home: { x: 0, y: 0 }, hp: 1 }); w.col.setTranslation({ x: 0, y: 0 });
+  A.trig = true;
+  for (let i = 0; i < 30; i++) { at(A, 100, 0); at(B, -1500, -1500); A.aimA = Math.PI; gw.update(); if (w.state === 'dead') break; }
+  A.trig = false;
+  ok(w.state === 'dead' && gw.warden === null && gw.feed.some(f => f.text.includes(`DOWNED ${w.name}`)), 'downing the Warden announces it to the city');
+  ok(gw.items.some(i => i.k === 'm' && i.v === 'warden_core'), 'a downed Warden drops its unique WARDEN CORE');
+  ok(gw.items.some(i => i.k === 'g' && S.BOSS_GEAR.includes(i.v)), 'a downed Warden drops boss-only Seal gear');
+  ok(A.wardensDowned === 1 && A.jobDone && A.bounty === S.bountyById('warden').pay / 2, 'downing the Warden completes the Warden bounty');
+  gw.time += G.TUNE.SEAL.respawn + 10; gw.update();
+  ok(w.state === 'dead' && gw.warden === null, 'a downed Warden never respawns in the same window');
+
+  // named materials: bag slots, buyer bonuses, extraction payout, safe pocket priority
+  const core = gw.items.find(i => i.k === 'm' && i.v === 'warden_core');
+  const bossG = gw.items.find(i => i.k === 'g' && S.BOSS_GEAR.includes(i.v));
+  gw.items = [core, { id: 9801, x: 50, y: 0, k: 'm', v: 'purifier_pump' }, { id: 9802, x: 60, y: 0, k: 'm', v: 'copper_spool' }];
+  A.salvage = 0; A.relics = []; A.mats = [];
+  for (let i = 0; i < 10; i++) { at(A, core.x, core.y); at(B, -1500, -1500); gw.update(); }
+  ok(A.mats.includes('warden_core') && S.bagUsed(A.salvage, A.relics.length, A.mats.length) === 1, 'walking over a named material puts it in the bag (1 slot)');
+  // safe pocket keeps highest-value named material when carrying no relic, and spills the rest
+  A.mats = ['copper_spool', 'warden_core']; A.salvage = 80; A.relics = [];
+  gw.damageRaider(A, 999, B);
+  const keptM = gw.events.find(e => e[0] === 'k' && e[1] === A.id);
+  ok(keptM && keptM[2] === 0 && keptM[4]?.[0] === 'warden_core' && gw.items.some(i => i.k === 'm' && i.v === 'copper_spool'),
+    'safe pocket keeps the highest-value named material (before salvage) and spills the rest');
+  // extraction adds material value to banked and emits mats in event e; boss gear is keepable in carry
+  B.side = 'human'; B.salvage = 50; B.mats = ['purifier_pump']; B.kit[G.GEAR[bossG.v].slot] = bossG.v;
+  gw.extract(B);
+  const extEv = gw.events.find(e => e[0] === 'e' && e[1] === B.id);
+  ok(B.banked === 50 + S.matPay('purifier_pump', 'human') && extEv && extEv[2] === 50 && extEv[5]?.[0] === 'purifier_pump' && B.carry[G.GEAR[bossG.v].slot] === bossG.v,
+    'extracting banks named materials with buyer bonus and keeps Seal boss gear');
+  ok(S.matPay('purifier_pump', 'human') > S.matPay('purifier_pump', 'visitor') && S.matPay('air_filter', 'visitor') > S.matPay('air_filter', 'human'),
+    'Hale and Ixil pay extra for the named materials their side needs');
+  ok(S.matPay('warden_core', 'human') === S.matPay('warden_core', 'visitor') && S.matRep('warden_core', 'human') === 20,
+    'both buyers prize the WARDEN CORE equally');
+
+  // named buyers, standing ranks, build discounts, and fence prices
+  ok(S.BUYERS.human.name === 'HALE' && S.BUYERS.visitor.name === 'IXIL', 'both buyers are named (Hale for Nine, Ixil for the camp)');
+  const r1 = S.standingRank(0), r3 = S.standingRank(120), r5 = S.standingRank(450);
+  ok(r1.level === 1 && r1.name === 'NEW' && r3.level === 3 && r3.discount > 0 && r5.level === 5 && r5.pay > r3.pay,
+    'standing ranks scale pay multiplier and build discounts');
+  ok(S.buildCost('assault', 450) < S.buildCost('assault', 0) && S.buildCost('scavenger', 0) === 0,
+    'higher buyer standing discounts paid builds while free builds stay free');
+  ok(S.fencePrice('pistol') === 0 && S.fencePrice('thorn') === 0 && S.fencePrice('rifle') > 0 && S.fencePrice('seal_carbine') > S.fencePrice('rail') && S.fencePrice('rifle', 450) > S.fencePrice('rifle', 0),
+    'found gear carries a fence price (0 for sidearms, highest for Seal boss gear, scaled by standing)');
+  gw.dispose();
+}
+
 // gun build layer: visible trait system, 2 mod slots, stat/trait stacking, field fitting, carry-in & bench mods, and gun/mod lore
 {
   const S = (await import('../shared/sim.js')).default;
@@ -806,7 +868,7 @@ const S = (await import('../shared/sim.js')).default;
     'launching with 1 carried mod + 1 bench mod keeps the carried mod free and charges only the bench mod (and charges the build when no gear was carried)');
 
   // 6. Lore coverage: every gun and every mod has a lore note synced from LORE.md
-  ok(weapons.length === 16 && weapons.every(k => L.GUN_NOTES[k] && L.GUN_NOTES[k].length > 20), `all ${weapons.length} guns have lore notes in shared/lore.js`);
+  ok(weapons.length === 17 && weapons.every(k => L.GUN_NOTES[k] && L.GUN_NOTES[k].length > 20), `all ${weapons.length} guns have lore notes in shared/lore.js`);
   ok(S.MOD_IDS.length === 10 && S.MOD_IDS.every(k => L.MOD_NOTES[k] && L.MOD_NOTES[k].length > 20), `all ${S.MOD_IDS.length} gun mods have lore notes in shared/lore.js`);
   gm.dispose();
 }

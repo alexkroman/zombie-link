@@ -12,22 +12,22 @@ const SLOTS = ['weapon', 'armor', 'gadget'];
 // gear: three slots, and every piece is a trade-off (balanced with npm run balance: each gun's and each armor's
 // average place within about 4-5 of 8, the rail slow so it can still down a rig in two)
 const GEAR = {
-  pistol:  { slot: 'weapon', name: 'ARM PISTOL', desc: 'RELIABLE SIDEARM', color: '#c8c0b0', range: 230, dmg: 7, rate: 2.6, spread: 0.05, speed: 1800, kick: 0.85, score: 1 },
-  rifle:   { slot: 'weapon', name: 'PULSE RIFLE', desc: 'RAPID FIRE, MID RANGE', color: '#8ce36a', range: 300, dmg: 6, rate: 5, spread: 0.05, speed: 1800, kick: 0.8, score: 3 },
-  scatter: { slot: 'weapon', name: 'SCATTER CANNON', desc: 'DEVASTATING UP CLOSE', color: '#ff9f1c', range: 190, dmg: 7, rate: 1.5, spread: 0.16, speed: 700, pellets: 6, hold: 0.45, kick: 0.7, score: 3 },
+  pistol:  { slot: 'weapon', name: 'ARM PISTOL', desc: 'RELIABLE SIDEARM', color: '#c8c0b0', range: 230, dmg: 7, rate: 2.6, spread: 0.05, speed: 1800, kick: 0.85, score: 1, fence: 0 },
+  rifle:   { slot: 'weapon', name: 'PULSE RIFLE', desc: 'RAPID FIRE, MID RANGE', color: '#8ce36a', range: 300, dmg: 6, rate: 5, spread: 0.05, speed: 1800, kick: 0.8, score: 3, fence: 65 },
+  scatter: { slot: 'weapon', name: 'SCATTER CANNON', desc: 'DEVASTATING UP CLOSE', color: '#ff9f1c', range: 190, dmg: 7, rate: 1.5, spread: 0.16, speed: 700, pellets: 6, hold: 0.45, kick: 0.7, score: 3, fence: 65 },
   // guns with a trick of their own: bounce (off walls, this many times), blast (a radius that hurts everyone in it
   // who isn't behind a wall, the shooter spared), pierce (on through the first rig it hits)
-  smg:     { slot: 'weapon', name: 'RIVET SMG', desc: 'SPRAYS FAST, LOOSE AIM', color: '#e8d05a', range: 240, dmg: 4.4, rate: 10, spread: 0.09, speed: 850, kick: 0.9, hold: 0.55, score: 3 },
-  bouncer: { slot: 'weapon', name: 'RICOCHET GUN', desc: 'SHOTS BOUNCE OFF WALLS', color: '#5ad8a0', range: 360, dmg: 10, rate: 2.5, spread: 0.04, speed: 560, bounce: 2, kick: 0.85, hold: 0.6, score: 3 },
-  frag:    { slot: 'weapon', name: 'FRAG TUBE', desc: 'SLOW SHELLS THAT BLAST AN AREA', color: '#ff5a3a', range: 320, dmg: 17, rate: 0.9, spread: 0.03, speed: 380, blast: 60, kick: 0.65, move: -0.05, hold: 0.75, score: 3 },
-  nailer:  { slot: 'weapon', name: 'NAIL DRIVER', desc: 'PUNCHES THROUGH RIGS', color: '#b0b8c8', range: 340, dmg: 10, rate: 1.8, spread: 0.02, speed: 1100, pierce: true, kick: 0.75, hold: 0.7, score: 3 },
-  rail:    { slot: 'weapon', name: 'RAIL LANCE', desc: 'LONG RANGE, HITS HARD, HEAVY', color: '#d08cff', range: 360, dmg: 18, rate: 0.55, spread: 0.01, speed: 1200, move: -0.1, kick: 0.6, score: 3 },
-  vest:    { slot: 'armor', name: 'SCRAP PLATING', desc: '+55 ARMOR', color: '#b8b0a0', ar: 55, score: 3 },
-  plate:   { slot: 'armor', name: 'BULWARK PLATING', desc: '+60 ARMOR, BUT SLOWER', color: '#4da6ff', ar: 60, move: -0.25, score: 3 },
-  rig:     { slot: 'armor', name: 'LIGHT FRAME', desc: '+35 ARMOR, MUCH FASTER', color: '#3ddbd9', ar: 35, move: 0.2, score: 3 },
-  medic:   { slot: 'gadget', name: 'REPAIR NANITES', desc: 'HEALTH COMES BACK SOONER AND FASTER', color: '#ff5c5c', score: 2 },
-  stim:    { slot: 'gadget', name: 'OVERCLOCK', desc: 'SPEED BURST WHEN HIT', color: '#ffd23f', score: 2 },
-  scanner: { slot: 'gadget', name: 'SENSOR SUITE', desc: 'SHOWS RIGS NEARBY', color: '#7fe0ff', score: 1 },
+  smg:     { slot: 'weapon', name: 'RIVET SMG', desc: 'SPRAYS FAST, LOOSE AIM', color: '#e8d05a', range: 240, dmg: 4.4, rate: 10, spread: 0.09, speed: 850, kick: 0.9, hold: 0.55, score: 3, fence: 55 },
+  bouncer: { slot: 'weapon', name: 'RICOCHET GUN', desc: 'SHOTS BOUNCE OFF WALLS', color: '#5ad8a0', range: 360, dmg: 10, rate: 2.5, spread: 0.04, speed: 560, bounce: 2, kick: 0.85, hold: 0.6, score: 3, fence: 60 },
+  frag:    { slot: 'weapon', name: 'FRAG TUBE', desc: 'SLOW SHELLS THAT BLAST AN AREA', color: '#ff5a3a', range: 320, dmg: 17, rate: 0.9, spread: 0.03, speed: 380, blast: 60, kick: 0.65, move: -0.05, hold: 0.75, score: 3, fence: 70 },
+  nailer:  { slot: 'weapon', name: 'NAIL DRIVER', desc: 'PUNCHES THROUGH RIGS', color: '#b0b8c8', range: 340, dmg: 10, rate: 1.8, spread: 0.02, speed: 1100, pierce: true, kick: 0.75, hold: 0.7, score: 3, fence: 65 },
+  rail:    { slot: 'weapon', name: 'RAIL LANCE', desc: 'LONG RANGE, HITS HARD, HEAVY', color: '#d08cff', range: 360, dmg: 18, rate: 0.55, spread: 0.01, speed: 1200, move: -0.1, kick: 0.6, score: 3, fence: 75 },
+  vest:    { slot: 'armor', name: 'SCRAP PLATING', desc: '+55 ARMOR', color: '#b8b0a0', ar: 55, score: 3, fence: 50 },
+  plate:   { slot: 'armor', name: 'BULWARK PLATING', desc: '+60 ARMOR, BUT SLOWER', color: '#4da6ff', ar: 60, move: -0.25, score: 3, fence: 60 },
+  rig:     { slot: 'armor', name: 'LIGHT FRAME', desc: '+35 ARMOR, MUCH FASTER', color: '#3ddbd9', ar: 35, move: 0.2, score: 3, fence: 55 },
+  medic:   { slot: 'gadget', name: 'REPAIR NANITES', desc: 'HEALTH COMES BACK SOONER AND FASTER', color: '#ff5c5c', score: 2, fence: 60 },
+  stim:    { slot: 'gadget', name: 'OVERCLOCK', desc: 'SPEED BURST WHEN HIT', color: '#ffd23f', score: 2, fence: 55 },
+  scanner: { slot: 'gadget', name: 'SENSOR SUITE', desc: 'SHOWS RIGS NEARBY', color: '#7fe0ff', score: 1, fence: 45 },
 
   // Visitor make (see LORE.md): the Ember was a colony ship and carried no weapons, so its rigs fight with what it
   // did carry, rebuilt in haste: hull-repair and cutting tools, seed stock and the planters for it. (Some ids are
@@ -36,31 +36,37 @@ const GEAR = {
   // twist of its own: drain (heals the shooter by this share of the damage it does), shred (armor takes this many
   // times the damage), regrow (faster armor stage of two-stage regen: { stagger, rate }), blastproof (this share
   // of a blast's damage shrugged off), does (a gadget that works like that human one), hear (the ear: rigs that fire)
-  thorn:   { slot: 'weapon', make: 'visitor', like: 'pistol', name: 'THORN SPITTER', desc: 'SIDEARM, HEALS A LITTLE ON A HIT', color: '#a8d08a', range: 230, dmg: 6.5, rate: 2.6, spread: 0.05, speed: 1800, drain: 0.25, kick: 0.85, score: 1 },
-  chorus:  { slot: 'weapon', make: 'visitor', like: 'rifle', name: 'HULL STITCHER', desc: 'RAPID RIVETS THAT TEAR ARMOR', color: '#7ff0c8', range: 300, dmg: 5.5, rate: 5, spread: 0.05, speed: 1800, shred: 2, kick: 0.8, score: 3 },
-  bloom:   { slot: 'weapon', make: 'visitor', like: 'scatter', name: 'SEED BLOOM', desc: 'CLOSE BURST, SEEDS SKIP OFF WALLS', color: '#ffb86a', range: 190, dmg: 6.5, rate: 1.5, spread: 0.16, speed: 700, pellets: 6, bounce: 1, hold: 0.45, kick: 0.7, score: 3 },
-  swarm:   { slot: 'weapon', make: 'visitor', like: 'smg', name: 'NEEDLE SWARM', desc: 'SPRAYS NEEDLES THROUGH RIGS', color: '#f0e08a', range: 240, dmg: 4.3, rate: 10, spread: 0.1, speed: 850, pierce: true, kick: 0.9, hold: 0.55, score: 3 },
-  echo:    { slot: 'weapon', make: 'visitor', like: 'bouncer', name: 'GRAFT SLING', desc: 'BOUNCES ONCE, HEALS ON A HIT', color: '#8ad8ff', range: 360, dmg: 10, rate: 2.5, spread: 0.04, speed: 560, bounce: 1, drain: 0.3, kick: 0.85, hold: 0.6, score: 3 },
-  pod:     { slot: 'weapon', make: 'visitor', like: 'frag', name: 'SEED POD', desc: 'SLOW POD, WIDE BLAST', color: '#ff8a6a', range: 320, dmg: 17, rate: 1, spread: 0.03, speed: 340, blast: 80, kick: 0.65, move: -0.05, hold: 0.75, score: 3 },
-  spear:   { slot: 'weapon', make: 'visitor', like: 'nailer', name: 'LIGHT SPEAR', desc: 'FAST BOLT THAT TEARS ARMOR', color: '#e0c8ff', range: 340, dmg: 10, rate: 1.8, spread: 0.02, speed: 1100, shred: 2, kick: 0.75, hold: 0.7, score: 3 },
-  greeting:{ slot: 'weapon', make: 'visitor', like: 'rail', name: 'HULL CUTTER', desc: 'LONG RANGE, HITS HARD, HEALS YOU', color: '#ffe0f0', range: 360, dmg: 17, rate: 0.55, spread: 0.01, speed: 1200, drain: 0.3, move: -0.1, kick: 0.6, score: 3 },
-  husk:    { slot: 'armor', make: 'visitor', like: 'vest', name: 'SEED HUSK', desc: '+50 ARMOR, REGROWS SOONER AND FASTER', color: '#c8b88a', ar: 50, regrow: { stagger: 1, rate: 18 }, score: 3 },
-  carapace:{ slot: 'armor', make: 'visitor', like: 'plate', name: 'REEF CARAPACE', desc: '+60 ARMOR, SLOWER, SHRUGS OFF BLASTS', color: '#ff8ab8', ar: 60, move: -0.25, blastproof: 0.5, score: 3 },
-  veil:    { slot: 'armor', make: 'visitor', like: 'rig', name: 'DRIFT VEIL', desc: '+30 ARMOR, FASTEST', color: '#b8f0ff', ar: 30, move: 0.25, score: 3 },
-  choir:   { slot: 'gadget', make: 'visitor', like: 'medic', does: 'medic', name: 'MENDING MOSS', desc: 'HEALTH COMES BACK SOONER AND FASTER', color: '#ff9ac0', score: 2 },
-  surge:   { slot: 'gadget', make: 'visitor', like: 'stim', does: 'stim', name: 'SURGE SAC', desc: 'SPEED BURST WHEN HIT', color: '#ffe08a', score: 2 },
-  ear:     { slot: 'gadget', make: 'visitor', like: 'scanner', does: 'ear', name: 'HULL MIC', desc: 'SHOWS RIGS THAT FIRE, FAR OFF', color: '#a0f0ff', score: 1 },
+  thorn:   { slot: 'weapon', make: 'visitor', like: 'pistol', name: 'THORN SPITTER', desc: 'SIDEARM, HEALS A LITTLE ON A HIT', color: '#a8d08a', range: 230, dmg: 6.5, rate: 2.6, spread: 0.05, speed: 1800, drain: 0.25, kick: 0.85, score: 1, fence: 0 },
+  chorus:  { slot: 'weapon', make: 'visitor', like: 'rifle', name: 'HULL STITCHER', desc: 'RAPID RIVETS THAT TEAR ARMOR', color: '#7ff0c8', range: 300, dmg: 5.5, rate: 5, spread: 0.05, speed: 1800, shred: 2, kick: 0.8, score: 3, fence: 65 },
+  bloom:   { slot: 'weapon', make: 'visitor', like: 'scatter', name: 'SEED BLOOM', desc: 'CLOSE BURST, SEEDS SKIP OFF WALLS', color: '#ffb86a', range: 190, dmg: 6.5, rate: 1.5, spread: 0.16, speed: 700, pellets: 6, bounce: 1, hold: 0.45, kick: 0.7, score: 3, fence: 65 },
+  swarm:   { slot: 'weapon', make: 'visitor', like: 'smg', name: 'NEEDLE SWARM', desc: 'SPRAYS NEEDLES THROUGH RIGS', color: '#f0e08a', range: 240, dmg: 4.3, rate: 10, spread: 0.1, speed: 850, pierce: true, kick: 0.9, hold: 0.55, score: 3, fence: 55 },
+  echo:    { slot: 'weapon', make: 'visitor', like: 'bouncer', name: 'GRAFT SLING', desc: 'BOUNCES ONCE, HEALS ON A HIT', color: '#8ad8ff', range: 360, dmg: 10, rate: 2.5, spread: 0.04, speed: 560, bounce: 1, drain: 0.3, kick: 0.85, hold: 0.6, score: 3, fence: 60 },
+  pod:     { slot: 'weapon', make: 'visitor', like: 'frag', name: 'SEED POD', desc: 'SLOW POD, WIDE BLAST', color: '#ff8a6a', range: 320, dmg: 17, rate: 1, spread: 0.03, speed: 340, blast: 80, kick: 0.65, move: -0.05, hold: 0.75, score: 3, fence: 70 },
+  spear:   { slot: 'weapon', make: 'visitor', like: 'nailer', name: 'LIGHT SPEAR', desc: 'FAST BOLT THAT TEARS ARMOR', color: '#e0c8ff', range: 340, dmg: 10, rate: 1.8, spread: 0.02, speed: 1100, shred: 2, kick: 0.75, hold: 0.7, score: 3, fence: 65 },
+  greeting:{ slot: 'weapon', make: 'visitor', like: 'rail', name: 'HULL CUTTER', desc: 'LONG RANGE, HITS HARD, HEALS YOU', color: '#ffe0f0', range: 360, dmg: 17, rate: 0.55, spread: 0.01, speed: 1200, drain: 0.3, move: -0.1, kick: 0.6, score: 3, fence: 75 },
+  husk:    { slot: 'armor', make: 'visitor', like: 'vest', name: 'SEED HUSK', desc: '+50 ARMOR, REGROWS SOONER AND FASTER', color: '#c8b88a', ar: 50, regrow: { stagger: 1, rate: 18 }, score: 3, fence: 50 },
+  carapace:{ slot: 'armor', make: 'visitor', like: 'plate', name: 'REEF CARAPACE', desc: '+60 ARMOR, SLOWER, SHRUGS OFF BLASTS', color: '#ff8ab8', ar: 60, move: -0.25, blastproof: 0.5, score: 3, fence: 60 },
+  veil:    { slot: 'armor', make: 'visitor', like: 'rig', name: 'DRIFT VEIL', desc: '+30 ARMOR, FASTEST', color: '#b8f0ff', ar: 30, move: 0.25, score: 3, fence: 55 },
+  choir:   { slot: 'gadget', make: 'visitor', like: 'medic', does: 'medic', name: 'MENDING MOSS', desc: 'HEALTH COMES BACK SOONER AND FASTER', color: '#ff9ac0', score: 2, fence: 60 },
+  surge:   { slot: 'gadget', make: 'visitor', like: 'stim', does: 'stim', name: 'SURGE SAC', desc: 'SPEED BURST WHEN HIT', color: '#ffe08a', score: 2, fence: 55 },
+  ear:     { slot: 'gadget', make: 'visitor', like: 'scanner', does: 'ear', name: 'HULL MIC', desc: 'SHOWS RIGS THAT FIRE, FAR OFF', color: '#a0f0ff', score: 1, fence: 45 },
+
+  // Seal make (boss-only drops from a downed Warden: never in crates, prized on the field or fenced for salvage)
+  seal_carbine: { slot: 'weapon', make: 'seal', boss: true, name: 'WARDEN REPEATER', desc: 'TWIN SEAL BOLTS THAT TEAR ARMOR', color: '#ffbf3f', range: 330, dmg: 7.5, pellets: 2, rate: 2.1, spread: 0.04, speed: 1400, shred: 1.5, kick: 0.8, hold: 0.65, score: 4, fence: 140 },
+  seal_plate:   { slot: 'armor', make: 'seal', boss: true, name: 'WARDEN SHELL', desc: '+75 ARMOR, SHRUGS OFF BLASTS', color: '#ff9f2a', ar: 75, move: -0.08, blastproof: 0.4, score: 4, fence: 130 },
+  seal_optic:   { slot: 'gadget', make: 'seal', boss: true, does: 'scanner', scan: 1000, name: 'WARDEN OPTIC', desc: 'WIDE SENSOR SUITE, SHOWS FAR RIGS', color: '#ffd866', score: 3, fence: 120 },
 };
 for (const g of Object.values(GEAR)) g.make ||= 'human';
+const BOSS_GEAR = Object.keys(GEAR).filter(k => GEAR[k].boss);
 // magazines: rounds, then seconds to reload. No button: a gun reloads when it runs dry, or once you stop firing for
 // RELOAD_IDLE with a part-used one. A gun you pick up comes loaded. A Visitor gun has its human counterpart's
-const MAGS = { pistol: [12, 1.2], rifle: [30, 1.8], scatter: [4, 1.7], smg: [32, 1.6], bouncer: [10, 1.6], frag: [3, 2.0], nailer: [8, 1.6], rail: [3, 2.2] };
+const MAGS = { pistol: [12, 1.2], rifle: [30, 1.8], scatter: [4, 1.7], smg: [32, 1.6], bouncer: [10, 1.6], frag: [3, 2.0], nailer: [8, 1.6], rail: [3, 2.2], seal_carbine: [16, 1.9] };
 const RELOAD_IDLE = 1.5;
 // damage falloff past a gun's range, by archetype: [floor, over]: a shot that has flown `over` units past the gun's
 // range hits for `floor` of its damage, and less steeply on the way there. SMGs and scatter fall off a cliff, the
 // pistol hits a hard wall, the pulse rifle and ricochet gun hold, the rail barely notices (a Visitor gun falls off
 // like its human counterpart). Blasts don't fall off: a frag shell hits as hard wherever it lands
-const FALLOFF = { pistol: [0.5, 30], rifle: [0.5, 100], scatter: [0.25, 40], smg: [0.25, 40], bouncer: [0.5, 40], frag: [1, 1], nailer: [0.65, 60], rail: [0.8, 40] };
+const FALLOFF = { pistol: [0.5, 30], rifle: [0.5, 100], scatter: [0.25, 40], smg: [0.25, 40], bouncer: [0.5, 40], frag: [1, 1], nailer: [0.65, 60], rail: [0.8, 40], seal_carbine: [0.6, 80] };
 for (const [k, g] of Object.entries(GEAR)) if (g.slot === 'weapon') {
   [g.mag, g.reload] = MAGS[k] || MAGS[g.like];
   [g.floor, g.fall] = FALLOFF[k] || FALLOFF[g.like];
@@ -191,24 +197,72 @@ const SIDEARMS = ['pistol', 'thorn'];
 // extraction: stand on an open pad and the lift is called; everyone is told, and every rig still on the pad EXTRACT
 // seconds later leaves the city (a hit doesn't stop it: hold the pad)
 const PAD_R = 50, EXTRACT = 12;
-// the bag: BAG slots, each a stack of up to STACK salvage or one relic. Full is full: time to get out. Going down, you
-// keep one slot (the safe pocket): a relic if you carry one, else a stack of salvage
+// the bag: BAG slots, each a stack of up to STACK salvage, one relic, or one rare named material. Full is full: time
+// to get out. Going down, you keep one slot (the safe pocket): a relic first, else your best named material, else a stack of salvage
 const BAG = 8, STACK = 50;
-const bagUsed = (salvage, relics) => Math.ceil(Math.max(0, salvage) / STACK) + relics;
-const bagRoom = (salvage, relics) => Math.max(0, (BAG - relics) * STACK - salvage);   // salvage that still fits
+const bagUsed = (salvage, relics, mats = 0) => Math.ceil(Math.max(0, salvage) / STACK) + relics + mats;
+const bagRoom = (salvage, relics, mats = 0) => Math.max(0, (BAG - relics - mats) * STACK - salvage);   // salvage that still fits
+// rare named materials: each takes 1 bag slot and pays salvage (plus a bonus and standing when delivered to the buyer who needs it)
+const MATERIALS = {
+  purifier_pump: { id: 'purifier_pump', name: 'PURIFIER PUMP',     value: 75,  buyer: 'human',   bonus: 45, rep: 10, color: '#ffae42', desc: 'HALE PAYS EXTRA' },
+  copper_spool:  { id: 'copper_spool',  name: 'HIGH-GRADE COPPER', value: 65,  buyer: 'human',   bonus: 40, rep: 10, color: '#e8904a', desc: 'HALE PAYS EXTRA' },
+  air_filter:    { id: 'air_filter',    name: 'HEPA FILTER CORE',  value: 75,  buyer: 'visitor', bonus: 45, rep: 10, color: '#5ad8c8', desc: 'IXIL PAYS EXTRA' },
+  catalyst_cell: { id: 'catalyst_cell', name: 'PLATINUM CATALYST', value: 65,  buyer: 'visitor', bonus: 40, rep: 10, color: '#8ad8ff', desc: 'IXIL PAYS EXTRA' },
+  warden_core:   { id: 'warden_core',   name: 'WARDEN CORE',       value: 175, buyer: 'both',    bonus: 0,  rep: 20, color: '#ff6a4a', boss: true, desc: 'UNIQUE SEAL CORE' },
+};
+const CRATE_MATS = Object.keys(MATERIALS).filter(k => !MATERIALS[k].boss);
+const MAT_IDS = Object.keys(MATERIALS);
+const matPay = (id, side) => { const m = MATERIALS[id]; return m ? m.value + (m.buyer === side ? m.bonus : 0) : 0; };
+const matRep = (id, side) => { const m = MATERIALS[id]; return m && (m.buyer === 'both' || m.buyer === side) ? m.rep : 0; };
+// district-specific names for ordinary salvage stacks (LORE.md: copper, wire, filters, cells, panels, motors, catalyst)
+const SALVAGE_NAMES = {
+  downtown: ['COPPER WIRE', 'RELAY CELLS', 'SOLAR PANELS', 'COPPER COIL'],
+  ruins:    ['COPPER PIPE', 'WALL WIRE', 'PUMP SEALS', 'FILTER MESH'],
+  yard:     ['SERVOMOTORS', 'ARMOR SCRAP', 'COMPACT CELLS', 'HYDRAULICS'],
+  plaza:    ['EXHAUST CATALYST', 'COPPER WIRE', 'BATTERY PACK', 'LIGHT CELLS'],
+  sentry:   ['SENTRY SERVOS'],
+  rig:      ['RIG SALVAGE'],
+};
+// named elite Seal targets (one per sector, guards a vault, drops WARDEN CORE + boss-only Seal gear)
+const WARDEN_NAMES = ['WARDEN-04', 'WARDEN-07', 'WARDEN-11', 'WARDEN-14'];
 // a kill pays this much salvage at once, kept even if you go down later: a downed rig is the richest salvage in the
 // city (LORE.md). Your match score is your bounties plus what you extract
 const KILL_BOUNTY = 100;
 // bounties: the jobs Nine and the Visitors' camp post on the wall channel (LORE.md). Each side has its own pool; each
 // match offers OFFER of them, a fresh draw every match, and you pick one before launching. Doing it pays salvage on
 // top, at once. goal: what counts, n how much of it, min the salvage you need to get out with as well:
-//   kills, sentries, vaults, crates: done the moment you reach n
+//   kills, sentries, warden, vaults, crates: done the moment you reach n
 //   banked (get out with n salvage), relics (with n relics), full (with a full bag), clean (with n salvage, having
 //   downed no rig), unhurt (with n salvage, never hit), fast (out within n seconds of launching, with min salvage),
 //   late (out in the last n seconds before the gates close, with min salvage), last (the last rig standing): checked
 //   when you get out
 // the buyers' jobs live in LORE.md (Bounties), synced into lore.js
-const { BOUNTIES } = require('./lore.js');
+const { BOUNTIES, BUYERS } = require('./lore.js');
+// standing with each buyer (Hale for Nine, Ixil for the camp): independent per buyer ("nobody asks who you fly for").
+// Extracting, finishing bounties, and delivering buyer-wanted materials raise standing; higher ranks pay more and cut build costs
+const STANDING_RANKS = [
+  { level: 1, name: 'NEW',        need: 0,   pay: 1,    discount: 0 },
+  { level: 2, name: 'KNOWN',      need: 40,  pay: 1.1,  discount: 0 },
+  { level: 3, name: 'TRUSTED',    need: 120, pay: 1.15, discount: 0.15 },
+  { level: 4, name: 'FAVORED',    need: 250, pay: 1.2,  discount: 0.25 },
+  { level: 5, name: 'FIRST CALL', need: 450, pay: 1.25, discount: 0.35 },
+];
+const STANDING_REP = { extract: 10, bounty: [15, 25, 40] };
+function standingRank(pts = 0) {
+  pts = Math.max(0, pts || 0);
+  let cur = STANDING_RANKS[0];
+  for (const r of STANDING_RANKS) if (pts >= r.need) cur = r;
+  const next = STANDING_RANKS[cur.level] || null;
+  return { ...cur, pts, next: next ? next.need : null, nextName: next ? next.name : null };
+}
+function buildCost(id, pts = 0) {
+  const b = BUILDS[id]; if (!b || !b.cost) return 0;
+  return Math.round((b.cost * (1 - standingRank(pts).discount)) / 5) * 5;
+}
+function fencePrice(key, pts = 0) {
+  const g = GEAR[key]; if (!g || !g.fence) return 0;
+  return Math.round((g.fence * standingRank(pts).pay) / 5) * 5;
+}
 const OFFER = 3;
 // tiers, as in Warframe's bounty boards and Destiny's activity tiers: a job's pay sets its tier (100 easy, 200 medium,
 // 400 hard, by how often rigs get it done: tools/balance.js), every match offers one of each, and a hard one also brings
@@ -410,4 +464,4 @@ function assistTarget(me, a, range, others, blocked, { prev = null, tap = false 
 // move the server's drone colliders to where the drones now are, for the shot and sight queries
 function syncQueries(phys) { phys.world.step(); }
 
-module.exports = { CRIT, FALLOFF, REGEN, REGEN_MEDIC, regenOf, TIERS, RELOAD_IDLE, FLINCH, REACH, FAR, farSpread, farDmg, BAG, STACK, bagUsed, bagRoom, TRAITS, MOD_SLOTS, MODS, MOD_IDS, cleanMods, modKey, weaponStats, traitsOf, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, DASH, dashDir, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, syncQueries };
+module.exports = { CRIT, FALLOFF, REGEN, REGEN_MEDIC, regenOf, TIERS, RELOAD_IDLE, FLINCH, REACH, FAR, farSpread, farDmg, BAG, STACK, bagUsed, bagRoom, MATERIALS, CRATE_MATS, MAT_IDS, matPay, matRep, SALVAGE_NAMES, WARDEN_NAMES, BUYERS, STANDING_RANKS, STANDING_REP, standingRank, buildCost, fencePrice, BOSS_GEAR, TRAITS, MOD_SLOTS, MODS, MOD_IDS, cleanMods, modKey, weaponStats, traitsOf, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, DASH, dashDir, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, syncQueries };

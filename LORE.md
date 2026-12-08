@@ -257,7 +257,7 @@ Every rule in the game should either have a real reason in the world or be hones
 
 ### Gear
 
-- **Two makes, and anyone can use either.** Through the war, both sides rebuilt their rigs out of whatever they could take off the other's wrecks, so the mounts are the same now. Most rigs in the city carry gear of both makes by now.
+- **Two makes, and anyone can use either.** Through the war, both sides rebuilt their rigs out of whatever they could take off the other's wrecks, so the mounts are the same now. Most rigs in the city carry gear of both makes by now. A downed Warden also drops heavy Seal-make parts (repeater, shell, optic) that never turn up in ordinary crates.
 - **Human gear is military, security and building-site salvage.** The arm pistol, pulse rifle, scatter cannon, rail lance and frag tube are the old armies' own rig weapons. The rivet SMG and nail driver are construction tools. The ricochet gun was for riot control. Repair nanites, the overclock and the sensor suite came off security robots.
 - **Visitor gear is colony equipment, rebuilt in haste for fighting in the war:** the Ember carried no weapons, only the tools a colony needs. The thorn spitter, seed bloom and seed pod plant seed into hard ground or across craters. The hull stitcher and graft sling are hull-repair tools, the needle swarm is a hydroponics root-aerator, and the hull cutter and light spear are cutting lasers, which is why their shots are beams that hum, not bullets. Mending moss patches a hull, and the hull mic listens through it. Visitor armor is grown and woven, not forged.
 - **Two attachment mounts on every gun.** During the quiet wars, Compact, Union and League armories built rig weapons around the same two-point rail-and-collar mount so depots could swap barrels, feeds and collars without rebuilding a frame. In the war, Visitor machinists milled their tools to the same gauge off wrecked human frames, and human mechanics copied Visitor gimbals and timing valves back. Any gun—human or Visitor—takes two different attachments, pulled from crates, vaults and wrecks in the city or bolted on at Bea's bench before launch. Swapping guns inside the city keeps your fitted attachments on the rig's weapon harness so they clamp straight onto the new gun.
@@ -271,8 +271,9 @@ Every rule in the game should either have a real reason in the world or be hones
 - **Vaults are bank vaults.** In the year of the light, people put what mattered to them in safe-deposit boxes, in case: photos, letters, keys. Nobody has stood in one since the Night. Through the war, both sides had their rigs cache things in them, because the security robots guard a vault against everyone: things carried in for safekeeping, and the load of any rig too damaged to get home. Some rigs on autopilot still do it (see Secrets). The vaults are on the city's security map, which every post's board can read.
 - **Cracking a vault takes four seconds, and everyone is told.** Forcing a vault trips its alarm, and the alarm goes out on the city's security network.
 - **Relics.** Nobody needs them to survive, and both sides want them anyway. In the settlements, people pay well for a piece of the world before: something to hold, something to trade, something to pin to the wall. The Visitors study every human thing they can get, to understand what humans care about: they've lived a few kilometers from humans for eleven years, and they still don't.
-- **The bag: eight slots, each 50 salvage or one relic.** The rig's cargo racks.
-- **The safe pocket.** Rigs go down a lot, so operators fit each one with a small armored capsule that it fires over the wall when it's about to be destroyed. One thing always comes home. Pilots call the capsule the cell.
+- **Named materials.** Vaults, some crates, and a downed Warden yield whole, named parts—purifier pumps and high-grade copper that Hale pays extra for, HEPA filter cores and platinum catalyst that Ixil pays extra for, and the Warden's drive core, which both buyers prize. Each fills one slot of the bag.
+- **The bag: eight slots, each 50 salvage, one relic, or one named material.** The rig's cargo racks.
+- **The safe pocket.** Rigs go down a lot, so operators fit each one with a small armored capsule that it fires over the wall when it's about to be destroyed. One thing always comes home: a relic first, else your best named material, else a stack of salvage. Pilots call the capsule the cell.
 
 ### The security machines
 
@@ -283,6 +284,7 @@ Every rule in the game should either have a real reason in the world or be hones
 - **A called lift brings them.** Loads going out are what looting looks like, so lift calls go out on the security network.
 - **Sentries are tough, and a downed one drops some salvage.** They're security robots with good parts.
 - **More come later, far from every rig.** The security depots send replacements, and a replacement goes where nobody is fighting.
+- **The Warden.** Every sector carries one heavy quarantine enforcer (WARDEN-04, WARDEN-07, WARDEN-11, WARDEN-14), tracked on the city's security map while it's up. It guards a vault, does not get replaced inside the same window, and drops its drive core and a piece of Seal-make gear when downed.
 
 ### Getting out
 
@@ -312,7 +314,8 @@ Every rule in the game should either have a real reason in the world or be hones
 ### At the mast
 
 - **The stash.** The post's pay, in parts, kept in the room under the mast. It keeps the crew too.
-- **The gear you get out with is your next kit.** A rig that comes home comes back with its gear and weapon attachments fitted, and they go on your next rig whichever side you work for.
+- **The gear you get out with is your next kit—or fenced for salvage.** A rig that comes home comes back with its gear and weapon attachments fitted, and they go on your next rig whichever side you work for. Before launching you can also strip any carried piece at the mast for its fence price in salvage.
+- **Standing with Hale and Ixil.** Delivering loads, finishing bounties, and bringing home the named parts a buyer needs raises your standing with that buyer—from New up to First Call. Standing is independent per buyer ("nobody asks who you fly for"): higher ranks raise what that buyer pays and cut what their builds cost.
 - **Builds and bench fittings cost salvage each launch.** The buyer sends a war-surplus frame in its own makers' shape, and Bea fits it out in the workshop with parts from the stash—including up to two weapon attachments from the post's rack. The scavenger is the bare frame, as it arrives.
 - **Plating.** Armor the workshop fits to every rig it builds.
 - **The archive is your record of what you've brought home.** The relic itself goes to your buyer. Each relic belongs to one side, and only they know what it is: bring it home for them and they tell you its story. Bring it home for the other side and they pay for it, but they can't tell you anything. Finishing all four relics of a set also opens its sealed documents in the archive.
@@ -900,6 +903,7 @@ Each bounty has a name, what it asks, what it pays, its rule in the game (`id go
 | IN AND OUT | Get out with 100 salvage within 1:30 | 200 | `quick fast 90 100` | Nine pays more for a load that gets out before the fighting starts. |
 | NOT A SCRATCH | Get out with 100 salvage without being hit | 400 | `scratch unhurt 100` | A rig that comes home whole costs Nine nothing to fix. |
 | HOLD THE CITY | Be the last rig standing | 400 | `hold last` | The last rig standing takes what the others dropped, and Nine wants all of it. |
+| HEAVY METAL | Down the Warden | 400 | `warden warden 1` | A Warden's drive core keeps a purifier bay turning for a month. |
 
 **The camp**
 
@@ -917,6 +921,7 @@ Each bounty has a name, what it asks, what it pays, its rule in the game (`id go
 | BEFORE THE GUNS | Get out with 150 salvage within 2:00 | 200 | `guns fast 120 150` | The camp would rather have a small load early than lose a big one late. |
 | DEEP SHIFT | Get out in the last 30 seconds with 100 salvage | 400 | `deep late 30 100` | The last half-minute is when everyone else has gone. |
 | LAST LIGHT | Be the last rig standing | 400 | `last last` | Whoever is left standing takes what everyone else dropped. |
+| THE HEAVY WATCHER | Down the Warden | 400 | `heavy warden 1` | A heavy watcher's drive core keeps Deck Seven's fans turning. |
 
 ---
 
