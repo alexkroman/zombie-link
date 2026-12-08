@@ -323,13 +323,23 @@ function addStanding(sd, pts) {
   const after = S.standingRank(standing[sd]);
   return { pts, rankedUp: after.level > before.level, rank: after, buyer: S.BUYERS[sd] };
 }
-// each part stays whole when the line wraps, and the dot stays with the part before it
-const stashLine = () => {
-  const hr = S.standingRank(standing.human), ir = S.standingRank(standing.visitor);
-  return [`Stash: ${stash} salvage`, carry && `Carrying in: ${carryNames()}`, (hr.level > 1 || ir.level > 1) && `Hale R${hr.level} · Ixil R${ir.level}`, `Archive ${archive.length}/${S.RELICS.length}`, streakNow() && `${streakNow()}-day streak`, wins && `Wins: ${wins}`]
-    .filter(Boolean).map(t => t.replace(/ /g, '\u00a0')).join('\u00a0· ');
+const renderStash = () => {
+  const el = document.getElementById('stash');
+  if (el) {
+    const hr = S.standingRank(standing.human), ir = S.standingRank(standing.visitor);
+    render(html`
+      <span class="pill gold">${stash} SALVAGE</span>
+      <span class="pill blue">ARCHIVE ${archive.length}/${S.RELICS.length}</span>
+      ${carry ? html`<span class="pill green">CARRY: ${carryNames()}</span>` : nothing}
+      ${(hr.level > 1 || ir.level > 1) ? html`<span class="pill">HALE R${hr.level} · IXIL R${ir.level}</span>` : nothing}
+      ${streakNow() ? html`<span class="pill gold">${streakNow()}-DAY STREAK</span>` : nothing}
+      ${wins ? html`<span class="pill">${wins} ${wins === 1 ? 'WIN' : 'WINS'}</span>` : nothing}
+    `, el);
+  }
+  const ab = document.getElementById('open-archive');
+  if (ab) ab.textContent = `ARMOR & ARCHIVE (${archive.length}/${S.RELICS.length})`;
 };
-document.getElementById('stash').textContent = stashLine();
+renderStash();
 saveStash();
 
 // operator logs, one shown while waiting for each launch: the world the drones fight over
@@ -407,6 +417,22 @@ const facing = () => {
   return face ?? (m ? m.aim : 0);
 };
 const TOUCH = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;   // any touch screen gets the sticks
+const isMobile = () => TOUCH || document.documentElement.clientWidth <= 768;
+if (TOUCH) document.body.classList.add('touch');
+const syncHints = () => {
+  const ch = document.getElementById('ctrl-hint');
+  if (ch) ch.textContent = TOUCH ? 'Left thumb moves. Right thumb aims & dashes — auto-fires when locked on.' : 'WASD / Arrows move, Space/Shift dashes. Mouse aims — auto-fires when locked on.';
+  const lh = document.getElementById('loot-hint');
+  if (lh) lh.textContent = TOUCH ? 'Stand by crates & blue vaults to open them. Tap gear to equip.' : 'Stand by crates & blue vaults to open them. Press E to equip (Q cycles).';
+  const lb = document.getElementById('leave');
+  if (lb) lb.textContent = TOUCH ? '✕ EXIT' : '✕ EXIT [ESC]';
+};
+syncHints();
+addEventListener('resize', syncHints);
+{
+  const nm = document.getElementById('name');
+  if (nm) nm.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('go').click(); } });
+}
 function bindInput(canvas) {
   // with a mouse: aim from your drone, wherever the pointer is; there's no button to fire, as there's none on a phone
   // (the gun fires while the aim is locked on something). The right-click menu never opens over the game.
@@ -510,13 +536,13 @@ if (window.visualViewport) visualViewport.addEventListener('resize', () => {
 
 const shown = p => ({ x: predict.value(p, 'x'), y: predict.value(p, 'y') });   // where to draw a drone
 
-// the starter builds, side, and bounties: declarative lit-html UI shown while waiting for a launch
+// the starter builds, side, and bounties: configured calmly on the Join screen, with a focused Mission + quick-swap drawer in Lobby/Results
 let build = 'scavenger'; try { if (S.BUILDS[localStorage.rbuild]) build = localStorage.rbuild; } catch {}
 const buildBar = document.getElementById('builds');
-// whose job you take this launch (LORE.md, Picking a side): Hale (Nine), with human rigs, or Ixil (the camp), with Visitor rigs.
-// It sets your rig's look, builds, and which buyer's standing you earn; everyone fights everyone
 let side = 'human'; try { if (localStorage.rside === 'visitor') side = 'visitor'; } catch {}
-// the bounty you take for the next launch: one of the three this match offers your side (shared/sim.js bountiesOn)
+const SIDE_META = [['human', 'NINE', 'HUMAN RIGS'], ['visitor', 'THE CAMP', 'VISITOR RIGS']];
+const sideLabel = id => (id === 'visitor' ? 'THE CAMP' : 'NINE');
+let drawerOpen = false;
 const jobs = { human: '', visitor: '' }; try { Object.assign(jobs, JSON.parse(localStorage.rjobs || '{}')); } catch {}
 let jobsOf = 1;   // the match the offer is for: the next one to launch (the room's number, plus one between matches)
 let deal = 0;   // the room's start in the bounty draw (state.deal): offers are for match deal + jobsOf
@@ -558,57 +584,103 @@ const buildDesc = b => {
   return extra.length ? (S.SIDEARMS.includes(b.kit.weapon) ? arm + ' + ' : '') + extra.join(' + ') : arm;
 };
 const tap = fn => e => { e.preventDefault(); e.stopPropagation(); fn(); };
+function renderJoinLoadout(openBuilds, lockedN) {
+  const joinSidesEl = document.getElementById('join-sides');
+  const joinRigsEl = document.getElementById('join-rigs');
+  const joinCarryEl = document.getElementById('join-carry');
+  const joinRigHintEl = document.getElementById('join-rig-hint');
+  if (joinSidesEl) {
+    render(html`${SIDE_META.map(([id, label, rigs]) => html`
+      <button type="button" class="${id === 'visitor' ? 'visitor' : ''} ${side === id ? 'on' : ''}" @click=${() => pickSide(id)}>
+        <b>${label}</b><i>${rigs}</i>
+      </button>
+    `)}`, joinSidesEl);
+  }
+  if (joinRigsEl) {
+    const hasGear = carriedGear(), stPts = standing[side];
+    render(html`${openBuilds.map(([id, d]) => {
+      const cost = S.buildCost(id, stPts), costTxt = !cost || hasGear ? 'FREE' : `${cost} SALVAGE`;
+      const cls = [(openBuilds.length === 1 || !d.cost) && 'full', id === build && 'on', !hasGear && cost > stash && 'poor'].filter(Boolean).join(' ');
+      return html`<button type="button" class=${cls} @click=${() => pickBuild(id)}>
+        <b><span>${d.name}</span><i>${costTxt}</i></b>
+        <span>${buildDesc(d)}</span>
+        ${d.trait ? html`<span class="trait">${d.trait}</span>` : nothing}
+      </button>`;
+    })}`, joinRigsEl);
+  }
+  if (joinCarryEl) {
+    joinCarryEl.style.display = carry ? 'block' : 'none';
+    if (carry) render(html`<b>KEEPING LAST GEAR:</b> ${carryNames()} (free launch)`, joinCarryEl);
+  }
+  if (joinRigHintEl) joinRigHintEl.textContent = lockedN ? `Unlock ${lockedN} more in Archive` : 'All rigs unlocked';
+}
 function renderBuilds() {
   const offered = S.bountiesOn(deal + jobsOf, side), pickedJob = job();
   const sideBuilds = Object.entries(S.BUILDS).filter(([, d]) => d.side === side);
+  const openBuilds = sideBuilds.filter(([id]) => isOpen(id));
+  const lockedN = sideBuilds.length - openBuilds.length;
   const hasGear = carriedGear(), stPts = standing[side], cm = carriedMods();
   const held = carry ? SLOTS.filter(sl => carry[sl]) : [];
   const totalFence = held.reduce((s, sl) => s + S.fencePrice(carry[sl], stPts), 0);
+  const cur = S.BUILDS[build] || openBuilds[0][1];
+  const curCost = S.buildCost(build, stPts), curCostTxt = !curCost || hasGear ? 'FREE' : `${curCost} SALVAGE`;
   render(html`
     ${carry ? html`<div class="carry">
-      <b>CARRYING IN</b> ${carryNames()}<br>
-      <i>lost if you go down${hasGear ? '; any build is free — or fence for salvage:' : '; carried mods stay free'}</i>
+      <b>KEEPING LAST GEAR:</b> ${carryNames()}<br>
+      <i>${hasGear ? 'Free launch · lost if downed — or sell for salvage:' : 'Carried mods stay free'}</i>
       ${held.length ? html`<div class="chips">
-        ${held.map(sl => html`<button class="fence" @pointerdown=${tap(() => fenceCarry(sl))}>FENCE ${GEAR[carry[sl]].name} +${S.fencePrice(carry[sl], stPts)}</button>`)}
-        ${held.length > 1 ? html`<button class="fence" @pointerdown=${tap(() => fenceCarry('all'))}>FENCE ALL +${totalFence}</button>` : nothing}
+        ${held.map(sl => html`<button class="fence" @pointerdown=${tap(() => fenceCarry(sl))}>SELL ${GEAR[carry[sl]].name} +${S.fencePrice(carry[sl], stPts)}</button>`)}
+        ${held.length > 1 ? html`<button class="fence" @pointerdown=${tap(() => fenceCarry('all'))}>SELL ALL +${totalFence}</button>` : nothing}
       </div>` : nothing}
     </div>` : nothing}
-    ${['human', 'visitor'].map(id => {
-      const b = S.BUYERS[id], r = S.standingRank(standing[id]);
-      const perk = r.pay > 1 ? ` · +${Math.round((r.pay - 1) * 100)}% PAY` : '';
-      return html`<button class="side ${side === id ? 'on' : ''}" @pointerdown=${tap(() => pickSide(id))}>
-        <b>${b.name} · ${b.org}<i>R${r.level} ${r.name}${perk}</i></b>
-      </button>`;
-    })}
+    <div class="sec-lbl">PICK MATCH MISSION<span>Bonus salvage · auto-launches at 0</span></div>
     <div class="jobs">
       ${offered.map(b => {
         const t = S.TIERS[b.tier] || S.TIERS[0];
         return html`<button class="job ${pickedJob.id === b.id ? 'on' : ''}" @pointerdown=${tap(() => pickJob(b.id))}>
-          <b>${b.name}<i>${t.name} +${b.pay}${t.relic ? ' +RELIC' : ''}</i></b>${b.desc}
+          <b>${b.name}</b>
+          <span class="tier"><span class="t${b.tier}">${t.name} +${b.pay}</span>${t.relic ? html`<span class="relic-tag">+RELIC</span>` : nothing}</span>
+          <span>${b.desc}</span>
         </button>`;
       })}
     </div>
-    <div class="why">${pickedJob.why ? `${S.BUYERS[side].name}: ${pickedJob.why}` : ''}</div>
-    ${sideBuilds.map(([id, d]) => {
-      const open = isOpen(id), set = S.ARCHIVE.find(a => a.name === d.set), cost = S.buildCost(id, stPts);
-      const price = !cost || (open && hasGear) ? 'FREE' : open ? `${cost} SALVAGE` : `${d.set} ${set.relics.filter(r => archive.includes(r)).length}/4`;
-      const cls = [!d.cost && 'scav', id === build && 'on', !open && 'locked', open && !hasGear && cost > stash && 'poor'].filter(Boolean).join(' ');
-      return html`<button class=${cls} @pointerdown=${tap(() => (!open ? openArchive() : pickBuild(id)))}>
-        <b>${d.name}<i>${price}</i></b>${buildDesc(d)}${d.trait ? html`<br>${d.trait}` : nothing}
-      </button>`;
-    })}
-    <div class="modrow">
-      ${[0, 1].map(i => {
-        const id = modPick[i], m = id && S.MODS[id], kept = id && cm.includes(id);
-        return html`<button class="mslot ${kept ? 'kept' : ''}" @pointerdown=${tap(() => openModBench(i))}>
-          ${m ? html`<b style="color:${m.color}">MOD ${i + 1}: ${m.name}<i>${kept ? 'KEPT' : `${m.cost}S`}</i></b>${m.trait ? S.TRAITS[m.trait].name : m.desc.split(',')[0]}`
-            : html`<b>MOD SLOT ${i + 1}<i>EMPTY</i></b>TAP FOR BEA'S BENCH`}
+    <button class="loadout-bar" @pointerdown=${tap(() => { drawerOpen = !drawerOpen; renderBuilds(); })}>
+      <div class="lo-info">
+        <b>RIG: ${sideLabel(side)} · ${cur.name} (${curCostTxt})</b>
+        <span>${carry ? 'CARRYING: ' + carryNames() : buildDesc(cur)}</span>
+      </div>
+      <span class="lo-act">${drawerOpen ? 'DONE ▴' : 'CHANGE ▾'}</span>
+    </button>
+    <div class="lo-drawer ${drawerOpen ? 'open' : ''}">
+      ${SIDE_META.map(([id, label, rigs]) => html`
+        <button class="side ${id === 'visitor' ? 'visitor' : ''} ${side === id ? 'on' : ''}" @pointerdown=${tap(() => pickSide(id))}>
+          <b>${label}<i>${rigs}</i></b>
+        </button>
+      `)}
+      ${openBuilds.map(([id, d]) => {
+        const cost = S.buildCost(id, stPts), price = !cost || hasGear ? 'FREE' : `${cost} SALVAGE`;
+        const cls = [!d.cost && 'scav', id === build && 'on', !hasGear && cost > stash && 'poor'].filter(Boolean).join(' ');
+        return html`<button class=${cls} @pointerdown=${tap(() => pickBuild(id))}>
+          <b>${d.name}<i>${price}</i></b><span>${buildDesc(d)}</span>${d.trait ? html`<span class="trait">${d.trait}</span>` : nothing}
         </button>`;
       })}
+      <div class="modrow">
+        ${[0, 1].map(i => {
+          const id = modPick[i], m = id && S.MODS[id], kept = id && cm.includes(id);
+          return html`<button class="mslot ${kept ? 'kept' : ''}" @pointerdown=${tap(() => openModBench(i))}>
+            ${m ? html`<b style="color:${m.color}">MOD ${i + 1}: ${m.name}<i>${kept ? 'KEPT' : `${m.cost}S`}</i></b>${m.trait ? S.TRAITS[m.trait].name : m.desc.split(',')[0]}`
+              : html`<b>MOD SLOT ${i + 1}<i>EMPTY</i></b>TAP FOR BEA'S BENCH`}
+          </button>`;
+        })}
+      </div>
     </div>
-    <button class="scav" @pointerdown=${tap(openArchive)}><b>ARCHIVE ${archive.length}/${S.RELICS.length}</b>WANTED TODAY: ${S.wantedOn(today())}</button>
+    <button class="arch-btn" @pointerdown=${tap(openArchive)}>
+      <b>ARMOR &amp; ARCHIVE (${archive.length}/${S.RELICS.length})</b>
+      <span class="wanted">${lockedN ? `UNLOCK ${lockedN} MORE RIGS ›` : `BONUS: ${S.wantedOn(today())} ›`}</span>
+    </button>
   `, buildBar);
-  const el = document.getElementById('stash'); if (el) el.textContent = stashLine();
+  renderJoinLoadout(openBuilds, lockedN);
+  renderStash();
 }
 function pickSide(id) {
   side = id; try { localStorage.rside = id; } catch {}
@@ -622,7 +694,7 @@ function pickJob(id) {
   if (room) room.send('job', { id: b.id });
 }
 function pickBuild(id) {
-  id = S.buildFor(id, side); const mine = S.buildFor(build, side);   // only your side's builds
+  id = S.buildFor(id, side); const mine = S.buildFor(build, side);
   if (!canLaunch(id)) id = canLaunch(mine) ? mine : S.buildFor('scavenger', side);
   build = id; try { localStorage.rbuild = id; } catch {}
   trimMods(); saveStash();
@@ -659,27 +731,34 @@ function statRows(g, other, showMarks) {
     return html`<div class="st">${k}<div class="bar"><i style="width:${w}%;background:${g.color}"></i></div>${diff ? (v > o ? html`<b class="up">▲</b>` : html`<b class="dn">▼</b>`) : html`<b></b>`}</div>`;
   });
 }
-function gearCol(k, otherK, head, mods = []) {
+function gearCol(k, otherK, head, mods = [], slotHint = '') {
   const g = GEAR[k], other = GEAR[otherK];
-  const eff = g && g.slot === 'weapon' ? S.weaponStats(g, mods) : g;
+  if (!g) {
+    return html`
+      <div class="hd">${head}</div>
+      <div class="nm" style="color:#6a6052">NOTHING</div>
+      <div class="empty-slot">${(slotHint || '').toUpperCase()} SLOT EMPTY</div>
+    `;
+  }
+  const eff = g.slot === 'weapon' ? S.weaponStats(g, mods) : g;
   const oEff = other && other.slot === 'weapon' ? S.weaponStats(other, mods) : other;
-  const makeTag = !g ? '' : g.make === 'seal' ? 'SEAL MAKE · ' : g.make === 'visitor' ? 'VISITOR MAKE · ' : '';
-  const fp = g ? S.fencePrice(k, standing[side]) : 0;
+  const makeBadge = g.make === 'visitor' ? html`<span class="mk">VISITOR</span>` : g.make === 'seal' ? html`<span class="mk">SEAL</span>` : nothing;
+  const fp = S.fencePrice(k, standing[side]);
   return html`
     <div class="hd">${head}</div>
-    <div class="nm" style="color:${g ? g.color : '#6a6052'}">${g ? g.name : 'NOTHING'}</div>
-    <div class="ds">${g ? makeTag + g.desc : ''}</div>
-    ${fp ? html`<div class="fc">FENCE ${fp} SALVAGE</div>` : nothing}
+    <div class="nm" style="color:${g.color}">${g.name}</div>
+    <div class="ds">${makeBadge}${g.desc}</div>
+    ${fp ? html`<div class="fc">SELL VALUE ${fp} SALVAGE</div>` : nothing}
     ${traitPills(eff)}
-    ${g && g.slot === 'weapon' && mods.length ? html`<div class="ms">MODS: ${mods.map(id => S.MODS[id]?.name).filter(Boolean).join(' + ')}</div>` : nothing}
-    ${statRows(eff, oEff, head === 'NEW')}
+    ${g.slot === 'weapon' && mods.length ? html`<div class="ms">MODS: ${mods.map(id => S.MODS[id]?.name).filter(Boolean).join(' + ')}</div>` : nothing}
+    ${statRows(eff, oEff, head === 'ON GROUND')}
   `;
 }
 function modColNow(weaponKey, mods) {
   const base = GEAR[weaponKey], eff = S.weaponStats(weaponKey, mods);
   const slotTxt = [0, 1].map(i => `${i + 1}:${mods[i] ? S.MODS[mods[i]].name : 'EMPTY'}`).join(' · ');
   return html`
-    <div class="hd">EQUIPPED</div>
+    <div class="hd">YOU HAVE</div>
     <div class="nm" style="color:${base ? base.color : '#6a6052'}">${base ? base.name : 'NOTHING'}</div>
     <div class="ms">${slotTxt}</div>
     ${traitPills(eff)}
@@ -691,9 +770,9 @@ function modColNew(weaponKey, mods, modId) {
   const nextMods = mods.length < S.MOD_SLOTS ? [...mods, modId] : [modId, mods[1]].filter(Boolean);
   const nextEff = S.weaponStats(weaponKey, nextMods);
   return html`
-    <div class="hd">NEW MOD</div>
+    <div class="hd">ON GROUND (MOD)</div>
     <div class="nm" style="color:${m.color}">${m.name}</div>
-    <div class="ds">${m.make === 'visitor' ? 'VISITOR MOD · ' : 'HUMAN MOD · '}${m.desc}</div>
+    <div class="ds">${m.make === 'visitor' ? html`<span class="mk">VISITOR</span>` : nothing}${m.desc}</div>
     ${traitPills(nextEff)}
     ${statRows(nextEff, curEff, true)}
   `;
@@ -739,13 +818,13 @@ function updateLoot(self, st, at) {
   card.style.borderColor = (m || g).color;
   render(html`
     <button class="x" aria-label="Close" @pointerdown=${tap(() => hush(false))}>✕</button>
-    <div class="tabs">${near.length > 1 ? near.map(n => {
+    <div class="tabs">${near.length > 1 ? html`${near.map(n => {
       const obj = n.k === 'd' ? S.MODS[n.v] : GEAR[n.v];
       return html`<button class=${n.id === lootPick ? 'on' : ''} style="color:${obj.color}" @pointerdown=${tap(() => { lootPick = n.id; cardKey = ''; })}>${n.k === 'd' ? 'MOD: ' : ''}${obj.name}</button>`;
-    }) : nothing}</div>
+    })}${TOUCH ? nothing : html`<span class="hint">[Q]</span>`}` : nothing}</div>
     <div class="cmp">
-      <div class="now">${isMod ? modColNow(self.weapon, myMods) : gearCol(curK, it.v, 'EQUIPPED', myMods)}</div>
-      <div class="new">${isMod ? modColNew(self.weapon, myMods, it.v) : gearCol(it.v, curK, 'NEW', myMods)}</div>
+      <div class="now">${isMod ? modColNow(self.weapon, myMods) : gearCol(curK, it.v, 'YOU HAVE', myMods, g.slot)}</div>
+      <div class="new">${isMod ? modColNew(self.weapon, myMods, it.v) : gearCol(it.v, curK, 'ON GROUND', myMods, g.slot)}</div>
     </div>
     <div class="acts">${isMod
       ? (myMods.length < S.MOD_SLOTS
@@ -1358,14 +1437,17 @@ class Battle extends Phaser.Scene {
       for (let i = 0; i < n; i += 2) { const a = (i / n) * Math.PI * 2 + (on ? now / (d.call ? 300 : 1500) : 0); lo.fillRect(Math.round(X + Math.cos(a) * r), Math.round(Y + Math.sin(a) * r), 1, 1); }
       lo.fillStyle(col, 0.8); lo.fillRect(X - 2, Y, 5, 1); lo.fillRect(X, Y - 2, 1, 5);
       const mine = d.call && self.s === 'in' && self.ext > 0 && Math.hypot(d.x - self.x, d.y - self.y) < PAD_R + 10;   // the one you're holding: the HUD counts it
-      if (!mine) this.text('w', d.call ? `LIFT IN ${d.call}` : d.shut ? 'SHUT' : d.open ? 'CALL LIFT' : `OPENS ${d.in}`, X, Y + Math.round(r) + 3, 1, d.call ? '#bff8ff' : d.shut ? '#c86a4a' : d.open ? '#8ce36a' : '#c8bca0', 'center');
+      if (!mine) this.text('w', d.call ? `LIFT IN ${d.call}: STAND HERE` : d.shut ? 'PAD CLOSED' : d.open ? 'STAND HERE TO EXTRACT' : `EXTRACT PAD OPENS IN ${d.in}`, X, Y + Math.round(r) + 3, 1, d.call ? '#bff8ff' : d.shut ? '#c86a4a' : d.open ? '#8ce36a' : '#c8bca0', 'center');
     });
 
     // crates and raiders sort by depth with the walls, so nearer things overlap farther ones
     st.crates.forEach(c => {
       const cs = (c.v ? vaultSpr : crateSpr)(c.open); this.img(cs.key, cs, P(c.x), P(c.y) + 3, c.y / U);
       if (!c.open && c.t > 0) { top.fillStyle(0x0b0a08, 1); top.fillRect(P(c.x) - 5, P(c.y) - 8, 11, 3); top.fillStyle(c.v ? 0xbfe8ff : 0xe8b830, 1); top.fillRect(P(c.x) - 4, P(c.y) - 7, Math.round(9 * Math.min(1, c.t)), 1); }
-      if (c.v && !c.open) this.text('w', 'VAULT', P(c.x), P(c.y) + 6, 1, '#bfe8ff', 'center');
+      const close = self.s === 'in' && !c.open && Math.hypot(c.x - self.x, c.y - self.y) < 140;
+      if (!c.open && c.t > 0) this.text('w', c.v ? 'CRACKING VAULT...' : 'SEARCHING...', P(c.x), P(c.y) + 6, 1, c.v ? '#bfe8ff' : '#e8b830', 'center');
+      else if (c.v && !c.open) this.text('w', close ? 'VAULT: STAND CLOSE' : 'VAULT', P(c.x), P(c.y) + 6, 1, '#bfe8ff', 'center');
+      else if (close) this.text('w', 'STAND CLOSE TO SEARCH', P(c.x), P(c.y) + 6, 1, '#e8b830', 'center');
     });
     // dash afterimages: fading cyan silhouettes behind a dashing rig
     this.ghosts = this.ghosts.filter(g => now - g.t0 < 160);
@@ -1534,26 +1616,107 @@ class Battle extends Phaser.Scene {
     const X0 = bx, X1 = LW - bx, Y1 = LH - by;   // what's in view
     const ox = LW / 2 - this.camX / U, oy = LH / 2 - this.camY / U;   // world (art px) to screen (art px)
     const BOT = Math.min(Y1, TOUCH ? Math.floor((stickAt(w, h).top - 12) / PX) : LH);   // edge markers stay above the thumb sticks
-    // a point off screen gets a marker at the edge: where (or null when it's in view); lo/hi keep the marker's size inside
-    const edge = (X, Y, lo, hi) => (X > X0 + 3 && X < X1 - 3 && Y > Math.max(20, by + 3) && Y < Y1 - 3 ? null
-      : [Math.round(Math.max(X0 + lo, Math.min(X1 - hi, X))), Math.round(Math.max(Math.max(30, by) + lo, Math.min(BOT - hi, Y)))]);
+    const ui = this.ui, live = self.s === 'in';
+    const hudSc = w >= 620 ? 2 : 1, feedSc = w >= 920 ? 2 : 1;
+    const ctrW = w >= 620 ? 210 : 162, ctrH = w >= 620 ? 62 : 56;
+    const STRIP_Y = ctrH + 10, STRIP_H = 36;   // the watching strip under the HUD; clears the top-center plate
+    const wrapPx = (str, maxChars) => {
+      const out = []; let cur = '';
+      for (const word of String(str).split(' ')) {
+        if (cur && (cur + ' ' + word).length > maxChars) { out.push(cur); cur = word; }
+        else cur = cur ? cur + ' ' + word : word;
+      }
+      if (cur) out.push(cur);
+      return out;
+    };
+    const feedCol = s => /EXTRACTED/i.test(s) ? '#8ce36a' : /LIFT|PAD/i.test(s) ? '#bff8ff' : /VAULT/i.test(s) ? '#7fe0ff' : /DOWNED/i.test(s) ? '#ff8a6a' : /GATES/i.test(s) ? '#ff9a5a' : '#d8c8a8';
+    // pre-compute feed & corner HUD safe bounds so off-screen edge markers never collide with HUD panels
+    const feedLines = [];
+    if (st.phase !== 'over') {
+      const fit = Math.max(14, Math.floor((w / 2 - ctrW / 2 - 14) / (4 * feedSc)));
+      for (const f of st.feed.toArray().slice(-4)) {
+        const col = feedCol(f);
+        for (const ln of wrapPx(f, fit)) feedLines.push([ln, col]);
+      }
+    }
+    const shownFeed = feedLines.slice(-5), feedLineH = feedSc === 2 ? 14 : 9;
+    const feedY0 = st.phase === 'live' && self.s !== 'in' ? STRIP_Y + STRIP_H + 8 : st.phase === 'live' ? MINI_Y + MINI + 8 : 28;
+    const feedMaxW = shownFeed.reduce((m, [t]) => Math.max(m, clean(t).length * 4 * feedSc), 0);
+    const rightSafeW = st.phase === 'live' ? Math.max(MINI + 16, feedMaxW + 22) : 0;
+    const rightSafeH = st.phase === 'live' ? Math.max(MINI_Y + MINI + 8, shownFeed.length ? feedY0 + shownFeed.length * feedLineH + 10 : MINI_Y + MINI + 8) : 0;
+
+    // pre-compute top-left live HUD dimensions
+    const kitRows = live ? kitOf(self).filter(v => GEAR[v]) : [];
+    const myMods = live ? S.cleanMods(self.mods) : [];
+    const curW = live ? S.weaponStats(self.weapon, myMods) : null;
+    const activeTraits = live ? [...S.traitsOf(self.weapon, myMods), ...S.traitsOf(self.armor)] : [];
+    const kitLH = hudSc === 2 ? 13 : 9, slotSz = hudSc === 2 ? 12 : 9, slotStep = slotSz + 2;
+    const barW = hudSc === 2 ? 116 : 68, barH = hudSc === 2 ? 10 : 8, arH = self.ar ? (hudSc === 2 ? 4 : 3) : 0, dashH = 3;
+    const matsN = live ? (self.mats || 0) : 0;
+    const usedBag = live ? S.bagUsed(self.salvage, self.relics, matsN) : 0, bagFull = usedBag >= S.BAG;
+    const bountyRaw = launchedJob ? (jobDone === 'half' ? 'MISSION DONE: EXTRACT' : jobDone ? 'MISSION DONE' : `MISSION: ${launchedJob.desc}`) : '';
+    const maxLeft = Math.max(96, Math.floor(w / 2 - ctrW / 2 - 12));
+    const bountyMaxW = Math.max(100, Math.min(maxLeft, hudSc === 2 ? 250 : 120));
+    const bountyLines = bountyRaw ? wrapPx(bountyRaw, Math.max(14, Math.floor((bountyMaxW - 12) / (4 * hudSc)))).slice(0, hudSc === 1 ? 3 : 2) : [];
+    const hpRowH = barH + 4 + (arH ? arH + 2 : 0) + dashH + 2;
+    const kitTop = 11 + hpRowH + 5;
+    const extraKitRows = (myMods.length ? 1 : 0) + (activeTraits.length ? 1 : 0);
+    const bagLblTop = kitTop + (kitRows.length + extraKitRows) * kitLH + 3;
+    const bagTop = bagLblTop + (hudSc === 2 ? 12 : 8);
+    const infoTop = bagTop + slotSz + 6;
+    const leftHudH = live ? infoTop + (1 + bountyLines.length) * kitLH + 6 : 0;
+    const hpTextLen = String(self.hp).length + (self.ar ? String(self.ar).length + 2 : 0);
+    const leftHudW = live ? Math.min(maxLeft, Math.max(
+      barW + hpTextLen * 4 * hudSc + 20,
+      S.BAG * slotStep + 16,
+      ...kitRows.map(v => (clean(GEAR[v].name).length + (v === self.weapon && curW && curW.mag ? 8 : 0)) * 4 * hudSc + 20),
+      ...bountyLines.map(ln => clean(ln).length * 4 * hudSc + 18),
+      13 * 4 * hudSc + 18
+    )) : 0;
+
+    // a point off screen gets a marker at the edge: where (or null when it's in view); avoids corner HUD panels
+    const edge = (X, Y, lo, hi, padLab = 0) => {
+      if (X > X0 + 3 && X < X1 - 3 && Y > Math.max(20, by + 3) && Y < Y1 - 3) return null;
+      let mx = Math.round(Math.max(X0 + lo, Math.min(X1 - hi, X)));
+      let my = Math.round(Math.max(Math.max(20, by) + lo, Math.min(BOT - hi, Y)));
+      const xPx = mx * PX, yPx = my * PX;
+      const topCenterClear = Math.ceil((ctrH + 18) / PX);
+      if (st.phase === 'live' && Math.abs(xPx - w / 2) < ctrW / 2 + 16 + padLab && yPx < ctrH + 18) my = Math.max(my, topCenterClear);
+      if (rightSafeW && xPx > w - rightSafeW - 14 - padLab && yPx < rightSafeH + 22) {
+        const pushDown = Math.ceil((rightSafeH + 24) / PX);
+        if (pushDown <= BOT - hi) my = Math.max(my, pushDown);
+        else mx = Math.min(mx, Math.floor((w - rightSafeW - 18 - padLab) / PX));
+      }
+      if (leftHudW && xPx < leftHudW + 16 + padLab && yPx < leftHudH + 22) {
+        const pushDown = Math.ceil((leftHudH + 24) / PX);
+        if (pushDown <= BOT - hi) my = Math.max(my, pushDown);
+        else mx = Math.max(mx, Math.ceil((leftHudW + 20 + padLab) / PX));
+      }
+      return [Math.max(X0 + lo, Math.min(X1 - hi, mx)), Math.max(Math.max(18, by) + lo, Math.min(BOT - hi, my))];
+    };
     const lab = (mx, m) => Math.max(X0 + m, Math.min(X1 - m, mx)) * PX;   // a marker's label, kept in view
+    const edgeLabel = (str, cx, yPx, col) => {
+      const tw = clean(str).length * 4 * PX;
+      ui.fillStyle(0x0b0a08, 0.76); ui.fillRect(Math.round(cx - tw / 2 - 4), Math.round(yPx - 3), tw + 8, 5 * PX + 6);
+      this.text('h', str, cx, yPx, PX, col, 'center');
+    };
     { // the nearest extraction pad (announced or open), when it's out of view
       const d = self.s === 'in' && [...st.pads].filter(p => !p.shut).sort((a, b) => (b.call ? 1 : 0) - (a.call ? 1 : 0) || Math.hypot(a.x - self.x, a.y - self.y) - Math.hypot(b.x - self.x, b.y - self.y))[0];   // a called lift first
       const X = d && P(d.x) + ox, Y = d && P(d.y) + oy;
-      const at = d && edge(X, Y, 6, 7);
+      const at = d && edge(X, Y, 6, 7, 34);
       if (at) {
         const [mx, my] = at;
         rect(mx - 4, my - 4, 9, 9, 0x0b0a08); rect(mx - 3, my - 3, 7, 7, d.call ? (blink ? 0xbff8ff : 0x3ddbd9) : d.open ? 0x8ce36a : 0x8a8070); rect(mx - 1, my - 3, 1, 7, 0x0b0a08); rect(mx - 3, my - 1, 7, 1, 0x0b0a08);
-        this.text('h', d.call ? `LIFT IN ${d.call}` : d.open ? 'CALL LIFT' : `OPENS ${d.in}`, lab(mx, 20), (my < LH / 2 ? my + 7 : my - 12) * PX, PX, d.call ? '#bff8ff' : d.open ? '#8ce36a' : '#c8bca0', 'center');
+        edgeLabel(d.call ? `LIFT ${d.call}S` : d.open ? 'LIFT OPEN' : `PAD IN ${d.in}S`, lab(mx, 22), (my < LH / 2 ? my + 7 : my - 12) * PX, d.call ? '#bff8ff' : d.open ? '#8ce36a' : '#c8bca0');
       }
     }
     if (self.s === 'in') st.vaults.forEach(v => {   // vaults not yet cracked, at the screen edge; one being cracked blinks
       if (v.open) return;
-      const at = edge(P(v.x) + ox, P(v.y) + oy, 5, 6); if (!at) return;
-      const [mx, my] = at, hot = v.t > 0;
+      const hot = v.t > 0;
+      const at = edge(P(v.x) + ox, P(v.y) + oy, 5, 6, hot ? 24 : 0); if (!at) return;
+      const [mx, my] = at;
       rect(mx - 3, my - 3, 7, 7, 0x0b0a08); rect(mx - 2, my - 2, 5, 5, hot && blink ? 0xff5a3a : 0x6a86a8); rect(mx, my - 1, 1, 3, 0xbfe8ff);
-      if (hot) this.text('h', 'VAULT!', lab(mx, 12), (my < LH / 2 ? my + 6 : my - 11) * PX, PX, '#ff7a5a', 'center');   // the label only while someone's at it
+      if (hot) edgeLabel('VAULT!', lab(mx, 14), (my < LH / 2 ? my + 6 : my - 11) * PX, '#ff7a5a');   // the label only while someone's at it
     });
     if (self.s === 'in' && st.wup) {   // the sector's named Warden, at the screen edge while alive
       const at = edge(P(st.wx) + ox, P(st.wy) + oy, 6, 7);
@@ -1592,57 +1755,82 @@ class Battle extends Phaser.Scene {
     if ((leaveBtn.style.display === 'block') !== canLeave) leaveBtn.style.display = canLeave ? 'block' : 'none';
 
     // ---------- HUD (screen pixels) ----------
-    const ui = this.ui, live = self.s === 'in';
-    if (st.phase === 'live') { this.ui.fillStyle(0x0b0a08, 0.45); this.ui.fillRect(w / 2 - 74, 6, 148, 42); }   // a plate under the title: world labels pass behind it
-    if (st.phase !== 'lobby') this.text('h', `${st.alive} ${st.alive === 1 ? 'RIG' : 'RIGS'} LEFT`, w / 2, 10, 3, '#e8dcc0', 'center');
     if (st.phase === 'live') {
+      ui.fillStyle(0x0b0a08, 0.72); ui.fillRect(w / 2 - ctrW / 2, 6, ctrW, ctrH);
+      ui.lineStyle(1, 0x3a2c1c, 1); ui.strokeRect(w / 2 - ctrW / 2, 6, ctrW, ctrH);
+      this.text('h', `${st.alive} ${st.alive === 1 ? 'RIG' : 'RIGS'} LEFT`, w / 2, 10, 3, '#e8dcc0', 'center');
       // the gates: always counting down; orange in the last minute, flashing red in the last 30 s
       const g = st.gates, late = g <= 30;
-      this.text('h', g > 0 ? `GATES CLOSE ${Math.floor(g / 60)}:${String(g % 60).padStart(2, '0')}` : 'GATES CLOSED', w / 2, 32, 2,
+      this.text('h', g > 0 ? `GATES CLOSE ${Math.floor(g / 60)}:${String(g % 60).padStart(2, '0')}` : 'GATES CLOSED', w / 2, 30, 2,
         late ? (blink ? '#ff5a3a' : '#ffd27a') : g <= 60 ? '#ff9a5a' : '#c8bca0', 'center');
+      // clear, live action directive telling the player what to do right now
+      const padsArr = [...st.pads];
+      const anyCall = padsArr.some(d => d.call && !d.shut), anyOpen = padsArr.some(d => d.open && !d.shut);
+      const [dirTxt, dirCol] = !live ? ['SPECTATING MATCH', '#a89f8e']
+        : self.ext > 0 ? ['HOLD PAD TO EXTRACT!', '#8ce36a']
+        : late ? ['EXTRACT NOW!', blink ? '#ff5a3a' : '#ffd27a']
+        : bagFull ? ['BAG FULL: GO TO LIFT', blink ? '#ff9f1c' : '#ffd27a']
+        : anyCall ? ['LIFT CALLED: EXTRACT', '#bff8ff']
+        : anyOpen ? ['LIFT OPEN: EXTRACT', '#8ce36a']
+        : ['LOOT CRATES + VAULTS', '#d8c8a8'];
+      this.text('h', dirTxt, w / 2, 46, w >= 620 ? 2 : 1, dirCol, 'center');
     }
     if (live) {
-      ui.fillStyle(0x0b0a08, 1); ui.fillRect(10, 10, 84, 10); ui.fillStyle(0x3a0c10, 1); ui.fillRect(12, 12, 80, 6);
-      ui.fillStyle(self.hp < 30 && blink ? 0xff8a8a : 0xd8232e, 1); ui.fillRect(12, 12, Math.round(80 * self.hp / 100), 6);
-      if (self.ar) { ui.fillStyle(0x7ab8ff, 1); ui.fillRect(12, 12, Math.round(80 * self.ar / 100), 2); }
-      if (now - this.crackT < 500 && blink) { ui.fillStyle(0xffffff, 0.85); ui.fillRect(12, 10, 80, 1); ui.fillRect(12, 18, 80, 1); }   // your armor just broke: the bar flashes
-      { // dash readiness bar under health (full bright cyan when ready, filling while recharging)
-        const f = dashCd > 0 ? 1 - dashCd / S.DASH.cd : (self.dashCd ? self.dashCd / 100 : 1);
-        ui.fillStyle(0x0b0a08, 1); ui.fillRect(10, 21, 84, 3);
-        ui.fillStyle(f >= 1 ? 0x7fe0ff : 0x2a7a80, 1); ui.fillRect(12, 22, Math.max(1, Math.round(80 * f)), 1);
+      // framed dark HUD plate behind top-left rig status
+      ui.fillStyle(0x0b0a08, 0.72); ui.fillRect(6, 6, leftHudW, leftHudH - 4);
+      ui.lineStyle(1, 0x3a2c1c, 1); ui.strokeRect(6, 6, leftHudW, leftHudH - 4);
+      // health, armor & dash readiness bars
+      ui.fillStyle(0x0b0a08, 1); ui.fillRect(11, 11, barW + 4, hpRowH);
+      ui.fillStyle(0x3a0c10, 1); ui.fillRect(13, 13, barW, barH);
+      ui.fillStyle(self.hp < 30 && blink ? 0xff8a8a : 0xd8232e, 1); ui.fillRect(13, 13, Math.round(barW * self.hp / 100), barH);
+      if (now - this.crackT < 500 && blink) { ui.fillStyle(0xffffff, 0.85); ui.fillRect(13, 11, barW, 1); ui.fillRect(13, 13 + barH, barW, 1); }
+      const hpTx = 13 + barW + 5, hpTy = 13 + Math.floor((barH - 5 * hudSc) / 2);
+      const hpTw = this.text('h', String(self.hp), hpTx, hpTy, hudSc, self.hp < 30 && blink ? '#ff8a8a' : '#f0ece0');
+      let subBarY = 13 + barH + 2;
+      if (self.ar) {
+        ui.fillStyle(0x102234, 1); ui.fillRect(13, subBarY, barW, arH);
+        ui.fillStyle(0x7ab8ff, 1); ui.fillRect(13, subBarY, Math.round(barW * Math.min(100, self.ar) / 100), arH);
+        this.text('h', `+${self.ar}`, hpTx + hpTw + (hudSc === 2 ? 4 : 2), hpTy, hudSc, '#7ab8ff');
+        subBarY += arH + 2;
       }
-      const kitRows = kitOf(self).filter(v => GEAR[v]), myMods = S.cleanMods(self.mods), W = S.weaponStats(self.weapon, myMods);
-      const activeTraits = [...S.traitsOf(self.weapon, myMods), ...S.traitsOf(self.armor)];
-      let hudY = 26;
+      { // dash readiness bar
+        const f = dashCd > 0 ? 1 - dashCd / S.DASH.cd : (self.dashCd ? self.dashCd / 100 : 1);
+        ui.fillStyle(0x0d1b1e, 1); ui.fillRect(13, subBarY, barW, dashH);
+        ui.fillStyle(f >= 1 ? 0x7fe0ff : 0x2a7a80, 1); ui.fillRect(13, subBarY, Math.max(1, Math.round(barW * f)), dashH);
+      }
+      let ky = kitTop;
       kitRows.forEach(v => {
-        const tw = this.text('h', GEAR[v].name, 10, hudY, 1, GEAR[v].color);
-        if (v === self.weapon && W && W.mag) {   // rounds left, or RELOAD while it reloads
-          const empty = !self.rl && self.ammo <= Math.ceil(W.mag / 4);
-          this.text('h', self.rl ? 'RELOAD' : `${self.ammo}/${W.mag}`, 10 + tw + 6, hudY, 1, self.rl ? (blink ? '#ffd27a' : '#a89f8e') : empty ? '#ff9a5a' : '#e8dcc0');
+        const tw = this.text('h', GEAR[v].name, 12, ky, hudSc, GEAR[v].color);
+        if (v === self.weapon && curW && curW.mag) {   // rounds left, or RELOAD while it reloads
+          const empty = !self.rl && self.ammo <= Math.ceil(curW.mag / 4);
+          this.text('h', self.rl ? 'RELOAD' : `${self.ammo}/${curW.mag}`, 12 + tw + (hudSc === 2 ? 8 : 5), ky, hudSc, self.rl ? (blink ? '#ffd27a' : '#a89f8e') : empty ? '#ff9a5a' : '#e8dcc0');
         }
-        hudY += 9;
+        ky += kitLH;
         if (v === self.weapon && myMods.length) {
-          this.text('h', `MOD: ${myMods.map(id => S.MODS[id].name).join(' + ')}`, 10, hudY, 1, '#bfe8ff');
-          hudY += 9;
+          this.text('h', `MOD: ${myMods.map(id => S.MODS[id].name).join(' + ')}`, 12, ky, hudSc, '#bfe8ff');
+          ky += kitLH;
         }
       });
       if (activeTraits.length) {
-        this.text('h', activeTraits.map(t => t.tag).join('  '), 10, hudY, 1, '#7ff0c8');
-        hudY += 9;
+        this.text('h', activeTraits.map(t => t.tag).join('  '), 12, ky, hudSc, '#7ff0c8');
+        ky += kitLH;
       }
-      // the bag: a box a slot (relics first, then named materials, then stacks of salvage); the first is the safe pocket
-      const by0 = hudY + 2, matsN = self.mats || 0, used = S.bagUsed(self.salvage, self.relics, matsN), full = used >= S.BAG;
+      // the bag: clearly labeled, first green slot is safe pocket (relics, then named materials, then salvage)
+      this.text('h', `BAG ${usedBag}/${S.BAG}`, 12, bagLblTop, hudSc, bagFull ? '#ff9f1c' : '#a89f8e');
       for (let i = 0; i < S.BAG; i++) {
-        const x = 10 + i * 12; ui.fillStyle(i === 0 ? 0x8ce36a : 0x5a5248, 1); ui.fillRect(x, by0, 10, 10); ui.fillStyle(0x0b0a08, 1); ui.fillRect(x + 1, by0 + 1, 8, 8);
-        if (i < self.relics) { ui.fillStyle(0xbfe8ff, 1); ui.fillRect(x + 3, by0 + 2, 4, 6); ui.fillRect(x + 2, by0 + 3, 6, 4); }
-        else if (i < self.relics + matsN) { ui.fillStyle(0xff8c42, 1); ui.fillRect(x + 2, by0 + 2, 6, 6); ui.fillStyle(0xfff3cf, 1); ui.fillRect(x + 4, by0 + 4, 2, 2); }
-        else if (i < used) { const left = self.salvage - (i - self.relics - matsN) * S.STACK, f = Math.min(1, left / S.STACK); ui.fillStyle(0xe8b830, 1); ui.fillRect(x + 2, by0 + 2 + Math.round(6 * (1 - f)), 6, Math.max(1, Math.round(6 * f))); }
+        const x = 12 + i * slotStep;
+        ui.fillStyle(i === 0 ? 0x8ce36a : 0x5a5248, 1); ui.fillRect(x, bagTop, slotSz, slotSz);
+        ui.fillStyle(0x0b0a08, 1); ui.fillRect(x + 1, bagTop + 1, slotSz - 2, slotSz - 2);
+        const inn = slotSz - 4;
+        if (i < self.relics) { ui.fillStyle(0xbfe8ff, 1); ui.fillRect(x + 3, bagTop + 2, inn - 2, inn); ui.fillRect(x + 2, bagTop + 3, inn, inn - 2); }
+        else if (i < self.relics + matsN) { ui.fillStyle(0xff8c42, 1); ui.fillRect(x + 2, bagTop + 2, inn, inn); ui.fillStyle(0xfff3cf, 1); ui.fillRect(x + 3, bagTop + 3, Math.max(1, inn - 2), Math.max(1, inn - 2)); }
+        else if (i < usedBag) { const left = self.salvage - (i - self.relics - matsN) * S.STACK, f = Math.min(1, left / S.STACK); ui.fillStyle(0xe8b830, 1); ui.fillRect(x + 2, bagTop + 2 + Math.round(inn * (1 - f)), inn, Math.max(1, Math.round(inn * f))); }
       }
-      this.text('h', full ? 'BAG FULL: GET OUT' : `SALVAGE ${self.salvage}`, 10, by0 + 14, 1, full ? (blink ? '#ff9f1c' : '#ffd27a') : '#e8b830');
-      this.text('h', `SCORE ${self.score || 0}`, 10, by0 + 23, 1, '#f0ece0');   // bounties banked so far
-      if (launchedJob) this.text('h', jobDone === 'half' ? 'BOUNTY DONE: GET OUT FOR THE REST' : jobDone ? 'BOUNTY DONE' : `BOUNTY: ${launchedJob.desc}`, 10, by0 + 32, 1, jobDone ? '#8ce36a' : '#ffd27a');   // this launch's bounty
+      this.text('h', bagFull ? 'BAG FULL: EXTRACT!' : `SALVAGE ${self.salvage}`, 12, infoTop, hudSc, bagFull ? (blink ? '#ff9f1c' : '#ffd27a') : '#e8b830');
+      bountyLines.forEach((ln, i) => this.text('h', ln, 12, infoTop + (1 + i) * kitLH, hudSc, jobDone ? '#8ce36a' : '#ffd27a'));
       if (self.ext > 0) {   // on a called lift: the countdown, once, and what to do
-        ui.fillStyle(0x0b0a08, 0.7); ui.fillRect(w / 2 - 66, Math.round(h * 0.3) - 5, 132, 44);   // on a plate: sentries' and rigs' labels pass behind it
+        ui.fillStyle(0x0b0a08, 0.82); ui.fillRect(w / 2 - 80, Math.round(h * 0.3) - 6, 160, 48);
+        ui.lineStyle(1, 0x3ddbd9, 1); ui.strokeRect(w / 2 - 80, Math.round(h * 0.3) - 6, 160, 48);
         this.text('h', `LIFT IN ${Math.ceil(EXTRACT * (1 - self.ext / 100))}`, w / 2, Math.round(h * 0.3), 3, '#bff8ff', 'center', 2);
         this.text('h', 'STAY ON THE PAD', w / 2, Math.round(h * 0.3) + 26, 2, '#8ce36a', 'center');
       }
@@ -1651,12 +1839,18 @@ class Battle extends Phaser.Scene {
         for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let k = 5; k < 10; k++) ui.fillRect(cx + dx * k - 1, cy + dy * k - 1, 2, 2);
       }
     }
-    if (st.phase !== 'lobby') this.text('h', `KILLS ${self.kills || 0}`, w - 10, 10, 2, '#c8bca0', 'right');
+    if (st.phase === 'live') {
+      const kTxt = `KILLS ${self.kills || 0}`, kW = Math.max(MINI, clean(kTxt).length * 8 + 12);
+      ui.fillStyle(0x0b0a08, 0.72); ui.fillRect(w - 10 - kW, 6, kW, 18);
+      ui.lineStyle(1, 0x3a2c1c, 1); ui.strokeRect(w - 10 - kW, 6, kW, 18);
+      this.text('h', kTxt, w - 15, 10, 2, '#e8dcc0', 'right');
+    }
     const miniOn = live && st.phase === 'live' && !!this.mini;
     if (this.mini) this.mini.setVisible(miniOn);
     if (miniOn) {   // the minimap, top right: you, the lifts, vaults not yet cracked; rigs only with a scanner, and shots you heard (never more than the edge markers show)
       const M = MINI, x0 = Math.round(w - 10 - M), y0 = MINI_Y, mm = (x, y) => [x0 + Math.round((x + half) / st.size * M), y0 + Math.round((y + half) / st.size * M)];
       this.mini.setPosition(x0, y0);
+      ui.lineStyle(1, 0x6a4a24, 1); ui.strokeRect(x0 - 1, y0 - 1, M + 2, M + 2);
       const dot = (x, y, r, c, a = 1) => { const [X, Y] = mm(x, y); ui.fillStyle(c, a); ui.fillRect(X - r, Y - r, r * 2 + 1, r * 2 + 1); };
       { const vw = (w / 2) * U / PX, vh = (h / 2) * U / PX, [ax, ay] = mm(this.camX - vw, this.camY - vh), [bx2, by2] = mm(this.camX + vw, this.camY + vh);   // what's on screen
         const cx0 = Math.max(x0, ax), cy0 = Math.max(y0, ay), cx1 = Math.min(x0 + M, bx2), cy1 = Math.min(y0 + M, by2);
@@ -1669,75 +1863,86 @@ class Battle extends Phaser.Scene {
       const sp = pos(self); dot(sp.rx, sp.ry, 2, 0x0b0a08); dot(sp.rx, sp.ry, 1, 0xffffff);
       if (aimA !== null) { const [X, Y] = mm(sp.rx, sp.ry); ui.fillStyle(0xffffff, 0.8); ui.fillRect(X + Math.round(Math.cos(aimA) * 3), Y + Math.round(Math.sin(aimA) * 3), 1, 1); }
     }
-    { // the feed readout: which drone's camera you're looking through
-      const fp = self.s === 'in' ? self : st.players.get(String(watchId));
-      if (fp) {
-        const x = this.text('h', `FEED ${String(fp.id).padStart(2, '0')}  ${clean(fp.name)}`, 22, h - 22, 1, '#d8d0c0');
-        if (blink) { ui.fillStyle(0xff3a2a, 1); ui.fillRect(10, h - 22, 5, 5); }
-      }
-    }
     if (updating && !linkDown) this.text('h', st.phase === 'live' && self.s === 'in' ? 'UPDATE READY: AFTER THIS MATCH' : 'UPDATING...', w / 2, h - 22, 1, '#bff8ff', 'center');
     if (linkDown) { this.text('h', 'SIGNAL LOST', w / 2, Math.round(h * 0.42), 4, '#f0ece0', 'center', 3); this.text('h', 'RECONNECTING', w / 2, Math.round(h * 0.42) + 30, 2, blink ? '#c8bca0' : '#8a8070', 'center', 3); }
     else if (now - this.cutT < this.cutLen && this.cutLabel) this.text('h', this.cutLabel, w / 2, Math.round(h * 0.62), 3, '#f0ece0', 'center', 3);
-    const STRIP_Y = 44, STRIP_H = 30;   // the watching strip under the HUD; the feed moves below it while you watch
-    const feedItems = st.phase !== 'over' ? st.feed.toArray().slice(-4).map(clean).filter(Boolean) : [];
-    if (feedItems.length) {   // the last few messages, auto-wrapped by Phaser BitmapText.setMaxWidth
-      const maxW = Math.max(64, Math.floor(w / 2 - 82));
-      const y0 = st.phase === 'live' && self.s !== 'in' ? STRIP_Y + STRIP_H + 8 : st.phase === 'live' ? MINI_Y + MINI + 6 : 28;
-      const body = feedItems.join('\n');
-      if (this.feedTxt.text !== body) this.feedTxt.setText(body);
-      if (this.feedTxt.maxWidth !== maxW) this.feedTxt.setMaxWidth(maxW);
-      this.feedTxt.setPosition(w - 10, y0).setVisible(true);
-    } else this.feedTxt.setVisible(false);
+    if (this.feedTxt) this.feedTxt.setVisible(false);
+    if (st.phase !== 'over' && shownFeed.length) {   // color-coded event feed on a clean translucent plate
+      const fpW = feedMaxW + 12, fpH = shownFeed.length * feedLineH + 6;
+      ui.fillStyle(0x0b0a08, 0.66); ui.fillRect(w - 10 - fpW, feedY0 - 3, fpW, fpH);
+      ui.lineStyle(1, 0x2c2218, 1); ui.strokeRect(w - 10 - fpW, feedY0 - 3, fpW, fpH);
+      shownFeed.forEach(([t, col], i) => this.text('h', t, w - 15, feedY0 + i * feedLineH + 1, feedSc, col, 'right'));
+    }
 
     // big messages on a dark band
-    // the band's top (the results start high, to fit every row above the build picker); each line takes 24 px, plus 24 of padding
-    // the picker below changes height as its bounties and notes fill in: measure it every frame it shows, and keep the band
-    // (title, countdown, stash: 3 lines) clear above it
     if (buildBar.style.display === 'grid') this.barTop = buildBar.getBoundingClientRect().top;
-    const bandY = st.phase === 'over' ? 46 : Math.max(8, Math.min(h / 2 - 170, (this.barTop ?? h) - 6 - (24 + 3 * 24 + 6)));
-    const msg = lines => {
-      const y0 = bandY, hh = 24 + lines.length * 24;
-      ui.fillStyle(0x0e0a06, 0.82); ui.fillRect(0, y0, w, hh); ui.fillStyle(0x6a3a14, 1); ui.fillRect(0, y0, w, 2); ui.fillRect(0, y0 + hh - 2, w, 2);
-      lines.forEach(([s, size, c], i) => this.text('h', s, w / 2, y0 + 12 + i * 24 + (i ? 6 : 0), size, c, 'center', 2));
+    const bandY = st.phase === 'over' ? 48 : Math.max(48, Math.min(h / 2 - 170, (this.barTop ?? h) - 18 - (26 + 3 * 24)));
+    const msg = (lines, hiIdx = -1) => {
+      const flat = [];
+      let hiFlat = -1;
+      lines.forEach(([s, size, c], idx) => {
+        const maxCh = Math.max(18, Math.floor((w - 28) / (4 * size)));
+        if (clean(s).length > maxCh && size === 1) {
+          for (const ln of wrapPx(s, maxCh).slice(0, 2)) flat.push([ln, size, c]);
+        } else {
+          if (idx === hiIdx) hiFlat = flat.length;
+          flat.push([s, size, c]);
+        }
+      });
+      const y0 = bandY, hh = 26 + flat.length * 24;
+      ui.fillStyle(0x0e0a06, 0.88); ui.fillRect(0, y0, w, hh); ui.fillStyle(0x6a3a14, 1); ui.fillRect(0, y0, w, 2); ui.fillRect(0, y0 + hh - 2, w, 2);
+      flat.forEach(([s, size, c], i) => {
+        const ly = y0 + 12 + i * 24 + (i ? 6 : 0);
+        if (i === hiFlat) { ui.fillStyle(0xe8b830, 0.16); ui.fillRect(w / 2 - Math.min(180, w / 2 - 16), ly - 4, Math.min(360, w - 32), 18); }
+        this.text('h', s, w / 2, ly, size, c, 'center', 2);
+      });
     };
     // while you watch a match you're out of: one small strip under the HUD, so the feed stays visible
     const strip = (head, col) => {
       const fp = players.find(p => p.id === watchId && p.s === 'in'), y0 = STRIP_Y;
-      ui.fillStyle(0x0e0a06, 0.72); ui.fillRect(0, y0, w, STRIP_H); ui.fillStyle(0x6a3a14, 1); ui.fillRect(0, y0 + STRIP_H - 2, w, 2);
-      this.text('h', head + (fp ? `  WATCHING ${clean(fp.name)}` : ''), w / 2, y0 + 5, 1, col, 'center', 2);
-      this.text('h', st.next > 0 ? `NEXT LAUNCH IN ${st.next}` : 'WATCHING RIG FEEDS', w / 2, y0 + 17, 1, '#a89f8e', 'center', 2);
+      ui.fillStyle(0x0e0a06, 0.82); ui.fillRect(0, y0, w, STRIP_H); ui.fillStyle(0x6a3a14, 1); ui.fillRect(0, y0, w, 1); ui.fillRect(0, y0 + STRIP_H - 2, w, 2);
+      const sSc = w >= 540 ? 2 : 1;
+      this.text('h', head + (fp ? `  WATCHING ${clean(fp.name)}` : ''), w / 2, y0 + (sSc === 2 ? 6 : 8), sSc, col, 'center', 2);
+      this.text('h', st.next > 0 ? `NEXT MATCH IN ${st.next}S` : 'WATCHING UNTIL NEXT MATCH', w / 2, y0 + (sSc === 2 ? 22 : 20), 1, '#a89f8e', 'center', 2);
     };
     const settled = st.phase === 'live' && self.s !== 'in' && (self.s === 'spec' || now - (this.leftT ?? -1e9) > 2500);
-    const soon = st.next > 0 ? [[`NEXT LAUNCH IN ${st.next}`, 2, '#a89f8e']] : [['WATCHING RIG FEEDS', 1, '#a89f8e']];
-    if (st.phase === 'lobby') {   // (the flavour line only if it clears the build picker)
-      const ls = [['MATCHMAKING', 3, '#e8b830'], [`LAUNCH IN ${st.next}`, 2, '#ffd27a'], [`STASH: ${stash} SALVAGE  ARCHIVE ${archive.length}/${S.RELICS.length}`, 1, '#bfe8ff']];
-      if (bandY + 24 + 4 * 24 + 6 < (this.barTop ?? h) - 6) ls.push([voiceFor(st.deal + st.match, self.side, 'launch'), 1, '#e8dcc0']);
-      if (bandY + 24 + 5 * 24 + 6 < (this.barTop ?? h) - 6) { const lg = logFor(st.deal + st.match, self.side); ls.push([lg.text, 1, lg.reactive ? '#d8c69a' : '#a89f8e']); }
+    const soon = st.next > 0 ? [[`NEXT MATCH IN ${st.next}S`, 2, '#a89f8e']] : [['WATCHING UNTIL NEXT MATCH', 1, '#a89f8e']];
+    if (st.phase === 'lobby') {
+      const ls = [['PICK YOUR MISSION', 3, '#e8b830'], [`AUTO-LAUNCH IN ${st.next}S`, 2, '#ffd27a'], [`STASH: ${stash} SALVAGE   ARCHIVE: ${archive.length}/${S.RELICS.length}`, 1, '#bfe8ff']];
       msg(ls);
     }
     else if (st.phase === 'over') {
-      // as many rows as fit above the build picker; you're always on it
-      const lines = Math.floor(((this.barTop ?? h) - bandY - 24) / 24), fit = Math.max(2, Math.min(8, lines - 2));   // less the title and footer
+      // as many rows as fit comfortably above the build picker with breathing room; you're always on it
+      const lines = Math.floor(((this.barTop ?? h) - bandY - 42) / 24), fit = Math.max(2, Math.min(7, lines - 3));   // title, header, footer
       const ranked = players.filter(p => p.place).sort((a, b) => b.score - a.score || a.place - b.place);   // by score: bounties plus salvage got out
       let shownRows = ranked.slice(0, fit);
       if (!shownRows.some(p => p.id === me) && ranked.some(p => p.id === me)) shownRows = [...ranked.slice(0, fit - 1), ranked.find(p => p.id === me)];
       const rows = shownRows
-        .map(p => [`${ranked.indexOf(p) + 1}. ${clean(p.name)}  ${p.score}  ${p.kills}K`, 2, p.id === me ? '#ffffff' : p.color]);
+        .map(p => [`${ranked.indexOf(p) + 1}. ${clean(p.name)}  ${p.score} PTS  ${p.kills}K`, 2, p.id === me ? '#ffffff' : p.color]);
+      const meIdx = shownRows.findIndex(p => p.id === me);
       const top = ranked[0] && ranked[0].score > 0 ? ranked[0] : null;
-      msg([[top && top.id === me ? 'TOP SCORE!' : top ? `${clean(top.name)} TOPS IT` : 'MATCH OVER', 3, top && top.id === me ? '#8ce36a' : '#e8b830'], ...rows, [`NEXT LAUNCH IN ${st.over}`, 2, '#a89f8e']]);
-    } else if (settled) strip(self.s === 'dead' ? `SIGNAL LOST  SCORE ${self.score}` : self.s === 'out' ? `EXTRACTED  +${self.salvage}` : 'RIGS IN THE FIELD', self.s === 'dead' ? '#ff5a3a' : self.s === 'out' ? '#8ce36a' : '#e8b830');
-    else if (self.s === 'dead') msg([['SIGNAL LOST', 4, '#ff5a3a'], [`SCORE ${self.score}  ${self.kills} ${self.kills === 1 ? 'KILL' : 'KILLS'}`, 2, '#ffd27a'], [`DOWNED BY ${clean(self.killer)}`, 2, '#e8dcc0'], ['WHAT IT CARRIED LIES IN THE RUINS NOW', 1, '#a89f8e'], [voiceFor(st.deal + st.match, self.side, 'down'), 1, '#e8dcc0'], ...(this.pocket ? [[this.pocket, 1, '#8ce36a']] : []), ...soon]);
-    else if (self.s === 'out') msg([['EXTRACTED', 4, '#8ce36a'], [`SCORE ${self.score}  +${payout ? payout.pay : self.salvage} TO STASH`, 2, '#e8b830'],
-      ...(payout ? payout.notes.map(([t, c]) => [t, 1, c]) : []), [voiceFor(st.deal + st.match, self.side, 'home'), 1, '#e8dcc0'],
+      msg([
+        [top && top.id === me ? 'YOU WON THE MATCH!' : top ? `${clean(top.name)} WINS` : 'MATCH OVER', 3, top && top.id === me ? '#8ce36a' : '#e8b830'],
+        ['RANK   PILOT   SCORE   KILLS', 1, '#8a8070'],
+        ...rows,
+        [`NEXT LAUNCH IN ${st.over}S - PICK LOADOUT BELOW`, 1, '#ffd27a'],
+      ], meIdx >= 0 ? meIdx + 2 : -1);
+    } else if (settled) strip(self.s === 'dead' ? `RIG DOWN  SCORE ${self.score}` : self.s === 'out' ? `EXTRACTED  +${self.salvage}` : 'MATCH IN PROGRESS', self.s === 'dead' ? '#ff5a3a' : self.s === 'out' ? '#8ce36a' : '#e8b830');
+    else if (self.s === 'dead') msg([['RIG DESTROYED', 4, '#ff5a3a'], [`SCORE ${self.score}  ${self.kills} ${self.kills === 1 ? 'KILL' : 'KILLS'}`, 2, '#ffd27a'], [`DOWNED BY ${clean(self.killer)}`, 2, '#e8dcc0'], ['DROPPED SALVAGE LOST (SAFE POCKET KEPT)', 1, '#a89f8e'], ...(this.pocket ? [[this.pocket, 1, '#8ce36a']] : []), ...soon]);
+    else if (self.s === 'out') msg([['EXTRACTED!', 4, '#8ce36a'], [`+${payout ? payout.pay : self.salvage} SALVAGE BANKED`, 2, '#e8b830'],
+      ...(payout ? payout.notes.map(([t, c]) => [t, 1, c]) : []),
       ...soon]);
-    else if (self.s === 'spec') msg([['RIGS IN THE FIELD', 3, '#e8b830'], ...soon]);
+    else if (self.s === 'spec') msg([['MATCH IN PROGRESS', 3, '#e8b830'], ...soon]);
     if ((self.s === 'dead' || self.s === 'out') && !localStorage.rheard) localStorage.rheard = '1';   // (after this frame: the first life's lines still show)
 
-    // a crosshair on the aim stick while it's at rest, so it reads as the fire button
-    if (live && TOUCH && !aiming && aimA === null) {
-      const { rx: bx, y: by } = stickAt(w, h);
-      ui.fillStyle(0xfff3cf, 1); ui.fillRect(bx - 9, by - 1, 7, 2); ui.fillRect(bx + 3, by - 1, 7, 2); ui.fillRect(bx - 1, by - 9, 2, 7); ui.fillRect(bx - 1, by + 3, 2, 7);
+    // clear thumb-stick labels on mobile when sticks are at rest
+    if (live && TOUCH) {
+      const { lx, rx, y: sy } = stickAt(w, h);
+      if (!mv.dx && !mv.dy) this.text('h', 'MOVE', lx, sy + 28, 2, '#e8c896', 'center');
+      if (!aiming && aimA === null) {
+        ui.fillStyle(0xfff3cf, 1); ui.fillRect(rx - 9, sy - 1, 7, 2); ui.fillRect(rx + 3, sy - 1, 7, 2); ui.fillRect(rx - 1, sy - 9, 2, 7); ui.fillRect(rx - 1, sy + 3, 2, 7);
+        this.text('h', 'AIM', rx, sy + 28, 2, '#ffd27a', 'center');
+      }
     }
   }
 }
@@ -1864,7 +2069,7 @@ const archiveEl = document.getElementById('archive');
 // a relic you have: its name, and under it its story (tap to read), if you've got it out for the side it belongs to
 const relicNote = r => {
   const v = ownerOf(r) === 'visitor', who = v ? 'VISITOR' : 'HUMAN';
-  return html`<details><summary>${r}</summary>${read.has(r)
+  return html`<details><summary><span>${r}</span><span class="side-tag${v ? ' v' : ''}">${who}</span></summary>${read.has(r)
     ? html`<p class="rd"><b>${who}:</b> ${L.RELIC_NOTES[r].story}</p>`
     : html`<p class="rd no"><b>${who}:</b> ? ? ? Only the ${v ? 'Visitors' : 'humans'} know what this is. Get one out for them to hear its story.</p>`}</details>`;
 };
@@ -1872,7 +2077,7 @@ const relicNote = r => {
 const docNote = d => {
   const tag = d.side === 'visitor' ? 'VISITOR' : d.side === 'seal' ? 'SEAL' : 'HUMAN';
   return html`<details class="doc">
-    <summary><em class="tag ${d.side}">${tag}</em>${d.title}</summary>
+    <summary><span><em class="tag ${d.side}">${tag}</em>${d.title}</span></summary>
     ${d.note ? html`<p class="dnote">${d.note}</p>` : nothing}
     ${d.body.map(p => html`<p class="dbody">${p}</p>`)}
   </details>`;
@@ -1885,67 +2090,92 @@ function buyPlate() {
   openArchive();
 }
 function openArchive() {
+  const scroll = archiveEl.scrollTop;
   const want = S.wantedOn(today()), next = S.PLATING[plate];
+  const pct = Math.round(100 * archive.length / S.RELICS.length);
   const mastDocs = L.DOCUMENTS.filter(d => d.minRelics);
   const openDocs = S.setsDone(archive).reduce((sum, s) => sum + L.docsForSet(s.name).length, 0) + mastDocs.filter(d => archive.length >= d.minRelics).length;
-  render(html`
-    <button class="x" @pointerdown=${tap(() => { archiveEl.style.display = 'none'; })}>✕</button>
-    <h2>ARCHIVE ${archive.length}/${S.RELICS.length} · FILES ${openDocs}/${L.DOCUMENTS.length}</h2>
-    <p>Relics come only from vaults. Each set of four unlocks something for good and opens its sealed archive files. One you already have pays ${S.DUPE_PAY} salvage. Each relic is a human thing or a Visitor thing, and only its owners know its story: get it out for them to hear it. Tap a relic or file to read it.</p>
-    <p class="want">WANTED TODAY: ${want} (+${S.DUPE_PAY * S.WANTED_PAY} salvage)</p>
-    <p>Stash ${stash} salvage${streakNow() ? ` · ${streakNow()}-day streak` : ''}${bonusDay !== today() ? ' · first extraction today pays double' : ''}</p>
-    <div class="set">
-      <b>BUYER STANDING</b><i>INDEPENDENT PER BUYER — HIGHER RANKS RAISE PAY &amp; CUT BUILD COSTS</i>
-      ${['human', 'visitor'].map(sd => {
-        const b = S.BUYERS[sd], r = S.standingRank(standing[sd]);
-        const perks = [r.pay > 1 && `+${Math.round((r.pay - 1) * 100)}% PAY`, r.discount > 0 && `-${Math.round(r.discount * 100)}% BUILDS`].filter(Boolean).join(', ') || 'BASE TERMS';
-        const prog = r.next ? `${r.pts}/${r.next} TO ${r.nextName}` : 'MAX RANK';
-        return html`<span>${b.name} (${b.org}): R${r.level} ${r.name} · ${perks} · ${prog}</span>`;
-      })}
+  render(html`<div class="arch-inner">
+    <div class="arch-head">
+      <div class="arch-title">
+        <h2>ARMOR &amp; ARCHIVE <small>${archive.length}/${S.RELICS.length} RELICS · ${openDocs}/${L.DOCUMENTS.length} FILES</small></h2>
+        <div class="arch-prog"><i style="width:${pct}%"></i></div>
+      </div>
+      <button class="x" aria-label="Close" @pointerdown=${tap(() => { archiveEl.style.display = 'none'; })}>✕ DONE</button>
     </div>
-    ${mastDocs.length ? html`<div class="set">
-      <b>NORTH MAST FILES</b><i>ON THE HIGH SHELF BY OREN'S BOARD</i>
-      ${mastDocs.map(d => (archive.length >= d.minRelics ? docNote(d) : html`<span class="doc-lock">SEALED MAST FILE: REACH ${d.minRelics} RELICS TO OPEN</span>`))}
-    </div>` : nothing}
-    ${S.ARCHIVE.map(a => {
-      const n = a.relics.filter(r => archive.includes(r)).length, done = n === 4, docs = L.docsForSet(a.name);
-      return html`<div class="set ${done ? 'done' : ''}">
-        <b>${a.name} ${n}/4</b>
-        <i>${done ? 'UNLOCKED' : 'UNLOCKS'}: ${rewardName(a.reward)}${S.PERKS[a.reward] ? ` (${S.PERKS[a.reward].desc})` : ''} · ${docs.length} ${docs.length === 1 ? 'FILE' : 'FILES'}</i>
-        ${a.relics.map(r => (archive.includes(r) ? relicNote(r) : html`<span class="no">? ? ?</span>`))}
-        ${done ? html`<div class="docs">${docs.map(docNote)}</div>` : html`<span class="doc-lock">SEALED FILES (${docs.length}): COMPLETE ${a.name} TO OPEN</span>`}
-      </div>`;
-    })}
-    <div class="set">
-      <b>PLATING ${plate}/${S.PLATING.length}</b>
-      <i>YOUR RIG STARTS WITH ${S.platingAr(plate)} ARMOR</i>
-      ${next ? html`<button class="buy" ?disabled=${stash < next.cost} @pointerdown=${tap(buyPlate)}>+${next.ar - S.platingAr(plate)} ARMOR: ${next.cost} SALVAGE</button>` : html`<span>FULLY PLATED</span>`}
+    <div class="arch-top">
+      <div class="arch-card plate-card">
+        <div class="plate-head"><b>1. PERMANENT ARMOR (${plate}/${S.PLATING.length})</b><span>+${S.platingAr(plate)} START</span></div>
+        <p>Start every match with extra armor. Bought permanently with salvage.</p>
+        <div class="plate-pips">${S.PLATING.map((pl, idx) => html`<div class="plate-pip ${idx < plate ? 'on' : ''}">+${pl.ar} ARMOR</div>`)}</div>
+        ${next ? html`<button class="buy" ?disabled=${stash < next.cost} @pointerdown=${tap(buyPlate)}>BUY +${next.ar - S.platingAr(plate)} ARMOR · ${next.cost} SALVAGE</button>` : html`<span class="stat-pill green" style="text-align:center">MAX ARMOR UNLOCKED</span>`}
+      </div>
+      <div class="arch-card">
+        <div class="want-bar">DAILY BONUS RELIC: ${want} (+${S.DUPE_PAY * S.WANTED_PAY})</div>
+        <p>Crack blue vaults in a match and extract relics to unlock new rigs, perks, and sealed files forever. Duplicates pay ${S.DUPE_PAY} salvage.</p>
+        <div class="stats-row">
+          <span class="stat-pill gold">STASH: ${stash} SALVAGE</span>
+          ${streakNow() ? html`<span class="stat-pill gold">${streakNow()}-DAY STREAK</span>` : nothing}
+          ${bonusDay !== today() ? html`<span class="stat-pill green">FIRST EXTRACT TODAY: 2× SALVAGE</span>` : nothing}
+        </div>
+      </div>
     </div>
-    <div class="set">
-      <b>GUNS &amp; ATTACHMENTS</b><i>THE TWO-CLAMP STANDARD — TAP ANY GUN OR MOD FOR ITS ORIGIN</i>
-      ${Object.entries(GEAR).filter(([, g]) => g.slot === 'weapon').map(([k, g]) => {
-        const ts = S.traitsOf(k).map(t => t.tag).join(', ');
-        return html`<details><summary style="color:${g.color}">${g.name} (${g.make === 'visitor' ? 'VISITOR' : 'HUMAN'}${ts ? ` · ${ts}` : ''})</summary><p class="rd">${L.GUN_NOTES[k] || g.desc}</p></details>`;
+    <div class="sec-hd">2. RELIC SETS <span>Collect 4 in a set to unlock its rig or perk</span></div>
+    <div class="arch-grid">
+      ${S.ARCHIVE.map(a => {
+        const n = a.relics.filter(r => archive.includes(r)).length, done = n === 4, docs = L.docsForSet(a.name);
+        return html`<div class="set ${done ? 'done' : ''}">
+          <div class="set-head"><b>${a.name}</b><span class="cnt">${n}/4</span></div>
+          <div class="pips">${[0, 1, 2, 3].map(i => html`<i class=${i < n ? 'on' : ''}></i>`)}</div>
+          <i class="rew">${done ? '✓ UNLOCKED' : 'UNLOCKS'}: ${rewardName(a.reward)}${S.PERKS[a.reward] ? ` (${S.PERKS[a.reward].desc})` : ''}</i>
+          <div class="relics-wrap">${a.relics.map(r => (archive.includes(r) ? relicNote(r) : html`<span class="no">? ? ?</span>`))}</div>
+          ${done ? html`<div class="docs">${docs.map(docNote)}</div>` : html`<span class="doc-lock">SEALED FILES (${docs.length}): COMPLETE ${a.name} TO OPEN</span>`}
+        </div>`;
       })}
-      ${S.MOD_IDS.map(id => {
-        const m = S.MODS[id];
-        return html`<details><summary style="color:${m.color}">MOD: ${m.name} (${m.cost}S)</summary><p class="rd"><b>${m.desc}.</b> ${L.MOD_NOTES[id] || ''}</p></details>`;
-      })}
+      <div class="set">
+        <div class="set-head"><b>BUYER STANDING</b></div>
+        <i class="rew">HIGHER RANKS RAISE PAY &amp; CUT RIG COSTS</i>
+        ${['human', 'visitor'].map(sd => {
+          const b = S.BUYERS[sd], r = S.standingRank(standing[sd]);
+          const perks = [r.pay > 1 && `+${Math.round((r.pay - 1) * 100)}% PAY`, r.discount > 0 && `-${Math.round(r.discount * 100)}% BUILDS`].filter(Boolean).join(', ') || 'BASE TERMS';
+          const prog = r.next ? `${r.pts}/${r.next} TO ${r.nextName}` : 'MAX RANK';
+          return html`<div style="font-size:11px;color:#bfe8ff">${b.name} (${b.org}): R${r.level} ${r.name} · ${perks} · ${prog}</div>`;
+        })}
+      </div>
+      ${mastDocs.length ? html`<div class="set">
+        <div class="set-head"><b>NORTH MAST FILES</b></div>
+        <i class="rew">UNLOCKED BY TOTAL RELICS COLLECTED</i>
+        ${mastDocs.map(d => (archive.length >= d.minRelics ? docNote(d) : html`<span class="doc-lock">SEALED FILE: REACH ${d.minRelics} RELICS TO OPEN</span>`))}
+      </div>` : nothing}
+      <div class="set" style="grid-column:1/-1">
+        <div class="set-head"><b>GUNS &amp; ATTACHMENTS</b></div>
+        <i class="rew">TAP ANY GUN OR MOD FOR DETAILS</i>
+        ${Object.entries(GEAR).filter(([, g]) => g.slot === 'weapon').map(([k, g]) => {
+          const ts = S.traitsOf(k).map(t => t.tag).join(', ');
+          return html`<details><summary style="color:${g.color}"><span>${g.name} (${g.make === 'visitor' ? 'VISITOR' : 'HUMAN'}${ts ? ` · ${ts}` : ''})</span></summary><p class="rd">${L.GUN_NOTES[k] || g.desc}</p></details>`;
+        })}
+        ${S.MOD_IDS.map(id => {
+          const m = S.MODS[id];
+          return html`<details><summary style="color:${m.color}"><span>MOD: ${m.name} (${m.cost}S)</span></summary><p class="rd"><b>${m.desc}.</b> ${L.MOD_NOTES[id] || ''}</p></details>`;
+        })}
+      </div>
     </div>
-  `, archiveEl);
+  </div>`, archiveEl);
   archiveEl.style.display = 'block';
+  archiveEl.scrollTop = scroll;
 }
 document.getElementById('open-archive').addEventListener('click', openArchive);
 
 // leaving: out of the room and back to the join screen (the page reloads when the room is gone)
 const leaveBtn = document.getElementById('leave');
+leaveBtn.textContent = isMobile() ? '✕ EXIT' : '✕ EXIT [ESC]';
 let leaving = false;
 const leave = () => { leaving = true; leaveBtn.style.display = 'none'; if (room) { room.send('bye', {}); room.leave(true); } else location.reload(); };
 leaveBtn.addEventListener('pointerdown', e => { e.preventDefault(); leave(); });
 addEventListener('keydown', e => {
   if (e.code !== 'Escape') return;
-  if (benchEl.style.display === 'block') { benchEl.style.display = 'none'; return; }
-  if (archiveEl.style.display === 'block') { archiveEl.style.display = 'none'; return; }
+  if (benchEl.style.display === 'block') { e.preventDefault(); benchEl.style.display = 'none'; return; }
+  if (archiveEl.style.display === 'block') { e.preventDefault(); archiveEl.style.display = 'none'; return; }
   if (leaveBtn.style.display === 'block') leave();
 });
 
