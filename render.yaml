@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: rustfall
+    name: braking-light
     runtime: node
     plan: free
     buildCommand: npm install

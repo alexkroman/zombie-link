@@ -9,7 +9,7 @@
 //
 //   node tools/load.js                                   # 0.5 CPU, 512 MB; 2, 4, 6 ... games, 120 s each
 //   node tools/load.js --cpu 1 --mem 2048 --games 4,8,12,16,20 --hold 90 --people 2
-//   node tools/load.js --url https://rustfall.onrender.com --games 2,4 --hold 120
+//   node tools/load.js --url https://braking-light.onrender.com --games 2,4 --hold 120
 const { spawn } = require('child_process'), fs = require('fs');
 const { Client } = require('@colyseus/sdk');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
