@@ -463,7 +463,19 @@ const past = (W, d) => Math.max(0, Math.min(1, (d - W.range) / Math.max(1, REACH
 const farDmg = (W, d) => { const k = Math.max(0, Math.min(1, (d - W.range) / Math.max(1, W.fall || REACH - W.range))), fl = W.floor ?? 1 - FAR.dmg; return 1 - (1 - fl) * k * k * (3 - 2 * k); };
 const farSpread = (W, d) => FAR.spread * past(W, d);
 const ASSIST = { width: 85, cone: 0.9, sticky: { width: 110, cone: 1.1 }, tap: { width: 140, cone: 0.9 } };
+// precision lock (Destiny-style sweet spot): actively tracking dead-center within your gun's range tightens spread and crits
+const PRECISION = { width: 22, cone: 0.24, spread: 0.6 };
+// hit event flags (bitmask on 'h' event index 6): crit, broke armor, hit health (no armor left), downed it
+const HIT = { CRIT: 1, BREAK: 2, HEALTH: 4, KILL: 8 };
 const angleOff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+function isCritLock(me, a, W, target) {
+  if (!target || !W) return false;
+  const d = Math.hypot(target.x - me.x, target.y - me.y);
+  if (d > W.range + RAIDER_R || d < 1) return false;
+  const off = angleOff(Math.atan2(target.y - me.y, target.x - me.x), a);
+  const side = d * Math.sin(Math.min(off, Math.PI / 2));
+  return off <= PRECISION.cone && side <= PRECISION.width;
+}
 // the drone to lock onto: in range, close to the aim line at angle a, not behind a wall
 function assistTarget(me, a, range, others, blocked, { prev = null, tap = false } = {}) {
   const fits = (t, win) => {   // how far t is from the aim line, if it's inside the window (else -1)
@@ -481,4 +493,4 @@ function assistTarget(me, a, range, others, blocked, { prev = null, tap = false 
 // move the server's drone colliders to where the drones now are, for the shot and sight queries
 function syncQueries(phys) { phys.world.step(); }
 
-module.exports = { seeded, CRIT, FALLOFF, REGEN, REGEN_MEDIC, regenOf, TIERS, RELOAD_IDLE, FLINCH, REACH, FAR, farSpread, farDmg, BAG, STACK, bagUsed, bagRoom, MATERIALS, CRATE_MATS, MAT_IDS, matPay, matRep, SALVAGE_NAMES, WARDEN_NAMES, BUYERS, STANDING_RANKS, STANDING_REP, standingRank, buildCost, fencePrice, BOSS_GEAR, TRAITS, MOD_SLOTS, MODS, MOD_IDS, cleanMods, modKey, weaponStats, traitsOf, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, DASH, dashDir, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, castWallRay, projectWall, syncQueries };
+module.exports = { seeded, CRIT, PRECISION, HIT, isCritLock, FALLOFF, REGEN, REGEN_MEDIC, regenOf, TIERS, RELOAD_IDLE, FLINCH, REACH, FAR, farSpread, farDmg, BAG, STACK, bagUsed, bagRoom, MATERIALS, CRATE_MATS, MAT_IDS, matPay, matRep, SALVAGE_NAMES, WARDEN_NAMES, BUYERS, STANDING_RANKS, STANDING_REP, standingRank, buildCost, fencePrice, BOSS_GEAR, TRAITS, MOD_SLOTS, MODS, MOD_IDS, cleanMods, modKey, weaponStats, traitsOf, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, DASH, dashDir, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, castWallRay, projectWall, syncQueries };

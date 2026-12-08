@@ -962,3 +962,30 @@ const S = (await import('../shared/sim.js')).default;
     'switching buyers between launches triggers a buyer-switch reactive log');
   gl.dispose();
 }
+
+// precision inner-cone crits and hit event flags (armor, armor break, crit, kill)
+{
+  const gm = G.createMatch({ seed: 7 }), A = gm.addPlayer('A', false), B = gm.addPlayer('B', false);
+  for (const p of [A, B]) p.build = '';
+  gm.newMatch(); gm.walls = []; gm.crates = []; gm.items = [];
+  const W = G.GEAR.pistol;
+  const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
+  at(A, 0, 0); at(B, 140, 0);
+  ok(S.isCritLock(A, 0, W, B), 'dead-center aim within gun range triggers precision lock');
+  ok(!S.isCritLock(A, 0.35, W, B), 'off-center aim inside outer assist cone is not a precision lock');
+  ok(!S.isCritLock(A, 0, W, { x: W.range + 60, y: 0 }), 'past gun range there is no precision lock');
+  // active centered aim deals crit damage and emits HIT.CRIT + HIT.BREAK + HIT.HEALTH
+  B.hp = 100; B.ar = 20; A.cool = 0; A.aimA = 0; A.trig = true;
+  const hs = [];
+  for (let i = 0; i < 15; i++) { at(A, 0, 0); at(B, 140, 0); gm.update(); A.trig = false; for (const e of gm.events) if (e[0] === 'h' && e[3] === A.id) hs.push(e); }
+  const critDmg = W.dmg * G.TUNE.DMG * S.CRIT.mult;
+  ok(hs.length === 1 && (hs[0][6] & S.HIT.CRIT) && (hs[0][6] & S.HIT.BREAK) && (hs[0][6] & S.HIT.HEALTH),
+    `precision shot breaking armor emits CRIT|BREAK|HEALTH flags (flags ${hs[0]?.[6]})`);
+  ok(Math.abs((100 - B.hp) - (critDmg - 20)) < 0.01 && B.ar === 0, `precision shot deals ${S.CRIT.mult}x damage (${critDmg})`);
+  // killing blow emits HIT.KILL
+  B.hp = 10; B.ar = 0; A.cool = 0; A.aimA = 0; A.trig = true;
+  const ks = [];
+  for (let i = 0; i < 15; i++) { at(A, 0, 0); at(B, 140, 0); gm.update(); A.trig = false; for (const e of gm.events) if (e[0] === 'h' && e[3] === A.id) ks.push(e); }
+  ok(ks.some(e => e[6] & S.HIT.KILL) && B.state === 'dead', 'a killing shot emits HIT.KILL');
+  gm.dispose();
+}
