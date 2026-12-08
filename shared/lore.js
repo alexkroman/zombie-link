@@ -357,6 +357,15 @@ const BOUNTIES = {
    "pay": 400,
    "goal": "last",
    "why": "The last rig standing takes what the others dropped, and Nine wants all of it."
+  },
+  {
+   "id": "warden",
+   "name": "HEAVY METAL",
+   "desc": "DOWN THE WARDEN",
+   "pay": 400,
+   "goal": "warden",
+   "n": 1,
+   "why": "A Warden's drive core keeps a purifier bay turning for a month."
   }
  ],
  "visitor": [
@@ -467,9 +476,23 @@ const BOUNTIES = {
    "pay": 400,
    "goal": "last",
    "why": "Whoever is left standing takes what everyone else dropped."
+  },
+  {
+   "id": "heavy",
+   "name": "THE HEAVY WATCHER",
+   "desc": "DOWN THE WARDEN",
+   "pay": 400,
+   "goal": "warden",
+   "n": 1,
+   "why": "A heavy watcher's drive core keeps Deck Seven's fans turning."
   }
  ]
 };
+// the two buyers on the wall channel (LORE.md, People): Hale buys for Nine, Ixil buys for the camp
+const BUYERS = {
+  human: { id: 'human', name: 'HALE', org: 'NINE', rigs: 'HUMAN RIGS' },
+  visitor: { id: 'visitor', name: 'IXIL', org: 'THE CAMP', rigs: 'VISITOR RIGS' },
+};
 // the bots who appear in the lore fly for their own side (the rest pick either)
 const LORE_SIDES = { Kade: 'human', Juno: 'human', Ixil: 'visitor', Thessa: 'visitor' };
-module.exports = { RELIC_NOTES, LOGS, VOICES, BOUNTIES, LORE_SIDES };
+module.exports = { RELIC_NOTES, LOGS, VOICES, BOUNTIES, BUYERS, LORE_SIDES };
