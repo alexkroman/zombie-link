@@ -58,7 +58,8 @@ Open http://<your-computer-ip>:3000 on phones on the same Wi-Fi.
 ## Test and tune
 
     npm test                       # the rules: lobby, builds, extraction, vaults and relics, seeded replays
-    npm run balance -- 40          # 40 bot-only matches, as fast as the CPU allows: length, extraction, gear, space
+    npm run balance -- 40          # 40 bot-only matches + 1-on-1 player duels: length, extraction, gear, duels, space
+    npm run duels -- 4             # standalone 1-on-1 player duels (weapons, twins, armors, gadgets, builds, plating)
     npm run playtest -- --phones 2 # scripted iPhones play a real match against a local server
     npm run logs                   # how real people play on the live server (see Play log below)
 

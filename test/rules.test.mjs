@@ -303,8 +303,8 @@ const S = (await import('../shared/sim.js')).default;
   const place = () => { at(A, 0, 0); at(B, 100, 0); at(C, 160, 0); at(D, -900, 900); };
   // a ricochet off the wall to A's right comes back and hits B, standing behind A
   kit(A, 'bouncer');
-  A.aimA = 0; A.trig = true; step(1.2, () => { at(A, 0, 0); at(B, -120, 0); at(C, -900, -900); at(D, -900, 900); }); A.trig = false;
-  ok(B.hp < 100, `a ricochet comes back off a wall (B hp ${B.hp | 0})`);
+  A.aimA = 0; A.trig = true; step(0.6, () => { at(A, 0, 0); at(B, -120, 0); at(C, -900, -900); at(D, -900, 900); }); A.trig = false;
+  ok(B.hp < 100 && B.state === 'in', `a ricochet comes back off a wall (B hp ${B.hp | 0})`);
   // a nail goes through B and hits C behind (and with no pierce, C would be untouched)
   kit(A, 'nailer'); B.hp = C.hp = 100; B.ar = C.ar = 0; A.cool = 0; A.pull = true; A.aim = 0; A.aimA = null;
   step(0.5, () => { at(A, 0, 400); at(B, 60, 400); at(C, 120, 400); at(D, -900, 900); });   // (below the wall)
@@ -313,6 +313,12 @@ const S = (await import('../shared/sim.js')).default;
   kit(A, 'frag'); for (const p of [A, B, C]) { p.hp = 100; p.ar = 0; } A.cool = 0; A.pull = true; A.aim = 0;
   step(0.8, () => { at(A, 0, 400); at(B, 100, 400); at(C, 100, 440); at(D, -900, 900); });
   ok(B.hp < 100 && C.hp < 100 && A.hp === 100, `a frag shell blasts everyone near it but the shooter (A ${A.hp | 0}, B ${B.hp | 0}, C ${C.hp | 0})`);
+  // airburst: a frag shell locked on a rig detonates at its distance so a slight dodge still catches splash
+  kit(A, 'frag'); for (const p of [A, B, C]) { p.hp = 100; p.ar = 0; } A.cool = 0; A.aimA = 0; A.trig = true;
+  at(A, 0, 400); at(B, 200, 400); at(C, -900, -900); at(D, -900, 900);
+  g8.update(); A.trig = false; A.aimA = null;
+  step(0.7, () => { at(A, 0, 400); at(B, 200, 435); at(C, -900, -900); at(D, -900, 900); });
+  ok(B.hp < 100, `a frag shell airbursts at the target's distance instead of flying past to 400 (B ${B.hp | 0})`);
   g8.dispose();
 }
 
@@ -562,6 +568,12 @@ const S = (await import('../shared/sim.js')).default;
   x.trig = false; steps(P.reload + 0.1); ok(x.ammo === P.mag && !(x.reloadT > 0), 'a reload fills the magazine');
   x.trig = false; steps(0.5); x.trig = true; steps(0.4); x.trig = false; const left = x.ammo; steps(G.GEAR.pistol.reload + 1.8);
   ok(left < P.mag && x.ammo === P.mag, `a part-used magazine tops up once you stop firing a moment (${left} -> ${x.ammo})`);
+  // a slow-cycling gun (rail) fires its whole magazine without idle-reloading between shots
+  x.kit.weapon = 'rail'; x.magOf = null; x.cool = 0; x.reloadT = 0;
+  const R = G.GEAR.rail; let railShots = 0; x.aimA = 0; x.trig = true;
+  steps(R.mag / R.rate + 0.2, () => { railShots += gm.events.filter(e => e[0] === 'b' && e[6] === x.id).length; });
+  ok(railShots === R.mag && x.ammo === 0 && x.reloadT > 0, `a slow gun fires all ${R.mag} rounds before reloading (${railShots} fired)`);
+  x.kit.weapon = 'pistol'; x.magOf = null; x.trig = false;
   // flinch: shots fired just after a hit spread wider
   const spreadOf = hit => { let sum = 0, n = 0; for (let k = 0; k < 40; k++) { x.ammo = P.mag; x.reloadT = 0; x.cool = 0; x.hurtT = hit ? gm.time : -9; x.trig = true; hold(); gm.update(); for (const e of gm.events) if (e[0] === 'b' && e[6] === x.id) { sum += Math.abs(e[3]); n++; } } return sum / Math.max(1, n); };
   const calm = spreadOf(false), shaken = spreadOf(true);
