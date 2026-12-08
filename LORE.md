@@ -253,7 +253,7 @@ Every rule in the game should either have a real reason in the world or be hones
 - **Firing slows you, more with heavier guns.** The rig braces against the kick.
 - **Gunshots out of view show at the edge of the screen.** The rig's microphones.
 - **The starting sidearm.** Every rig carries a light gun on its arm.
-- **Repairs between fights.** A rig that isn't taking fire patches itself up, so its health comes back. Repair nanites and mending moss do it sooner and faster.
+- **Repairs between fights.** A rig that isn't taking fire patches itself up, so its health comes back, and once its frame is whole its armor trickles back too. Repair nanites and mending moss start repairs sooner and heal faster; a seed husk regrows its armor sooner and faster.
 
 ### Gear
 
