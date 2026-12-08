@@ -101,6 +101,14 @@ console.log(`  the gates       got out with median ${pct(has(lives.filter(got), 
 // was the loot found? the share of each match's crates opened (target 75-95%: most of it, but not every last box)
 const found = games.filter(g => g.crates).map(g => g.opened / g.crates);
 if (games.length) console.log(`  loot found      ${games.length} matches: median ${(100 * pct(found, 0.5)).toFixed(0)}% of crates opened (people ${(100 * pct(games.filter(g => g.crates).map(g => g.byPeople / g.crates), 0.5)).toFixed(0)}%), vaults ${(100 * sum(games, g => g.vaultsOpened) / Math.max(1, sum(games, g => g.vaults))).toFixed(0)}%; median ${pct(games.map(g => g.gearLeft), 0.5)} pieces of gear left lying`);
+// pacing: intensity curve across logged matches (lines from before this was logged have no 'curve')
+const curved = games.filter(g => Array.isArray(g.curve) && g.curve.length);
+if (curved.length) {
+  const n = Math.max(...curved.map(g => g.curve.length)), bars = ' ▁▂▃▄▅▆▇█', stepS = Math.round(180 / n);
+  const medBins = Array.from({ length: n }, (_, i) => { const a = curved.map(g => g.curve[i]).filter(v => v !== null && v !== undefined); return a.length ? pct(a, 0.5) : 0; });
+  const hi = Math.max(1, ...medBins), spark = medBins.map(v => bars[Math.min(8, Math.round(v / hi * 8))]).join('');
+  console.log(`  pacing curve    ${spark}   ` + medBins.map((v, i) => `${fmt(i * stepS)}:${Math.round(v)}`).join(' ') + `   waves median ${md(curved.map(g => g.peaks || 0))}, max attackers ${md(curved.map(g => g.maxAtk || 0))}`);
+}
 // the bag, the Seal, the lift and the safe pocket, per life (lines from before these were logged have no 'full')
 const bagged = lives.filter(l => 'full' in l);
 if (bagged.length) {
@@ -171,7 +179,7 @@ if (N < 20) console.log(`\nsuggestions: too few lives (${N}) to call anything ye
 else {
   const downsAll = lives.filter(l => l.outcome === 'down'), getOut = rate(lives, got);
   tip(rate(lives, l => l.outcome === 'down' && l.life < 30) > 0.15, `${(100 * rate(lives, l => l.outcome === 'down' && l.life < 30)).toFixed(0)}% are downed in their first 30 s (target under 15%): people get no time to loot`,
-    'longer bot calm (BOT_CALM, e.g. [110, 140]), or bots notice people later while calm (VS_HUMAN.calmSight lower)');
+    'longer bot calm (BOT_CALM or CALM_BREAK.min), or bots notice people later while calm (VS_HUMAN.calmSight lower)');
   tip(downsAll.length > 10 && rate(downsAll, l => l.by === 'bot') > 0.75, `bots do ${(100 * rate(downsAll, l => l.by === 'bot')).toFixed(0)}% of the downing (target under 75%): bots outgun people`,
     'bots aim worse at people (VS_HUMAN.spread up, e.g. 0.14) or react slower (VS_HUMAN.acquire up, e.g. 0.9)');
   tip(getOut < 0.2, `only ${(100 * getOut).toFixed(0)}% get out (target 25-50%): looting feels pointless`, 'pads earlier (PADS), more of them, or the gates later (GATES)');
