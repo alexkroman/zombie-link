@@ -359,6 +359,9 @@ const speedOf = (kit, stim, recoil) => {
   return SPEED * (1 + move) * (stim ? 1.5 : 1) * (recoil ? (W || {}).kick || 1 : 1);
 };
 
+// a small seeded PRNG (mulberry32), shared by the server, client, and balance tool
+const seeded = seed => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
 // collision groups: what a query or a collider is, and what it touches
 // a fence (k 'f', chain-link) stops a drone but not a shot or a look: it's in its own group, which only movement checks
 const WALL = 1, DRONE = 2, FENCE = 4;
@@ -418,12 +421,26 @@ function walkBlocked(phys, a, b) {
   return !!phys.world.castRay(new RAPIER.Ray({ x: a.x, y: a.y }, { x: dx / d, y: dy / d }), d, true, undefined, SOLID);
 }
 let SHOT = null;   // made after Rapier has loaded
-// a shot travelling (vx, vy) for dt: the first wall or drone it touches, or null
+// a shot travelling (vx, vy) for dt: the first wall or drone it touches (with outward surface normal), or null
 function castShot(phys, x, y, vx, vy, dt, shooter) {
   SHOT = SHOT || new RAPIER.Ball(2);
   const hit = phys.world.castShape({ x, y }, 0, { x: vx, y: vy }, SHOT, 0, dt, true, undefined, WALLS_AND_DRONES, shooter || undefined);
   if (!hit) return null;
-  return { t: hit.time_of_impact ?? hit.timeOfImpact, drone: phys.owner.get(hit.collider.handle) || null };
+  const n = hit.normal1 || { x: 0, y: 0 };
+  return { t: hit.time_of_impact ?? hit.timeOfImpact, drone: phys.owner.get(hit.collider.handle) || null, nx: n.x, ny: n.y };
+}
+// a ray along (vx, vy) for dt against solid walls (ignoring chain-link fences): hit time and outward surface normal, or null
+function castWallRay(phys, x, y, vx, vy, dt) {
+  const sp = Math.hypot(vx, vy);
+  if (sp < 1e-6) return null;
+  const hit = phys.world.castRayAndGetNormal(new RAPIER.Ray({ x, y }, { x: vx / sp, y: vy / sp }), sp * dt, true, undefined, WALLS_ONLY);
+  if (!hit) return null;
+  return { t: (hit.timeOfImpact ?? hit.toi) / sp, nx: hit.normal.x, ny: hit.normal.y };
+}
+// closest point on any solid wall collider (via Rapier's QBVH), or null
+function projectWall(phys, x, y, filter = WALLS_ONLY) {
+  const p = phys && phys.world.projectPoint({ x, y }, true, undefined, filter);
+  return p ? { x: p.point.x, y: p.point.y, inside: p.isInside } : null;
 }
 // ---------- aim assist (always on): a shot aimed close to a drone bends onto it; the phone marks that drone ----------
 // A drone counts when it's near your aim line: within `width` of it (and no more than `cone` radians off), so a
@@ -464,4 +481,4 @@ function assistTarget(me, a, range, others, blocked, { prev = null, tap = false 
 // move the server's drone colliders to where the drones now are, for the shot and sight queries
 function syncQueries(phys) { phys.world.step(); }
 
-module.exports = { CRIT, FALLOFF, REGEN, REGEN_MEDIC, regenOf, TIERS, RELOAD_IDLE, FLINCH, REACH, FAR, farSpread, farDmg, BAG, STACK, bagUsed, bagRoom, MATERIALS, CRATE_MATS, MAT_IDS, matPay, matRep, SALVAGE_NAMES, WARDEN_NAMES, BUYERS, STANDING_RANKS, STANDING_REP, standingRank, buildCost, fencePrice, BOSS_GEAR, TRAITS, MOD_SLOTS, MODS, MOD_IDS, cleanMods, modKey, weaponStats, traitsOf, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, DASH, dashDir, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, syncQueries };
+module.exports = { seeded, CRIT, FALLOFF, REGEN, REGEN_MEDIC, regenOf, TIERS, RELOAD_IDLE, FLINCH, REACH, FAR, farSpread, farDmg, BAG, STACK, bagUsed, bagRoom, MATERIALS, CRATE_MATS, MAT_IDS, matPay, matRep, SALVAGE_NAMES, WARDEN_NAMES, BUYERS, STANDING_RANKS, STANDING_REP, standingRank, buildCost, fencePrice, BOSS_GEAR, TRAITS, MOD_SLOTS, MODS, MOD_IDS, cleanMods, modKey, weaponStats, traitsOf, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, DASH, dashDir, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, castWallRay, projectWall, syncQueries };

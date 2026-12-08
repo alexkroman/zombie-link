@@ -566,6 +566,13 @@ const S = (await import('../shared/sim.js')).default;
   const spreadOf = hit => { let sum = 0, n = 0; for (let k = 0; k < 40; k++) { x.ammo = P.mag; x.reloadT = 0; x.cool = 0; x.hurtT = hit ? gm.time : -9; x.trig = true; hold(); gm.update(); for (const e of gm.events) if (e[0] === 'b' && e[6] === x.id) { sum += Math.abs(e[3]); n++; } } return sum / Math.max(1, n); };
   const calm = spreadOf(false), shaken = spreadOf(true);
   ok(shaken > calm * 1.8, `a hit throws your aim off: shots spread wider right after one (${calm.toFixed(3)} -> ${shaken.toFixed(3)} rad)`);
+  // Rapier helpers: castWallRay ignores chain-link fences and returns wall normals; projectWall finds the closest wall face
+  const phys = S.makeWorld([{ x: 40, y: -20, w: 10, h: 40, k: 'f' }, { x: 100, y: -20, w: 20, h: 40, k: 'w' }]);
+  const ray = S.castWallRay(phys, 0, 0, 200, 0, 1);
+  ok(ray && Math.abs(ray.t - 0.5) < 0.02 && ray.nx < -0.9 && Math.abs(ray.ny) < 0.1, 'castWallRay passes chain-link fences and returns the solid wall normal');
+  const proj = S.projectWall(phys, 85, 0);
+  ok(proj && !proj.inside && Math.abs(proj.x - 100) < 0.5 && Math.abs(proj.y) < 0.5, 'projectWall projects onto the nearest solid wall face');
+  phys.world.free();
   gm.dispose();
 }
 

@@ -9,6 +9,7 @@
 // Libraries: Rapier does collision (shared/sim.js, also run on the phone for prediction), Recast
 // builds a navigation mesh of each new city for the bots to walk, and a behavior tree (rex plugins)
 // decides what each bot does. Call init() once before creating a match: they load WebAssembly.
+const { z } = require('zod');
 const S = require('./shared/sim');
 const { LORE_SIDES } = require('./shared/lore');
 const { TICK, STEP: DT } = S;
@@ -83,8 +84,9 @@ const T = {
   MAT_CHANCE: 0.15,   // chance an ordinary crate holds a rare named material (vaults always hold one)
   MOD_CHANCE: 0.28,   // chance an ordinary crate drops a gun mod (vaults always drop one)
 };
-const tune = JSON.parse(process.env.TUNE || '{}');
-for (const k of Object.keys(tune)) if (!(k in T)) throw new Error(`TUNE: unknown key ${k} (known: ${Object.keys(T).join(' ')})`);
+const tuneShape = Object.fromEntries(Object.entries(T).map(([k, v]) => [k,
+  typeof v === 'number' ? z.number().finite() : typeof v === 'boolean' ? z.boolean() : Array.isArray(v) ? z.array(z.any()) : z.record(z.string(), z.any())]));
+const tune = z.object(tuneShape).partial().strict().parse(JSON.parse(process.env.TUNE || '{}'));
 Object.assign(T, tune);
 const { BETWEEN, LOBBY, DONE_GRACE, JOIN_WINDOW, LATE_JOIN, BOT_LEAD, BOT_ACQUIRE, BOT_SPREAD, BOT_CALM, CALM, HUNT, CALM_BREAK, PACE, CRESCENDO, SEAL_SURGE, VS_HUMAN, GATES, GATE_WARN, PADS,
   LAST_BONUS, CRATE_SALVAGE, DMG, SEAL, WARDEN, MAT_CHANCE, MOD_CHANCE, VAULTS, VAULT_TIME, VAULT_SALVAGE, VAULT_BIAS, BOT_GREED, PEOPLE, COVER, FILL, CRATE_AREA, STYLES, COVER_AT } = T;
@@ -132,7 +134,7 @@ const sizeFor = n => Math.min(4100, 1900 + 250 * Math.max(RAIDERS, n));   // 390
 const COLORS = ['#4da6ff', '#ff5c5c', '#ffd23f', '#c77dff', '#3ddbd9', '#ff9f1c', '#ff6fb5', '#8ce36a', '#e8e0c8'];
 
 // ---------- loading the WebAssembly libraries ----------
-let Recast = null, BT = null, Gashapon = null;
+let Recast = null, BT = null;
 async function init() {
   if (BT) return;
   await S.initPhysics();
@@ -141,16 +143,21 @@ async function init() {
   Recast = { NavMeshQuery: rn.NavMeshQuery, importNavMesh: rn.importNavMesh, ...(await import('@recast-navigation/generators')) };
   globalThis.window ??= globalThis;   // the behavior tree's id helper looks for window.crypto
   BT = await import('phaser4-rex-plugins/plugins/logic/behaviortree/index.js');
-  // rex's gashapon draws crate loot from a shuffled bag. It imports Phaser for one helper, and Phaser can't
-  // load on a server, so bundle it with a stand-in for that helper (shared/phaser-shim.js)
-  const out = require('esbuild').buildSync({ entryPoints: [require.resolve('phaser4-rex-plugins/plugins/gashapon.js')], bundle: true, write: false,
-    format: 'cjs', platform: 'node', alias: { phaser: require.resolve('./shared/phaser-shim.js') }, logLevel: 'silent' });
-  const mod = { exports: {} }; new Function('module', 'exports', 'require', out.outputFiles[0].text)(mod, mod.exports, require);
-  Gashapon = mod.exports.default;
 }
-// a small seeded random number generator (mulberry32): every random choice in a match comes from it,
-// so the same seed replays the same match (the balance tool, and "a bot got stuck" reports)
-const seeded = seed => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+// shuffled loot bag: every piece turns up `copies` times before the bag refills and reshuffles
+function shuffleBag(items, copies, rnd) {
+  let bag = [];
+  return {
+    next() {
+      if (!bag.length) {
+        bag = Array.from({ length: copies }, () => items).flat();
+        for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
+      }
+      return bag.pop();
+    },
+  };
+}
+const { seeded } = S;
 
 // the navigation mesh's settings (navworker.js builds with the same ones)
 const NAV = { cs: 6, ch: 2, walkableRadius: 2 /* cells: 12 units, just over a drone's radius (10) */, walkableHeight: 5, walkableClimb: 1, walkableSlopeAngle: 45,
@@ -327,7 +334,6 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     return out;
   }
   const inWall = (x, y, pad = 0) => walls.some(w => x > w.x - pad && x < w.x + w.w + pad && y > w.y - pad && y < w.y + w.h + pad);
-  const inSolid = (x, y, pad = 0) => walls.some(w => !S.seeThrough(w) && x > w.x - pad && x < w.x + w.w + pad && y > w.y - pad && y < w.y + w.h + pad);   // what stops a shot
   // ---------- collision (Rapier) and navigation (Recast), rebuilt for each new city ----------
   let phys = null, nav = null, navMesh = null, building = null;   // building: a new city waiting for its navigation mesh
   const blocked = (a, b) => S.lineBlocked(phys, a, b);   // can a see b, or is a wall in the way?
@@ -364,15 +370,25 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     return r.success ? r.path.map(c => ({ x: c.x, y: c.z })) : [];
   }
   function dropDrone(p) { if (p.col) { S.removeDrone(phys, p.col); p.col = null; } }
-  // a spot near (x, y) clear of walls by pad, inside the map
+  // a spot near (x, y) clear of walls by pad, inside the map. Uses Recast's findClosestPoint when the navmesh's
+  // own walkableRadius covers the clearance, falling back to sampling for larger pads (e.g. extraction pads)
   function freeSpot(x, y, pad, half) {
+    const lim = half - pad, cx = clamp(x, -lim, lim), cy = clamp(y, -lim, lim);
+    if (!inWall(cx, cy, pad)) return { x: cx, y: cy };
+    if (nav && pad <= 24) {
+      const r = nav.findClosestPoint({ x: cx, y: 0, z: cy }, { halfExtents: { x: 180, y: 10, z: 180 } });
+      if (r.success) {
+        const px = clamp(r.point.x, -lim, lim), py = clamp(r.point.z, -lim, lim);
+        if (!inWall(px, py, pad)) return { x: px, y: py };
+      }
+    }
     for (let i = 0; i < 60; i++) {
-      const s = 20 + i * 8, px = clamp(x + rand(-s, s), -half + pad, half - pad), py = clamp(y + rand(-s, s), -half + pad, half - pad);
+      const s = 20 + i * 8, px = clamp(x + rand(-s, s), -lim, lim), py = clamp(y + rand(-s, s), -lim, lim);
       if (!inWall(px, py, pad)) return { x: px, y: py };
     }
     // still nothing (a crowded corner of the city): the nearest clear point on a grid over the whole map
     let best = null, bd = Infinity;
-    for (let gx = -half + pad; gx <= half - pad; gx += 24) for (let gy = -half + pad; gy <= half - pad; gy += 24) {
+    for (let gx = -lim; gx <= lim; gx += 24) for (let gy = -lim; gy <= lim; gy += 24) {
       const d = Math.hypot(gx - x, gy - y);
       if (d < bd && !inWall(gx, gy, pad)) { bd = d; best = { x: gx, y: gy }; }
     }
@@ -645,9 +661,9 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   function newMatch(offThread = false) {   // offThread: with buildNav, the mesh is built elsewhere (only from update(): a caller outside gets its city at once)
     matchNo++;
     matchSeed = (seed + Math.imul(matchNo - 1, 0x9e3779b9)) >>> 0; random = seeded(matchSeed);   // each match has its own seed (the first uses the room's seed as is, so SEED=<a logged seed> replays that match)
-    // crate gear and mods come from shuffled bags (rex gashapon): every piece turns up before any repeats
-    lootBag = new Gashapon({ mode: 'shuffle', reload: true, items: Object.fromEntries(LOOT.map(k => [k, 2])), rnd: { frac: () => random() } });
-    modBag = new Gashapon({ mode: 'shuffle', reload: true, items: Object.fromEntries(S.MOD_IDS.map(k => [k, 2])), rnd: { frac: () => random() } });
+    // crate gear and mods come from shuffled bags: every piece turns up before any repeats
+    lootBag = shuffleBag(LOOT, 2, random);
+    modBag = shuffleBag(S.MOD_IDS, 2, random);
     size = sizeFor(Object.keys(players).length);
     const half = size / 2;
     sentries = [];   // (the old city's sentries go with its physics world)
@@ -1087,7 +1103,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   function loot(b) {   // the nearest worthwhile thing, or a wander
     const ok = t => t !== b.shun || time > b.shunT;
     const there = b.goal && b.goal.open === undefined && !b.goal.k && dist(b, b.goal) < 16;   // reached a spot we were wandering to
-    const nofit = b.goal && ((b.goal.k === 's' && !bagRoom(b)) || ((b.goal.k === 'r' || b.goal.k === 'm') && bagUsed(b) >= BAG));   // the bag filled up on the way
+    const nofit = b.goal && ((b.goal.k === 's' && !bagRoom(b)) || ((b.goal.k === 'r' || b.goal.k === 'm') && bagUsed(b) >= BAG) || (b.goal.k === 'g' && !better(b, b.goal.v)) || (b.goal.k === 'd' && !betterMod(b, b.goal.v).ok));   // no longer fits or no longer an upgrade
     if (!b.goal || there || nofit || time > b.goalT || b.goal.open || (b.goal.k && !items.includes(b.goal))) {
       let best = null, bs = 1100;
       for (const it of items) {
@@ -1378,10 +1394,11 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         b.pierce--; (b.hit ||= []).push(r);   // a piercing shot goes on through this rig (up to pierce rigs)
       } else if (hit && !hit.drone) {
         const ix = b.x + b.vx * hit.t, iy = b.y + b.vy * hit.t;
-        if (b.bounce > 0) {   // a ricochet: flip whichever way runs into the wall, and carry on from where it hit (even a bank-shot frag!)
-          b.bounce--; b.x = ix - b.vx * 0.005; b.y = iy - b.vy * 0.005;
-          const fx = inSolid(b.x + b.vx * DT, b.y, 2), fy = inSolid(b.x, b.y + b.vy * DT, 2);
-          if (fx || !fy) b.vx = -b.vx; if (fy || !fx) b.vy = -b.vy;
+        if (b.bounce > 0) {   // a ricochet: reflect off Rapier's surface normal and nudge clear of the wall (even a bank-shot frag!)
+          b.bounce--;
+          const dot = b.vx * hit.nx + b.vy * hit.ny;
+          if (dot < 0) { b.vx -= 2 * dot * hit.nx; b.vy -= 2 * dot * hit.ny; } else { b.vx = -b.vx; b.vy = -b.vy; }
+          b.x = ix + hit.nx * 0.5; b.y = iy + hit.ny * 0.5;
           events.push(['w', ix | 0, iy | 0]);
           return true;
         }
@@ -1429,10 +1446,13 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         if (c.vault || random() < MAT_CHANCE) got.push(['m', pick(S.CRATE_MATS)]);   // rare named material (buyer-preferred)
         if (c.vault || random() < MOD_CHANCE) got.push(['d', modBag.next()]);   // weapon attachment (vaults always drop one)
         if (random() < 0.35) got.push(['g', lootBag.next()]);
-        // laid out in a row on the crate's open side (away from the building it stands by), so each piece shows
-        const wall = walls.filter(w => w.k === 'b').map(w => ({ w, d: Math.hypot(clamp(c.x, w.x, w.x + w.w) - c.x, clamp(c.y, w.y, w.y + w.h) - c.y) })).sort((a, b) => a.d - b.d)[0];
+        // laid out in a row on the crate's open side (away from the nearest solid wall via Rapier's QBVH)
+        const nearWall = S.projectWall(phys, c.x, c.y);
         let ux = 0, uy = 1;
-        if (wall && wall.d < 40) { const w = wall.w, nx = c.x - clamp(c.x, w.x, w.x + w.w), ny = c.y - clamp(c.y, w.y, w.y + w.h), l = Math.hypot(nx, ny) || 1; ux = nx / l; uy = ny / l; }
+        if (nearWall && !nearWall.inside) {
+          const nx = c.x - nearWall.x, ny = c.y - nearWall.y, l = Math.hypot(nx, ny);
+          if (l > 1e-3 && l < 40) { ux = nx / l; uy = ny / l; }
+        }
         got.forEach(([k, val], i) => { const o = (i - (got.length - 1) / 2) * 18; addItem(c.x + ux * 22 - uy * o, c.y + uy * 22 + ux * o, k, val); });
       }
     }

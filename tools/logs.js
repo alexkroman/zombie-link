@@ -10,22 +10,23 @@
 //
 // Render: the service id and owner below; the API key comes from RENDER_API_KEY (or a proxy that adds it).
 // Nothing in the log says who anyone is: a person is a random id their phone made up.
-const { execFileSync } = require('child_process');
+const { parseArgs } = require('util');
 const fs = require('fs');
 const S = require('../shared/sim');
 
 const SERVICE = process.env.RENDER_SERVICE || 'srv-dcbof7brjlhs73c6896g', OWNER = 'tea-cspv7jggph6c73d096tg';   // braking-light.onrender.com (RENDER_SERVICE=srv-dcahvi0jo6nc73bf0fa0 reads the old rustfall.onrender.com)
-const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
-const DAYS = Math.min(30, +arg('days', 7)), FILE = arg('file', '');
+const { values: cli } = parseArgs({ options: { days: { type: 'string', default: '7' }, file: { type: 'string', default: '' }, since: { type: 'string', default: '' } }, strict: false });
+const DAYS = Math.min(30, +cli.days || 7), FILE = cli.file || '';
 
-function fromRender() {
+async function fromRender() {
   const lines = [], start = new Date(Date.now() - DAYS * 864e5 + 60e3).toISOString();
   let end = new Date().toISOString();
+  const headers = process.env.RENDER_API_KEY ? { Authorization: `Bearer ${process.env.RENDER_API_KEY}` } : {};
   for (let page = 0; page < 500; page++) {
     const q = new URLSearchParams({ ownerId: OWNER, resource: SERVICE, text: 'stat {', limit: 100, direction: 'backward', startTime: start, endTime: end });
-    const args = ['-s', '--fail-with-body', `https://api.render.com/v1/logs?${q}`];
-    if (process.env.RENDER_API_KEY) args.push('-H', `Authorization: Bearer ${process.env.RENDER_API_KEY}`);
-    const r = JSON.parse(execFileSync('curl', args, { encoding: 'utf8', maxBuffer: 64e6 }));
+    const res = await fetch(`https://api.render.com/v1/logs?${q}`, { headers });
+    if (!res.ok) throw new Error(`Render API ${res.status}: ${await res.text()}`);
+    const r = await res.json();
     if (!r.logs) throw new Error(JSON.stringify(r));
     for (const l of r.logs) lines.push(l.message);
     if (!r.hasMore) break;
@@ -34,12 +35,13 @@ function fromRender() {
   return lines;
 }
 
-const raw = FILE ? fs.readFileSync(FILE, 'utf8').split('\n') : fromRender();
+(async () => {
+const raw = FILE ? fs.readFileSync(FILE, 'utf8').split('\n') : await fromRender();
 let ev = [];
 for (const l of raw) { const i = l.indexOf('stat {'); if (i < 0) continue; try { ev.push(JSON.parse(l.slice(i + 5))); } catch {} }
 ev = ev.filter(e => typeof e.at === 'string');   // (lift lines from before callT overwrote the time with theirs)
 ev.sort((a, b) => a.at.localeCompare(b.at));
-const SINCE = arg('since', '');
+const SINCE = cli.since || '';
 if (SINCE) { const i = ev.findIndex(e => (e.v || '').startsWith(SINCE)); ev = i < 0 ? [] : ev.slice(i); }
 const joins = ev.filter(e => e.t === 'join'), leaves = ev.filter(e => e.t === 'leave'), lives = ev.filter(e => e.t === 'life'), games = ev.filter(e => e.t === 'match'), liftsLog = ev.filter(e => e.t === 'lift'), perfs = ev.filter(e => e.t === 'perf');
 if (!lives.length && !joins.length) { console.log(`no play logged ${FILE ? 'in ' + FILE : `in the last ${DAYS} days`}`); process.exit(0); }
@@ -212,3 +214,4 @@ else {
   console.log(`\nsuggestions (${N} lives)${tips.length ? '' : ': everything is in range'}`);
   if (tips.length) console.log(tips.join('\n'));
 }
+})().catch(e => { console.error(e); process.exit(1); });

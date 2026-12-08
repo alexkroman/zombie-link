@@ -10,11 +10,15 @@
 //   node tools/load.js                                   # 0.5 CPU, 512 MB; 2, 4, 6 ... games, 120 s each
 //   node tools/load.js --cpu 1 --mem 2048 --games 4,8,12,16,20 --hold 90 --people 2
 //   node tools/load.js --url https://braking-light.onrender.com --games 2,4 --hold 120
-const { spawn } = require('child_process'), fs = require('fs');
+const { spawn } = require('child_process'), { parseArgs } = require('util'), fs = require('fs');
 const { Client } = require('@colyseus/sdk');
-const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
-const CPU = +arg('cpu', 0.5), MEM = +arg('mem', 512), HOLD = +arg('hold', 120), PEOPLE = +arg('people', 1), PORT = +arg('port', 3471);
-const GAMES = arg('games', '2,4,6,8,10,12,14,16').split(',').map(Number), URL = arg('url', '');
+const { values: cli } = parseArgs({
+  options: { cpu: { type: 'string', default: '0.5' }, mem: { type: 'string', default: '512' }, hold: { type: 'string', default: '120' },
+    people: { type: 'string', default: '1' }, port: { type: 'string', default: '3471' }, games: { type: 'string', default: '2,4,6,8,10,12,14,16' }, url: { type: 'string', default: '' } },
+  strict: false,
+});
+const CPU = +cli.cpu, MEM = +cli.mem, HOLD = +cli.hold, PEOPLE = +cli.people, PORT = +cli.port;
+const GAMES = cli.games.split(',').map(Number), URL = cli.url;
 const cg = n => `/sys/fs/cgroup/${n}/brakinglight-load`;
 
 function startServer() {
