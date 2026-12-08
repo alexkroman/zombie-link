@@ -315,7 +315,7 @@ Every rule in the game should either have a real reason in the world or be hones
 - **The gear you get out with is your next kit.** A rig that comes home comes back with its gear and weapon attachments fitted, and they go on your next rig whichever side you work for.
 - **Builds and bench fittings cost salvage each launch.** The buyer sends a war-surplus frame in its own makers' shape, and Bea fits it out in the workshop with parts from the stash—including up to two weapon attachments from the post's rack. The scavenger is the bare frame, as it arrives.
 - **Plating.** Armor the workshop fits to every rig it builds.
-- **The archive is your record of what you've brought home.** The relic itself goes to your buyer. Each relic belongs to one side, and only they know what it is: bring it home for them and they tell you its story. Bring it home for the other side and they pay for it, but they can't tell you anything.
+- **The archive is your record of what you've brought home.** The relic itself goes to your buyer. Each relic belongs to one side, and only they know what it is: bring it home for them and they tell you its story. Bring it home for the other side and they pay for it, but they can't tell you anything. Finishing all four relics of a set also opens its sealed documents in the archive.
 - **The day's wanted relic.** One of the buyers is asking for it today.
 - **You can take either side's job at any launch, and your stash, plating and archive carry across both.** They're yours, not theirs.
 
@@ -640,7 +640,7 @@ The game doesn't answer this before the end of Act II. Canon does: the answer is
 
 ## Documents
 
-*Longer pieces. None of these are in the game yet: they're ready to use as drops, loading screens or archive extras. Keep each one short enough to read on a phone.*
+*Longer pieces, unlocked in the archive when you finish a relic set of four and copied word for word into `shared/lore.js`. Keep each one short enough to read on a phone. Each set opens its paired files: **HOME** (Exit Nine card, What every Visitor child is told), **SIGNALS** (Decoded transmission, The count), **THE SEA** (Juno's log, Thessa's log), **THE NIGHT** (Last broadcast, Council memo, Ixil's testimony), **THE CITY** (Maintenance notice, Schedule change), **THE ROAD** (Exit Four field note, The landing party), **THE WAR** (War order, Field log ninth year), **THE SKY** (Field report: Visitor wreck, Field log fifth year).*
 
 ### The humans
 
@@ -1061,6 +1061,310 @@ One line each, shown on the launch screen: lines from the logs pilots keep, the 
     LOG: NOBODY ASKS WHO YOU FLY FOR. THAT'S THE RULE.
     LOG: POST 31 WENT QUIET. WE CHECK ON IT NEXT STAND-DOWN.
     LOG: STRIP-BAY BENCH HAD A NAIL DRIVER RAIL TAPED TO A HULL STITCHER. IT RAN.
+
+### Reactive logs
+
+After a life ends, the next launch screen's operator log keys to what just happened in `endLife`—who or what downed the rig, how close the fight or the gates were, whether the cell brought a relic over the wall, whether you came home clean or unhurt, or switched buyers between windows. Matching triggers are checked in priority order, skipping lines shown recently so the same line never repeats back-to-back, and falling back to the general logs above once a trigger's lines have been heard. Every line is copied word for word into `shared/lore.js`.
+
+**Downed by Kade's rig (`by_kade`)**
+
+*Humans*
+
+    LOG: KADE'S RIG WAS IN THE SECTOR TODAY. FIRED BEFORE MY LENS CLEARED.
+    LOG: TOOK FIRE FROM KADE'S OLD FRAME. HE DIDN'T ANSWER WHEN I CALLED HIS POST.
+
+*Visitors*
+
+    LOG: THE OLD WEST-WALL FRAME TOOK MY RIG DOWN. IT STILL FIGHTS THE WAR.
+    LOG: KADE'S RIG WAS OUT TODAY. FAST ON THE CORNER, NO WORD ON THE CHANNEL.
+
+**Downed by Juno's rig (`by_juno`)**
+
+*Humans*
+
+    LOG: JUNO'S FRAME GOT THE DROP ON ME BY THE OVERPASS. CLEAN SHOT.
+    LOG: RAN INTO JUNO'S RIG IN THE RUINS. NO WORD ON THE CHANNEL AFTER.
+
+*Visitors*
+
+    LOG: A YOUNG HUMAN RIG SHOT MINE DOWN TODAY. IT HAD THREAD TIED TO ONE ARM.
+    LOG: JUNO'S RIG TOOK THE STREET BEFORE I COULD TURN. WE LOST THE PACK.
+
+**Downed by Ixil's rig (`by_ixil`)**
+
+*Humans*
+
+    LOG: IXIL'S RIG WAS OUT TODAY. SLOW ON THE TURN, STEADY ON THE TRIGGER.
+    LOG: THAT OLD EAST-WALL SHELL STILL HOLDS A LINE. IT COST ME A FRAME.
+
+*Visitors*
+
+    LOG: IXIL'S OLD SHELL WAS IN THE SECTOR TODAY. IT HELD ITS CORNER WELL.
+    LOG: TOOK FIRE FROM IXIL'S OLD SHELL. IT SHOT THE WAY IT FOUGHT IN YEAR SIX.
+
+**Downed by Thessa's rig (`by_thessa`)**
+
+*Humans*
+
+    LOG: THESSA'S RIG DROPPED ME IN THE RUINS. MY CALL SIGN GOES ON ITS CLOTH NOW.
+    LOG: CAUGHT BY THESSA'S SHELL TODAY. IT WAITED UNTIL I WAS OUT OF COVER.
+
+*Visitors*
+
+    LOG: THESSA'S RIG TOOK MY FRAME DOWN. SHE TIES EVERY NAME IT TAKES.
+    LOG: MET THESSA'S SHELL ON THE SAME BLOCK. DECK SEVEN NEEDED THE FILTERS TOO.
+
+**Caught by the gates (`by_gates`)**
+
+*Humans*
+
+    LOG: MISSED THE LAST LIFT. THE WALL GUNS TURNED THE FRAME TO SCRAP AT ZERO.
+    LOG: THREE MINUTES IS SHORT WHEN YOUR BAG IS FULL. THE GATES BEAT ME BACK.
+
+*Visitors*
+
+    LOG: THE WALL GUNS WOKE BEFORE MY RIG REACHED THE PAD. ONLY STATIC CAME BACK.
+    LOG: STAYED FOR ONE MORE CRATE AND LOST THE STAND-DOWN. THE WALL KEEPS COUNT.
+
+*Either side*
+
+    LOG: THE WALL GUNS SHAKE THE FLOOR THREE SECONDS BEFORE THE FEED CUTS.
+
+**Downed while holding a called lift (`on_pad`)**
+
+*Humans*
+
+    LOG: CALLED THE LIFT AND DREW THE WHOLE BLOCK. LOST IT TWO SECONDS SHORT.
+    LOG: THE LIFT CAME UP EMPTY TODAY. MY RIG WENT DOWN RIGHT ON THE PAINT.
+
+*Visitors*
+
+    LOG: HELD THE PAD UNTIL THE LAST STEP. A SHOT FROM THE ALLEY TOOK THE LOAD.
+    LOG: THE LIFT RISES LOUD IN CARROW. EVERYTHING ON THE BLOCK CAME TO LOOK.
+
+**Downed by a Seal sentry (`by_seal`)**
+
+*Humans*
+
+    LOG: TWO YELLOW ONES CAME TO THE GUNFIRE AND BOXED MY RIG IN AN ALLEY.
+    LOG: THE SEAL DOESN'T CARE WHOSE JOB YOU'RE ON. LOST A FRAME TO A SENTRY.
+
+*Visitors*
+
+    LOG: A YELLOW WATCHER HELD THE VAULT DOOR BETTER THAN I DID. FRAME LOST.
+    LOG: THE WATCHERS HEAR EVERY VAULT. ONE CAME ROUND THE CORNER SILENT.
+
+**Rig lost, cell brought home a relic (`pocket_relic`)**
+
+*Humans*
+
+    LOG: LOST THE RIG IN THE RUINS, BUT THE CELL CLEARED THE WALL WITH A RELIC.
+    LOG: BEA PULLED THE RELIC OUT OF THE CELL STILL WARM. WORTH THE FRAME.
+
+*Visitors*
+
+    LOG: THE FRAME STAYED IN CARROW. THE CELL BROUGHT THE RELIC OVER THE WALL.
+    LOG: ONE THING ALWAYS COMES HOME. TODAY IT WAS FROM BEFORE THE NIGHT.
+
+**Downed mid-reload (`reloading`)**
+
+*Humans*
+
+    LOG: MAG RAN DRY MID-CORNER. HEARD THE CLICK OVER THE LINK AND KNEW.
+    LOG: CAUGHT RELOADING IN THE OPEN. BEA SAYS CHECK YOUR COUNT BEFORE YOU STEP.
+
+*Visitors*
+
+    LOG: THE CUTTER CYCLED DRY AT THE WRONG STEP. THEY DID NOT WAIT FOR IT.
+    LOG: LOST THE FRAME BETWEEN CYCLES. A PAUSE IN CARROW COSTS THE WHOLE RIG.
+
+**Downed in under 25 seconds (`quick_down`)**
+
+*Humans*
+
+    LOG: TWENTY SECONDS IN CARROW AND THE SCREEN WENT TO SNOW. ROUGH DROP.
+    LOG: DIDN'T EVEN CLEAR THE FIRST STREET. BEA HASN'T PUT HER WRENCH DOWN YET.
+
+*Visitors*
+
+    LOG: LINK DROPPED BEFORE THE FIRST CRATE. WE LAUNCH AGAIN ON THE NEXT WINDOW.
+    LOG: SHORTEST SHIFT THIS CYCLE. THE FRAME BARELY TOUCHED THE PAVEMENT.
+
+**Lost a close fight, opponent under 15 HP (`close_fight`)**
+
+*Humans*
+
+    LOG: ONE MORE ROUND AND THAT FRAME WAS MINE. WATCHED IT LIMP OFF ON ITS FEED.
+    LOG: LEFT THEIR RIG SMOKING AND STILL LOST IT. CLOSE CALLS DON'T PAY.
+
+*Visitors*
+
+    LOG: THEIR SHELL WAS CRACKED OPEN WHEN MINE WENT DARK. ONE BREATH SHORT.
+    LOG: TRADED FIRE TO THE LAST SCRAP OF PLATE. THEY WALKED AWAY TO THE LIFT.
+
+**Downed by a rig on the same side (`friendly_fire`)**
+
+*Humans*
+
+    LOG: SHOT DOWN BY ANOTHER NINE RIG OVER ONE CRATE OF WIRE. SAME TRUCK FRIDAY.
+    LOG: MET ANOTHER HUMAN FRAME ON THE PLAZA. NEITHER OF US HELD FIRE.
+
+*Visitors*
+
+    LOG: ANOTHER SHELL FROM THE EAST WALL TOOK MY LOAD. WE WEAR THE SAME SHAPE.
+    LOG: DOWNED BY ONE OF OUR OWN FRAMES. WHOEVER FLEW IT NEEDED COPPER MORE.
+
+**Last rig standing and extracted (`won`)**
+
+*Humans*
+
+    LOG: LAST FRAME WALKING IN THE SECTOR. TOOK THE LIFT UP WITH AN EMPTY STREET.
+    LOG: CLEARED THE WHOLE STAND-DOWN. THE KIDS WILL NEED MORE CHALK ON THE TRUCK.
+
+*Visitors*
+
+    LOG: EVERY OTHER SIGNAL DROPPED BEFORE THE LIFT CAME. THE STREET WAS QUIET.
+    LOG: LAST SHELL IN THE SECTOR. BROUGHT THE WHOLE LOAD BACK TO THE EAST WALL.
+
+**Extracted with 100+ salvage without being hit (`unhurt`)**
+
+*Humans*
+
+    LOG: BROUGHT THE RIG HOME WITHOUT A DENT. BEA ACTUALLY SMILED AT THE BENCH.
+    LOG: FULL LOAD HOME AND NOT A SCRATCH ON THE PAINT. CLEANEST SHIFT ALL WEEK.
+
+*Visitors*
+
+    LOG: NOT ONE MARK ON THE SHELL. NO PARTS SPENT ON REPAIR THIS CYCLE.
+    LOG: SLIPPED THROUGH CARROW UNTOUCHED. THE AIR PLANT GETS EVERY GRAM.
+
+**Extracted with 100+ salvage and zero kills (`clean`)**
+
+*Humans*
+
+    LOG: GOT A FULL LOAD OUT WITHOUT DROPPING ANYBODY. HARDER THAN SHOOTING.
+    LOG: PASSED TWO RIGS IN THE RUINS AND KEPT WALKING. CAME HOME WITH COPPER.
+
+*Visitors*
+
+    LOG: NO RIGS DOWNED, FULL PACK HOME. NO NEW KNOT ON THE CORD TONIGHT.
+    LOG: CARRIED WHITE CLOTH PAST TWO FRAMES AND BOTH LET ME PASS TO THE PAD.
+
+**Extracted in the final 15 seconds (`late_out`)**
+
+*Humans*
+
+    LOG: RODE THE LIFT OUT WITH THE SIRENS ALREADY SCREAMING. PAINT SCORCHED.
+    LOG: LAST TEN SECONDS BEFORE THE GATES. THE WALL GUNS WERE ALREADY HUMMING.
+
+*Visitors*
+
+    LOG: LIFT CLEARED THE WALL WITH SECONDS LEFT. THE FLOOR SHOOK UNDER THE BOARD.
+    LOG: WORKED THE DEEP SHIFT UNTIL THE SIRENS WOKE. EVERYONE ELSE HAD GONE.
+
+**Extracted after dropping to 20 HP or less (`scraped_out`)**
+
+*Humans*
+
+    LOG: LIMPED ONTO THE PAD ON ONE GOOD LEG AND SPARKS. THE LIFT HELD.
+    LOG: HALF THE FRAME STAYED IN CARROW, BUT THE BAG MADE IT OVER THE WALL.
+
+*Visitors*
+
+    LOG: SHELL CRACKED DOWN TO THE CORE, STILL MADE THE LIFT. WE PATCH IT TONIGHT.
+    LOG: CAME HOME SMOKING WITH ONE BAR LEFT. THE LOAD WAS STILL DRY INSIDE.
+
+**Extracted with 2+ rigs downed (`heavy_kills`)**
+
+*Humans*
+
+    LOG: TWO WRECKS LEFT IN THE SECTOR AND THEIR PARTS IN MY BAG. HEAVY SHIFT.
+    LOG: TOOK TWO FRAMES OUT ON THE WAY TO THE LIFT. THE CHANNEL WENT REAL QUIET.
+
+*Visitors*
+
+    LOG: TWO FRAMES DOWN ON ONE SHIFT. WE TIE THEIR CALL SIGNS BEFORE WE SLEEP.
+    LOG: FOUGHT THROUGH TWO RIGS FOR THE PAD. DECK SEVEN BREATHES TONIGHT.
+
+**Extracted with a relic (`relic_out`)**
+
+*Humans*
+
+    LOG: PULLED SOMETHING FROM BEFORE THE NIGHT OUT OF A VAULT. STILL DRY.
+    LOG: COUNCIL PAYS GOOD FOR OLD BOXES. HALF THE POST CAME TO LOOK AT IT.
+
+*Visitors*
+
+    LOG: BROUGHT A HUMAN THING OUT OF THEIR VAULT. THE ELDERS ASKED TO HOLD IT.
+    LOG: ANOTHER PIECE FROM THEIR OLD BOXES. WE STUDY IT AND STILL DO NOT KNOW.
+
+**Switched buyers between launches (`switched`)**
+
+*Humans*
+
+    LOG: FLEW FOR THE CAMP LAST SHIFT, NINE THIS ONE. COPPER SPENDS THE SAME.
+    LOG: BACK IN A WALKER FRAME AFTER AN EAST-WALL RUN. FEET FEEL HEAVY AGAIN.
+
+*Visitors*
+
+    LOG: TOOK NINE'S PAY LAST WINDOW, BACK ON THE EAST LINE NOW. NOBODY ASKS.
+    LOG: BACK IN A HOVERING SHELL AFTER FLYING FOR NINE. WIDE LENS FEELS RIGHT.
+
+**Cracked a vault, then went down (`vault_down`)**
+
+*Humans*
+
+    LOG: FORCED THE BANK VAULT AND RANG THE BELL FOR EVERY RIG IN CARROW.
+    LOG: OPENED THE VAULT, NEVER MADE THE DOOR. SOMEBODY ELSE WALKED OUT WITH IT.
+
+*Visitors*
+
+    LOG: THE VAULT ALARM BROUGHT BOTH WATCHERS AND RIGS. LOST THE FRAME INSIDE.
+    LOG: CRACKED THE OLD BOX, LOST THE SHELL TWO STREETS LATER. CARROW KEEPS IT.
+
+**Downed in the plaza (`down_plaza`)**
+
+*Humans*
+
+    LOG: HALE SAID STAY OFF THE PLAZA. WENT ANYWAY AND LOST THE FRAME.
+
+*Visitors*
+
+    LOG: TOO MUCH OPEN PAVEMENT IN THE PLAZA. NO COVER WHEN THE SHOTS START.
+
+**Downed in the yard (`down_yard`)**
+
+*Humans*
+
+    LOG: LOST THE RIG AMONG THE CONTAINERS IN THE YARD. TOO MANY BLIND CORNERS.
+
+*Visitors*
+
+    LOG: THE MACHINE YARD STILL HAS OLD DEBRIS IN THE GRASS. LOST MY FRAME THERE.
+
+**Downed by the other side (`down_other`)**
+
+*Humans*
+
+    LOG: A VISITOR SHELL TOOK MY RIG APART IN THE RUINS. NO SOUND BUT THAT HUM.
+    LOG: CAUGHT BY AN EAST-WALL FRAME. ITS BEAM CUT RIGHT THROUGH THE PLATE.
+
+*Visitors*
+
+    LOG: A HUMAN WALKER DROPPED MY SHELL TODAY. BRASS SHELLS ALL OVER THE STREET.
+    LOG: LOST A FRAME TO A NINE RIG. WE SALVAGE WHAT WE CAN NEXT STAND-DOWN.
+
+**Extracted with the buyer's bounty done (`out_job`)**
+
+*Humans*
+
+    LOG: FILLED HALE'S ORDER AND GOT THE RIG BACK WHOLE. TRUCK ROLLS ON TIME.
+    LOG: JOB DONE, PARTS ON THE DOCK. NINE BUYS ANOTHER WEEK OF CLEAN WATER.
+
+*Visitors*
+
+    LOG: IXIL'S ORDER IS COUNTED AND STORED. THE AIR PLANT HOLDS ANOTHER CYCLE.
+    LOG: BROUGHT IN WHAT THE CAMP ASKED FOR. THREE ROOMS STAY UNSEALED.
 
 ---
 

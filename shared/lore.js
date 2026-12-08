@@ -506,4 +506,485 @@ const MOD_NOTES = {
 };
 // the bots who appear in the lore fly for their own side (the rest pick either)
 const LORE_SIDES = { Kade: 'human', Juno: 'human', Ixil: 'visitor', Thessa: 'visitor' };
-module.exports = { RELIC_NOTES, GUN_NOTES, MOD_NOTES, LOGS, VOICES, BOUNTIES, LORE_SIDES };
+// longer documents (LORE.md, Documents), unlocked in the archive when you complete their relic set of four
+const DOCUMENTS = [
+  {
+    id: 'exit-nine-card',
+    set: 'HOME',
+    side: 'human',
+    title: 'Exit Nine card for new arrivals',
+    note: '',
+    body: [
+      'WELCOME TO EXIT NINE',
+      "On the Night of Two Suns, the ship arrived with its fire pointed at us, and the cities burned. We call them the Visitors because we never learned what they call themselves. Their ship was crippled that night. It's still up there, empty: you can watch it cross the sky. What's left of them came down at the east wall, and Nine's rigs kept them there.",
+      "If you go to work on the wall: you will hear them on the wall channel. Don't answer.",
+      'Do not go into the cities. The dust will kill you. The Seal will kill you sooner. Do not drink from the ground. Drink from the purifiers. The purifiers work because operators bring back parts.',
+      'You will hear a lot of stories. Remember this one: we did not start it.',
+    ],
+  },
+  {
+    id: 'visitor-child',
+    set: 'HOME',
+    side: 'visitor',
+    title: 'What every Visitor child is told',
+    note: '',
+    body: [
+      "The ones who raised you were born on the Ember. You were born on the shore, and you cannot breathe it. We made our home dark, and we left it. We came nine hundred years to the shore. We told them who we were. Their fire reached us an hour before we did. When the Ember's air ran out, we came down beside their dead city, because they would not come there. There are fewer of us every year. The air plants are old, and we seal another room. We fought them for twelve years with machines, and never saw one. Now they live along the same wall, and we still have not. We go into their city for what we need. They go in for the same. That is all there is between us.",
+    ],
+  },
+  {
+    id: 'decoded-transmission',
+    set: 'SIGNALS',
+    side: 'human',
+    title: 'Decoded transmission, classified',
+    note: 'a printout from a bank vault, stamped and initialed',
+    body: [
+      'WE ARE TWELVE THOUSAND PEOPLE. WE HAVE NO WEAPONS. WE HAVE TO SLOW DOWN, AND WHILE WE DO, OUR FIRE WILL POINT AT YOU. WE ARE SORRY. WE WILL TURN IT AWAY FROM YOUR CITIES AS SOON AS WE CAN.',
+      'Assessment: consistent with a genuine message. Also consistent with deception. Do not release.',
+      "(In another hand, initialed:) I think it's true. Do not release.",
+    ],
+  },
+  {
+    id: 'the-count',
+    set: 'SIGNALS',
+    side: 'visitor',
+    title: 'The count',
+    note: 'a cord that hangs in the open on Deck One with every other decision, in knot-forms nobody has taught the children to read',
+    body: [
+      'The long way: eleven more years, and our fire never on them. The count says three thousand of us do not see the ground. The short way: one year, and our fire on them at the end. We tell them first, and we ask. Of those old enough: for the short way, five thousand two hundred. For the long way, three thousand and some. We told them. We did not wait to hear what they would say.',
+    ],
+  },
+  {
+    id: 'junos-log',
+    set: 'THE SEA',
+    side: 'human',
+    title: "Juno's log",
+    note: '',
+    body: [
+      "The Visitor rig by the river again. It didn't shoot. It hung over the water, low, and looked at the far bank, where the pale flowers are. It stayed there a long time.",
+      "Next launch, a Visitor rig shot me down by the overpass. Maybe it wasn't the same one. I can't tell them apart.",
+      "Later: found a Visitor wreck in the ruins with a strip of their thread-writing on it. Someone on the east run talked me through it on the channel, one knot at a time, while I held it. They didn't ask why. It's my call sign. It's next to theirs.",
+    ],
+  },
+  {
+    id: 'thessas-log',
+    set: 'THE SEA',
+    side: 'visitor',
+    title: "Thessa's log",
+    note: '',
+    body: [
+      "Deck Seven's air is thinner than last cycle, and I'm on the wall three shifts in four. Three more of us couldn't breathe it. The air plant needs filters and copper. The city has both.",
+      "Today a human rig passed me in the ruins carrying a music box. It stopped and looked at me. I didn't shoot. It didn't shoot. Then a third rig came and we all shot.",
+      'The human rig still had the music box when it went down. I went back and looked.',
+    ],
+  },
+  {
+    id: 'last-broadcast',
+    set: 'THE NIGHT',
+    side: 'human',
+    title: 'Last broadcast, WKRL 88.1, the Night of Two Suns',
+    note: '',
+    body: [
+      "—on every channel now. They're saying launches. They're saying it's not a drill. They're saying — they don't know whose. If you can hear this, get below ground. Get below ground now. We're getting reports from the— [static]",
+    ],
+  },
+  {
+    id: 'council-memo',
+    set: 'THE NIGHT',
+    side: 'human',
+    title: 'Council memo, sealed',
+    note: '',
+    body: [
+      'To the Council of Exit Nine. Not for posting.',
+      'The launch records from the Ridgeline site are decrypted and filed. They do not match the school text.',
+      'This office recommends the file remain sealed until Purifier 4 is back at capacity, and reviewed then.',
+      'Read and sealed. Pell, for the Council.',
+    ],
+  },
+  {
+    id: 'ixils-testimony',
+    set: 'THE NIGHT',
+    side: 'visitor',
+    title: "Ixil's testimony",
+    note: '',
+    body: [
+      'I was on watch when it came. We had been listening to them for thirty years, and talking to them for one. That night every voice on their radio was frightened, and then they stopped, one city at a time.',
+      'Then a light, and the ship was open in a hundred places.',
+      'People ask me what the humans are like. I have heard ten thousand of their songs. I have never met one. I have only met their fire.',
+    ],
+  },
+  {
+    id: 'maintenance-notice',
+    set: 'THE CITY',
+    side: 'seal',
+    title: 'Maintenance notice',
+    note: 'stenciled inside every lift on the wall',
+    body: [
+      'CARROW CITY CONTAINMENT. CIVIL DEFENSE. WALL DEFENSES STAND DOWN FOR SCHEDULED MAINTENANCE, ONE SECTION AT A TIME. MAINTENANCE LIFTS RUN DURING STAND-DOWN ONLY. CLEAR THE SECTOR BEFORE DEFENSES RESUME. LOOTING IS A CRIME UNDER THE EMERGENCY ACT. SECURITY UNITS WILL RESPOND.',
+    ],
+  },
+  {
+    id: 'schedule-change',
+    set: 'THE CITY',
+    side: 'seal',
+    title: 'Schedule change',
+    note: 'on a newer card, under the notice, in one lift out of many, dated the eleventh year after the Night',
+    body: [
+      'STAND-DOWN REDUCED TO THREE MINUTES. SECURITY UNITS TO PROTECT DEPOSIT VAULTS FIRST. AUTHORIZED: RELAY MAST, NORTH WALL.',
+    ],
+  },
+  {
+    id: 'exit-four-note',
+    set: 'THE ROAD',
+    side: 'human',
+    title: 'Exit Four field note, second year',
+    note: '',
+    body: [
+      "Their ship came down past the mill at dawn, sounding something like a siren. We'd seen what the last one did to the cities. We didn't wait to find out what this one wanted.",
+    ],
+  },
+  {
+    id: 'landing-party',
+    set: 'THE ROAD',
+    side: 'visitor',
+    title: 'The landing party',
+    note: '',
+    body: [
+      'Six of us went down in the second year, in a cargo lander we had fitted with seats and air. We sounded the greeting ahead of us, as loud as the horn would go. We heard it reach the ground.',
+      'Then we heard nothing. There are six lamps for them in the corridor.',
+    ],
+  },
+  {
+    id: 'war-order-fifth',
+    set: 'THE WAR',
+    side: 'human',
+    title: 'War order, Exit Nine, fifth year',
+    note: '',
+    body: [
+      'ALL OPERATORS. VISITOR MACHINES CLEARING GROUND IN THE EAST VALLEY AGAIN. BURN THE FIELDS. DO NOT LET THEM DIG IN.',
+    ],
+  },
+  {
+    id: 'field-log-ninth',
+    set: 'THE WAR',
+    side: 'visitor',
+    title: 'Field log, ninth year',
+    note: '',
+    body: [
+      "We broke the machine yard at the seventh exit. Four big machines under a roof, built from the city's parts, guarded day and night. No rigs have come out of it since. We still do not know what it built.",
+    ],
+  },
+  {
+    id: 'kades-report',
+    set: 'THE SKY',
+    side: 'human',
+    title: 'Field report: Visitor wreck, the yard (Kade)',
+    note: '',
+    body: [
+      'A cargo pod. It came down with the debris on the Night and buried itself in the yard. Opened the belly. No weapons, no mounts, no racks for any. Hundreds of sealed cells, each one made to hold something about the size of a seed.',
+      'All the cells were open. Empty. Whatever was in them is out.',
+      "Assessment: it wasn't built for war. I don't know what it was built for.",
+    ],
+  },
+  {
+    id: 'field-log-fifth',
+    set: 'THE SKY',
+    side: 'visitor',
+    title: 'Field log, fifth year',
+    note: '',
+    body: [
+      'The humans burned the east valley again. That was three seasons of planting. We will plant again, further up. We are fitting the cutters to keep their machines off the fields.',
+    ],
+  },
+];
+const docsForSet = setName => DOCUMENTS.filter(d => d.set === setName);
+// reactive operator logs (LORE.md, Operator logs -> Reactive logs): keyed to how your last life ended (endLife)
+const REACTIVE_LOGS = {
+  by_kade: {
+    human: [
+      "LOG: KADE'S RIG WAS IN THE SECTOR TODAY. FIRED BEFORE MY LENS CLEARED.",
+      "LOG: TOOK FIRE FROM KADE'S OLD FRAME. HE DIDN'T ANSWER WHEN I CALLED HIS POST.",
+    ],
+    visitor: [
+      'LOG: THE OLD WEST-WALL FRAME TOOK MY RIG DOWN. IT STILL FIGHTS THE WAR.',
+      "LOG: KADE'S RIG WAS OUT TODAY. FAST ON THE CORNER, NO WORD ON THE CHANNEL.",
+    ],
+  },
+  by_juno: {
+    human: [
+      "LOG: JUNO'S FRAME GOT THE DROP ON ME BY THE OVERPASS. CLEAN SHOT.",
+      "LOG: RAN INTO JUNO'S RIG IN THE RUINS. NO WORD ON THE CHANNEL AFTER.",
+    ],
+    visitor: [
+      'LOG: A YOUNG HUMAN RIG SHOT MINE DOWN TODAY. IT HAD THREAD TIED TO ONE ARM.',
+      "LOG: JUNO'S RIG TOOK THE STREET BEFORE I COULD TURN. WE LOST THE PACK.",
+    ],
+  },
+  by_ixil: {
+    human: [
+      "LOG: IXIL'S RIG WAS OUT TODAY. SLOW ON THE TURN, STEADY ON THE TRIGGER.",
+      'LOG: THAT OLD EAST-WALL SHELL STILL HOLDS A LINE. IT COST ME A FRAME.',
+    ],
+    visitor: [
+      "LOG: IXIL'S OLD SHELL WAS IN THE SECTOR TODAY. IT HELD ITS CORNER WELL.",
+      "LOG: TOOK FIRE FROM IXIL'S OLD SHELL. IT SHOT THE WAY IT FOUGHT IN YEAR SIX.",
+    ],
+  },
+  by_thessa: {
+    human: [
+      "LOG: THESSA'S RIG DROPPED ME IN THE RUINS. MY CALL SIGN GOES ON ITS CLOTH NOW.",
+      "LOG: CAUGHT BY THESSA'S SHELL TODAY. IT WAITED UNTIL I WAS OUT OF COVER.",
+    ],
+    visitor: [
+      "LOG: THESSA'S RIG TOOK MY FRAME DOWN. SHE TIES EVERY NAME IT TAKES.",
+      "LOG: MET THESSA'S SHELL ON THE SAME BLOCK. DECK SEVEN NEEDED THE FILTERS TOO.",
+    ],
+  },
+  by_gates: {
+    human: [
+      'LOG: MISSED THE LAST LIFT. THE WALL GUNS TURNED THE FRAME TO SCRAP AT ZERO.',
+      'LOG: THREE MINUTES IS SHORT WHEN YOUR BAG IS FULL. THE GATES BEAT ME BACK.',
+    ],
+    visitor: [
+      'LOG: THE WALL GUNS WOKE BEFORE MY RIG REACHED THE PAD. ONLY STATIC CAME BACK.',
+      'LOG: STAYED FOR ONE MORE CRATE AND LOST THE STAND-DOWN. THE WALL KEEPS COUNT.',
+    ],
+    either: [
+      'LOG: THE WALL GUNS SHAKE THE FLOOR THREE SECONDS BEFORE THE FEED CUTS.',
+    ],
+  },
+  on_pad: {
+    human: [
+      'LOG: CALLED THE LIFT AND DREW THE WHOLE BLOCK. LOST IT TWO SECONDS SHORT.',
+      'LOG: THE LIFT CAME UP EMPTY TODAY. MY RIG WENT DOWN RIGHT ON THE PAINT.',
+    ],
+    visitor: [
+      'LOG: HELD THE PAD UNTIL THE LAST STEP. A SHOT FROM THE ALLEY TOOK THE LOAD.',
+      'LOG: THE LIFT RISES LOUD IN CARROW. EVERYTHING ON THE BLOCK CAME TO LOOK.',
+    ],
+  },
+  by_seal: {
+    human: [
+      'LOG: TWO YELLOW ONES CAME TO THE GUNFIRE AND BOXED MY RIG IN AN ALLEY.',
+      "LOG: THE SEAL DOESN'T CARE WHOSE JOB YOU'RE ON. LOST A FRAME TO A SENTRY.",
+    ],
+    visitor: [
+      'LOG: A YELLOW WATCHER HELD THE VAULT DOOR BETTER THAN I DID. FRAME LOST.',
+      'LOG: THE WATCHERS HEAR EVERY VAULT. ONE CAME ROUND THE CORNER SILENT.',
+    ],
+  },
+  pocket_relic: {
+    human: [
+      'LOG: LOST THE RIG IN THE RUINS, BUT THE CELL CLEARED THE WALL WITH A RELIC.',
+      'LOG: BEA PULLED THE RELIC OUT OF THE CELL STILL WARM. WORTH THE FRAME.',
+    ],
+    visitor: [
+      'LOG: THE FRAME STAYED IN CARROW. THE CELL BROUGHT THE RELIC OVER THE WALL.',
+      'LOG: ONE THING ALWAYS COMES HOME. TODAY IT WAS FROM BEFORE THE NIGHT.',
+    ],
+  },
+  reloading: {
+    human: [
+      'LOG: MAG RAN DRY MID-CORNER. HEARD THE CLICK OVER THE LINK AND KNEW.',
+      'LOG: CAUGHT RELOADING IN THE OPEN. BEA SAYS CHECK YOUR COUNT BEFORE YOU STEP.',
+    ],
+    visitor: [
+      'LOG: THE CUTTER CYCLED DRY AT THE WRONG STEP. THEY DID NOT WAIT FOR IT.',
+      'LOG: LOST THE FRAME BETWEEN CYCLES. A PAUSE IN CARROW COSTS THE WHOLE RIG.',
+    ],
+  },
+  quick_down: {
+    human: [
+      'LOG: TWENTY SECONDS IN CARROW AND THE SCREEN WENT TO SNOW. ROUGH DROP.',
+      "LOG: DIDN'T EVEN CLEAR THE FIRST STREET. BEA HASN'T PUT HER WRENCH DOWN YET.",
+    ],
+    visitor: [
+      'LOG: LINK DROPPED BEFORE THE FIRST CRATE. WE LAUNCH AGAIN ON THE NEXT WINDOW.',
+      'LOG: SHORTEST SHIFT THIS CYCLE. THE FRAME BARELY TOUCHED THE PAVEMENT.',
+    ],
+  },
+  close_fight: {
+    human: [
+      'LOG: ONE MORE ROUND AND THAT FRAME WAS MINE. WATCHED IT LIMP OFF ON ITS FEED.',
+      "LOG: LEFT THEIR RIG SMOKING AND STILL LOST IT. CLOSE CALLS DON'T PAY.",
+    ],
+    visitor: [
+      'LOG: THEIR SHELL WAS CRACKED OPEN WHEN MINE WENT DARK. ONE BREATH SHORT.',
+      'LOG: TRADED FIRE TO THE LAST SCRAP OF PLATE. THEY WALKED AWAY TO THE LIFT.',
+    ],
+  },
+  friendly_fire: {
+    human: [
+      'LOG: SHOT DOWN BY ANOTHER NINE RIG OVER ONE CRATE OF WIRE. SAME TRUCK FRIDAY.',
+      'LOG: MET ANOTHER HUMAN FRAME ON THE PLAZA. NEITHER OF US HELD FIRE.',
+    ],
+    visitor: [
+      'LOG: ANOTHER SHELL FROM THE EAST WALL TOOK MY LOAD. WE WEAR THE SAME SHAPE.',
+      'LOG: DOWNED BY ONE OF OUR OWN FRAMES. WHOEVER FLEW IT NEEDED COPPER MORE.',
+    ],
+  },
+  won: {
+    human: [
+      'LOG: LAST FRAME WALKING IN THE SECTOR. TOOK THE LIFT UP WITH AN EMPTY STREET.',
+      'LOG: CLEARED THE WHOLE STAND-DOWN. THE KIDS WILL NEED MORE CHALK ON THE TRUCK.',
+    ],
+    visitor: [
+      'LOG: EVERY OTHER SIGNAL DROPPED BEFORE THE LIFT CAME. THE STREET WAS QUIET.',
+      'LOG: LAST SHELL IN THE SECTOR. BROUGHT THE WHOLE LOAD BACK TO THE EAST WALL.',
+    ],
+  },
+  unhurt: {
+    human: [
+      'LOG: BROUGHT THE RIG HOME WITHOUT A DENT. BEA ACTUALLY SMILED AT THE BENCH.',
+      'LOG: FULL LOAD HOME AND NOT A SCRATCH ON THE PAINT. CLEANEST SHIFT ALL WEEK.',
+    ],
+    visitor: [
+      'LOG: NOT ONE MARK ON THE SHELL. NO PARTS SPENT ON REPAIR THIS CYCLE.',
+      'LOG: SLIPPED THROUGH CARROW UNTOUCHED. THE AIR PLANT GETS EVERY GRAM.',
+    ],
+  },
+  clean: {
+    human: [
+      'LOG: GOT A FULL LOAD OUT WITHOUT DROPPING ANYBODY. HARDER THAN SHOOTING.',
+      'LOG: PASSED TWO RIGS IN THE RUINS AND KEPT WALKING. CAME HOME WITH COPPER.',
+    ],
+    visitor: [
+      'LOG: NO RIGS DOWNED, FULL PACK HOME. NO NEW KNOT ON THE CORD TONIGHT.',
+      'LOG: CARRIED WHITE CLOTH PAST TWO FRAMES AND BOTH LET ME PASS TO THE PAD.',
+    ],
+  },
+  late_out: {
+    human: [
+      'LOG: RODE THE LIFT OUT WITH THE SIRENS ALREADY SCREAMING. PAINT SCORCHED.',
+      'LOG: LAST TEN SECONDS BEFORE THE GATES. THE WALL GUNS WERE ALREADY HUMMING.',
+    ],
+    visitor: [
+      'LOG: LIFT CLEARED THE WALL WITH SECONDS LEFT. THE FLOOR SHOOK UNDER THE BOARD.',
+      'LOG: WORKED THE DEEP SHIFT UNTIL THE SIRENS WOKE. EVERYONE ELSE HAD GONE.',
+    ],
+  },
+  scraped_out: {
+    human: [
+      'LOG: LIMPED ONTO THE PAD ON ONE GOOD LEG AND SPARKS. THE LIFT HELD.',
+      'LOG: HALF THE FRAME STAYED IN CARROW, BUT THE BAG MADE IT OVER THE WALL.',
+    ],
+    visitor: [
+      'LOG: SHELL CRACKED DOWN TO THE CORE, STILL MADE THE LIFT. WE PATCH IT TONIGHT.',
+      'LOG: CAME HOME SMOKING WITH ONE BAR LEFT. THE LOAD WAS STILL DRY INSIDE.',
+    ],
+  },
+  heavy_kills: {
+    human: [
+      'LOG: TWO WRECKS LEFT IN THE SECTOR AND THEIR PARTS IN MY BAG. HEAVY SHIFT.',
+      'LOG: TOOK TWO FRAMES OUT ON THE WAY TO THE LIFT. THE CHANNEL WENT REAL QUIET.',
+    ],
+    visitor: [
+      'LOG: TWO FRAMES DOWN ON ONE SHIFT. WE TIE THEIR CALL SIGNS BEFORE WE SLEEP.',
+      'LOG: FOUGHT THROUGH TWO RIGS FOR THE PAD. DECK SEVEN BREATHES TONIGHT.',
+    ],
+  },
+  relic_out: {
+    human: [
+      'LOG: PULLED SOMETHING FROM BEFORE THE NIGHT OUT OF A VAULT. STILL DRY.',
+      'LOG: COUNCIL PAYS GOOD FOR OLD BOXES. HALF THE POST CAME TO LOOK AT IT.',
+    ],
+    visitor: [
+      'LOG: BROUGHT A HUMAN THING OUT OF THEIR VAULT. THE ELDERS ASKED TO HOLD IT.',
+      'LOG: ANOTHER PIECE FROM THEIR OLD BOXES. WE STUDY IT AND STILL DO NOT KNOW.',
+    ],
+  },
+  switched: {
+    human: [
+      'LOG: FLEW FOR THE CAMP LAST SHIFT, NINE THIS ONE. COPPER SPENDS THE SAME.',
+      'LOG: BACK IN A WALKER FRAME AFTER AN EAST-WALL RUN. FEET FEEL HEAVY AGAIN.',
+    ],
+    visitor: [
+      "LOG: TOOK NINE'S PAY LAST WINDOW, BACK ON THE EAST LINE NOW. NOBODY ASKS.",
+      'LOG: BACK IN A HOVERING SHELL AFTER FLYING FOR NINE. WIDE LENS FEELS RIGHT.',
+    ],
+  },
+  vault_down: {
+    human: [
+      'LOG: FORCED THE BANK VAULT AND RANG THE BELL FOR EVERY RIG IN CARROW.',
+      'LOG: OPENED THE VAULT, NEVER MADE THE DOOR. SOMEBODY ELSE WALKED OUT WITH IT.',
+    ],
+    visitor: [
+      'LOG: THE VAULT ALARM BROUGHT BOTH WATCHERS AND RIGS. LOST THE FRAME INSIDE.',
+      'LOG: CRACKED THE OLD BOX, LOST THE SHELL TWO STREETS LATER. CARROW KEEPS IT.',
+    ],
+  },
+  down_plaza: {
+    human: ['LOG: HALE SAID STAY OFF THE PLAZA. WENT ANYWAY AND LOST THE FRAME.'],
+    visitor: ['LOG: TOO MUCH OPEN PAVEMENT IN THE PLAZA. NO COVER WHEN THE SHOTS START.'],
+  },
+  down_yard: {
+    human: ['LOG: LOST THE RIG AMONG THE CONTAINERS IN THE YARD. TOO MANY BLIND CORNERS.'],
+    visitor: ['LOG: THE MACHINE YARD STILL HAS OLD DEBRIS IN THE GRASS. LOST MY FRAME THERE.'],
+  },
+  down_other: {
+    human: [
+      'LOG: A VISITOR SHELL TOOK MY RIG APART IN THE RUINS. NO SOUND BUT THAT HUM.',
+      'LOG: CAUGHT BY AN EAST-WALL FRAME. ITS BEAM CUT RIGHT THROUGH THE PLATE.',
+    ],
+    visitor: [
+      'LOG: A HUMAN WALKER DROPPED MY SHELL TODAY. BRASS SHELLS ALL OVER THE STREET.',
+      'LOG: LOST A FRAME TO A NINE RIG. WE SALVAGE WHAT WE CAN NEXT STAND-DOWN.',
+    ],
+  },
+  out_job: {
+    human: [
+      "LOG: FILLED HALE'S ORDER AND GOT THE RIG BACK WHOLE. TRUCK ROLLS ON TIME.",
+      'LOG: JOB DONE, PARTS ON THE DOCK. NINE BUYS ANOTHER WEEK OF CLEAN WATER.',
+    ],
+    visitor: [
+      "LOG: IXIL'S ORDER IS COUNTED AND STORED. THE AIR PLANT HOLDS ANOTHER CYCLE.",
+      'LOG: BROUGHT IN WHAT THE CAMP ASKED FOR. THREE ROOMS STAY UNSEALED.',
+    ],
+  },
+};
+const NAMED_TRIGGERS = { Kade: 'by_kade', Juno: 'by_juno', Ixil: 'by_ixil', Thessa: 'by_thessa' };
+// priority-ordered triggers matching how your last life ended (the summary emitted by endLife)
+function reactiveTriggers(last, side = 'human') {
+  if (!last || !last.outcome) return [];
+  const keys = [], down = last.outcome === 'down', out = last.outcome === 'out' || last.outcome === 'won';
+  if (down && last.foe && NAMED_TRIGGERS[last.foe]) keys.push(NAMED_TRIGGERS[last.foe]);
+  if (down && last.by === 'gates') keys.push('by_gates');
+  if (down && last.holding) keys.push('on_pad');
+  if (down && last.by === 'seal') keys.push('by_seal');
+  if (down && last.pocket === 'relic') keys.push('pocket_relic');
+  if (down && last.reloading) keys.push('reloading');
+  if (down && typeof last.life === 'number' && last.life < 25) keys.push('quick_down');
+  if (down && typeof last.foeHp === 'number' && last.foeHp <= 15) keys.push('close_fight');
+  if (down && last.foeSide && last.side && last.foeSide === last.side) keys.push('friendly_fire');
+  if (last.outcome === 'won') keys.push('won');
+  if (out && last.taken === 0 && (last.salvage || 0) >= 100) keys.push('unhurt');
+  if (out && (last.kills || 0) === 0 && (last.salvage || 0) >= 100) keys.push('clean');
+  if (out && typeof last.gates === 'number' && last.gates <= 15) keys.push('late_out');
+  if (out && typeof last.low === 'number' && last.low > 0 && last.low <= 20) keys.push('scraped_out');
+  if (out && (last.kills || 0) >= 2) keys.push('heavy_kills');
+  if (out && (last.relics || 0) > 0) keys.push('relic_out');
+  if (last.side && side && last.side !== side) keys.push('switched');
+  if (down && (last.vaults || 0) > 0) keys.push('vault_down');
+  if (down && last.where === 'plaza') keys.push('down_plaza');
+  if (down && last.where === 'yard') keys.push('down_yard');
+  if (down && last.foeSide && last.side && last.foeSide !== last.side) keys.push('down_other');
+  if (out && last.jobDone) keys.push('out_job');
+  return keys;
+}
+// per-launch operator log: first run shows the opening line; else reactive lines for how your last life ended, skipping recent repeats
+function pickLog(n, side = 'human', last = null, { first = false, seen = null } = {}) {
+  const sd = LOGS[side] ? side : 'human', own = LOGS[sd], all = [...own, ...LOGS.either];
+  if (first) return { text: own[0], reactive: false, trigger: '' };
+  const idx = Math.abs(n | 0);
+  const heard = seen ? (seen instanceof Set ? seen : new Set(seen)) : null;
+  if (last) {
+    for (const key of reactiveTriggers(last, sd)) {
+      const bucket = REACTIVE_LOGS[key]; if (!bucket) continue;
+      const pool = [...(bucket[sd] || []), ...(bucket.either || [])];
+      const fresh = heard ? pool.filter(l => !heard.has(l)) : pool;
+      if (fresh.length) return { text: fresh[idx % fresh.length], reactive: true, trigger: key };
+    }
+  }
+  return { text: all[idx % all.length], reactive: false, trigger: '' };
+}
+module.exports = { RELIC_NOTES, GUN_NOTES, MOD_NOTES, LOGS, VOICES, BOUNTIES, LORE_SIDES, DOCUMENTS, docsForSet, REACTIVE_LOGS, reactiveTriggers, pickLog };
