@@ -18,7 +18,7 @@ const GATES = G.TUNE.GATES;   // seconds until the gates close and the match is 
 G.init().then(() => {
   const checks = [30, 60, 90, 120, 150, 180], lens = [], firstKill = [];
   const aliveAt = Object.fromEntries(checks.map(t => [t, []]));
-  const lifts = [], stepMs = [];   // every called lift (tools/lift.js); how long each step took
+  const lifts = [], stepMs = [], paceStats = { bins: [], peaks: [], maxAtk: [], atkSamples: 0, atk2: 0, atk3: 0, phases: {} };   // every called lift (tools/lift.js); how long each step took; intensity curve & pacing
   const card = { rays: [], first: [], contact: [], crates: 0, samples: 0, cross: [], ttk: [] }, loot = { cv: [], byDistrict: {}, opened: [], left: [], lives: [] };   // the loot scorecard   // the space scorecard
   const atPad = { downed: 0, out: 0 }, out = { extracted: 0, won: 0, downed: 0 }, banked = [], how = { gun: 0, gates: 0, seal: 0 }, seal = { downed: 0, full: 0, lives: 0 }, byWeapon = {}, wins = {}, held = {}, placeBy = {};   // placeBy: gear -> places of drones that had it
   for (let m = 0; m < N; m++) {
@@ -68,6 +68,16 @@ G.init().then(() => {
     loot.opened.push(g.crates.filter(c => c.open).length / g.crates.length); loot.left.push(g.items.filter(it => it.k === 'g').length);
     lens.push(g.time); firstKill.push(fk ?? g.time);
     for (const p of Object.values(g.players)) if (p.place) for (const k of [p.kit.weapon, p.kit.armor || 'no armor', p.kit.gadget || 'no gadget']) (placeBy[k] ??= []).push(p.place);
+    for (const mRec of g.takeMatches()) if (mRec.curve) paceStats.peaks.push(mRec.peaks || 0);
+    { const pc = g.pace;
+      paceStats.maxAtk.push(pc.maxAtk); paceStats.atkSamples += pc.atkSamples; paceStats.atk2 += pc.atk2; paceStats.atk3 += pc.atk3;
+      pc.bins.forEach((b, i) => {
+        const t = (paceStats.bins[i] ??= { sum: 0, n: 0, hits: 0, rigHits: 0, sealHits: 0, downs: 0, combat: 0, activeM: 0 });
+        if (b.n) { t.sum += b.sum / b.n; t.n++; t.activeM++; }
+        t.hits += b.hits; t.rigHits += b.rigHits || 0; t.sealHits += b.sealHits; t.downs += b.downs; t.combat += b.n ? b.combat / b.n : 0;
+        for (const [ph, cnt] of Object.entries(b.phases)) paceStats.phases[ph] = (paceStats.phases[ph] || 0) + cnt;
+      });
+    }
     for (const p of Object.values(g.players)) {   // how each drone's match ended
       if (p.state === 'out' && p.place !== 1) atPad.out++;
       if (p.place === 1) out.won++; else if (p.state === 'out') out.extracted++; else out.downed++;
@@ -124,6 +134,31 @@ G.init().then(() => {
   const where = {}; for (const l of L) (where[l.where] ??= []).push(l);
   console.log('  by district (where lives ended):  ' + Object.entries(where).sort((a, b) => b[1].length - a[1].length)
     .map(([k, a]) => `${k} ${pctOf(L, l => l.where === k)} (got out ${pctOf(a, got)})`).join(', '));
+  // pacing: 10s intensity curve, calm flips by style, concurrent attackers, director phases, and Seal activity
+  { const bars = ' ▁▂▃▄▅▆▇█', B = paceStats.bins, stepS = Math.round(GATES / Math.max(1, B.length));
+    const vals = B.map(b => (b.n ? b.sum / b.n : 0)), hi = Math.max(1, ...vals);
+    const spark = vals.map(v => bars[Math.min(8, Math.round(v / hi * 8))]).join('');
+    console.log(`pacing (${stepS}s bins 0:00-${fmt(GATES)}):`);
+    console.log(`  intensity curve   ${spark}   ` + vals.map((v, i) => `${fmt(i * stepS)}:${Math.round(v)}`).join(' '));
+    console.log(`  rig hits / bin    ` + B.map((b, i) => `${fmt(i * stepS)}:${(b.rigHits / Math.max(1, b.activeM)).toFixed(1)}`).join(' '));
+    console.log(`  seal hits / bin   ` + B.map((b, i) => `${fmt(i * stepS)}:${(b.sealHits / Math.max(1, b.activeM)).toFixed(1)}`).join(' '));
+    console.log(`  downs / bin       ` + B.map((b, i) => `${fmt(i * stepS)}:${(b.downs / Math.max(1, b.activeM)).toFixed(2)}`).join(' '));
+    const band = (a, b) => { const s = B.slice(Math.floor(a / stepS), Math.floor(b / stepS)).filter(x => x.n).map(x => x.sum / x.n); return s.length ? avg(s).toFixed(1) : '-'; };
+    console.log(`  bands (0-1m/1-2m/2-2:30/2:30-3m)  ${band(0, 60)} / ${band(60, 120)} / ${band(120, 150)} / ${band(150, 180)}   waves/match ${paceStats.peaks.length ? avg(paceStats.peaks).toFixed(1) : '-'}`);
+    const nonPac = L.filter(l => l.style && !l.pacifist);
+    const byStyle = ['hunter', 'camper', 'looter'].map(st => {
+      const a = nonPac.filter(l => l.style === st), flipped = a.filter(l => l.calmAt !== null);
+      const medFlip = flipped.length ? fmt(pct(flipped.map(l => l.calmAt), 0.5)) : 'never';
+      const never = a.length ? `${(100 * (a.length - flipped.length) / a.length).toFixed(0)}% never` : '-';
+      const byProg = flipped.length ? `${(100 * flipped.filter(l => l.calmBy === 'progress').length / flipped.length).toFixed(0)}% prog` : '';
+      return `${st} ${medFlip} (${never}${byProg ? `, ${byProg}` : ''})`;
+    }).join(', ');
+    console.log(`  calm flips        ${byStyle}`);
+    const as = Math.max(1, paceStats.atkSamples);
+    console.log(`  attackers / rig   2+ ${(100 * paceStats.atk2 / as).toFixed(1)}%, 3+ ${(100 * paceStats.atk3 / as).toFixed(1)}% of combat; max ${Math.max(0, ...paceStats.maxAtk)} (median ${pct(paceStats.maxAtk, 0.5)})`);
+    const phTot = Object.values(paceStats.phases).reduce((s, v) => s + v, 0) || 1;
+    console.log(`  director phases   ` + Object.entries(paceStats.phases).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(100 * v / phTot).toFixed(0)}%`).join(', '));
+  }
   console.log(`server step     median ${pct(stepMs, 0.5).toFixed(2)} ms, 99% ${pct(stepMs, 0.99).toFixed(2)} ms, slowest ${pct(stepMs, 1).toFixed(1)} ms (budget ${G.TICK.toFixed(1)}; the game alone, without the network)`);
   process.exit(0);
 });
