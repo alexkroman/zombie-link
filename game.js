@@ -450,7 +450,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   // random id) and the balance tool (everyone)
   function endLife(p, outcome, by = '', src = null) {
     const l = p.log; if (!l) return; p.log = null;
-    lives.push({ bot: !!p.bot, anon: p.anon || '', outcome, by, place: p.place, of: l.rigs, people: l.people, build: p.build, carried: l.carried, weapon: p.kit.weapon, armor: p.kit.armor, gadget: p.kit.gadget,
+    const rec = { bot: !!p.bot, anon: p.anon || '', outcome, by, place: p.place, of: l.rigs, people: l.people, build: p.build, carried: l.carried, weapon: p.kit.weapon, armor: p.kit.armor, gadget: p.kit.gadget,
       plate: p.plate || 0, archive: (p.have || []).length, joined: +l.t0.toFixed(1), life: +(time - l.t0).toFixed(1), kills: p.kills, salvage: p.salvage, relics: p.relics.length,   // carried: banked unless downed
       shots: l.shots, hits: l.hits, dealt: Math.round(l.dealt), taken: Math.round(l.taken), low: Math.round(l.low), crates: l.crates, equips: l.equips, walked: Math.round(l.walked),
       seen: l.seen === null ? null : +l.seen.toFixed(1), match: matchNo,
@@ -465,7 +465,17 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       // pacing: bot style and when its calm broke (if at all)
       style: p.bot ? p.style || '' : '', calmAt: p.bot ? (p.calmAt ?? null) : null, calmBy: p.bot ? (p.calmBy || '') : '', pacifist: p.bot ? !!p.st?.pacifist : false,
       // the bounty: the three on offer, the one taken, whether it was done (people only)
-      job: p.job ? p.job.id : '', jobDone: !!p.jobDone, offered: S.bountiesOn(deal + matchNo, p.side).map(b => b.id).join(' ') });
+      job: p.job ? p.job.id : '', jobDone: !!p.jobDone, offered: S.bountiesOn(deal + matchNo, p.side).map(b => b.id).join(' ') };
+    lives.push(rec);
+    // send a compact end-of-life summary to the phone so the next launch's operator log reacts to how this life ended
+    if (!p.bot && outcome !== 'left' && outcome !== 'tied') events.push(['L', p.id, {
+      outcome: rec.outcome, by: rec.by, side: p.side, where: rec.where, life: rec.life,
+      kills: rec.kills, salvage: rec.salvage, relics: rec.relics,
+      taken: rec.taken, low: rec.low, vaults: rec.vaults, sentries: rec.sentries,
+      pocket: rec.pocket, gates: rec.gates, foeHp: rec.foeHp, reloading: rec.reloading,
+      holding: !!p.holding, foe: src && !src.sentry ? src.name : '', foeSide: src && !src.sentry ? src.side : '',
+      jobDone: rec.jobDone,
+    }]);
   }
   // your bounty for this launch: done when its goal is met (kills and sentries the moment they happen; the rest only
   // when you get out). It pays at once, into your score and (through the J event) the phone's stash
