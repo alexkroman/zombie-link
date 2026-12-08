@@ -904,7 +904,8 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const k = p.sentry ? 'seal' : p.kit.weapon;
     if (p.magOf !== k) { p.magOf = k; p.ammo = W.mag; p.reloadT = 0; }   // a new gun comes loaded
     if (p.reloadT > 0) { p.reloadT -= DT; if (p.log) p.log.reloadS += DT; if (p.reloadT <= 0) { p.reloadT = 0; p.ammo = W.mag; } return false; }
-    if (p.ammo < W.mag && time - (p.shotT ?? -9) > S.RELOAD_IDLE) { p.reloadT = W.reload; if (p.log) p.log.reloads++; return false; }   // topped up between fights
+    const idle = Math.max(S.RELOAD_IDLE, 1 / W.rate + 0.5);
+    if (p.ammo < W.mag && p.cool <= 0 && time - (p.shotT ?? -9) > idle) { p.reloadT = W.reload; if (p.log) p.log.reloads++; return false; }   // topped up between fights
     return p.ammo > 0;
   }
   // who hit first in the exchange that downed p: 'killer', 'me' (p hit first and lost) or null (only one side landed hits)
@@ -915,10 +916,11 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (W.mag) { p.ammo--; p.shotT = time; if (p.ammo <= 0) { p.reloadT = W.reload; if (p.log) p.log.reloads++; } }
     if (p.log) { if (d > W.range + RAIDER_R) p.log.farShots++; if (flinch(p) > 0) p.log.flinchShots++; }   // a long shot; a shot thrown off by a hit
     const spread = W.spread + S.farSpread(W, d) + flinch(p) + (p.bot ? (p.tgt && !asBot(p.tgt) ? VS_HUMAN.spread : BOT_SPREAD) : 0);
+    const fly = W.blast && d > 0 ? Math.max(12, Math.min(S.REACH, d - 12)) : S.REACH;   // blast shells detonate at the target's distance (airburst)
     for (let i = 0; i < (W.pellets || 1); i++) {
       const aa = a + rand(-spread, spread);
-      events.push(['b', (p.x + Math.cos(aa) * 12) | 0, (p.y + Math.sin(aa) * 12) | 0, +aa.toFixed(3), W.speed, S.REACH, p.id]);
-      bullets.push({ x: p.x + Math.cos(aa) * 12, y: p.y + Math.sin(aa) * 12, vx: Math.cos(aa) * W.speed, vy: Math.sin(aa) * W.speed, dmg: W.dmg * DMG, own: p, life: S.REACH / W.speed, W,
+      events.push(['b', (p.x + Math.cos(aa) * 12) | 0, (p.y + Math.sin(aa) * 12) | 0, +aa.toFixed(3), W.speed, fly, p.id]);
+      bullets.push({ x: p.x + Math.cos(aa) * 12, y: p.y + Math.sin(aa) * 12, vx: Math.cos(aa) * W.speed, vy: Math.sin(aa) * W.speed, dmg: W.dmg * DMG, own: p, life: fly / W.speed, W,
         bounce: W.bounce || 0, blast: W.blast || 0, pierce: !!W.pierce, drain: W.drain || 0, shred: W.shred || 1, hit: null });
     }
     p.cool = 1 / W.rate; p.fired = true; p.recoilN = S.RECOIL;
@@ -965,7 +967,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     p.acq += DT;
     const t = p.tgt, lead = BOT_LEAD * dist(p, t) / W.speed;   // half-lead moving targets: dodging works on bots
     p.aim = Math.atan2(t.y + (t.y - (t.ly ?? t.y)) / DT * lead - p.y, t.x + (t.x - (t.lx ?? t.x)) / DT * lead - p.x);
-    if (p.acq >= (asBot(t) ? BOT_ACQUIRE : VS_HUMAN.acquire) && p.cool <= 0 && ready) fire(p, W, p.aim);
+    if (p.acq >= (asBot(t) ? BOT_ACQUIRE : VS_HUMAN.acquire) && p.cool <= 0 && ready) fire(p, W, p.aim, dist(p, t));
   }
   function equip(p, it) {
     const g = GEAR[it.v], old = p.kit[g.slot];

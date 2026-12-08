@@ -125,5 +125,11 @@ G.init().then(() => {
   console.log('  by district (where lives ended):  ' + Object.entries(where).sort((a, b) => b[1].length - a[1].length)
     .map(([k, a]) => `${k} ${pctOf(L, l => l.where === k)} (got out ${pctOf(a, got)})`).join(', '));
   console.log(`server step     median ${pct(stepMs, 0.5).toFixed(2)} ms, 99% ${pct(stepMs, 0.99).toFixed(2)} ms, slowest ${pct(stepMs, 1).toFixed(1)} ms (budget ${G.TICK.toFixed(1)}; the game alone, without the network)`);
+  if (!process.env.NO_DUELS) {
+    const { runDuels, duelReport } = require('./duels');
+    const rounds = +process.env.DUEL_ROUNDS || 1;
+    console.log('1-on-1 player duels (two human rigs, real player aim/flinch/falloff/reloads):');
+    for (const l of duelReport(runDuels({ rounds, seed: SEED }), '  ')) console.log(l);
+  }
   process.exit(0);
 });
