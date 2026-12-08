@@ -77,13 +77,17 @@ const T = {
   // its post after a sound or a rig (a called lift excepted), and takes a new post once its own is looted
   SEAL: { per: 0.45, hp: 280, speed: 0.55, patrol: 0.6, sight: 300, hear: 650, vault: 900, call: 900, acquire: 0.5, guard: 140, leash: 450,
     W: { range: 280, dmg: 6, rate: 1.6, spread: 0.06, speed: 650, hold: 0.6, mag: 8, reload: 2.2 }, salvage: [45, 75], respawn: 45 },
+  // named elite Seal unit (1 per match, guards a vault, does not respawn): tough twin-bolt enforcer dropping WARDEN CORE + boss-only Seal gear
+  WARDEN: { hp: 520, speed: 0.48, patrol: 0.55, sight: 340, hear: 750, vault: 1100, call: 1000, acquire: 0.45, guard: 160, leash: 520,
+    W: { range: 310, dmg: 7, pellets: 2, rate: 1.15, spread: 0.08, speed: 620, hold: 0.65, mag: 6, reload: 2.5 }, salvage: [60, 90] },
+  MAT_CHANCE: 0.15,   // chance an ordinary crate holds a rare named material (vaults always hold one)
   MOD_CHANCE: 0.28,   // chance an ordinary crate drops a gun mod (vaults always drop one)
 };
 const tune = JSON.parse(process.env.TUNE || '{}');
 for (const k of Object.keys(tune)) if (!(k in T)) throw new Error(`TUNE: unknown key ${k} (known: ${Object.keys(T).join(' ')})`);
 Object.assign(T, tune);
 const { BETWEEN, LOBBY, DONE_GRACE, JOIN_WINDOW, LATE_JOIN, BOT_LEAD, BOT_ACQUIRE, BOT_SPREAD, BOT_CALM, CALM, HUNT, CALM_BREAK, PACE, CRESCENDO, SEAL_SURGE, VS_HUMAN, GATES, GATE_WARN, PADS,
-  LAST_BONUS, CRATE_SALVAGE, DMG, SEAL, MOD_CHANCE, VAULTS, VAULT_TIME, VAULT_SALVAGE, VAULT_BIAS, BOT_GREED, PEOPLE, COVER, FILL, CRATE_AREA, STYLES, COVER_AT } = T;
+  LAST_BONUS, CRATE_SALVAGE, DMG, SEAL, WARDEN, MAT_CHANCE, MOD_CHANCE, VAULTS, VAULT_TIME, VAULT_SALVAGE, VAULT_BIAS, BOT_GREED, PEOPLE, COVER, FILL, CRATE_AREA, STYLES, COVER_AT } = T;
 const { EXTRACT, PAD_R, BAG, STACK } = S, CALL_ARM = 1;   // CALL_ARM: seconds on an open pad before the lift is called
 const asBot = t => t.bot && !PEOPLE;   // does a bot aim at t the way it aims at a bot?
 const RAIDERS = +process.env.RAIDERS || 8;   // bots fill each match up to this many raiders
@@ -102,7 +106,7 @@ const keepable = kit => {
   if (ms.length) k.mods = ms;
   return Object.keys(k).length ? k : null;
 };
-const LOOT = Object.keys(GEAR).filter(k => !sidearm(k));   // both makes, human and Visitor, in the one bag
+const LOOT = Object.keys(GEAR).filter(k => !sidearm(k) && !GEAR[k].boss);   // both makes, human and Visitor, in the one bag (boss Seal gear drops only from a Warden)
 const PAID = Object.keys(BUILDS).filter(k => BUILDS[k].cost);   // bots pick from these, free (their side's twin at launch)
 const weaponOf = p => {
   if (p.W) return p.W;
@@ -123,7 +127,7 @@ function betterMod(p, id) {
   for (let i = 1; i < cur.length; i++) { const v = modWorth(p, cur[i]); if (v < wv) { wv = v; wi = i; } }
   return { ok: modWorth(p, id) > wv, slot: wi };
 }
-const bagUsed = p => S.bagUsed(p.salvage, p.relics.length), bagRoom = p => S.bagRoom(p.salvage, p.relics.length);
+const bagUsed = p => S.bagUsed(p.salvage, p.relics.length, (p.mats || []).length), bagRoom = p => S.bagRoom(p.salvage, p.relics.length, (p.mats || []).length);
 const sizeFor = n => Math.min(4100, 1900 + 250 * Math.max(RAIDERS, n));   // 3900 across for 8 rigs
 const COLORS = ['#4da6ff', '#ff5c5c', '#ffd23f', '#c77dff', '#3ddbd9', '#ff9f1c', '#ff6fb5', '#8ce36a', '#e8e0c8'];
 
@@ -157,7 +161,8 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   const deal = Math.imul(seed, 0x85ebca6b) >>> 16;   // where this room starts in the bounty draw (and the voices' lines): rooms differ, so a new room doesn't offer the same jobs as the last
   let nextItem = 1;
   // loot lands on open ground: anything that would fall inside a wall is moved just clear of it
-  const addItem = (x, y, k, v) => { const s = inWall(x, y, 12) ? freeSpot(x, y, 12, size / 2) : { x, y }; items.push({ id: nextItem++, x: s.x, y: s.y, k, v }); };
+  const addItem = (x, y, k, v, src = '') => { const s = inWall(x, y, 12) ? freeSpot(x, y, 12, size / 2) : { x, y }; items.push({ id: nextItem++, x: s.x, y: s.y, k, v, ...(src ? { src } : {}) }); };
+  const salvageLabel = (pt, src) => pick(S.SALVAGE_NAMES[src] || S.SALVAGE_NAMES[districtAt(pt)] || S.SALVAGE_NAMES.downtown);
   let players = {}, bullets = [], items = [], crates = [], walls = [], pads = [], sentries = [];
   let noise = [];   // recent gunshots ({x, y, t, who}): bots hear them
   let matches = [];   // how each match's loot went (for the play log): queued at its end, taken by the server
@@ -418,7 +423,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     let best = null, bestD = -1;
     for (let i = 0; i < 40; i++) {
       const s = freeSpot(rand(-lim, lim), rand(-lim, lim), 20, half);
-      const seen = seal().some(t => dist(t, s) < SEAL.sight + 150);   // never in a sentry's sights: a launch shouldn't end before you can move
+      const seen = seal().some(t => dist(t, s) < (t.elite ? WARDEN.sight : SEAL.sight) + 150);   // never in a sentry's sights: a launch shouldn't end before you can move
       const d = Math.min(9999, ...others.map(o => dist(o, s))) - (seen ? 1e5 : 0);
       if (d > bestD) { bestD = d; best = s; }
     }
@@ -441,7 +446,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const paidMods = p.bot ? [] : kit.mods.filter(id => !carriedMods.includes(id));
     p.carry = null; p._wKey = '';
     if (!p.bot) events.push(['l', p.id, p.build, carriedGear ? 1 : 0, S.bountyFor(p.jobPick, p.side, deal + matchNo).id, paidMods]);   // launched with this build: the phone pays for it (nothing when carrying gear in) and any bench-fitted mods; and the bounty it got
-    Object.assign(p, best, { kit, lx: best.x, ly: best.y, hp: 100, ar: 0, stress: 0, lastHurtBy: null, stimT: 0, stimCd: 0, offer: null, state: 'in', place: 0, kills: 0, salvage: 0, relics: [], ext: 0, banked: 0, bankedRelics: 0, bounty: 0, sentriesDowned: 0, alone: false,
+    Object.assign(p, best, { kit, lx: best.x, ly: best.y, hp: 100, ar: 0, stress: 0, lastHurtBy: null, stimT: 0, stimCd: 0, offer: null, state: 'in', place: 0, kills: 0, salvage: 0, relics: [], mats: [], ext: 0, banked: 0, bankedRelics: 0, bankedMats: 0, bounty: 0, sentriesDowned: 0, wardensDowned: 0, alone: false,
       cool: 0, acq: 0, tgt: null, foe: null, goal: null, path: null, hurtT: -9, hitT: -9, aimA: null, trig: false, pull: false, killer: '', killerId: 0, magOf: null, reloadT: 0, shotT: -9 });   // (magOf: launching, the gun comes loaded)
     p.ar = armorOf(p);
     p.job = p.bot ? botJob(p) : S.bountyFor(p.jobPick, p.side, deal + matchNo); p.jobDone = false; p.jobPaid = 0;   // this launch's bounty, one of this match's offers
@@ -478,12 +483,12 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   function endLife(p, outcome, by = '', src = null) {
     const l = p.log; if (!l) return; p.log = null;
     const rec = { bot: !!p.bot, anon: p.anon || '', outcome, by, place: p.place, of: l.rigs, people: l.people, build: p.build, carried: l.carried, weapon: p.kit.weapon, mods: S.modKey(p.kit.mods), armor: p.kit.armor, gadget: p.kit.gadget,
-      plate: p.plate || 0, archive: (p.have || []).length, joined: +l.t0.toFixed(1), life: +(time - l.t0).toFixed(1), kills: p.kills, salvage: p.salvage, relics: p.relics.length,   // carried: banked unless downed
+      plate: p.plate || 0, archive: (p.have || []).length, joined: +l.t0.toFixed(1), life: +(time - l.t0).toFixed(1), kills: p.kills, salvage: p.salvage, relics: p.relics.length, mats: (p.mats || []).length,   // carried: banked unless downed
       shots: l.shots, hits: l.hits, dealt: Math.round(l.dealt), taken: Math.round(l.taken), low: Math.round(l.low), crates: l.crates, equips: l.equips, modEquips: l.modEquips || 0, walked: Math.round(l.walked),
       seen: l.seen === null ? null : +l.seen.toFixed(1), match: matchNo,
       firstCrate: l.firstCrate ?? null, firstEquip: l.firstEquip ?? null, vaults: l.vaults, full: l.full, spilled: l.spilled, looted: l.looted,   // full: when the bag filled
       sealTaken: Math.round(l.sealTaken), sentries: l.sentries, called: l.called, held: +l.held.toFixed(1),   // called, held: lifts it called, seconds it held a called pad
-      pocket: outcome === 'down' ? (p.relics.length ? 'relic' : Math.min(STACK, p.salvage)) : null,   // what the safe pocket kept
+      pocket: outcome === 'down' ? (p.relics.length ? 'relic' : (p.mats && p.mats.length ? 'mat' : Math.min(STACK, p.salvage))) : null,   // what the safe pocket kept
       where: districtAt(p), gates: Math.round(gatesLeft()),   // gates: seconds to spare
       foeGun: src ? (src.sentry ? 'seal' : src.kit.weapon) : '', range: src ? Math.round(dist(src, p)) : null, foeHp: src ? Math.round(src.hp + src.ar) : null,
       // downed by a rig: did it land the first hit of the exchange (flinch rewards shooting first)? and were you mid-reload?
@@ -497,8 +502,8 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     // send a compact end-of-life summary to the phone so the next launch's operator log reacts to how this life ended
     if (!p.bot && outcome !== 'left' && outcome !== 'tied') events.push(['L', p.id, {
       outcome: rec.outcome, by: rec.by, side: p.side, where: rec.where, life: rec.life,
-      kills: rec.kills, salvage: rec.salvage, relics: rec.relics,
-      taken: rec.taken, low: rec.low, vaults: rec.vaults, sentries: rec.sentries,
+      kills: rec.kills, salvage: rec.salvage, relics: rec.relics, mats: rec.mats,
+      taken: rec.taken, low: rec.low, vaults: rec.vaults, sentries: rec.sentries, wardens: p.wardensDowned || 0,
       pocket: rec.pocket, gates: rec.gates, foeHp: rec.foeHp, reloading: rec.reloading,
       holding: !!p.holding, foe: src && !src.sentry ? src.name : '', foeSide: src && !src.sentry ? src.side : '',
       jobDone: rec.jobDone,
@@ -510,7 +515,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const j = p.job; if (!j || p.jobDone) return;
     const l = p.log || {}, out = when === 'out', got = n => p.banked >= (n || 0);
     const met = {
-      kills: () => p.kills >= j.n, sentries: () => (p.sentriesDowned || 0) >= j.n, vaults: () => (l.vaults || 0) >= j.n, crates: () => (l.crates || 0) >= j.n,
+      kills: () => p.kills >= j.n, sentries: () => (p.sentriesDowned || 0) >= j.n, warden: () => (p.wardensDowned || 0) >= j.n, vaults: () => (l.vaults || 0) >= j.n, crates: () => (l.crates || 0) >= j.n,
       banked: () => out && got(j.n), relics: () => out && p.bankedRelics >= j.n, full: () => out && bagUsed(p) >= BAG,
       clean: () => out && !p.kills && got(j.n), unhurt: () => out && !l.taken && got(j.n),
       fast: () => out && time - (l.t0 ?? 0) <= j.n && got(j.min), late: () => out && gatesLeft() <= j.n && got(j.min), last: () => out && p.place === 1,
@@ -518,10 +523,10 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (!met || !met()) return;
     // half now, the rest when you get out (all of it, if it's done by getting out)
     p.jobDone = true; p.jobPaid = out ? j.pay : Math.round(j.pay / 2); p.bounty += p.jobPaid;
-    events.push(['J', p.id, p.jobPaid, j.name, out ? 'paid' : 'half']);
+    events.push(['J', p.id, p.jobPaid, j.name, out ? 'paid' : 'half', j.tier]);
   }
   // a bot takes one of this match's offers too, the one that suits how it plays, then plays for it (planFor)
-  const FIT = { hunter: { kills: 4, last: 3, sentries: 3 }, looter: { crates: 3, banked: 2, full: 2, vaults: 2, relics: 2, fast: 2, unhurt: 2, clean: 2 }, camper: { last: 3, late: 3, kills: 2, banked: 2 } };
+  const FIT = { hunter: { kills: 4, last: 3, sentries: 3, warden: 3 }, looter: { crates: 3, banked: 2, full: 2, vaults: 2, relics: 2, fast: 2, unhurt: 2, clean: 2 }, camper: { last: 3, late: 3, kills: 2, banked: 2, warden: 1 } };
   function botJob(b) {
     const offers = S.bountiesOn(deal + matchNo, b.side), fit = FIT[b.style] || {}, w = offers.map(o => fit[o.goal] || 1);
     let r = random() * w.reduce((t, v) => t + v, 0);
@@ -535,6 +540,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       case 'kills': b.calm *= 0.4; st.chase = Math.max(st.chase, 6); st.hear = Math.max(st.hear, 600); break;   // hunt from the start
       case 'last': b.calm *= 0.6; st.chase = Math.max(st.chase, 4); st.hear = Math.max(st.hear, 450); b.greed = Infinity; b.leave = 12; break;   // stays to the very end: outlast everyone
       case 'sentries': st.sentries = true; break;
+      case 'warden': st.warden = true; break;
       case 'vaults': st.vault = 600; break;
       case 'relics': st.vault = 600; st.relicOut = true; break;
       case 'banked': b.greed = Math.max(b.greed, j.n + 20); break;
@@ -550,15 +556,23 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const by = src ? src.name : 'THE GATES';
     p.place = raiders().length;   // 1 + how many are still standing after you
     endLife(p, 'down', src ? (src.sentry ? 'seal' : src.bot ? 'bot' : 'person') : 'gates', src);
-    // the safe pocket: one slot of the bag is kept (a relic if it carries one, else a stack of salvage), to the stash
-    const keptR = p.relics.slice(0, 1), keptS = keptR.length ? 0 : Math.min(STACK, p.salvage);
+    // the safe pocket: one slot of the bag is kept (a relic first, else your best named material, else a stack of salvage), to the stash
+    const keptR = p.relics.slice(0, 1);
+    const mats = p.mats || [];
+    let keptM = [];
+    if (!keptR.length && mats.length) {
+      let bi = 0; for (let i = 1; i < mats.length; i++) if (S.matPay(mats[i], p.side) > S.matPay(mats[bi], p.side)) bi = i;
+      keptM = [mats.splice(bi, 1)[0]];
+    }
+    const keptS = keptR.length || keptM.length ? 0 : Math.min(STACK, p.salvage);
     p.relics = p.relics.slice(keptR.length); p.salvage -= keptS;
-    if (keptR.length || keptS) events.push(['k', p.id, keptS, keptR]);
+    if (keptR.length || keptM.length || keptS) events.push(['k', p.id, keptS, keptR, keptM]);
     for (const sl of SLOTS) if (p.kit[sl] && !sidearm(p.kit[sl])) addItem(p.x + rand(-34, 34), p.y + rand(-34, 34), 'g', p.kit[sl]);   // your gear spills out
     for (const m of p.kit.mods || []) addItem(p.x + rand(-34, 34), p.y + rand(-34, 34), 'd', m);   // and your fitted weapon mods
-    if (p.salvage > 0) addItem(p.x + rand(-20, 20), p.y + rand(-20, 20), 's', p.salvage);   // and the salvage it carried
+    if (p.salvage > 0) addItem(p.x + rand(-20, 20), p.y + rand(-20, 20), 's', p.salvage, 'rig');   // and the salvage it carried
     for (const r of p.relics) addItem(p.x + rand(-24, 24), p.y + rand(-24, 24), 'r', r);   // and its relics
-    p.salvage = 0; p.relics = [];
+    for (const m of mats) addItem(p.x + rand(-24, 24), p.y + rand(-24, 24), 'm', m);   // and its named materials
+    p.salvage = 0; p.relics = []; p.mats = [];
     events.push(['x', p.x | 0, p.y | 0, src ? src.id : 0, p.id]);
     { const b = pace.bins[Math.min(pace.bins.length - 1, Math.floor(time / PACE_BIN))]; if (b && src) b.downs++; }
     for (const o of raiders()) if (o !== p && dist(o, p) < 420) o.stress = clamp((o.stress || 0) + 22, 0, 100);
@@ -666,7 +680,8 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     }
     pickVaults(half);
     const nS = withSeal ? Math.round(size * size / 1e6 * SEAL.per) : 0;
-    for (let i = 0; i < nS; i++) sentries.push(makeSentry(i, half));   // (each takes a post: vaults first, then crates spread out)
+    const wardenIdx = nS >= 2 ? 1 : 0;   // one vault sentry is the sector's named Warden (kept off index 0 so regular sentries stay first)
+    for (let i = 0; i < nS; i++) sentries.push(makeSentry(i, half, null, undefined, i === wardenIdx));   // (each takes a post: vaults first, then crates spread out)
     bullets = []; items = []; pads = []; noise = []; time = 0; phase = 'live'; overT = 0; doneT = null; resetPace();
     onWalls(walls, districtsOf);   // (the districts: each phone paints its ground to match)
     for (const p of Object.values(players)) if (!p.dropped) deploy(p);   // a phone that's dropped (server.js) sits this one out: no rig without a phone
@@ -679,18 +694,19 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   }
   // a drone leaves the city with what it carries
   function extract(p, bonus = 0) {
-    p.salvage += bonus; p.banked = p.salvage; p.bankedRelics = p.relics.length;
+    const mats = p.mats || [], matVal = mats.reduce((sum, id) => sum + S.matPay(id, p.side), 0);
+    p.salvage += bonus; const rawSalvage = p.salvage; p.banked = rawSalvage + matVal; p.bankedRelics = p.relics.length; p.bankedMats = mats.length;
     if (!p.place) p.place = raiders().length;
     if (p.place === 1) p.wins++;
     p.carry = keepable(p.kit); p.modPick = null;   // the gear and mods you got out with are yours for the next launch
     bountyCheck(p, 'out');
     const j = p.job;
-    if (j && p.jobDone && p.jobPaid < j.pay) { const rest = j.pay - p.jobPaid; p.jobPaid = j.pay; p.bounty += rest; events.push(['J', p.id, rest, j.name, 'rest']); }   // the other half, now it's out
+    if (j && p.jobDone && p.jobPaid < j.pay) { const rest = j.pay - p.jobPaid; p.jobPaid = j.pay; p.bounty += rest; events.push(['J', p.id, rest, j.name, 'rest', j.tier]); }   // the other half, now it's out
     if (j && p.jobDone && S.TIERS[j.tier]?.relic) {   // a hard job brings home a relic you're missing (it rides out with the rest, past the bag)
       const r = relicFor(p, true); p.relics.push(r); p.bankedRelics = p.relics.length;
       events.push(['p', p.id, `BOUNTY RELIC: ${r}`, '#bfe8ff']);
     }
-    events.push(['e', p.id, p.banked, p.relics, p.carry]);
+    events.push(['e', p.id, rawSalvage, p.relics, p.carry, mats]);
     endLife(p, p.place === 1 ? 'won' : 'out');   // the relics by name, for the phone's archive
     say(`${p.name} EXTRACTED${p.banked ? ' WITH ' + p.banked + ' SALVAGE' : ''}`);
     leaveField(p);
@@ -787,11 +803,13 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     t.post = c; t.goal = null;
     if (c) t.home = freeSpot(c.x + rand(-60, 60), c.y + rand(-60, 60), 20, half);
   }
-  function makeSentry(i, half, atSpot = null, post = undefined) {
+  function makeSentry(i, half, atSpot = null, post = undefined, elite = false) {
+    const cfg = elite ? WARDEN : SEAL;
     const lim = half * 0.8, c = post === undefined ? postFor({ x: 0, y: 0 }, false) : post;
     const at = atSpot || (c ? freeSpot(c.x + rand(-60, 60), c.y + rand(-60, 60), 20, half) : freeSpot(rand(-lim, lim), rand(-lim, lim), 20, half));
-    const t = { id: 60000 + i, sentry: true, bot: true, name: 'A SENTRY', state: 'in', x: at.x, y: at.y, lx: at.x, ly: at.y, home: { x: at.x, y: at.y }, post: c,
-      hp: SEAL.hp, ar: 0, kit: { weapon: '', armor: '', gadget: '' }, W: SEAL.W, aim: random() * 6.28, cool: 0, acq: 0, tgt: null, alert: null, goal: null, goalT: 0,
+    const name = elite ? S.WARDEN_NAMES[(matchSeed + matchNo) % S.WARDEN_NAMES.length] : 'A SENTRY';
+    const t = { id: 60000 + i, sentry: true, elite, bot: true, name, state: 'in', x: at.x, y: at.y, lx: at.x, ly: at.y, home: { x: at.x, y: at.y }, post: c,
+      hp: cfg.hp, hpMax: cfg.hp, ar: 0, kit: { weapon: '', armor: '', gadget: '' }, W: cfg.W, aim: random() * 6.28, cool: 0, acq: 0, tgt: null, alert: null, goal: null, goalT: 0,
       path: null, think: 0, strafe: 1, hurtT: -9, hitT: -9, lastHurtBy: null, kills: 0, bounty: 0, dx: 0, dy: 0, deadT: 0 };
     if (phys) t.col = S.addDrone(phys, t.x, t.y, t);
     return t;
@@ -820,22 +838,36 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (src && src.log) { src.log.dealt += d; src.log.hits++; }
     if (src && src.state === 'in' && !src.sentry) { if (!t.tgt) t.acq = 0; t.tgt = src; t.lastHurtBy = src; t.alert = { x: src.x, y: src.y, t: time }; }   // it turns on whoever shot it
     if (t.hp <= 0) {
-      t.state = 'dead'; t.deadT = time; t.tgt = null; dropDrone(t); if (src && src.log) src.log.sentries++; if (src && !src.sentry) { src.sentriesDowned = (src.sentriesDowned || 0) + 1; bountyCheck(src, 'sentry'); shaveCalm(src, 0, true); }
-      addItem(t.x, t.y, 's', Math.round(rand(...SEAL.salvage)));
-      events.push(['X', t.x | 0, t.y | 0, src ? src.id : 0, t.id]);
-      for (const o of raiders()) if (dist(o, t) < 420) o.stress = clamp((o.stress || 0) + 15, 0, 100);
+      t.state = 'dead'; t.deadT = time; t.tgt = null; dropDrone(t); if (src && src.log) src.log.sentries++;
+      if (src && !src.sentry) {
+        src.sentriesDowned = (src.sentriesDowned || 0) + 1;
+        if (t.elite) src.wardensDowned = (src.wardensDowned || 0) + 1;
+        bountyCheck(src, 'sentry'); shaveCalm(src, 0, true);
+      }
+      if (t.elite) {   // named elite target: unique WARDEN CORE + boss-only Seal gear + heavy salvage, announced to the city
+        say(`${src ? src.name : 'THE CITY'} DOWNED ${t.name}`);
+        addItem(t.x - 16, t.y, 'm', 'warden_core');
+        addItem(t.x + 16, t.y, 'g', pick(S.BOSS_GEAR));
+        addItem(t.x, t.y + 16, 's', Math.round(rand(...WARDEN.salvage)), 'sentry');
+        events.push(['X', t.x | 0, t.y | 0, src ? src.id : 0, t.id, t.name]);
+      } else {
+        addItem(t.x, t.y, 's', Math.round(rand(...SEAL.salvage)), 'sentry');
+        events.push(['X', t.x | 0, t.y | 0, src ? src.id : 0, t.id]);
+      }
+      for (const o of raiders()) if (dist(o, t) < 420) o.stress = clamp((o.stress || 0) + (t.elite ? 22 : 15), 0, 100);
     }
     return d;
   }
   function sentryThink(t, half) {
-    const surge = pace.surge, cresc = pace.crescendo;
-    if (t.state !== 'in') {   // the Seal sends another, to loot still unguarded (or an open pad during the final-minute surge), far from every rig
+    const surge = pace.surge, cresc = pace.crescendo, cfg = t.elite ? WARDEN : SEAL;
+    if (t.state !== 'in') {   // the Seal sends another sentry (never a second Warden in the same window)
+      if (t.elite) return;
       if (time - t.deadT < SEAL.respawn * (surge ? SEAL_SURGE.respawn : 1)) return;
       const c = postFor(t, false) || (surge ? surgePost(t, false) : null); if (!c) return;   // nothing left to guard
       const at = surge && c.open !== undefined && c.at !== undefined ? surgeSpawn(half, c) : null;
       if (at) { t.post = c; t.home = { x: c.x, y: c.y }; t.goal = null; } else takePost(t, c, half);
       const sx = at ? at.x : t.home.x, sy = at ? at.y : t.home.y;
-      Object.assign(t, { x: sx, y: sy, lx: sx, ly: sy, hp: SEAL.hp, state: 'in', tgt: null, alert: null, goal: null, path: null });
+      Object.assign(t, { x: sx, y: sy, lx: sx, ly: sy, hp: SEAL.hp, hpMax: SEAL.hp, state: 'in', tgt: null, alert: null, goal: null, path: null });
       t.col = S.addDrone(phys, t.x, t.y, t);
       return;
     }
@@ -846,14 +878,14 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       const next = surgePost(t, true);
       if (next) { t.post = next; t.home = { x: next.x, y: next.y }; t.goal = null; }
     }
-    const ready = loaded(t, SEAL.W);   // its magazine, reloading as a rig's does
-    const leash = cresc ? Infinity : SEAL.leash * (surge ? SEAL_SURGE.leash : 1);
+    const ready = loaded(t, cfg.W);   // its magazine, reloading as a rig's does
+    const leash = cresc ? Infinity : cfg.leash * (surge ? SEAL_SURGE.leash : 1);
     const leashed = pt => dist(pt, t.home) < leash;   // close enough to its post to go after
-    const hearR = SEAL.hear * (surge ? SEAL_SURGE.hear : pace.phase === 'relax' ? 0.6 : 1);
+    const hearR = cfg.hear * (surge ? SEAL_SURGE.hear : pace.phase === 'relax' ? 0.6 : 1);
     if (time > t.think) {   // a few times a second: anything in sight? anything to hear?
       t.think = time + 0.25;
-      const keep = t.tgt && t.tgt.state === 'in' && dist(t, t.tgt) < SEAL.sight * 1.3 && !blocked(t, t.tgt) && (leashed(t.tgt) || time - t.hurtT < 3 || t.lift) && slotOpen(t, t.tgt) ? t.tgt : null;   // (it won't be drawn off its post, unless shot)
-      let best = keep, bd = keep ? dist(t, keep) * 0.8 : SEAL.sight;
+      const keep = t.tgt && t.tgt.state === 'in' && dist(t, t.tgt) < cfg.sight * 1.3 && !blocked(t, t.tgt) && (leashed(t.tgt) || time - t.hurtT < 3 || t.lift) && slotOpen(t, t.tgt) ? t.tgt : null;   // (it won't be drawn off its post, unless shot)
+      let best = keep, bd = keep ? dist(t, keep) * 0.8 : cfg.sight;
       for (const r of raiders()) { const d = dist(t, r); if (d < bd && slotOpen(t, r) && !blocked(t, r)) { best = r; bd = d; } }
       if (best !== t.tgt) t.acq = 0;
       t.tgt = best;
@@ -866,22 +898,22 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     }
     let paceMul = 1;
     if (t.tgt) {   // hold off at range and drift sideways
-      const f = t.tgt, d = dist(t, f) || 1, ux = (f.x - t.x) / d, uy = (f.y - t.y) / d, radial = clamp((d - SEAL.W.range * SEAL.W.hold) / 60, -1, 1);
+      const f = t.tgt, d = dist(t, f) || 1, ux = (f.x - t.x) / d, uy = (f.y - t.y) / d, radial = clamp((d - cfg.W.range * cfg.W.hold) / 60, -1, 1);
       t.dx = ux * radial - uy * t.strafe * 0.6; t.dy = uy * radial + ux * t.strafe * 0.6; t.path = null;
     } else if (t.alert && time - t.alert.t < (t.lift ? 12 : surge ? 9 : 6)) { navTo(t, t.alert); if (dist(t, t.alert) < 30) t.alert = null; }
     else {   // back to its post, and round it, slowly (faster in surge)
-      paceMul = surge ? 0.85 : SEAL.patrol; t.lift = false;
-      if (!t.goal || dist(t, t.goal) < 20 || time > t.goalT) { const r = SEAL.guard; t.goal = freeSpot(t.home.x + rand(-r, r), t.home.y + rand(-r, r), 20, half); t.goalT = time + 8; }
+      paceMul = surge ? 0.85 : cfg.patrol; t.lift = false;
+      if (!t.goal || dist(t, t.goal) < 20 || time > t.goalT) { const r = cfg.guard; t.goal = freeSpot(t.home.x + rand(-r, r), t.home.y + rand(-r, r), 20, half); t.goalT = time + 8; }
       navTo(t, t.goal);
     }
     const spdMul = cresc ? SEAL_SURGE.crescendoSpeed : surge ? SEAL_SURGE.speed : 1;
-    Object.assign(t, S.moveDrone(phys, t.col, t.x, t.y, t.dx, t.dy, SPEED * SEAL.speed * spdMul * paceMul, DT, half));
+    Object.assign(t, S.moveDrone(phys, t.col, t.x, t.y, t.dx, t.dy, SPEED * cfg.speed * spdMul * paceMul, DT, half));
     t.cool -= DT;
     if (t.tgt) {
       t.acq += DT;
-      const f = t.tgt, lead = 0.5 * dist(t, f) / SEAL.W.speed;
+      const f = t.tgt, lead = 0.5 * dist(t, f) / cfg.W.speed;
       t.aim = Math.atan2(f.y + (f.y - (f.ly ?? f.y)) / DT * lead - t.y, f.x + (f.x - (f.lx ?? f.x)) / DT * lead - t.x);
-      if (t.acq >= SEAL.acquire * (cresc ? SEAL_SURGE.crescendoAcq : 1) && t.cool <= 0 && dist(t, f) < SEAL.W.range + RAIDER_R && ready) fire(t, SEAL.W, t.aim);
+      if (t.acq >= cfg.acquire * (cresc ? SEAL_SURGE.crescendoAcq : 1) && t.cool <= 0 && dist(t, f) < cfg.W.range + RAIDER_R && ready) fire(t, cfg.W, t.aim);
     } else if (t.dx || t.dy) t.aim = Math.atan2(t.dy, t.dx);
   }
 
@@ -944,7 +976,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const sight = time < b.calm ? CALM.sight : HUNT.sight * (PACE.sight[pace.phase] ?? 1);
     b.foe = keep; let fd = keep ? dist(b, keep) : Infinity;
     for (const o of raiders()) if (o !== b && dist(b, o) < (asBot(o) || time >= b.calm ? sight : VS_HUMAN.calmSight) && dist(b, o) < fd && slotOpen(b, o) && !blocked(b, o)) { b.foe = o; fd = dist(b, o); }
-    for (const o of seal()) if ((o.tgt === b || dist(b, o) < (b.st?.sentries && !b.jobDone ? sight : 200)) && dist(b, o) < fd && !blocked(b, o)) { b.foe = o; fd = dist(b, o); }   // a sentry: only one that's close, or on to us
+    for (const o of seal()) if ((o.tgt === b || dist(b, o) < ((b.st?.sentries || (b.st?.warden && o.elite)) && !b.jobDone ? sight : 200)) && dist(b, o) < fd && !blocked(b, o)) { b.foe = o; fd = dist(b, o); }   // a sentry: only one that's close, or on to us
     if (random() < 0.15) b.strafe = -b.strafe;
     // memory: where the rig we're after was last seen; and once hunting, a gunshot within earshot is worth a look
     const st = b.st || STYLES.looter;
@@ -1051,12 +1083,12 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   function loot(b) {   // the nearest worthwhile thing, or a wander
     const ok = t => t !== b.shun || time > b.shunT;
     const there = b.goal && b.goal.open === undefined && !b.goal.k && dist(b, b.goal) < 16;   // reached a spot we were wandering to
-    const nofit = b.goal && ((b.goal.k === 's' && !bagRoom(b)) || (b.goal.k === 'r' && bagUsed(b) >= BAG));   // the bag filled up on the way
+    const nofit = b.goal && ((b.goal.k === 's' && !bagRoom(b)) || ((b.goal.k === 'r' || b.goal.k === 'm') && bagUsed(b) >= BAG));   // the bag filled up on the way
     if (!b.goal || there || nofit || time > b.goalT || b.goal.open || (b.goal.k && !items.includes(b.goal))) {
       let best = null, bs = 1100;
       for (const it of items) {
-        if (!ok(it) || (it.k === 'g' && !better(b, it.v)) || (it.k === 'd' && !betterMod(b, it.v).ok) || (it.k === 's' && !bagRoom(b)) || (it.k === 'r' && bagUsed(b) >= BAG)) continue;
-        const s = dist(b, it) - (it.k === 'g' ? 220 : it.k === 'd' ? 190 : it.k === 's' || it.k === 'r' ? 260 : 40);
+        if (!ok(it) || (it.k === 'g' && !better(b, it.v)) || (it.k === 'd' && !betterMod(b, it.v).ok) || (it.k === 's' && !bagRoom(b)) || ((it.k === 'r' || it.k === 'm') && bagUsed(b) >= BAG)) continue;
+        const s = dist(b, it) - (it.k === 'g' ? 220 : it.k === 'm' ? 300 : it.k === 'd' ? 190 : it.k === 's' || it.k === 'r' ? 260 : 40);
         if (s < bs) { bs = s; best = it; }
       }
       for (const c of crates) {
@@ -1064,6 +1096,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         const s = dist(b, c) - (c.vault ? b.st?.vault || 250 : 0); if (s < bs) { bs = s; best = c; }
       }
       if (b.st?.sentries && !b.jobDone) for (const t of seal()) { const s = dist(b, t) - 300; if (s < bs) { bs = s; best = t; } }   // a sentry bounty: go find one
+      if (b.st?.warden && !b.jobDone) for (const t of seal()) if (t.elite) { const s = dist(b, t) - 600; if (s < bs) { bs = s; best = t; } }   // a Warden bounty: hunt the Warden
       if (best && best.open === false) { best.claim = b.id; best.claimT = time + 8; }
       const roam = H * 0.7;
       b.goal = best || freeSpot(rand(-roam, roam), rand(-roam, roam), 20, H);
@@ -1133,7 +1166,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     p.cool -= DT; p.fired = false;
     const ready = loaded(p, W);
     const reach = time < p.calm && time - p.hurtT > 3 ? CALM.reach : W.range + RAIDER_R;   // early on, bots only open fire up close (or if shot)
-    const ok = t => t && t.state === 'in' && t !== p && (!t.sentry || t.tgt === p || dist(p, t) < 200 || (p.st?.sentries && !p.jobDone)) && dist(p, t) < (asBot(t) || time >= p.calm || t === p.foe ? reach : VS_HUMAN.calmSight) && slotOpen(p, t);   // a sentry: only one that's close, or on to us
+    const ok = t => t && t.state === 'in' && t !== p && (!t.sentry || t.tgt === p || dist(p, t) < 200 || ((p.st?.sentries || (p.st?.warden && t.elite)) && !p.jobDone)) && dist(p, t) < (asBot(t) || time >= p.calm || t === p.foe ? reach : VS_HUMAN.calmSight) && slotOpen(p, t);   // a sentry: only one that's close, or on to us
     if (!ok(p.tgt) || (tick + p.id) % 6 === 0) {   // re-pick a few times a second, sticking with the current target if still good
       let best = ok(p.tgt) && !blocked(p, p.tgt) ? p.tgt : null, bd = best ? dist(p, best) * 0.8 : Infinity;
       const cands = foes().filter(ok).sort((a, b) => dist(p, a) - dist(p, b));
@@ -1367,10 +1400,12 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
           if (by.salvage >= calmSalvage(by) && !sidearm(by.kit.weapon) && by.kit.armor) shaveCalm(by, 0, true);
           else shaveCalm(by, c.vault ? CALM_BREAK.vault : CALM_BREAK.crate);
         }
-        events.push(['p', by.id, fit ? `+${fit} SALVAGE${fit < sv ? ' (BAG FULL)' : ''}` : 'BAG FULL', fit ? '#e8b830' : '#ff9f1c']);
+        const lbl = salvageLabel(c);
+        events.push(['p', by.id, fit ? `+${fit} ${lbl}${fit < sv ? ' (BAG FULL)' : ''}` : 'BAG FULL', fit ? '#e8b830' : '#ff9f1c']);
         const got = [['g', lootBag.next()]];
         if (fit < sv) got.push(['s', sv - fit]);   // what didn't fit stays in the crate's row
         if (c.vault) got.push(['r', '?']);   // named when it's picked up
+        if (c.vault || random() < MAT_CHANCE) got.push(['m', pick(S.CRATE_MATS)]);   // rare named material (buyer-preferred)
         if (c.vault || random() < MOD_CHANCE) got.push(['d', modBag.next()]);   // weapon attachment (vaults always drop one)
         if (random() < 0.35) got.push(['g', lootBag.next()]);
         // laid out in a row on the crate's open side (away from the building it stands by), so each piece shows
@@ -1380,13 +1415,13 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         got.forEach(([k, val], i) => { const o = (i - (got.length - 1) / 2) * 18; addItem(c.x + ux * 22 - uy * o, c.y + uy * 22 + ux * o, k, val); });
       }
     }
-    // walk over salvage and relics to take them. Gear is a choice: players get an offer to equip it,
+    // walk over salvage, relics and named materials to take them. Gear is a choice: players get an offer to equip it,
     // bots take it if it's better than what they have.
     for (const p of rs) { p.offer = null; if (p.ignore && (!items.includes(p.ignore) || dist(p, p.ignore) > GRAB + 10)) p.ignore = null; }
     for (const it of [...items]) {
       for (const p of rs) {
         if (!items.includes(it) || dist(p, it) > (it.k === 'g' || it.k === 'd' ? GRAB : PICKUP_R) || blocked(p, it)) continue;   // (not through a wall)
-        if ((it.k === 'r' && bagUsed(p) >= BAG) || (it.k === 's' && !bagRoom(p))) {   // no room in the bag: it stays where it is
+        if (((it.k === 'r' || it.k === 'm') && bagUsed(p) >= BAG) || (it.k === 's' && !bagRoom(p))) {   // no room in the bag: it stays where it is
           if (!p.bot && time - (p.fullT || -9) > 2) { p.fullT = time; events.push(['p', p.id, 'BAG FULL', '#ff9f1c']); }
           continue;
         }
@@ -1394,8 +1429,15 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
           const name = it.v === '?' ? relicFor(p) : it.v, fresh = p.have && !p.have.includes(name) && !p.relics.includes(name);
           p.relics.push(name); filled(p); shaveCalm(p, 0, true); events.push(['p', p.id, `RELIC: ${name}${fresh ? ' (NEW)' : ''}`, '#bfe8ff']); items.splice(items.indexOf(it), 1);
         }
+        else if (it.k === 'm') {
+          const mat = S.MATERIALS[it.v];
+          (p.mats ||= []).push(it.v); filled(p);
+          const bonus = mat && mat.buyer === p.side ? ` (+${mat.bonus} ${S.BUYERS[p.side].name})` : '';
+          events.push(['p', p.id, `${mat ? mat.name : it.v}${bonus}`, mat ? mat.color : '#ffae42']); items.splice(items.indexOf(it), 1);
+        }
         else if (it.k === 's') {   // as much as fits; the rest stays on the ground
-          const take = Math.min(it.v, bagRoom(p)); p.salvage += take; if (p.log) p.log.looted += take; filled(p); events.push(['p', p.id, `+${take} SALVAGE${take < it.v ? ' (BAG FULL)' : ''}`, '#e8b830']);
+          const take = Math.min(it.v, bagRoom(p)); p.salvage += take; if (p.log) p.log.looted += take; filled(p);
+          events.push(['p', p.id, `+${take} ${salvageLabel(it, it.src)}${take < it.v ? ' (BAG FULL)' : ''}`, '#e8b830']);
           if (take < it.v) { it.v -= take; it.id = nextItem++; } else items.splice(items.indexOf(it), 1);   // (a new id: the phones redraw it with its new amount)
         }
         else if (it.k === 'g' && it.v !== p.kit[GEAR[it.v].slot]) {
@@ -1457,7 +1499,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (type === 'have') { p.have = d.relics.filter(r => RELICS.includes(r)); p.perks = S.rewardsOf(p.have); }   // the phone's archive: which relics it has
     if (type === 'carry') p.carry = keepable(d.kit);   // the phone's kept gear (from extracting, maybe in another room)
     if (type === 'plate') p.plate = d.lvl;   // plating bought with salvage: armor from the next launch
-    if (type === 'name') { const name = String(d.name).trim().slice(0, 12); const reserved = ['THE STORM', 'THE GATES', 'A SENTRY', ...BOT_NAMES].some(n => n.slice(0, 12).toUpperCase() === name.toUpperCase()); p.name = name && !reserved ? name : 'Raider'; }
+    if (type === 'name') { const name = String(d.name).trim().slice(0, 12); const reserved = ['THE STORM', 'THE GATES', 'A SENTRY', 'WARDEN', 'THE WARDEN', ...S.WARDEN_NAMES, ...BOT_NAMES].some(n => n.slice(0, 12).toUpperCase() === name.toUpperCase()); p.name = name && !reserved ? name : 'Raider'; }
   }
   // free the WebAssembly memory (Rapier's world, Recast's mesh) when the room closes: the garbage collector can't
   function dispose() { building = null; if (phys) phys.world.free(); if (nav) { nav.destroy(); navMesh.destroy(); } phys = nav = navMesh = null; }
@@ -1470,7 +1512,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
 
   return {
     get players() { return players; }, get items() { return items; }, set items(v) { items = v; }, get crates() { return crates; }, set crates(v) { crates = v; },
-    get pads() { return pads; }, get sentries() { return sentries; }, set sentries(v) { for (const t of sentries) if (!v.includes(t)) dropDrone(t); sentries = v; }, get walls() { return walls; }, set walls(w) { walls = w; buildWorld(); }, get gates() { return gatesLeft(); }, districtAt, get bullets() { return bullets; },
+    get pads() { return pads; }, get sentries() { return sentries; }, set sentries(v) { for (const t of sentries) if (!v.includes(t)) dropDrone(t); sentries = v; }, get warden() { return sentries.find(t => t.elite && t.state === 'in') || null; }, get walls() { return walls; }, set walls(w) { walls = w; buildWorld(); }, get gates() { return gatesLeft(); }, districtAt, get bullets() { return bullets; },
     get seed() { return matchSeed; }, get deal() { return deal; }, get time() { return time; }, set time(t) { time = t; }, get phase() { return phase; }, get feed() { return feed; }, get size() { return size; },
     get events() { return events; }, get pace() { return pace; }, takeLives() { const l = lives; lives = []; return l; }, takeMatches() { const m = matches; matches = []; return m; }, takeCalls() { const c = calls; calls = []; return c; }, get phys() { return phys; }, humans,
     addPlayer, removePlayer, dispose, syncBots, newMatch: () => newMatch(), newMatchOffThread, startLobby, endMatch, update, deploy, damageRaider, equip, input, info, extract,

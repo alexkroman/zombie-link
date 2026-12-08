@@ -36,13 +36,13 @@ const Player = schema({
   weapon: t.string().default(''), armor: t.string().default(''), gadget: t.string().default(''), mods: t.string().default(''), offer: t.uint32().default(0),
   kills: t.uint8().default(0), score: t.uint16().default(0), place: t.uint8().default(0), killer: t.string().default(''), killerId: t.uint16().default(0), build: t.string().default(''), side: t.string().default('human'), bot: t.boolean().default(false),
   ammo: t.uint8().default(0), rl: t.uint8().default(0),   // rounds left; reloading (0-100, 0 when not)
-  salvage: t.uint16().default(0), relics: t.uint8().default(0), ext: t.uint8().default(0),   // what it carries; how far through extracting (0-100)
+  salvage: t.uint16().default(0), relics: t.uint8().default(0), mats: t.uint8().default(0), ext: t.uint8().default(0),   // what it carries; how far through extracting (0-100)
 }, 'Player');
 const Item = schema({ x: t.int16().default(0), y: t.int16().default(0), k: t.string().default('s'), v: t.string().default('') }, 'Item');
 const Pad = schema({ x: t.int16().default(0), y: t.int16().default(0), open: t.boolean().default(false), in: t.uint8().default(0),
   call: t.uint8().default(0), shut: t.boolean().default(false) }, 'Pad');   // in: seconds until it opens; call: seconds until a called lift comes (0: none); shut: too late for a lift
-// one of the Seal's sentries (the city's old quarantine drones): a = aim, on = it has a rig in its sights
-const Sentry = schema({ x: t.float32().default(0), y: t.float32().default(0), a: t.float32().default(0), on: t.boolean().default(false), hurt: t.boolean().default(false), hp: t.uint8().default(0) }, 'Sentry');
+// one of the Seal's sentries (or the sector's named Warden when e is true): a = aim, on = it has a rig in its sights
+const Sentry = schema({ x: t.float32().default(0), y: t.float32().default(0), a: t.float32().default(0), on: t.boolean().default(false), hurt: t.boolean().default(false), hp: t.uint16().default(0), hpMax: t.uint16().default(280), e: t.boolean().default(false), name: t.string().default('') }, 'Sentry');
 const District = schema({ x: t.int16().default(0), y: t.int16().default(0), k: t.string().default('') }, 'District');   // a district's centre: the ground looks its kind
 const Wall = schema({ x: t.int16().default(0), y: t.int16().default(0), w: t.int16().default(0), h: t.int16().default(0), k: t.string().default('w') }, 'Wall');
 const Crate = schema({ x: t.int16().default(0), y: t.int16().default(0), open: t.boolean().default(false), t: t.float32().default(0), v: t.boolean().default(false) }, 'Crate');   // t: how far through opening (0-1); v: a vault
@@ -51,6 +51,7 @@ const State = schema({
   phase: t.string().default('live'), t: t.uint16().default(0), size: t.uint16().default(0), match: t.uint16().default(0), deal: t.uint16().default(0),
   alive: t.uint8().default(0), join: t.boolean().default(true), next: t.uint8().default(0), over: t.uint8().default(0),
   gates: t.uint16().default(0),   // seconds until the gates close (every pad shuts; anyone still in the city goes down)
+  wx: t.int16().default(0), wy: t.int16().default(0), wup: t.boolean().default(false), wname: t.string().default(''), whot: t.boolean().default(false),   // the sector's named Warden (always shown on the map/edge while alive)
   pads: t.array(Pad), vaults: t.array(Vault), feed: t.array('string'),
   walls: t.array(Wall), districts: t.array(District),   // the city: set once a match (state.match changes with it)
   // each phone is sent only the drones, loot and crates near it (Colyseus state views, see views() below):
@@ -93,18 +94,22 @@ const PLAYER = {
   kills: p => p.kills, score: p => (p.bounty || 0) + (p.banked || 0), place: p => p.place,   // score: bounties plus what you got out
    killer: p => p.killer || '', killerId: p => p.killerId || 0, build: p => p.build, side: p => p.side, bot: p => !!p.bot,
   ammo: p => Math.max(0, p.ammo ?? 0), rl: p => { const W = weaponStats(p.kit.weapon, p.kit.mods); return p.reloadT > 0 && W && W.reload ? Math.max(1, Math.round(100 * (1 - p.reloadT / W.reload))) : 0; },
-  salvage: p => Math.min(65535, p.salvage || 0), relics: p => Math.min(255, (p.relics || []).length), ext: p => Math.min(100, Math.round(100 * (p.ext || 0) / EXTRACT)),
+  salvage: p => Math.min(65535, p.salvage || 0), relics: p => Math.min(255, (p.relics || []).length), mats: p => Math.min(255, (p.mats || []).length), ext: p => Math.min(100, Math.round(100 * (p.ext || 0) / EXTRACT)),
 };
 const ITEM = { x: it => it.x | 0, y: it => it.y | 0, k: it => it.k, v: it => String(it.v) };   // loot never moves: set once
 const CRATE = { x: c => c.x | 0, y: c => c.y | 0, open: c => c.open, t: c => Math.round(c.t * 20) / 20, v: c => !!c.vault };
 const VAULT = { x: c => c.x | 0, y: c => c.y | 0, open: c => c.open, t: c => Math.min(100, Math.round(c.t * 100)) };
 const PAD = { x: d => d.x | 0, y: d => d.y | 0, open: d => d.open, in: (d, m) => Math.max(0, Math.ceil(d.at - m.time)),
   call: (d, m) => (d.call ? Math.max(1, Math.ceil(EXTRACT - (m.time - d.call.t))) : 0), shut: d => !!d.shut };
-const SENTRY = { x: q => q.x, y: q => q.y, a: q => Math.round(q.aim * 50) / 50, on: q => !!q.tgt, hurt: (q, m) => m.time - q.hitT < 0.15, hp: q => Math.min(255, Math.max(0, Math.ceil(q.hp))) };
+const SENTRY = { x: q => q.x, y: q => q.y, a: q => Math.round(q.aim * 50) / 50, on: q => !!q.tgt, hurt: (q, m) => m.time - q.hitT < 0.15,
+  hp: q => Math.min(65535, Math.max(0, Math.ceil(q.hp))), hpMax: q => q.hpMax || 280, e: q => !!q.elite, name: q => q.name || 'SENTRY' };
 const WALL = { x: w => w.x, y: w => w.y, w: w => w.w, h: w => w.h, k: w => w.k };
 const STATE = {   // the room's own fields (walls and the collections are filled below)
   phase: m => m.phase, deal: m => m.deal, t: m => m.time | 0, size: m => m.size, alive: m => m.info().alive, join: m => m.info().join,
   next: m => Math.max(0, m.info().next), over: m => m.info().over, gates: m => Math.ceil(m.gates),
+  wx: m => m.warden ? (m.warden.x | 0) : 0, wy: m => m.warden ? (m.warden.y | 0) : 0,
+  wup: m => !!m.warden, wname: m => m.warden ? m.warden.name : '',
+  whot: m => !!(m.warden && (m.warden.tgt || m.time - m.warden.hitT < 3)),
 };
 for (const [S, table, own] of [[Sentry, SENTRY], [Player, PLAYER], [Item, ITEM], [Crate, CRATE], [Vault, VAULT], [Pad, PAD], [Wall, WALL],
   [State, STATE, ['players', 'items', 'crates', 'sentries', 'pads', 'vaults', 'feed', 'walls', 'districts', 'match']]]) {

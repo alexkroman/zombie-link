@@ -360,6 +360,15 @@ const BOUNTIES = {
    "pay": 400,
    "goal": "last",
    "why": "The last rig standing takes what the others dropped, and Nine wants all of it."
+  },
+  {
+   "id": "warden",
+   "name": "HEAVY METAL",
+   "desc": "DOWN THE WARDEN",
+   "pay": 400,
+   "goal": "warden",
+   "n": 1,
+   "why": "A Warden's drive core keeps a purifier bay turning for a month."
   }
  ],
  "visitor": [
@@ -470,8 +479,22 @@ const BOUNTIES = {
    "pay": 400,
    "goal": "last",
    "why": "Whoever is left standing takes what everyone else dropped."
+  },
+  {
+   "id": "heavy",
+   "name": "THE HEAVY WATCHER",
+   "desc": "DOWN THE WARDEN",
+   "pay": 400,
+   "goal": "warden",
+   "n": 1,
+   "why": "A heavy watcher's drive core keeps Deck Seven's fans turning."
   }
  ]
+};
+// the two buyers on the wall channel (LORE.md, People): Hale buys for Nine, Ixil buys for the camp
+const BUYERS = {
+  human: { id: 'human', name: 'HALE', org: 'NINE', rigs: 'HUMAN RIGS' },
+  visitor: { id: 'visitor', name: 'IXIL', org: 'THE CAMP', rigs: 'VISITOR RIGS' },
 };
 // gun and attachment origins, taken word for word from LORE.md (Guns and attachments)
 const GUN_NOTES = {
@@ -491,6 +514,7 @@ const GUN_NOTES = {
   pod:      "A heavy pioneer-pod launcher built to lob a whole soil-binder cluster from a ridge onto a crater floor. Slow in the air, wide when it bursts.",
   spear:    "A focused cutting laser from the Ember's shipwright bays, built to slice structural ribs clean through in vacuum. It hums instead of banging and leaves no brass on the asphalt.",
   greeting: "A heavy thermal beam built to section damaged deck bulkheads from a safe distance. Slow to cycle and heavy on a rig's lift fans, made to part thick plate from across a street.",
+  seal_carbine: "Heavy twin-bolt repeater stripped off a downed Seal Warden. Never packed into city crates; built to chew through rig armor down long quarantine lanes.",
 };
 const MOD_NOTES = {
   shred_tip:    "Hardened tungsten-carbide tips and riveter collars stripped from Compact yard depots and steel-site guns.",
@@ -987,4 +1011,4 @@ function pickLog(n, side = 'human', last = null, { first = false, seen = null } 
   }
   return { text: all[idx % all.length], reactive: false, trigger: '' };
 }
-module.exports = { RELIC_NOTES, GUN_NOTES, MOD_NOTES, LOGS, VOICES, BOUNTIES, LORE_SIDES, DOCUMENTS, docsForSet, REACTIVE_LOGS, reactiveTriggers, pickLog };
+module.exports = { RELIC_NOTES, GUN_NOTES, MOD_NOTES, LOGS, VOICES, BOUNTIES, BUYERS, LORE_SIDES, DOCUMENTS, docsForSet, REACTIVE_LOGS, reactiveTriggers, pickLog };
