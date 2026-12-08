@@ -13,7 +13,7 @@ const { Server, Room, validate, ServerError } = require('colyseus');
 const { WebSocketTransport } = require('@colyseus/ws-transport');
 const { schema, t, StateView } = require('@colyseus/schema');
 const { init, createMatch, TICK, EXTRACT, armorOf, GEAR } = require('./game');
-const { BUILDS, PLATING, BOUNTY_IDS } = require('./shared/sim');
+const { BUILDS, PLATING, BOUNTY_IDS, MOD_IDS, MOD_SLOTS, modKey, weaponStats, DASH } = require('./shared/sim');
 const { navPool } = require('./navworker');
 // every room's new cities get their navigation mesh from these workers, so building one doesn't stall the others
 // (NAV_WORKERS=0 builds on the game's thread, as the tools and tests do). One by default: a build takes about 100 ms, so one
@@ -32,17 +32,18 @@ const PORT = +process.env.PORT || 3000;
 const Player = schema({
   id: t.uint16().default(0), name: t.string().default(''), color: t.string().default(''), s: t.string().default('spec'),
   x: t.float32().default(0), y: t.float32().default(0), aim: t.float32().default(0), hurt: t.boolean().default(false), stim: t.boolean().default(false),
+  dash: t.boolean().default(false), dashCd: t.uint8().default(0),   // currently dashing; dash cooldown progress (0 when ready, 1-100 while recharging)
   hp: t.uint8().default(100), ar: t.uint8().default(0), arMax: t.uint8().default(0),
-  weapon: t.string().default(''), armor: t.string().default(''), gadget: t.string().default(''), offer: t.uint32().default(0),
+  weapon: t.string().default(''), armor: t.string().default(''), gadget: t.string().default(''), mods: t.string().default(''), offer: t.uint32().default(0),
   kills: t.uint8().default(0), score: t.uint16().default(0), place: t.uint8().default(0), killer: t.string().default(''), killerId: t.uint16().default(0), build: t.string().default(''), side: t.string().default('human'), bot: t.boolean().default(false),
   ammo: t.uint8().default(0), rl: t.uint8().default(0),   // rounds left; reloading (0-100, 0 when not)
-  salvage: t.uint16().default(0), relics: t.uint8().default(0), ext: t.uint8().default(0),   // what it carries; how far through extracting (0-100)
+  salvage: t.uint16().default(0), relics: t.uint8().default(0), mats: t.uint8().default(0), ext: t.uint8().default(0),   // what it carries; how far through extracting (0-100)
 }, 'Player');
 const Item = schema({ x: t.int16().default(0), y: t.int16().default(0), k: t.string().default('s'), v: t.string().default('') }, 'Item');
 const Pad = schema({ x: t.int16().default(0), y: t.int16().default(0), open: t.boolean().default(false), in: t.uint8().default(0),
   call: t.uint8().default(0), shut: t.boolean().default(false) }, 'Pad');   // in: seconds until it opens; call: seconds until a called lift comes (0: none); shut: too late for a lift
-// one of the Seal's sentries (the city's old quarantine drones): a = aim, on = it has a rig in its sights
-const Sentry = schema({ x: t.float32().default(0), y: t.float32().default(0), a: t.float32().default(0), on: t.boolean().default(false), hurt: t.boolean().default(false), hp: t.uint8().default(0) }, 'Sentry');
+// one of the Seal's sentries (or the sector's named Warden when e is true): a = aim, on = it has a rig in its sights
+const Sentry = schema({ x: t.float32().default(0), y: t.float32().default(0), a: t.float32().default(0), on: t.boolean().default(false), hurt: t.boolean().default(false), hp: t.uint16().default(0), hpMax: t.uint16().default(280), e: t.boolean().default(false), name: t.string().default('') }, 'Sentry');
 const District = schema({ x: t.int16().default(0), y: t.int16().default(0), k: t.string().default('') }, 'District');   // a district's centre: the ground looks its kind
 const Wall = schema({ x: t.int16().default(0), y: t.int16().default(0), w: t.int16().default(0), h: t.int16().default(0), k: t.string().default('w') }, 'Wall');
 const Crate = schema({ x: t.int16().default(0), y: t.int16().default(0), open: t.boolean().default(false), t: t.float32().default(0), v: t.boolean().default(false) }, 'Crate');   // t: how far through opening (0-1); v: a vault
@@ -51,6 +52,7 @@ const State = schema({
   phase: t.string().default('live'), t: t.uint16().default(0), size: t.uint16().default(0), match: t.uint16().default(0), deal: t.uint16().default(0),
   alive: t.uint8().default(0), join: t.boolean().default(true), next: t.uint8().default(0), over: t.uint8().default(0),
   gates: t.uint16().default(0),   // seconds until the gates close (every pad shuts; anyone still in the city goes down)
+  wx: t.int16().default(0), wy: t.int16().default(0), wup: t.boolean().default(false), wname: t.string().default(''), whot: t.boolean().default(false),   // the sector's named Warden (always shown on the map/edge while alive)
   pads: t.array(Pad), vaults: t.array(Vault), feed: t.array('string'),
   walls: t.array(Wall), districts: t.array(District),   // the city: set once a match (state.match changes with it)
   // each phone is sent only the drones, loot and crates near it (Colyseus state views, see views() below):
@@ -62,14 +64,16 @@ const State = schema({
 // server fires on the same step the phone predicted. s: the phone's own guess that this step is slowed by recoil,
 // which only its prediction uses (the server works the slowdown out itself)
 const MoveInput = schema({ dx: t.float32().default(0), dy: t.float32().default(0), a: t.float32().default(0), aiming: t.boolean().default(false),
-  f: t.boolean().default(false), s: t.boolean().default(false) }, 'MoveInput');
+  f: t.boolean().default(false), s: t.boolean().default(false),
+  dash: t.boolean().default(false), dashing: t.boolean().default(false), ddx: t.float32().default(0), ddy: t.float32().default(0) }, 'MoveInput');
 
 // every other message is checked before it reaches the game (zod); Colyseus disconnects a phone that sends a malformed one
-const Equip = z.object({ id: z.number().int().positive() });
+const Equip = z.object({ id: z.number().int().positive(), slot: z.number().int().min(0).max(MOD_SLOTS - 1).optional() });
 const Name = z.object({ name: z.string().max(40) });
 const Build = z.object({ id: z.enum(Object.keys(BUILDS)) });
 const Side = z.object({ id: z.enum(['human', 'visitor']) });
 const Job = z.object({ id: z.enum(BOUNTY_IDS) });   // the bounty picked for the next launch
+const Mods = z.object({ mods: z.array(z.enum(MOD_IDS)).max(MOD_SLOTS) });   // bench-fitted gun mods for the next launch
 const Have = z.object({ relics: z.array(z.string().max(40)).max(64) });   // the relics in the phone's archive
 // who's playing, for the play log: a random id the phone made up and the day it first played. Nothing else about the person
 const Anon = z.object({ anon: z.string().regex(/^[a-z0-9]{8,16}$/), first: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), touch: z.boolean() });
@@ -77,7 +81,7 @@ const Perf = z.object({ fps: z.number().min(0).max(1000), low: z.number().min(0)
 const Away = z.object({}).strict();   // (nothing: the message is the news)
 const Plate = z.object({ lvl: z.number().int().min(0).max(PLATING.length) });   // the plating it has bought
 const Slot = z.string().max(20).optional();
-const Carry = z.object({ kit: z.object({ weapon: Slot, armor: Slot, gadget: Slot }).nullable() });   // gear it got out with, for its next launch (the game checks it's real)
+const Carry = z.object({ kit: z.object({ weapon: Slot, armor: Slot, gadget: Slot, mods: z.array(z.string().max(24)).max(MOD_SLOTS).optional() }).nullable() });   // gear & mods it got out with, for its next launch (the game checks it's real)
 
 // copy the plain match objects into the synced state; Colyseus only sends what changed.
 // Each synced type has a table: field -> how to read it from the match. Every schema field must have one
@@ -87,23 +91,28 @@ const copy = (s, table, src, m) => { for (const k in table) set(s, k, table[k](s
 const PLAYER = {
   id: p => p.id, name: p => p.name, color: p => p.color, s: p => p.state,
   x: p => p.x, y: p => p.y, aim: p => Math.round(p.aim * 50) / 50, hurt: (p, m) => m.time - p.hitT < 0.15, stim: p => p.stimT > 0,
+  dash: p => (p.dashN || 0) > 0, dashCd: p => (p.dashCd || 0) > 0 ? Math.max(1, Math.round(100 * (1 - p.dashCd / DASH.cd))) : 0,
   hp: p => Math.max(0, Math.ceil(p.hp)), ar: p => Math.ceil(p.ar), arMax: p => armorOf(p),
-  weapon: p => p.kit.weapon, armor: p => p.kit.armor, gadget: p => p.kit.gadget, offer: p => (p.offer ? p.offer.id : 0),
+  weapon: p => p.kit.weapon, armor: p => p.kit.armor, gadget: p => p.kit.gadget, mods: p => modKey(p.kit.mods), offer: p => (p.offer ? p.offer.id : 0),
   kills: p => p.kills, score: p => (p.bounty || 0) + (p.banked || 0), place: p => p.place,   // score: bounties plus what you got out
    killer: p => p.killer || '', killerId: p => p.killerId || 0, build: p => p.build, side: p => p.side, bot: p => !!p.bot,
-  ammo: p => Math.max(0, p.ammo ?? 0), rl: p => { const W = GEAR[p.kit.weapon]; return p.reloadT > 0 && W && W.reload ? Math.max(1, Math.round(100 * (1 - p.reloadT / W.reload))) : 0; },
-  salvage: p => Math.min(65535, p.salvage || 0), relics: p => Math.min(255, (p.relics || []).length), ext: p => Math.min(100, Math.round(100 * (p.ext || 0) / EXTRACT)),
+  ammo: p => Math.max(0, p.ammo ?? 0), rl: p => { const W = weaponStats(p.kit.weapon, p.kit.mods); return p.reloadT > 0 && W && W.reload ? Math.max(1, Math.round(100 * (1 - p.reloadT / W.reload))) : 0; },
+  salvage: p => Math.min(65535, p.salvage || 0), relics: p => Math.min(255, (p.relics || []).length), mats: p => Math.min(255, (p.mats || []).length), ext: p => Math.min(100, Math.round(100 * (p.ext || 0) / EXTRACT)),
 };
 const ITEM = { x: it => it.x | 0, y: it => it.y | 0, k: it => it.k, v: it => String(it.v) };   // loot never moves: set once
 const CRATE = { x: c => c.x | 0, y: c => c.y | 0, open: c => c.open, t: c => Math.round(c.t * 20) / 20, v: c => !!c.vault };
 const VAULT = { x: c => c.x | 0, y: c => c.y | 0, open: c => c.open, t: c => Math.min(100, Math.round(c.t * 100)) };
 const PAD = { x: d => d.x | 0, y: d => d.y | 0, open: d => d.open, in: (d, m) => Math.max(0, Math.ceil(d.at - m.time)),
   call: (d, m) => (d.call ? Math.max(1, Math.ceil(EXTRACT - (m.time - d.call.t))) : 0), shut: d => !!d.shut };
-const SENTRY = { x: q => q.x, y: q => q.y, a: q => Math.round(q.aim * 50) / 50, on: q => !!q.tgt, hurt: (q, m) => m.time - q.hitT < 0.15, hp: q => Math.min(255, Math.max(0, Math.ceil(q.hp))) };
+const SENTRY = { x: q => q.x, y: q => q.y, a: q => Math.round(q.aim * 50) / 50, on: q => !!q.tgt, hurt: (q, m) => m.time - q.hitT < 0.15,
+  hp: q => Math.min(65535, Math.max(0, Math.ceil(q.hp))), hpMax: q => q.hpMax || 280, e: q => !!q.elite, name: q => q.name || 'SENTRY' };
 const WALL = { x: w => w.x, y: w => w.y, w: w => w.w, h: w => w.h, k: w => w.k };
 const STATE = {   // the room's own fields (walls and the collections are filled below)
   phase: m => m.phase, deal: m => m.deal, t: m => m.time | 0, size: m => m.size, alive: m => m.info().alive, join: m => m.info().join,
   next: m => Math.max(0, m.info().next), over: m => m.info().over, gates: m => Math.ceil(m.gates),
+  wx: m => m.warden ? (m.warden.x | 0) : 0, wy: m => m.warden ? (m.warden.y | 0) : 0,
+  wup: m => !!m.warden, wname: m => m.warden ? m.warden.name : '',
+  whot: m => !!(m.warden && (m.warden.tgt || m.time - m.warden.hitT < 3)),
 };
 for (const [S, table, own] of [[Sentry, SENTRY], [Player, PLAYER], [Item, ITEM], [Crate, CRATE], [Vault, VAULT], [Pad, PAD], [Wall, WALL],
   [State, STATE, ['players', 'items', 'crates', 'sentries', 'pads', 'vaults', 'feed', 'walls', 'districts', 'match']]]) {
@@ -167,12 +176,12 @@ const DRAIN = +process.env.DRAIN_SECS || 280;   // seconds a deploy lets a match
 const RECONNECT = 30;   // seconds a dropped phone has to come back to its rig (the phone retries about as long)
 // the events that happen somewhere (shots, hits, sparks, wrecks) carry x, y at [1], [2]; the rest are
 // about one drone, whose id is at [1]
-const PLACED = new Set(['b', 'h', 'w', 'x', 'B', 'X']);
+const PLACED = new Set(['b', 'h', 'w', 'x', 'B', 'X', 'D']);
 // a phone's eye: its drone while it's in the field. Out of it (waiting, watching, between matches) it sees everything.
 // whether a shot, hit or wreck is your own (as shooter or target), wherever it is
-const involves = (e, id) => (e[0] === 'b' ? e[6] === id : (e[0] === 'h' || e[0] === 'x') && (e[3] === id || e[4] === id));
+const involves = (e, id) => (e[0] === 'b' ? e[6] === id : e[0] === 'D' ? e[3] === id : (e[0] === 'h' || e[0] === 'x') && (e[3] === id || e[4] === id));
 // a rig whose phone has gone (put away, or dropped): it stops where it is, not firing, until the phone's next input
-const halt = (m, p) => { if (p) { m.input(p, 'input', { dx: 0, dy: 0, a: 0, aiming: false, f: false }); p.pull = false; } };
+const halt = (m, p) => { if (p) { m.input(p, 'input', { dx: 0, dy: 0, a: 0, aiming: false, f: false, dash: false }); p.pull = false; } };
 const eyeOf = (m, p) => (m.phase === 'live' && p && p.state === 'in' ? p : null);
 
 class BattleRoom extends Room {
@@ -186,6 +195,7 @@ class BattleRoom extends Room {
     build: validate(Build, (client, d) => this.match.input(client.userData.p, 'build', d)),   // the starter build for your next launch
     side: validate(Side, (client, d) => this.match.input(client.userData.p, 'side', d)),      // human or Visitor drone (its look)
     job: validate(Job, (client, d) => this.match.input(client.userData.p, 'job', d)),          // the bounty for your next launch
+    mods: validate(Mods, (client, d) => this.match.input(client.userData.p, 'mods', d)),       // bench-fitted weapon mods for your next launch
     have: validate(Have, (client, d) => this.match.input(client.userData.p, 'have', d)),      // the archive, after it changes
     plate: validate(Plate, (client, d) => this.match.input(client.userData.p, 'plate', d)),   // plating, after buying more
     perf: validate(Perf, (client, d) => stat('perf', { room: this.roomId, anon: client.userData.p.anon || '', ...d })),   // frame rate and ping over a life
@@ -267,7 +277,7 @@ class BattleRoom extends Room {
   onJoin(client, options) {
     // the join's options are the phone's name, build and side: the messages they stand for, checked the same way
     const o = options || {};
-    const join = [['name', Name, { name: o.name }], ['build', Build, { id: o.build }], ['side', Side, { id: o.side }], ['job', Job, { id: o.job }], ['have', Have, { relics: o.have }], ['plate', Plate, { lvl: o.plate }], ['carry', Carry, { kit: o.carry ?? null }]]
+    const join = [['name', Name, { name: o.name }], ['build', Build, { id: o.build }], ['side', Side, { id: o.side }], ['job', Job, { id: o.job }], ['have', Have, { relics: o.have }], ['plate', Plate, { lvl: o.plate }], ['carry', Carry, { kit: o.carry ?? null }], ...(Array.isArray(o.mods) ? [['mods', Mods, { mods: o.mods }]] : [])]
       .filter(([, schema, d]) => schema.safeParse(d).success).map(([type, , d]) => [type, d]);
     const a = Anon.safeParse({ anon: o.anon, first: o.first, touch: o.touch });
     const p = this.match.addPlayer('Raider', false, join);

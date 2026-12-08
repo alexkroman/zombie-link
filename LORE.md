@@ -233,9 +233,15 @@ Every rule in the game either has an honest reason in the world or belongs under
 
 ### Loot & the Seal
 
-- **Salvage & vaults.** Crates are untouched lockers, stores, and wrecks; salvage is washed down in the truck bays before leaving the wall. Vaults are bank vaults filled in the year of the light—and later used by both sides' rigs (and autopilots) as caches guarded by the Seal. Forcing a vault trips the city-wide security alarm.
-- **The safe pocket ("the cell").** Every rig carries a small armored capsule that fires over the wall the instant its link cuts and the frame locks up. One thing always comes home.
-- **Sentries.** Carrow's hazard-yellow anti-looting drones guard vaults and crates, answer nearby gunshots, vault alarms, and lift calls, and shoot any rig indiscriminately. Between windows, depot recovery drones drag disabled sentries back and swap burnt modules from thinning pre-Night spares.
+- **Repairs between fights.** A rig out of fire patches itself up—health first, then armor trickling back once its frame is whole. Repair nanites and mending moss speed health; a seed husk regrows armor sooner and faster.
+- **Two attachment mounts on every gun.** Quiet-war armories standardized a two-point rail-and-collar mount across Compact, Union, and League weapons; during the war Visitor machinists milled their tools to the same gauge and human mechanics copied Visitor gimbals and timing valves back. Any gun takes two attachments found in Carrow or bolted on at Bea's bench, and swapping guns in the field keeps fitted attachments on the rig's harness.
+- **Seal-make gear.** Downed Wardens drop heavy Seal parts (repeater, shell, optic) that never turn up in ordinary crates.
+
+### Loot & the Seal
+
+- **Salvage, named materials, and vaults.** Crates are untouched lockers, stores, and wrecks; salvage is washed down in the truck bays before leaving the wall. Vaults, some crates, and downed Wardens also yield whole named parts—purifier pumps and high-grade copper for Hale, HEPA filter cores and platinum catalyst for Ixil, and the Warden's drive core for either. Vaults are bank vaults filled in the year of the light and later used by both sides' rigs (and autopilots) as caches guarded by the Seal; forcing one trips a city-wide alarm.
+- **The safe pocket ("the cell").** Every rig carries a small armored capsule that fires over the wall the instant its link cuts and the frame locks up, keeping a relic first, else your best named material, else a stack of salvage.
+- **Sentries and the Warden.** Carrow's hazard-yellow anti-looting drones guard vaults and crates, answer nearby gunshots, vault alarms, and lift calls, and shoot any rig indiscriminately; between windows, depot recovery drones drag disabled sentries back and swap burnt modules from thinning pre-Night spares. One vault in every sector is guarded by a heavy quarantine enforcer (`WARDEN-04`, `WARDEN-07`, `WARDEN-11`, `WARDEN-14`), tracked on the city's security map while active, never replaced inside the same window, and dropping its drive core and Seal-make gear when downed.
 
 ### Going down, and fighting everyone
 
@@ -246,14 +252,15 @@ Every rule in the game either has an honest reason in the world or belongs under
 
 ### At the mast
 
-- **Stash, builds, plating.** The stash is the post's parts reserve. Bea keeps bare frames of both shapes (scavenger/gleaner) in the workshop and bolts on builds and plating from the stash; extracted gear stays fitted for your next launch regardless of buyer.
-- **The archive.** Relics go to whoever paid; the archive is your record of what you brought home. Each relic belongs to one side, and only its owners know its story.
+- **Stash, builds, bench fittings, and fencing.** The stash is the post's parts reserve. Bea keeps bare frames of both shapes (scavenger/gleaner) in the workshop and bolts on builds, plating, and up to two weapon attachments from the stash. Extracted gear and attachments stay fitted for your next launch regardless of buyer, or can be stripped at the mast for their fence price in salvage.
+- **Standing with Hale and Ixil.** Delivering loads, finishing bounties, and bringing home wanted materials raises your standing independently per buyer (New to First Call), raising payouts and discounting builds.
+- **The archive.** Relics go to whoever paid; the archive is your record of what you brought home. Each relic belongs to one side, and only its owners know its story. Completing all four relics of a set opens its sealed files; reaching 24 relics opens extracts from the north mast's logbook.
 
 ### Game rules, not world rules
 
 Don't invent lore to explain these:
-- controls, aim assist, loot card, equal speed across both rig shapes, score/results screen, LEAVE button, match countdowns, bot tuning, and 300 starting salvage;
-- gear stats and special effects (healing on hit, armor shred, wall bounce);
+- controls, dash, aim assist, loot card, equal speed across both rig shapes, score/results screen, LEAVE button, match countdowns, bot tuning, and 300 starting salvage;
+- combat traits (drain, shred, pierce, ricochet, blast, regrow, blastproof), stat numbers, and attachment stacking rules (see [Guns and attachments](#guns-and-attachments) for what each piece is in the world);
 - which relic sets unlock which builds/perks, build prices, duplicate relic payouts, daily double extraction, streaks, last-rig bonus, and kill bounties paying even if you go down later.
 
 ---
@@ -340,13 +347,13 @@ The sealed city's wall is about sixty kilometers around, with forty crew posts a
 
 **The crews.** Nobody holds a post alone. A window can open at any hour, so a post needs pilots in shifts, a mechanic to rebuild rigs between windows, someone on the board to run the mast and the radio, someone to keep the air, water and power going, and runners, who go out into the gallery in suits during stand-downs, to walk rigs to the lifts and cart loads to the truck bays, where the buyers' people wait. Runners take most of a post's dose, and count it. On the north and west runs, a crew is four to ten people who have lived in a few small rooms together for years. On the east wall, where the camp has no people to spare, most posts run on two or three Visitors working double shifts.
 
-**Who lives there.** Human crews, mostly from the settlements along the highway, on the west and north walls. Visitor crews on the east wall, nearest the hills, in the posts they took the season they came down. A few mixed crews, like yours. Every crew works for whoever pays the most. Some posts are empty, most of the south wall's among them. Exit Four's crew went quiet; the next post along checked, as the rule says, and found the post empty. Some posts have rigs walking out of them with nobody inside (see Secrets).
+**Who lives there.** Almost every post belongs to one side or the other: human crews from the highway settlements on the west and north runs, Visitor crews on the east wall nearest the hills, where they took the empty posts the season they came down. Mixed posts are rare, awkward exceptions—putting a Visitor inside a human post takes a pressurized side-room, a spare air plant, and a dangerous crossing under the sky, as with Sef at the north mast. Every crew still takes work from whoever pays most, because neither Nine nor the camp has the people to cover all four runs. Some posts are empty, most of the south wall's among them; Exit Four's went quiet, and some posts still have rigs walking out of them with nobody inside.
 
 **The gallery.** Inside the wall, along its whole length, runs the service gallery: a corridor built for the old crews, wide enough for a maintenance cart, with the intercom wire in its roof. Every post opens onto it, and so do the lifts. It's shielded, but less than a post, so nobody goes into it without a suit, and time in it counts against your dose. Its fire doors are on the guns' schedule: the doors of a stretch open while that stretch stands down, and shut with it. So crews, rigs and loads move along the wall inside it, one stretch at a time, and wait behind a door for the next.
 
 The gallery is plugged with concrete at each of the city's four gates, where the construction robots sealed them. That cuts the wall into four runs, and those are what people mean by the north, east, south and west walls. Inside a run, every crew can reach every other. Between runs, the only way is outside. Rigs go round a gate that way on their own, in a stand-down, because a rig doesn't count its dose. People almost never do.
 
-**Getting around.** Nobody stays in the open near the wall for long: a week or two outside is a lethal dose, and the wall guns shoot anything within a few hundred meters of the wall that isn't on their schedule. Each run of the wall has truck bays, built to supply the old crews. Outer bay and gallery stand-downs cycle every couple of hours: a truck waits outside the guns' reach, crosses when the bay's stretch stands down, and sits inside until the next cycle lets it leave. Everything else moves through the gallery. Going from one run to another means going outside, fast, in a suit, in a stand-down, and almost nobody does it twice.
+**Getting around and pickups.** Nobody stays in the open near the wall for long: a week or two outside is a lethal dose, and the wall guns shoot anything within a few hundred meters that isn't on schedule. Each run has truck bays built to supply the old crews, with outer bay and gallery stand-downs cycling every couple of hours: a truck or sealed crawler waits outside gun reach, crosses during a stand-down, and leaves on the next cycle. Buyers collect on separate stand-downs—or through neutral bay bosses like Marsh—so Nine's trucks and the camp's sealed crawlers never bump into each other at the dock. Everything else moves through the gallery; crossing between runs means going outside, fast, in a suit, and almost nobody does it twice.
 
 **The wall channel.** The wall has its own intercom: a wire through its whole length, built for the crews, that every post can talk on. Nine and the camp reach it by radio, through a relay mast on their own run of the wall. It's how the posts trade, warn each other about the guns, and call for help. Humans and Visitors both use it. Most pilots on both sides have heard the other side's voices for years, and never seen their faces.
 
@@ -395,6 +402,53 @@ Nobody has moved anything since, though everything else has moved: birch splits 
 Each sector mixes four districts: **downtown** (big blocks, stopped cars, long lanes), **the ruins** (gutted buildings where Night fires started), **the yard** (sandbag bunkers, chain-link fences, stalled olive tanks from the Night), and **the plaza** (open square nobody crosses willingly). War wrecks lie everywhere: grey humanoid frames and dark, round Visitor shells.
 
 The pale flowers grow best in craters and thickest across the east hills along the Ember's debris line. Knee-high with grey-felted leaves, they smell of wet coins, bleed blue-green sap that cracks skin, and nothing eats them. Left wild, dead autumn leaves lay the metal right back onto the surface; ground stays clean only when stems are cut and buried deep before leaf-drop. Birds at Nine's overpass live off the bean beds; the ones eating crater flower seed lay eggs that crack under them.
+
+---
+
+## Guns and attachments
+
+Nobody manufactures rig weapons anymore. Everything fired inside Carrow is either pre-Night human hardware pulled from depots, construction yards and police armories, or Visitor ship and colony equipment refitted in the third year of the war.
+
+**The two-clamp standard.** Before the Night, Compact, Union and League armories all built rig arms around the same two-point rail-and-collar mount so an automated depot could refit a frame between quiet-war treaties without swapping the arm actuator. When the Visitors began arming their planting rigs in the war, their machinists milled the same two collars straight off wrecked human frames; human crews on the wall copied Visitor gimbals and timing valves back. That is why every gun still in Carrow carries two universal attachment mounts, and why Bea can clamp a Visitor planter gimbal onto a Compact rail lance in ten minutes at the north mast bench.
+
+### Human make
+
+- **Arm Pistol.** The standard Compact forearm sidearm, bolted into every surplus humanoid frame before it left the factory. Short, reliable, and stamped in the hundreds of thousands for quiet-war patrols.
+- **Pulse Rifle.** The quiet wars' line rifle, stamped by the tens of thousands in Compact and Union depots. Built to trade fire down depot lanes at mid range and keep cycling in dust.
+- **Scatter Cannon.** A close-quarters breach gun built for factory-floor and stairwell fights in the border wars. Heavy recoil, short reach, six heavy shot per cycle.
+- **Rivet SMG.** Not a weapon at all—a high-speed steel-decking riveter from Carrow's high-rise sites, with the contact safety wired down so it sprays fasteners down a street.
+- **Ricochet Gun.** Carrow municipal riot-control gear, built to skip hard composite slugs round street corners and behind barricades. The city's precinct lockers were still full of them when the gates shut.
+- **Frag Tube.** A Compact squad-support launcher built to lob slow, high-explosive shells over low walls and into sandbag bunkers. Heavy enough that a rig braces hard before it fires.
+- **Nail Driver.** A framing driver from the port and rail yards, wound to sink steel spikes through hardwood and I-beam webs. Straight, flat, and built to punch clean through one frame into the next.
+- **Rail Lance.** The quiet wars' anti-rig rifle. Slow to charge and heavy on the leg servos, built to drop another machine across an open yard in two shots before it could duck behind a wall.
+
+### Visitor make
+
+The Ember left home for an empty shore and carried no weapons. Everything below was a hull tool, a shipwright's cutter, or a planting machine until the third year of the war, when the east valley burned and the camp's mechanics fitted them onto rigs.
+
+- **Thorn Spitter.** A light seed-injector built to drive pioneer seed into packed dirt and gravel without a rig having to kneel. Every Visitor frame starts with one on its lower rail.
+- **Hull Stitcher.** A rapid-cycling hull-repair riveter from the Ember's maintenance decks, built to stitch patch plate over micrometeorite scars. High rate, sharp bite against metal plating.
+- **Seed Bloom.** A wide-bore broadcast planter built to puff six coated pioneer seeds at once across broken rock. The hard seed hulls skip off flat stone before they settle.
+- **Needle Swarm.** A fine-bore root-aerator and nutrient injector pulled from the ship's hydroponics bays, with the depth stop ground off so its needles fly fast and straight through thin casing.
+- **Graft Sling.** A long-arm sealant and splice launcher from the Ember's cargo trusses, built to bank a patch plug off a girder into a joint a straight line could not reach.
+- **Seed Pod.** A heavy pioneer-pod launcher built to lob a whole soil-binder cluster from a ridge onto a crater floor. Slow in the air, wide when it bursts.
+- **Light Spear.** A focused cutting laser from the Ember's shipwright bays, built to slice structural ribs clean through in vacuum. It hums instead of banging and leaves no brass on the asphalt.
+- **Hull Cutter.** A heavy thermal beam built to section damaged deck bulkheads from a safe distance. Slow to cycle and heavy on a rig's lift fans, made to part thick plate from across a street.
+
+### Attachments (the two-slot bench)
+
+Every gun carries two standard mounts, and no two copies of the same attachment can share a frame. Crews pull them loose out of crates, vaults and downed rigs inside Carrow, or have Bea bolt them on from the post's rack before a stand-down. What a fitted attachment does in a fight—its trait or stat shift—is a game rule; what it is on the bench is plain salvage:
+
+- **Carbide Feed** *(human)* — Hardened tungsten-carbide tips and riveter collars stripped from Compact yard depots and steel-site guns.
+- **Siphon Line** *(Visitor)* — A hull-repair feed line spliced onto a weapon collar, the kind of hasty field refit east-wall mechanics ran through the war.
+- **Deflector Choke** *(human)* — An angled steel muzzle collar pulled off Carrow's old riot-control ricochet guns to skip rounds off brick and concrete.
+- **Overdrive Rail** *(human)* — A high-voltage magnetic sleeve salvaged from yard nail drivers, wound to accelerate slugs faster through a frame.
+- **Long Barrel** *(human)* — An extended rifled shroud or emitter sleeve taken off long-lane depot rigs; reaches farther and tightens a pattern at the cost of front weight.
+- **Extended Mag** *(human)* — An oversized drum feed or paired capacitor pack strapped under the receiver; holds half again as many rounds and takes longer to top up.
+- **Quick Feed** *(human)* — A spring-loaded strip feed and fast-swap latch pulled off Carrow's security-depot arms.
+- **Cycler** *(Visitor)* — A pioneer-seeder timing valve wired into a weapon's feed to cycle faster, trading a tight pattern for volume.
+- **Gyro Mount** *(Visitor)* — A stabilized gimbal off a hovering Visitor planter, built to hold a tool level over uneven ground while moving.
+- **Hot Load** *(human)* — Over-packed propellant casings or over-driven emitter cells pressed on a strip-bay bench—harder hits, shorter bursts, sharper kick.
 
 ---
 
@@ -490,7 +544,7 @@ The game opens this question through the archive's mast files (at 16 and 24 reli
 
 ## Documents
 
-*Longer pieces, copied word for word into `shared/lore.js` for the archive. Three public wall files (Exit Nine's card, what every Visitor child is told, and Carrow's maintenance notice) are open from the start; fourteen recovered files unlock as their archive sets are finished; and two mast files (`Schedule change` at 16 relics and `North mast logbook` at 24 relics) open as the player's archive deepens. Keep each one short enough to read on a phone.*
+*Longer pieces, copied word for word into `shared/lore.js` for the archive. Completing each relic set of four opens its paired files: **HOME** (Exit Nine card, What every Visitor child is told), **SIGNALS** (Decoded transmission, The count), **THE SEA** (Juno's log, Thessa's log), **THE NIGHT** (Last broadcast, Council memo, Ixil's testimony), **THE CITY** (Maintenance notice, Schedule change), **THE ROAD** (Exit Four field note, The landing party), **THE WAR** (War order, Council minutes Exit Nine ninth year, Field log ninth year), **THE SKY** (Field report: Visitor wreck, Field log fifth year). Reaching 24 relics also opens `North mast logbook, extracts`. Keep each one short enough to read on a phone.*
 
 ### The humans
 
@@ -766,6 +820,7 @@ Each bounty has a name, what it asks, what it pays, its rule in the game (`id go
 | IN AND OUT | Get out with 100 salvage within 1:30 | 200 | `quick fast 90 100` | Nine pays more for a load that gets out before the fighting starts. |
 | NOT A SCRATCH | Get out with 100 salvage without being hit | 400 | `scratch unhurt 100` | A rig that comes home whole costs Nine nothing to fix. |
 | HOLD THE CITY | Be the last rig standing | 400 | `hold last` | The last rig standing takes what the others dropped, and Nine wants all of it. |
+| HEAVY METAL | Down the Warden | 400 | `warden warden 1` | A Warden's drive core keeps a purifier bay turning for a month. |
 
 **The camp**
 
@@ -783,6 +838,7 @@ Each bounty has a name, what it asks, what it pays, its rule in the game (`id go
 | BEFORE THE GUNS | Get out with 150 salvage within 2:00 | 200 | `guns fast 120 150` | The camp would rather have a small load early than lose a big one late. |
 | DEEP SHIFT | Get out in the last 30 seconds with 100 salvage | 400 | `deep late 30 100` | In the last half-minute the other crews have gone, and a careful rig works uncontested. |
 | LAST LIGHT | Be the last rig standing | 400 | `last last` | When no other rig is left in the sector, every part on the ground goes to the air plants. |
+| THE HEAVY WATCHER | Down the Warden | 400 | `heavy warden 1` | A heavy watcher's drive core keeps Deck Seven's fans turning. |
 
 ---
 
@@ -939,6 +995,7 @@ One line each, shown on the launch screen: lines from the logs pilots keep, the 
     LOG: SEVEN'S PEOPLE WORK THE BEAN BEDS. TWO HUNDRED OF THEM, ZERO SEATS.
     LOG: VISITOR RIG FROZE DEAD IN THE STREET. THOUGHT IT WAS AIMING. IT WASN'T.
     LOG: TOMAS MARKED ANOTHER LINE BY HIS BUNK. HIS SISTER THINKS HE WORKS BOARD.
+    LOG: BEA CLAMPED A VISITOR GIMBAL ONTO MY RAIL LANCE. ONLY TOOK TWO BOLTS.
 
 **Visitors**
 
@@ -973,6 +1030,7 @@ One line each, shown on the launch screen: lines from the logs pilots keep, the 
     LOG: HUMAN VOICE KEPT DRIFTING OFF THE WIRE. HARD TO TELL IF THEY ATTENDED.
     LOG: THE EAST RUN CALLS ITSELF THE ROW NOW. TAVI DOES NOT LIKE THE WORD.
     LOG: HESH REFUSED A WHITE-RAG JOB AGAIN. TOOK THE SENTRY RUN INSTEAD.
+    LOG: FITTED A HUMAN RIOT COLLAR ONTO A SEED BLOOM. THEIR GAUGES MATCH OURS.
 
 **Either side**
 
@@ -990,6 +1048,7 @@ One line each, shown on the launch screen: lines from the logs pilots keep, the 
     LOG: LIFT PRINTED ANOTHER LOOTING FINE FOR MY FRAME. WE PAPERED THE DOOR.
     LOG: SEF FEELS THE WALL GUNS THROUGH THE FLOOR BEFORE THE SIRENS START.
     LOG: DRAGGED OUR DOWNED FRAME OUT AT STAND-DOWN. STRIPPED, STILL STANDS.
+    LOG: STRIP-BAY BENCH HAD A NAIL DRIVER RAIL TAPED TO A HULL STITCHER. IT RAN.
 
 **Archive milestone logs**
 
@@ -1017,6 +1076,310 @@ As a player fills their archive (stages 1, 2 and 3 at 8, 16 and 24 relics), the 
     LOG: DECK SEVEN SEALED THIS MORNING. THESSA MOVED HER RAIL TO DECK FOUR.
     LOG: CLEAN SOIL FROM THE EAST VALLEY GREW BEANS TWICE AS HIGH THIS SPRING.
     LOG: ASKED HESH WHAT THE YARD AT SEVEN BUILT. HESH SAID A DEPOT, AND LEFT.
+
+### Reactive logs
+
+After a life ends, the next launch screen's operator log keys to what just happened in `endLife`—who or what downed the rig, how close the fight or the gates were, whether the cell brought a relic over the wall, whether you came home clean or unhurt, or switched buyers between windows. Matching triggers are checked in priority order, skipping lines shown recently so the same line never repeats back-to-back, and falling back to the general logs above once a trigger's lines have been heard. Every line is copied word for word into `shared/lore.js`.
+
+**Downed by Kade's rig (`by_kade`)**
+
+*Humans*
+
+    LOG: KADE'S RIG WAS IN THE SECTOR TODAY. FIRED BEFORE MY LENS CLEARED.
+    LOG: TOOK FIRE FROM KADE'S OLD FRAME. HE DIDN'T ANSWER WHEN I CALLED HIS POST.
+
+*Visitors*
+
+    LOG: THE OLD WEST-WALL FRAME TOOK MY RIG DOWN. IT STILL FIGHTS THE WAR.
+    LOG: KADE'S RIG WAS OUT TODAY. FAST ON THE CORNER, NO WORD ON THE CHANNEL.
+
+**Downed by Juno's rig (`by_juno`)**
+
+*Humans*
+
+    LOG: JUNO'S FRAME GOT THE DROP ON ME BY THE OVERPASS. CLEAN SHOT.
+    LOG: RAN INTO JUNO'S RIG IN THE RUINS. NO WORD ON THE CHANNEL AFTER.
+
+*Visitors*
+
+    LOG: A YOUNG HUMAN RIG SHOT MINE DOWN TODAY. IT HAD THREAD TIED TO ONE ARM.
+    LOG: JUNO'S RIG TOOK THE STREET BEFORE I COULD TURN. WE LOST THE PACK.
+
+**Downed by Ixil's rig (`by_ixil`)**
+
+*Humans*
+
+    LOG: IXIL'S RIG WAS OUT TODAY. SLOW ON THE TURN, STEADY ON THE TRIGGER.
+    LOG: THAT OLD EAST-WALL SHELL STILL HOLDS A LINE. IT COST ME A FRAME.
+
+*Visitors*
+
+    LOG: IXIL'S OLD SHELL WAS IN THE SECTOR TODAY. IT HELD ITS CORNER WELL.
+    LOG: TOOK FIRE FROM IXIL'S OLD SHELL. IT SHOT THE WAY IT FOUGHT IN YEAR SIX.
+
+**Downed by Thessa's rig (`by_thessa`)**
+
+*Humans*
+
+    LOG: THESSA'S RIG DROPPED ME IN THE RUINS. MY CALL SIGN GOES ON ITS CLOTH NOW.
+    LOG: CAUGHT BY THESSA'S SHELL TODAY. IT WAITED UNTIL I WAS OUT OF COVER.
+
+*Visitors*
+
+    LOG: THESSA'S RIG TOOK MY FRAME DOWN. SHE TIES EVERY NAME IT TAKES.
+    LOG: MET THESSA'S SHELL ON THE SAME BLOCK. DECK SEVEN NEEDED THE FILTERS TOO.
+
+**Caught by the gates (`by_gates`)**
+
+*Humans*
+
+    LOG: MISSED THE LAST LIFT. THE WALL GUNS TURNED THE FRAME TO SCRAP AT ZERO.
+    LOG: THREE MINUTES IS SHORT WHEN YOUR BAG IS FULL. THE GATES BEAT ME BACK.
+
+*Visitors*
+
+    LOG: THE WALL GUNS WOKE BEFORE MY RIG REACHED THE PAD. ONLY STATIC CAME BACK.
+    LOG: STAYED FOR ONE MORE CRATE AND LOST THE STAND-DOWN. THE WALL KEEPS COUNT.
+
+*Either side*
+
+    LOG: THE WALL GUNS SHAKE THE FLOOR THREE SECONDS BEFORE THE FEED CUTS.
+
+**Downed while holding a called lift (`on_pad`)**
+
+*Humans*
+
+    LOG: CALLED THE LIFT AND DREW THE WHOLE BLOCK. LOST IT TWO SECONDS SHORT.
+    LOG: THE LIFT CAME UP EMPTY TODAY. MY RIG WENT DOWN RIGHT ON THE PAINT.
+
+*Visitors*
+
+    LOG: HELD THE PAD UNTIL THE LAST STEP. A SHOT FROM THE ALLEY TOOK THE LOAD.
+    LOG: THE LIFT RISES LOUD IN CARROW. EVERYTHING ON THE BLOCK CAME TO LOOK.
+
+**Downed by a Seal sentry (`by_seal`)**
+
+*Humans*
+
+    LOG: TWO YELLOW ONES CAME TO THE GUNFIRE AND BOXED MY RIG IN AN ALLEY.
+    LOG: THE SEAL DOESN'T CARE WHOSE JOB YOU'RE ON. LOST A FRAME TO A SENTRY.
+
+*Visitors*
+
+    LOG: A YELLOW WATCHER HELD THE VAULT DOOR BETTER THAN I DID. FRAME LOST.
+    LOG: THE WATCHERS HEAR EVERY VAULT. ONE CAME ROUND THE CORNER SILENT.
+
+**Rig lost, cell brought home a relic (`pocket_relic`)**
+
+*Humans*
+
+    LOG: LOST THE RIG IN THE RUINS, BUT THE CELL CLEARED THE WALL WITH A RELIC.
+    LOG: BEA PULLED THE RELIC OUT OF THE CELL STILL WARM. WORTH THE FRAME.
+
+*Visitors*
+
+    LOG: THE FRAME STAYED IN CARROW. THE CELL BROUGHT THE RELIC OVER THE WALL.
+    LOG: ONE THING ALWAYS COMES HOME. TODAY IT WAS FROM BEFORE THE NIGHT.
+
+**Downed mid-reload (`reloading`)**
+
+*Humans*
+
+    LOG: MAG RAN DRY MID-CORNER. HEARD THE CLICK OVER THE LINK AND KNEW.
+    LOG: CAUGHT RELOADING IN THE OPEN. BEA SAYS CHECK YOUR COUNT BEFORE YOU STEP.
+
+*Visitors*
+
+    LOG: THE CUTTER CYCLED DRY AT THE WRONG STEP. THEY DID NOT WAIT FOR IT.
+    LOG: LOST THE FRAME BETWEEN CYCLES. A PAUSE IN CARROW COSTS THE WHOLE RIG.
+
+**Downed in under 25 seconds (`quick_down`)**
+
+*Humans*
+
+    LOG: TWENTY SECONDS IN CARROW AND THE SCREEN WENT TO SNOW. ROUGH DROP.
+    LOG: DIDN'T EVEN CLEAR THE FIRST STREET. BEA HASN'T PUT HER WRENCH DOWN YET.
+
+*Visitors*
+
+    LOG: LINK DROPPED BEFORE THE FIRST CRATE. WE LAUNCH AGAIN ON THE NEXT WINDOW.
+    LOG: SHORTEST SHIFT THIS CYCLE. THE FRAME BARELY TOUCHED THE PAVEMENT.
+
+**Lost a close fight, opponent under 15 HP (`close_fight`)**
+
+*Humans*
+
+    LOG: ONE MORE ROUND AND THAT FRAME WAS MINE. WATCHED IT LIMP OFF ON ITS FEED.
+    LOG: LEFT THEIR RIG SMOKING AND STILL LOST IT. CLOSE CALLS DON'T PAY.
+
+*Visitors*
+
+    LOG: THEIR SHELL WAS CRACKED OPEN WHEN MINE WENT DARK. ONE BREATH SHORT.
+    LOG: TRADED FIRE TO THE LAST SCRAP OF PLATE. THEY WALKED AWAY TO THE LIFT.
+
+**Downed by a rig on the same side (`friendly_fire`)**
+
+*Humans*
+
+    LOG: SHOT DOWN BY ANOTHER NINE RIG OVER ONE CRATE OF WIRE. SAME TRUCK FRIDAY.
+    LOG: MET ANOTHER HUMAN FRAME ON THE PLAZA. NEITHER OF US HELD FIRE.
+
+*Visitors*
+
+    LOG: ANOTHER SHELL FROM THE EAST WALL TOOK MY LOAD. WE WEAR THE SAME SHAPE.
+    LOG: DOWNED BY ONE OF OUR OWN FRAMES. WHOEVER FLEW IT NEEDED COPPER MORE.
+
+**Last rig standing and extracted (`won`)**
+
+*Humans*
+
+    LOG: LAST FRAME WALKING IN THE SECTOR. TOOK THE LIFT UP WITH AN EMPTY STREET.
+    LOG: CLEARED THE WHOLE STAND-DOWN. THE KIDS WILL NEED MORE CHALK ON THE TRUCK.
+
+*Visitors*
+
+    LOG: EVERY OTHER SIGNAL DROPPED BEFORE THE LIFT CAME. THE STREET WAS QUIET.
+    LOG: LAST SHELL IN THE SECTOR. BROUGHT THE WHOLE LOAD BACK TO THE EAST WALL.
+
+**Extracted with 100+ salvage without being hit (`unhurt`)**
+
+*Humans*
+
+    LOG: BROUGHT THE RIG HOME WITHOUT A DENT. BEA ACTUALLY SMILED AT THE BENCH.
+    LOG: FULL LOAD HOME AND NOT A SCRATCH ON THE PAINT. CLEANEST SHIFT ALL WEEK.
+
+*Visitors*
+
+    LOG: NOT ONE MARK ON THE SHELL. NO PARTS SPENT ON REPAIR THIS CYCLE.
+    LOG: SLIPPED THROUGH CARROW UNTOUCHED. THE AIR PLANT GETS EVERY GRAM.
+
+**Extracted with 100+ salvage and zero kills (`clean`)**
+
+*Humans*
+
+    LOG: GOT A FULL LOAD OUT WITHOUT DROPPING ANYBODY. HARDER THAN SHOOTING.
+    LOG: PASSED TWO RIGS IN THE RUINS AND KEPT WALKING. CAME HOME WITH COPPER.
+
+*Visitors*
+
+    LOG: NO RIGS DOWNED, FULL PACK HOME. NO NEW KNOT ON THE CORD TONIGHT.
+    LOG: CARRIED WHITE CLOTH PAST TWO FRAMES AND BOTH LET ME PASS TO THE PAD.
+
+**Extracted in the final 15 seconds (`late_out`)**
+
+*Humans*
+
+    LOG: RODE THE LIFT OUT WITH THE SIRENS ALREADY SCREAMING. PAINT SCORCHED.
+    LOG: LAST TEN SECONDS BEFORE THE GATES. THE WALL GUNS WERE ALREADY HUMMING.
+
+*Visitors*
+
+    LOG: LIFT CLEARED THE WALL WITH SECONDS LEFT. THE FLOOR SHOOK UNDER THE BOARD.
+    LOG: WORKED THE DEEP SHIFT UNTIL THE SIRENS WOKE. EVERYONE ELSE HAD GONE.
+
+**Extracted after dropping to 20 HP or less (`scraped_out`)**
+
+*Humans*
+
+    LOG: LIMPED ONTO THE PAD ON ONE GOOD LEG AND SPARKS. THE LIFT HELD.
+    LOG: HALF THE FRAME STAYED IN CARROW, BUT THE BAG MADE IT OVER THE WALL.
+
+*Visitors*
+
+    LOG: SHELL CRACKED DOWN TO THE CORE, STILL MADE THE LIFT. WE PATCH IT TONIGHT.
+    LOG: CAME HOME SMOKING WITH ONE BAR LEFT. THE LOAD WAS STILL DRY INSIDE.
+
+**Extracted with 2+ rigs downed (`heavy_kills`)**
+
+*Humans*
+
+    LOG: TWO WRECKS LEFT IN THE SECTOR AND THEIR PARTS IN MY BAG. HEAVY SHIFT.
+    LOG: TOOK TWO FRAMES OUT ON THE WAY TO THE LIFT. THE CHANNEL WENT REAL QUIET.
+
+*Visitors*
+
+    LOG: TWO FRAMES DOWN ON ONE SHIFT. WE TIE THEIR CALL SIGNS BEFORE WE SLEEP.
+    LOG: FOUGHT THROUGH TWO RIGS FOR THE PAD. DECK SEVEN BREATHES TONIGHT.
+
+**Extracted with a relic (`relic_out`)**
+
+*Humans*
+
+    LOG: PULLED SOMETHING FROM BEFORE THE NIGHT OUT OF A VAULT. STILL DRY.
+    LOG: COUNCIL PAYS GOOD FOR OLD BOXES. HALF THE POST CAME TO LOOK AT IT.
+
+*Visitors*
+
+    LOG: BROUGHT A HUMAN THING OUT OF THEIR VAULT. THE ELDERS ASKED TO HOLD IT.
+    LOG: ANOTHER PIECE FROM THEIR OLD BOXES. WE STUDY IT AND STILL DO NOT KNOW.
+
+**Switched buyers between launches (`switched`)**
+
+*Humans*
+
+    LOG: FLEW FOR THE CAMP LAST SHIFT, NINE THIS ONE. COPPER SPENDS THE SAME.
+    LOG: BACK IN A WALKER FRAME AFTER AN EAST-WALL RUN. FEET FEEL HEAVY AGAIN.
+
+*Visitors*
+
+    LOG: TOOK NINE'S PAY LAST WINDOW, BACK ON THE EAST LINE NOW. NOBODY ASKS.
+    LOG: BACK IN A HOVERING SHELL AFTER FLYING FOR NINE. WIDE LENS FEELS RIGHT.
+
+**Cracked a vault, then went down (`vault_down`)**
+
+*Humans*
+
+    LOG: FORCED THE BANK VAULT AND RANG THE BELL FOR EVERY RIG IN CARROW.
+    LOG: OPENED THE VAULT, NEVER MADE THE DOOR. SOMEBODY ELSE WALKED OUT WITH IT.
+
+*Visitors*
+
+    LOG: THE VAULT ALARM BROUGHT BOTH WATCHERS AND RIGS. LOST THE FRAME INSIDE.
+    LOG: CRACKED THE OLD BOX, LOST THE SHELL TWO STREETS LATER. CARROW KEEPS IT.
+
+**Downed in the plaza (`down_plaza`)**
+
+*Humans*
+
+    LOG: HALE SAID STAY OFF THE PLAZA. WENT ANYWAY AND LOST THE FRAME.
+
+*Visitors*
+
+    LOG: TOO MUCH OPEN PAVEMENT IN THE PLAZA. NO COVER WHEN THE SHOTS START.
+
+**Downed in the yard (`down_yard`)**
+
+*Humans*
+
+    LOG: LOST THE RIG AMONG THE CONTAINERS IN THE YARD. TOO MANY BLIND CORNERS.
+
+*Visitors*
+
+    LOG: THE MACHINE YARD STILL HAS OLD DEBRIS IN THE GRASS. LOST MY FRAME THERE.
+
+**Downed by the other side (`down_other`)**
+
+*Humans*
+
+    LOG: A VISITOR SHELL TOOK MY RIG APART IN THE RUINS. NO SOUND BUT THAT HUM.
+    LOG: CAUGHT BY AN EAST-WALL FRAME. ITS BEAM CUT RIGHT THROUGH THE PLATE.
+
+*Visitors*
+
+    LOG: A HUMAN WALKER DROPPED MY SHELL TODAY. BRASS SHELLS ALL OVER THE STREET.
+    LOG: LOST A FRAME TO A NINE RIG. WE SALVAGE WHAT WE CAN NEXT STAND-DOWN.
+
+**Extracted with the buyer's bounty done (`out_job`)**
+
+*Humans*
+
+    LOG: FILLED HALE'S ORDER AND GOT THE RIG BACK WHOLE. TRUCK ROLLS ON TIME.
+    LOG: JOB DONE, PARTS ON THE DOCK. NINE BUYS ANOTHER WEEK OF CLEAN WATER.
+
+*Visitors*
+
+    LOG: IXIL'S ORDER IS COUNTED AND STORED. THE AIR PLANT HOLDS ANOTHER CYCLE.
+    LOG: BROUGHT IN WHAT THE CAMP ASKED FOR. THREE ROOMS STAY UNSEALED.
 
 ---
 
