@@ -391,7 +391,8 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   function addPlayer(name, bot, join = []) {
     const used = new Set(Object.values(players).map(p => p.color));
     const p = { id: nextId++, name, bot, color: COLORS.find(c => !used.has(c)) || pick(COLORS), kills: 0, place: 0, wins: 0,
-      x: 0, y: 0, dx: 0, dy: 0, hp: 100, ar: 0, kit: { ...STARTER, mods: [] }, modPick: null, build: bot ? pick(PAID) : 'scavenger', side: bot && random() < 0.5 ? 'visitor' : 'human', state: 'spec', aim: 0, aimA: null, trig: false, pull: false, cool: 0, acq: 0, tgt: null, hurtT: -9, hitT: -9 };
+      x: 0, y: 0, dx: 0, dy: 0, hp: 100, ar: 0, kit: { ...STARTER, mods: [] }, modPick: null, build: bot ? pick(PAID) : 'scavenger', side: bot && random() < 0.5 ? 'visitor' : 'human', state: 'spec', aim: 0, aimA: null, trig: false, pull: false, cool: 0, acq: 0, tgt: null, hurtT: -9, hitT: -9,
+      dashN: 0, dashCd: 0, dashDx: 0, dashDy: 0, dashReq: false };
     if (bot && LORE_SIDES[name]) p.side = LORE_SIDES[name];   // Kade and Juno fly as humans, Ixil and Thessa as Visitors
     if (bot) Object.assign(p, { mind: new BT.Blackboard(), strafe: 1, think: 0, likes: Object.fromEntries(Object.keys(GEAR).map(k => [k, rand(0, 1.5)])), modLikes: Object.fromEntries(S.MOD_IDS.map(k => [k, rand(0, 1.0)])) });
     players[p.id] = p;
@@ -447,12 +448,13 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     p.carry = null; p._wKey = '';
     if (!p.bot) events.push(['l', p.id, p.build, carriedGear ? 1 : 0, S.bountyFor(p.jobPick, p.side, deal + matchNo).id, paidMods]);   // launched with this build: the phone pays for it (nothing when carrying gear in) and any bench-fitted mods; and the bounty it got
     Object.assign(p, best, { kit, lx: best.x, ly: best.y, hp: 100, ar: 0, stress: 0, lastHurtBy: null, stimT: 0, stimCd: 0, offer: null, state: 'in', place: 0, kills: 0, salvage: 0, relics: [], mats: [], ext: 0, banked: 0, bankedRelics: 0, bankedMats: 0, bounty: 0, sentriesDowned: 0, wardensDowned: 0, alone: false,
-      cool: 0, acq: 0, tgt: null, foe: null, goal: null, path: null, hurtT: -9, hitT: -9, aimA: null, trig: false, pull: false, killer: '', killerId: 0, magOf: null, reloadT: 0, shotT: -9 });   // (magOf: launching, the gun comes loaded)
+      cool: 0, acq: 0, tgt: null, foe: null, goal: null, path: null, hurtT: -9, hitT: -9, aimA: null, trig: false, pull: false, killer: '', killerId: 0, magOf: null, reloadT: 0, shotT: -9,
+      dashN: 0, dashCd: 0, dashDx: 0, dashDy: 0, dashReq: false });   // (magOf: launching, the gun comes loaded)
     p.ar = armorOf(p);
     p.job = p.bot ? botJob(p) : S.bountyFor(p.jobPick, p.side, deal + matchNo); p.jobDone = false; p.jobPaid = 0;   // this launch's bounty, one of this match's offers
     if (p.bot) planFor(p);
     p.log = { t0: time, carried: carried ? [...SLOTS.map(sl => carried[sl]).filter(Boolean), ...(carried.mods || [])].join('+') : '', shots: 0, hits: 0, dealt: 0, taken: 0, crates: 0, equips: 0, modEquips: 0, walked: 0, seen: null, low: 100, people: humans().length, rigs: raiders().length,
-      vaults: 0, full: null, spilled: 0, looted: 0, sealTaken: 0, sentries: 0, called: 0, held: 0, reloads: 0, reloadS: 0, farShots: 0, farHits: 0, flinchShots: 0, crits: 0 };
+      vaults: 0, full: null, spilled: 0, looted: 0, sealTaken: 0, sentries: 0, called: 0, held: 0, reloads: 0, reloadS: 0, farShots: 0, farHits: 0, flinchShots: 0, crits: 0, dashes: 0 };
     dropDrone(p); if (phys) p.col = S.addDrone(phys, p.x, p.y, p);
   }
   // shred: armor takes that many times the damage (a Visitor gun that tears armor). Returns the damage done
@@ -493,7 +495,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       foeGun: src ? (src.sentry ? 'seal' : src.kit.weapon) : '', range: src ? Math.round(dist(src, p)) : null, foeHp: src ? Math.round(src.hp + src.ar) : null,
       // downed by a rig: did it land the first hit of the exchange (flinch rewards shooting first)? and were you mid-reload?
       struck: outcome === 'down' && src && !src.sentry ? firstStrike(p, src) : null, reloading: outcome === 'down' ? (p.reloadT || 0) > 0 : null,
-      reloads: l.reloads, reloadS: +l.reloadS.toFixed(1), farShots: l.farShots, farHits: l.farHits, flinchShots: l.flinchShots, crits: l.crits,
+      reloads: l.reloads, reloadS: +l.reloadS.toFixed(1), farShots: l.farShots, farHits: l.farHits, flinchShots: l.flinchShots, crits: l.crits, dashes: l.dashes,
       // pacing: bot style and when its calm broke (if at all)
       style: p.bot ? p.style || '' : '', calmAt: p.bot ? (p.calmAt ?? null) : null, calmBy: p.bot ? (p.calmBy || '') : '', pacifist: p.bot ? !!p.st?.pacifist : false,
       // the bounty: the three on offer, the one taken, whether it was done (people only)
@@ -578,7 +580,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     for (const o of raiders()) if (o !== p && dist(o, p) < 420) o.stress = clamp((o.stress || 0) + 22, 0, 100);
     say(`${by} DOWNED ${p.name}`);
     if (src && !src.sentry) { src.kills++; src.bounty += S.KILL_BOUNTY; events.push(['p', src.id, `+${S.KILL_BOUNTY} BOUNTY`, '#e8b830']); bountyCheck(src, 'kill'); shaveCalm(src, 0, true); }
-    Object.assign(p, { state: 'dead', killer: by, killerId: src && !src.sentry ? src.id : 0, ar: 0, hp: 0, trig: false, pull: false });
+    Object.assign(p, { state: 'dead', killer: by, killerId: src && !src.sentry ? src.id : 0, ar: 0, hp: 0, trig: false, pull: false, dashN: 0, dashReq: false });
     dropDrone(p);
   }
 
@@ -711,7 +713,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     say(`${p.name} EXTRACTED${p.banked ? ' WITH ' + p.banked + ' SALVAGE' : ''}`);
     leaveField(p);
   }
-  function leaveField(p) { Object.assign(p, { state: 'out', ext: 0, trig: false, pull: false }); dropDrone(p); }
+  function leaveField(p) { Object.assign(p, { state: 'out', ext: 0, trig: false, pull: false, dashN: 0, dashReq: false }); dropDrone(p); }
   // the pads for this point in the match: announce, then open, each inside the circle that will be safe
   function updatePads() {
     PADS.forEach(([at, open], i) => {
@@ -1038,7 +1040,9 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     b.fled = { x: f.x, y: f.y, t: time };   // for a while, a pad that way isn't worth it
     if (b.goal) { b.shun = b.goal; b.shunT = time + 10; b.goal = null; }   // nor whatever we were going for: it's that way too
     const away = inside({ x: b.x - (f.x - b.x) / d * 200, y: b.y - (f.y - b.y) / d * 200 }, 60);
-    navTo(b, freeSpot(away.x, away.y, 20, H)); return true;   // open ground that way (not inside a wall we'd push against)
+    navTo(b, freeSpot(away.x, away.y, 20, H));
+    if (time - b.hurtT < 0.6) b.dashReq = true;
+    return true;   // open ground that way (not inside a wall we'd push against)
   }
   function goExtract(b) {   // carrying enough (or the gates are closing, or we're hurt and have something): get to a pad
     // (not a pad the rig we just ran from is nearer to: we'd run back into it, then away, over and over)
@@ -1066,7 +1070,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     // hurt, or between shots of a slow gun: duck behind something, then step back out to shoot
     if ((b.hp + b.ar < COVER_AT || (W.rate < 1.5 && b.cool > 0.3)) && d < W.range * 1.2) {
       const c = coverFrom(b, f);
-      if (c) { navTo(b, c); return true; }
+      if (c) { navTo(b, c); if (b.hp + b.ar < COVER_AT) b.dashReq = true; return true; }
     }
     const outgunned = weaponOf(f).range > W.range;   // they out-range us: rush them instead of trading shots at their range
     const want = W.range * (outgunned ? 0.4 : W.hold || 0.7), radial = clamp((d - want) / 60, -1, 1);
@@ -1211,6 +1215,17 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     }
   }
 
+  function startDash(p) {
+    if (p.state !== 'in' || p.dashN > 0 || p.dashCd > 0) return false;
+    const face = p.aimA !== null && p.aimA !== undefined ? p.aimA : (p.face ?? p.aim);
+    const dir = S.dashDir(p.dx, p.dy, face);
+    p.dashDx = dir.x; p.dashDy = dir.y;
+    p.dashN = S.DASH.steps; p.dashCd = S.DASH.cd;
+    events.push(['D', p.x | 0, p.y | 0, p.id]);
+    if (p.log) p.log.dashes++;
+    return true;
+  }
+
   // ---------- the game loop ----------
   function update() {
     events = [];
@@ -1320,7 +1335,13 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     for (const b of rs) if (b.bot) botThink(b, half);
     for (const p of rs) {   // the same step the phone predicts for its own drone (shared/sim.js)
       const x0 = p.x, y0 = p.y;
-      Object.assign(p, S.moveDrone(phys, p.col, p.x, p.y, p.dx, p.dy, S.speedOf(p.kit, p.stimT > 0, p.recoilN > 0), DT, half));
+      if (p.dashReq) { startDash(p); p.dashReq = false; }
+      const dashing = p.dashN > 0;
+      Object.assign(p, dashing
+        ? S.moveDrone(phys, p.col, p.x, p.y, p.dashDx, p.dashDy, S.DASH.speed, DT, half)
+        : S.moveDrone(phys, p.col, p.x, p.y, p.dx, p.dy, S.speedOf(p.kit, p.stimT > 0, p.recoilN > 0), DT, half));
+      if (p.dashN > 0) p.dashN--;
+      if (p.dashCd > 0) p.dashCd--;
       p.stimT -= DT; p.stimCd -= DT; p.recoilN--;
       if (p.log) {
         p.log.walked += Math.hypot(p.x - x0, p.y - y0);
@@ -1479,9 +1500,11 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       let dx = Number.isFinite(+d.dx) ? +d.dx : 0, dy = Number.isFinite(+d.dy) ? +d.dy : 0; const l = Math.hypot(dx, dy);
       if (l > 1) { dx /= l; dy /= l; }
       p.dx = dx; p.dy = dy;
+      if (d.dash) p.dashReq = true;
       // a phone's step also carries its aim and trigger, so a shot lands on the same step on both sides
       if (d.f !== undefined) input(p, 'aim', { a: d.aiming ? d.a : null, f: d.f });
     }
+    if (type === 'dash') p.dashReq = true;
     if (type === 'aim') {     // aim stick: an angle (or null to stop aiming) and whether the trigger is held
       const a = +d.a;
       p.aimA = d.a === null || !Number.isFinite(a) ? null : a;

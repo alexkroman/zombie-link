@@ -554,6 +554,42 @@ const S = (await import('../shared/sim.js')).default;
   gm.dispose();
 }
 
+// dash: burst of speed in move (or facing) direction, locked during burst, cooldown, wall collision, reset on deploy
+{
+  const gd = G.createMatch({ seed: 11 }), p = gd.addPlayer('P', false), q = gd.addPlayer('Q', false);
+  for (const r of [p, q]) r.build = '';
+  gd.newMatch(); gd.walls = []; gd.crates = []; gd.items = [];
+  const place = (r, x, y) => { Object.assign(r, { x, y, dx: 0, dy: 0, lx: x, ly: y }); r.col.setTranslation({ x, y }); };
+  place(p, 0, 0); place(q, 900, 900);
+  // dash right while moving right; even if stick changes mid-dash, direction stays locked
+  gd.input(p, 'input', { dx: 1, dy: 0, a: 0, aiming: false, f: false, dash: true });
+  gd.update();
+  const dashEv = gd.events.some(e => e[0] === 'D' && e[3] === p.id);
+  gd.input(p, 'input', { dx: 0, dy: 1, a: 0, aiming: false, f: false, dash: false });
+  for (let i = 1; i < S.DASH.steps; i++) gd.update();
+  const expected = S.DASH.steps * S.DASH.speed * S.STEP;
+  ok(dashEv && Math.abs(p.x - expected) < 1 && Math.abs(p.y) < 1, `dash bursts ${expected} units in locked move direction (${p.x.toFixed(1)}, ${p.y.toFixed(1)})`);
+  // cooldown blocks an immediate second dash
+  const xBefore = p.x;
+  gd.input(p, 'input', { dx: 1, dy: 0, a: 0, aiming: false, f: false, dash: true });
+  gd.update();
+  ok(p.dashN === 0 && p.x - xBefore < S.DASH.speed * S.STEP * 0.6, 'dash cannot re-trigger during cooldown');
+  // after cooldown expires, dash works again (and falls back to facing/aim when still)
+  for (let i = 0; i < S.DASH.cd; i++) { gd.input(p, 'input', { dx: 0, dy: 0, a: Math.PI / 2, aiming: true, f: false, dash: false }); gd.update(); }
+  place(p, 0, 0);
+  gd.input(p, 'input', { dx: 0, dy: 0, a: Math.PI / 2, aiming: true, f: false, dash: true });
+  for (let i = 0; i < S.DASH.steps; i++) { gd.update(); gd.input(p, 'input', { dx: 0, dy: 0, a: Math.PI / 2, aiming: true, f: false, dash: false }); }
+  ok(Math.abs(p.y - expected) < 1 && Math.abs(p.x) < 1, `standing still dashes along aim direction (${p.x.toFixed(1)}, ${p.y.toFixed(1)})`);
+  // wall stops a dash cleanly instead of tunneling through
+  gd.newMatch(); gd.walls = [{ x: 30, y: -100, w: 20, h: 200, k: 'w' }]; gd.crates = []; gd.items = [];
+  place(p, 0, 0); place(q, 900, 900);
+  ok(p.dashCd === 0 && p.dashN === 0, 'new match resets dash state and cooldown');
+  gd.input(p, 'input', { dx: 1, dy: 0, a: 0, aiming: false, f: false, dash: true });
+  for (let i = 0; i < S.DASH.steps; i++) { gd.update(); gd.input(p, 'input', { dx: 1, dy: 0, a: 0, aiming: false, f: false, dash: false }); }
+  ok(p.x < 30 - S.RAIDER_R + 1, `a wall stops a dash cleanly (x=${p.x.toFixed(1)})`);
+  gd.dispose();
+}
+
 // pacing: calm math + progress-triggered calm breaks, concurrent-attacker budget, L4D phase machine, Seal surge, final-30s crescendo
 {
   const maxStyleCalm = Math.max(...Object.values(G.TUNE.STYLES).map(st => G.TUNE.BOT_CALM[1] * st.calm));
