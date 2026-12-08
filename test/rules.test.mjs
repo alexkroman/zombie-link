@@ -666,6 +666,115 @@ const S = (await import('../shared/sim.js')).default;
   ok(G.GEAR.pistol.speed >= 1600 && G.GEAR.rifle.speed >= 1600 && G.GEAR.thorn.speed === G.GEAR.pistol.speed && G.GEAR.smg.speed < 1000, 'precision guns fly fast enough to land where you aimed; position guns stay slower');
 }
 
+// gun build layer: visible trait system, 2 mod slots, stat/trait stacking, field fitting, carry-in & bench mods, and gun/mod lore
+{
+  const S = (await import('../shared/sim.js')).default;
+  const L = (await import('../shared/lore.js')).default;
+  const weapons = Object.keys(S.GEAR).filter(k => S.GEAR[k].slot === 'weapon');
+
+  // 1. Visible traits promote existing gear twists and stack cleanly with mods
+  ok(Object.keys(S.TRAITS).length === 7 && ['drain', 'shred', 'pierce', 'bounce', 'blast', 'regrow', 'blastproof'].every(k => S.TRAITS[k]), 'all seven gear twists are visible traits');
+  ok(S.traitsOf('thorn').some(t => t.id === 'drain' && t.tag === 'DRAIN 25%'), 'thorn spitter exposes DRAIN trait');
+  ok(S.traitsOf('chorus').some(t => t.id === 'shred' && t.tag === 'SHRED 2X'), 'hull stitcher exposes SHRED trait');
+  ok(S.traitsOf('echo').map(t => t.id).sort().join(',') === 'bounce,drain', 'graft sling exposes both RICOCHET and DRAIN');
+  ok(S.traitsOf('husk').some(t => t.id === 'regrow') && S.traitsOf('carapace').some(t => t.id === 'blastproof'), 'Visitor armor exposes REGROW and BLASTPROOF traits');
+  ok(S.traitsOf('rifle', ['shred_tip', 'siphon_tap']).map(t => t.id).sort().join(',') === 'drain,shred', 'trait mods graft SHRED and DRAIN onto a plain pulse rifle');
+  ok(S.traitsOf('thorn', ['siphon_tap']).find(t => t.id === 'drain').tag === 'DRAIN 45%', 'SIPHON LINE stacks drain on thorn spitter (25% -> 45%)');
+  ok(S.traitsOf('nailer', ['bore_rail']).find(t => t.id === 'pierce').tag === 'PIERCE X2', 'OVERDRIVE RAIL stacks pierce on nail driver (x1 -> x2)');
+  ok(S.traitsOf('bouncer', ['bank_choke']).find(t => t.id === 'bounce').tag === 'RICOCHET X3', 'DEFLECTOR CHOKE stacks ricochet on ricochet gun (x2 -> x3)');
+
+  // 2. cleanMods deduplication, 2-slot cap, weaponStats and speedOf integration
+  ok(S.cleanMods(['shred_tip', 'shred_tip', 'drum_mag', 'long_barrel', 'bogus']).join(',') === 'shred_tip,drum_mag', 'cleanMods deduplicates, drops invalid ids, and caps at 2 slots');
+  const modRifle = S.weaponStats('rifle', ['long_barrel', 'drum_mag']);
+  ok(modRifle.range > S.GEAR.rifle.range && modRifle.spread < S.GEAR.rifle.spread && modRifle.mag === 45 && modRifle.reload > S.GEAR.rifle.reload, 'LONG BARREL + EXTENDED MAG reshape range, spread, magazine and reload');
+  const modFrag = S.weaponStats('frag', ['heavy_charge', 'bank_choke']);
+  ok(modFrag.dmg > S.GEAR.frag.dmg && modFrag.blast === S.GEAR.frag.blast + 15 && modFrag.bounce === 1, 'HOT LOAD + DEFLECTOR CHOKE boost frag damage, blast radius, and wall bounce');
+  const baseSpd = S.speedOf({ weapon: 'rail', armor: '', gadget: '', mods: [] }, false, true);
+  const gyroSpd = S.speedOf({ weapon: 'rail', armor: '', gadget: '', mods: ['gyro_mount'] }, false, true);
+  ok(gyroSpd > baseSpd, `GYRO MOUNT raises move speed and softens recoil slowdown (${baseSpd.toFixed(1)} -> ${gyroSpd.toFixed(1)})`);
+
+  // 3. In-match fitting, slot swapping, duplicate rejection, weapon swap preservation, vault drops, and death spill
+  const gm = G.createMatch({ seed: 31 }), A = gm.addPlayer('A', false), B = gm.addPlayer('B', false);
+  for (const p of [A, B]) p.build = '';
+  gm.newMatch(); gm.walls = []; gm.crates = []; gm.items = [];
+  const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
+  gm.items = [
+    { id: 9101, x: 0, y: 0, k: 'd', v: 'shred_tip' },
+    { id: 9102, x: 5, y: 0, k: 'd', v: 'drum_mag' },
+    { id: 9103, x: 10, y: 0, k: 'd', v: 'shred_tip' },
+    { id: 9104, x: 15, y: 0, k: 'd', v: 'quick_feed' },
+    { id: 9105, x: 20, y: 0, k: 'g', v: 'rifle' },
+  ];
+  at(A, 0, 0); at(B, 900, 900);
+  gm.input(A, 'equip', { id: 9101 });
+  gm.input(A, 'equip', { id: 9102 });
+  ok(A.kit.mods.join(',') === 'shred_tip,drum_mag', 'fitting two mods fills both slots');
+  gm.input(A, 'equip', { id: 9103 });   // duplicate rejected
+  ok(A.kit.mods.join(',') === 'shred_tip,drum_mag' && gm.items.some(i => i.id === 9103), 'cannot fit a duplicate mod');
+  gm.input(A, 'equip', { id: 9104, slot: 1 });   // swap slot 2
+  ok(A.kit.mods.join(',') === 'shred_tip,quick_feed' && gm.items.some(i => i.k === 'd' && i.v === 'drum_mag'), 'swapping slot 2 drops the old mod on the ground');
+  gm.input(A, 'equip', { id: 9105 });   // swap gun from pistol to rifle
+  ok(A.kit.weapon === 'rifle' && A.kit.mods.join(',') === 'shred_tip,quick_feed', 'swapping guns in the city keeps your fitted mods');
+
+  // vaults always drop a mod when cracked
+  gm.crates = [{ x: 100, y: 0, open: false, t: 0, vault: true }];
+  gm.items = [];
+  for (let i = 0; i < 30 * 4.5; i++) { at(A, 100, 0); at(B, 900, 900); gm.update(); }
+  ok(gm.crates[0].open && gm.items.some(i => i.k === 'd' && S.MODS[i.v]), 'cracking a vault always drops a weapon mod');
+
+  // 4. Combat effects: modded shred + drain on a plain rifle, double pierce on nailer, bank-shot frag
+  gm.walls = []; gm.crates = []; gm.items = [];
+  A.kit.weapon = 'rifle'; A.kit.mods = ['shred_tip', 'siphon_tap']; A._wKey = '';
+  A.hp = 60; B.hp = 100; B.ar = 55;
+  const Wmod = S.weaponStats('rifle', A.kit.mods);
+  gm.bullets.push({ x: 60, y: 0, vx: Wmod.speed, vy: 0, dmg: Wmod.dmg * G.TUNE.DMG, own: A, life: 0.2, W: Wmod, bounce: 0, blast: 0, pierce: 0, drain: Wmod.drain, shred: Wmod.shred, hit: null });
+  for (let i = 0; i < 3; i++) { at(A, 0, 0); at(B, 100, 0); gm.update(); }
+  ok(B.ar < 55 - Wmod.dmg * G.TUNE.DMG * 1.4 && A.hp > 60, `modded rifle shreds armor (ar ${B.ar.toFixed(1)}) and heals shooter via DRAIN (hp ${A.hp.toFixed(1)})`);
+
+  // double pierce (nailer + OVERDRIVE RAIL) passes through two rigs
+  const C = gm.addPlayer('C', false); C.build = ''; gm.deploy(C);
+  A.kit.weapon = 'nailer'; A.kit.mods = ['bore_rail']; A._wKey = '';
+  const Wn = S.weaponStats('nailer', A.kit.mods);
+  B.hp = 100; B.ar = 0; C.hp = 100; C.ar = 0;
+  gm.bullets.push({ x: 60, y: 0, vx: Wn.speed, vy: 0, dmg: Wn.dmg * G.TUNE.DMG, own: A, life: 0.5, W: Wn, bounce: 0, blast: 0, pierce: Wn.pierce, drain: 0, shred: 1, hit: null });
+  for (let i = 0; i < 12; i++) { at(A, 0, 0); at(B, 100, 0); at(C, 180, 0); gm.update(); }
+  ok(B.hp < 100 && C.hp < 100, `OVERDRIVE RAIL pierces through multiple rigs (B ${B.hp.toFixed(0)}, C ${C.hp.toFixed(0)})`);
+
+  // bank-shot frag (frag + DEFLECTOR CHOKE): bounces off a wall once before detonating
+  gm.walls = [{ x: 120, y: -100, w: 30, h: 200, k: 'w' }];
+  A.kit.weapon = 'frag'; A.kit.mods = ['bank_choke']; A._wKey = '';
+  const Wf = S.weaponStats('frag', A.kit.mods);
+  gm.bullets.push({ x: 90, y: 0, vx: Wf.speed, vy: 0, dmg: Wf.dmg * G.TUNE.DMG, own: A, life: 1.0, W: Wf, bounce: Wf.bounce, blast: Wf.blast, pierce: 0, drain: 0, shred: 1, hit: null });
+  let bounced = false, blastedEarly = false;
+  for (let i = 0; i < 8; i++) {
+    at(A, -500, -500); at(B, 900, 900); at(C, 900, -900); gm.update();
+    if (gm.events.some(e => e[0] === 'w')) bounced = true;
+    if (gm.events.some(e => e[0] === 'B')) blastedEarly = true;
+  }
+  ok(bounced && !blastedEarly && gm.bullets.length === 1 && gm.bullets[0].vx < 0, 'DEFLECTOR CHOKE lets a frag shell bounce off a wall once before detonating');
+
+  // 5. Death spills mods; extraction carries mods forward; bench mods charge only non-carried mods
+  gm.walls = []; gm.items = [];
+  A.kit.weapon = 'rifle'; A.kit.mods = ['shred_tip', 'quick_feed'];
+  gm.damageRaider(A, 999, B);
+  ok(gm.items.some(i => i.k === 'd' && i.v === 'shred_tip') && gm.items.some(i => i.k === 'd' && i.v === 'quick_feed'), 'going down spills fitted weapon mods');
+  B.kit.weapon = 'pistol'; B.kit.armor = ''; B.kit.gadget = ''; B.kit.mods = ['siphon_tap'];
+  gm.extract(B);
+  ok(B.carry && !B.carry.weapon && B.carry.mods?.join(',') === 'siphon_tap', 'extracting with a modded sidearm keeps the mods (never the sidearm)');
+  B.build = 'assault';
+  gm.input(B, 'mods', { mods: ['siphon_tap', 'drum_mag'] });
+  gm.events.length = 0;
+  gm.deploy(B);
+  const lev = gm.events.find(e => e[0] === 'l' && e[1] === B.id);
+  ok(B.kit.mods.join(',') === 'siphon_tap,drum_mag' && lev && lev[3] === 0 && lev[5]?.join(',') === 'drum_mag',
+    'launching with 1 carried mod + 1 bench mod keeps the carried mod free and charges only the bench mod (and charges the build when no gear was carried)');
+
+  // 6. Lore coverage: every gun and every mod has a lore note synced from LORE.md
+  ok(weapons.length === 16 && weapons.every(k => L.GUN_NOTES[k] && L.GUN_NOTES[k].length > 20), `all ${weapons.length} guns have lore notes in shared/lore.js`);
+  ok(S.MOD_IDS.length === 10 && S.MOD_IDS.every(k => L.MOD_NOTES[k] && L.MOD_NOTES[k].length > 20), `all ${S.MOD_IDS.length} gun mods have lore notes in shared/lore.js`);
+  gm.dispose();
+}
+
 // reactive lore: endLife summary event, priority-ordered per-launch reactive logs, anti-repetition, and set-unlocked LORE.md documents
 {
   const fs = await import('node:fs');
