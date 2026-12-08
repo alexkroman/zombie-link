@@ -36,8 +36,9 @@ const T = {
   },
   COVER_AT: 60,   // in a fight, a bot below this hp+armor (or between shots of a slow gun) ducks behind something
   // against people, bots are slower to react and less accurate (a thumb on glass can't match a machine), and
-  // while calm they only notice a person who comes close or shoots them
-  VS_HUMAN: { acquire: 0.75, spread: 0.1, calmSight: 90 },
+  // while calm they only notice a person who comes close or shoots them. crit: the share of a bot's core hits on a
+  // person that count as crits (the difficulty dial for duels: shared/sim.js CRIT)
+  VS_HUMAN: { acquire: 0.75, spread: 0.1, calmSight: 90, crit: 0.6 },
   // extraction: pads open around the city on a schedule, announced ahead. Stepping onto an open one calls the lift, and
   // every rig on the pad EXTRACT seconds later (shared/sim.js) leaves with what it carries (to its stash).
   // The last drone standing extracts too, with a bonus.
@@ -355,7 +356,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     p.job = p.bot ? botJob(p) : S.bountyFor(p.jobPick, p.side, deal + matchNo); p.jobDone = false; p.jobPaid = 0;   // this launch's bounty, one of this match's offers
     if (p.bot) planFor(p);
     p.log = { t0: time, carried: carried ? SLOTS.map(sl => carried[sl]).filter(Boolean).join('+') : '', shots: 0, hits: 0, dealt: 0, taken: 0, crates: 0, equips: 0, walked: 0, seen: null, low: 100, people: humans().length, rigs: raiders().length,
-      vaults: 0, full: null, spilled: 0, looted: 0, sealTaken: 0, sentries: 0, called: 0, held: 0, reloads: 0, reloadS: 0, farShots: 0, farHits: 0, flinchShots: 0 };
+      vaults: 0, full: null, spilled: 0, looted: 0, sealTaken: 0, sentries: 0, called: 0, held: 0, reloads: 0, reloadS: 0, farShots: 0, farHits: 0, flinchShots: 0, crits: 0 };
     dropDrone(p); if (phys) p.col = S.addDrone(phys, p.x, p.y, p);
   }
   // shred: armor takes that many times the damage (a Visitor gun that tears armor). Returns the damage done
@@ -392,7 +393,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       foeGun: src ? (src.sentry ? 'seal' : src.kit.weapon) : '', range: src ? Math.round(dist(src, p)) : null, foeHp: src ? Math.round(src.hp + src.ar) : null,
       // downed by a rig: did it land the first hit of the exchange (flinch rewards shooting first)? and were you mid-reload?
       struck: outcome === 'down' && src && !src.sentry ? firstStrike(p, src) : null, reloading: outcome === 'down' ? (p.reloadT || 0) > 0 : null,
-      reloads: l.reloads, reloadS: +l.reloadS.toFixed(1), farShots: l.farShots, farHits: l.farHits, flinchShots: l.flinchShots,
+      reloads: l.reloads, reloadS: +l.reloadS.toFixed(1), farShots: l.farShots, farHits: l.farHits, flinchShots: l.flinchShots, crits: l.crits,
       // the bounty: the three on offer, the one taken, whether it was done (people only)
       job: p.job ? p.job.id : '', jobDone: !!p.jobDone, offered: S.bountiesOn(deal + matchNo, p.side).map(b => b.id).join(' ') });
   }
@@ -464,9 +465,26 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     for (const r of foes()) {
       const d = Math.hypot(r.x - x, r.y - y);
       if (r === b.own || d > b.blast + RAIDER_R || blocked({ x, y }, r)) continue;
-      events.push(['h', r.x | 0, r.y | 0, b.own.id, r.id]);
-      hurt(r, b.dmg * (1 - 0.5 * Math.min(1, d / b.blast)) * (1 - ((GEAR[r.kit.armor] || {}).blastproof || 0)), src);   // (a reef carapace shrugs some off)
+      landed(r, b.own, b.dmg * (1 - 0.5 * Math.min(1, d / b.blast)) * (1 - ((GEAR[r.kit.armor] || {}).blastproof || 0)), src, 1, false);   // (a reef carapace shrugs some off)
     }
+  }
+  // a shot or blast landing on r: hurts it and tells the phones, [h, x, y, shooter, victim, damage, flags], flags:
+  // 1 a crit, 2 it broke the rig's armor (the crack), 4 it hit health (no armor was left), 8 it downed r. The hit goes
+  // out before the downing (x) it may cause. Returns the damage done
+  function landed(r, own, d, src, shred, crit) {
+    const ev = ['h', r.x | 0, r.y | 0, own.id, r.id, 0, 0]; events.push(ev);
+    const ar0 = r.sentry ? 0 : r.ar, done = hurt(r, d, src, shred);
+    ev[5] = Math.max(1, Math.round(done));
+    ev[6] = (crit ? 1 : 0) | (ar0 > 0 && r.ar <= 0 ? 2 : 0) | (!r.sentry && ar0 < done * shred ? 4 : 0) | (r.state !== 'in' ? 8 : 0);
+    if (crit && own.log) own.log.crits++;
+    return done;
+  }
+  // a crit: the shot's line passes through the target's core (shared/sim.js CRIT). Never for pellets, blasts or the
+  // Seal's shots; a bot's crit on a person only counts some of the time (VS_HUMAN.crit)
+  function critOf(b, r) {
+    if (b.own.sentry || b.W.pellets || b.blast) return false;
+    const sp = Math.hypot(b.vx, b.vy) || 1, off = Math.abs((r.x - b.x) * b.vy - (r.y - b.y) * b.vx) / sp;
+    return off <= S.CRIT.core && (!b.own.bot || r.sentry || asBot(r) || random() < VS_HUMAN.crit);
   }
   // a fresh relic out of a vault: usually one this person is still missing, so a collection doesn't stall on the last few
   function relicFor(p, sure = false) {   // sure: always a missing one, if any are (a hard bounty's relic)
@@ -1028,7 +1046,8 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         const r = hit.drone;
         if (b.own.sentry && r.sentry) return false;   // the Seal's shots don't hurt its own
         if (b.blast) { blast(b, b.x + b.vx * hit.t, b.y + b.vy * hit.t, src); return false; }
-        events.push(['h', r.x | 0, r.y | 0, b.own.id, r.id]); drainTo(src, b, hurt(r, b.dmg * S.farDmg(b.W, S.REACH - b.life * b.W.speed), src, b.shred));
+        const crit = critOf(b, r);   // weaker for having flown past its range; harder through the core
+        drainTo(src, b, landed(r, b.own, b.dmg * S.farDmg(b.W, S.REACH - b.life * b.W.speed) * (crit ? S.CRIT.mult : 1), src, b.shred, crit));
         if (b.own.log && S.REACH - b.life * b.W.speed > b.W.range + RAIDER_R) b.own.log.farHits++;   // a hit from past its range   // weaker for having flown past its range
         if (!b.pierce) return false;
         b.pierce = false; b.hit = r;   // a nail goes on through this one (and stops at the next)
