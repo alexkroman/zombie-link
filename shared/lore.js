@@ -192,7 +192,7 @@ const LOGS = {
     "LOG: POST 31 WENT QUIET. WE CHECK ON IT NEXT STAND-DOWN."
   ]
 };
-// the voices on the link: Hale (Nine) and Ixil (the Ember) give the keeper jobs. The first launch line is a new player's first
+// the voices on the link: Hale (Nine) and Ixil (the camp) give the keeper jobs. The first launch line is a new player's first
 const VOICES = {
   "human": {
     "launch": [
