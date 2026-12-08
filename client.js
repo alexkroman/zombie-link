@@ -112,7 +112,6 @@ const vaultSpr = open => sprite('vault' + open, open ? CRATE_OPEN : CRATE, { k: 
 const ITEMS = {
   r: () => sprite('relic', ['..w..', '.wbw.', 'wbBbw', '.wbw.', '..w..'], { w: '#f0f4ff', b: '#7fc8ff', B: '#ffffff' }),   // a relic: something from before
   s: () => sprite('salv', ['.kkk.', 'kyoyk', 'koyok', 'kyoyk', '.kkk.'], { k: '#141008', y: '#e8b830', o: '#a8641e' }),   // salvage
-  m: () => sprite('med', ['kkkkk', 'kwrwk', 'krrrk', 'kwrwk', 'kkkkk'], { k: '#141008', w: '#f0ece0', r: '#e03a30' }),
   g: key => {   // gear: an icon for its slot, in its colour
     const g = GEAR[key] || { slot: 'weapon', color: '#cccccc' }, c = g.color, d = mix(c, '#000000', 0.45);
     if (g.make === 'visitor') {   // Visitor make: grown, not machined (rounded, a bright core)

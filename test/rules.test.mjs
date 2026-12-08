@@ -395,11 +395,24 @@ const S = (await import('../shared/sim.js')).default;
   B.ar = 40; B.hp = 100; g.damageRaider(B, 10, A, 2);
   ok(B.ar === 20 && B.hp === 100, `shred: a 10 hit strips 20 armor (ar ${B.ar}, hp ${B.hp})`);
   // drain: a thorn hit heals the shooter a little
+  const delay0 = S.REGEN.delay; S.REGEN.delay = 99;   // (health recharging would hide the drain)
   A.hp = 50; B.ar = 0; B.hp = 100; A.kit.weapon = 'thorn';
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
   A.aim = 0; A.pull = true;
   for (let i = 0; i < 15; i++) { at(A, 0, 0); at(B, 150, 0); g.update(); }
   ok(B.hp < 100 && A.hp > 50, `drain: hitting with the thorn spitter heals you (A ${A.hp.toFixed(1)}, B ${B.hp | 0})`);
+  S.REGEN.delay = delay0;
+  // health recharges out of a fight, sooner and faster with nanites; no pickups
+  A.kit.weapon = 'thorn'; A.kit.gadget = ''; A.pull = false; A.hp = 40; g.damageRaider(A, 1, null);
+  for (let i = 0; i < 30 * 3.5; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  ok(A.hp === 39, `health waits ${S.REGEN.delay} s after a hit (hp ${A.hp})`);
+  for (let i = 0; i < 30 * 3; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  ok(A.hp === 100, `then recharges in about ${Math.ceil(60 / S.REGEN.rate)} s (hp ${A.hp | 0})`);
+  A.kit.gadget = 'medic'; A.hp = 40; g.damageRaider(A, 1, null);
+  for (let i = 0; i < 30 * 3.7; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  ok(A.hp === 100, `repair nanites bring it back sooner and faster (hp ${A.hp | 0})`);
+  A.kit.gadget = '';
+  ok(!g.items.some(it => it.k === 'm'), 'nothing drops health to pick up');
   // regrow: a seed husk grows back out of a fight
   A.kit.armor = 'husk'; A.ar = 10; A.hurtT = -99;
   for (let i = 0; i < 60; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }

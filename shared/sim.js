@@ -25,7 +25,7 @@ const GEAR = {
   vest:    { slot: 'armor', name: 'SCRAP PLATING', desc: '+55 ARMOR', color: '#b8b0a0', ar: 55, score: 3 },
   plate:   { slot: 'armor', name: 'BULWARK PLATING', desc: '+60 ARMOR, BUT SLOWER', color: '#4da6ff', ar: 60, move: -0.25, score: 3 },
   rig:     { slot: 'armor', name: 'LIGHT FRAME', desc: '+35 ARMOR, MUCH FASTER', color: '#3ddbd9', ar: 35, move: 0.2, score: 3 },
-  medic:   { slot: 'gadget', name: 'REPAIR NANITES', desc: 'REPAIRS YOU OUT OF COMBAT', color: '#ff5c5c', score: 2 },
+  medic:   { slot: 'gadget', name: 'REPAIR NANITES', desc: 'HEALTH COMES BACK SOONER AND FASTER', color: '#ff5c5c', score: 2 },
   stim:    { slot: 'gadget', name: 'OVERCLOCK', desc: 'SPEED BURST WHEN HIT', color: '#ffd23f', score: 2 },
   scanner: { slot: 'gadget', name: 'SENSOR SUITE', desc: 'SHOWS RIGS NEARBY', color: '#7fe0ff', score: 1 },
 
@@ -47,7 +47,7 @@ const GEAR = {
   husk:    { slot: 'armor', make: 'visitor', like: 'vest', name: 'SEED HUSK', desc: '+50 ARMOR, REGROWS OUT OF A FIGHT', color: '#c8b88a', ar: 50, regrow: 3, score: 3 },
   carapace:{ slot: 'armor', make: 'visitor', like: 'plate', name: 'REEF CARAPACE', desc: '+60 ARMOR, SLOWER, SHRUGS OFF BLASTS', color: '#ff8ab8', ar: 60, move: -0.25, blastproof: 0.5, score: 3 },
   veil:    { slot: 'armor', make: 'visitor', like: 'rig', name: 'DRIFT VEIL', desc: '+30 ARMOR, FASTEST', color: '#b8f0ff', ar: 30, move: 0.25, score: 3 },
-  choir:   { slot: 'gadget', make: 'visitor', like: 'medic', does: 'medic', name: 'MENDING MOSS', desc: 'REPAIRS YOU OUT OF COMBAT', color: '#ff9ac0', score: 2 },
+  choir:   { slot: 'gadget', make: 'visitor', like: 'medic', does: 'medic', name: 'MENDING MOSS', desc: 'HEALTH COMES BACK SOONER AND FASTER', color: '#ff9ac0', score: 2 },
   surge:   { slot: 'gadget', make: 'visitor', like: 'stim', does: 'stim', name: 'SURGE SAC', desc: 'SPEED BURST WHEN HIT', color: '#ffe08a', score: 2 },
   ear:     { slot: 'gadget', make: 'visitor', like: 'scanner', does: 'ear', name: 'HULL MIC', desc: 'SHOWS RIGS THAT FIRE, FAR OFF', color: '#a0f0ff', score: 1 },
 };
@@ -91,6 +91,10 @@ const OFFER = 3;
 // 400 hard, by how often rigs get it done: tools/balance.js), every match offers one of each, and a hard one also brings
 // home a relic you're missing. A job pays half when it's done and the rest when you get out (go down first and you
 // keep only the half)
+// health recharges, like Destiny's: after `delay` seconds without taking damage it climbs back at `rate` a second.
+// No pickups. Repair nanites and mending moss (does 'medic') start it sooner and run it faster. Armor doesn't come back.
+const REGEN = { delay: 4, rate: 25 }, REGEN_MEDIC = { delay: 2, rate: 40 };
+const regenOf = kit => does(kit.gadget) === 'medic' ? REGEN_MEDIC : REGEN;
 const TIERS = [{ name: 'EASY', pay: 100 }, { name: 'MEDIUM', pay: 200 }, { name: 'HARD', pay: 400, relic: true }];
 for (const b of Object.values(BOUNTIES).flat()) b.tier = Math.max(0, TIERS.findIndex(t => t.pay === b.pay));
 // the bounties offered in match n (the room's match number): one of each tier from the side's pool, easy first, the
@@ -266,4 +270,4 @@ function assistTarget(me, a, range, others, blocked, { prev = null, tap = false 
 // move the server's drone colliders to where the drones now are, for the shot and sight queries
 function syncQueries(phys) { phys.world.step(); }
 
-module.exports = { TIERS, RELOAD_IDLE, FLINCH, REACH, FAR, farSpread, farDmg, BAG, STACK, bagUsed, bagRoom, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, syncQueries };
+module.exports = { REGEN, REGEN_MEDIC, regenOf, TIERS, RELOAD_IDLE, FLINCH, REACH, FAR, farSpread, farDmg, BAG, STACK, bagUsed, bagRoom, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, syncQueries };

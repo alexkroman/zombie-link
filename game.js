@@ -447,7 +447,6 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     p.relics = p.relics.slice(keptR.length); p.salvage -= keptS;
     if (keptR.length || keptS) events.push(['k', p.id, keptS, keptR]);
     for (const sl of SLOTS) if (p.kit[sl] && !sidearm(p.kit[sl])) addItem(p.x + rand(-34, 34), p.y + rand(-34, 34), 'g', p.kit[sl]);   // your gear spills out
-    addItem(p.x, p.y, 'm', 40);
     if (p.salvage > 0) addItem(p.x + rand(-20, 20), p.y + rand(-20, 20), 's', p.salvage);   // and the salvage it carried
     for (const r of p.relics) addItem(p.x + rand(-24, 24), p.y + rand(-24, 24), 'r', r);   // and its relics
     p.salvage = 0; p.relics = [];
@@ -660,7 +659,6 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (t.hp <= 0) {
       t.state = 'dead'; t.deadT = time; t.tgt = null; dropDrone(t); if (src && src.log) src.log.sentries++; if (src && !src.sentry) { src.sentriesDowned = (src.sentriesDowned || 0) + 1; bountyCheck(src, 'sentry'); }
       addItem(t.x, t.y, 's', Math.round(rand(...SEAL.salvage)));
-      if (random() < 0.3) addItem(t.x + rand(-20, 20), t.y + rand(-20, 20), 'm', 30);
       events.push(['X', t.x | 0, t.y | 0, src ? src.id : 0, t.id]);
     }
     return d;
@@ -873,12 +871,12 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   function loot(b) {   // the nearest worthwhile thing, or a wander
     const ok = t => t !== b.shun || time > b.shunT;
     const there = b.goal && b.goal.open === undefined && !b.goal.k && dist(b, b.goal) < 16;   // reached a spot we were wandering to
-    const nofit = b.goal && ((b.goal.k === 's' && !bagRoom(b)) || (b.goal.k === 'r' && bagUsed(b) >= BAG) || (b.goal.k === 'm' && b.hp > 85));   // the bag filled up on the way (or it healed: a med kit it can't use)
+    const nofit = b.goal && ((b.goal.k === 's' && !bagRoom(b)) || (b.goal.k === 'r' && bagUsed(b) >= BAG));   // the bag filled up on the way
     if (!b.goal || there || nofit || time > b.goalT || b.goal.open || (b.goal.k && !items.includes(b.goal))) {
       let best = null, bs = 1100;
       for (const it of items) {
-        if (!ok(it) || (it.k === 'g' && !better(b, it.v)) || (it.k === 'm' && b.hp > 85) || (it.k === 's' && !bagRoom(b)) || (it.k === 'r' && bagUsed(b) >= BAG)) continue;
-        const s = dist(b, it) - (it.k === 'g' ? 220 : it.k === 's' || it.k === 'r' ? 260 : it.k === 'm' && b.hp < 50 ? 300 : 40);
+        if (!ok(it) || (it.k === 'g' && !better(b, it.v)) || (it.k === 's' && !bagRoom(b)) || (it.k === 'r' && bagUsed(b) >= BAG)) continue;
+        const s = dist(b, it) - (it.k === 'g' ? 220 : it.k === 's' || it.k === 'r' ? 260 : 40);
         if (s < bs) { bs = s; best = it; }
       }
       for (const c of crates) {
@@ -1008,7 +1006,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         p.log.walked += Math.hypot(p.x - x0, p.y - y0);
         if (p.log.seen === null && tick % 6 === 0 && rs.some(o => o !== p && Math.abs(o.x - p.x) < S.VIEW.short / 2 && Math.abs(o.y - p.y) < S.VIEW.short / 2)) p.log.seen = time - p.log.t0;   // first rig surely on screen
       }
-      if (S.does(p.kit.gadget) === 'medic' && time - p.hurtT > 3 && p.hp < 100) p.hp = Math.min(100, p.hp + 5 * DT);   // the nanites patch you up
+      { const R = S.regenOf(p.kit); if (time - p.hurtT > R.delay && p.hp < 100) p.hp = Math.min(100, p.hp + R.rate * DT); }   // out of the fight, health comes back (sooner and faster with nanites or moss)
       { const A = GEAR[p.kit.armor]; if (A && A.regrow && time - p.hurtT > 3 && p.ar < armorOf(p)) p.ar = Math.min(armorOf(p), p.ar + A.regrow * DT); }   // a seed husk grows back
     }
     if (phase === 'live') for (const t of sentries) sentryThink(t, half);
@@ -1080,7 +1078,6 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         if (fit < sv) got.push(['s', sv - fit]);   // what didn't fit stays in the crate's row
         if (c.vault) got.push(['r', '?']);   // named when it's picked up
         if (random() < 0.35) got.push(['g', lootBag.next()]);
-        if (random() < 0.4) got.push(['m', 50]);
         // laid out in a row on the crate's open side (away from the building it stands by), so each piece shows
         const wall = walls.filter(w => w.k === 'b').map(w => ({ w, d: Math.hypot(clamp(c.x, w.x, w.x + w.w) - c.x, clamp(c.y, w.y, w.y + w.h) - c.y) })).sort((a, b) => a.d - b.d)[0];
         let ux = 0, uy = 1;
@@ -1088,7 +1085,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         got.forEach(([k, val], i) => { const o = (i - (got.length - 1) / 2) * 18; addItem(c.x + ux * 22 - uy * o, c.y + uy * 22 + ux * o, k, val); });
       }
     }
-    // walk over med kits to heal. Gear is a choice: players get an offer to equip it,
+    // walk over salvage and relics to take them. Gear is a choice: players get an offer to equip it,
     // bots take it if it's better than what they have.
     for (const p of rs) { p.offer = null; if (p.ignore && (!items.includes(p.ignore) || dist(p, p.ignore) > GRAB + 10)) p.ignore = null; }
     for (const it of [...items]) {
@@ -1106,7 +1103,6 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
           const take = Math.min(it.v, bagRoom(p)); p.salvage += take; if (p.log) p.log.looted += take; filled(p); events.push(['p', p.id, `+${take} SALVAGE${take < it.v ? ' (BAG FULL)' : ''}`, '#e8b830']);
           if (take < it.v) { it.v -= take; it.id = nextItem++; } else items.splice(items.indexOf(it), 1);   // (a new id: the phones redraw it with its new amount)
         }
-        else if (it.k === 'm' && p.hp < 100) { p.hp = Math.min(100, p.hp + it.v); events.push(['p', p.id, `+${it.v} HP`, '#8ce36a']); items.splice(items.indexOf(it), 1); }
         else if (it.k === 'g' && it.v !== p.kit[GEAR[it.v].slot]) {
           if (!p.bot) { if (it !== p.ignore) p.offer = p.offer || it; }
           else if (better(p, it.v)) equip(p, it);

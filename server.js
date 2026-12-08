@@ -38,7 +38,7 @@ const Player = schema({
   ammo: t.uint8().default(0), rl: t.uint8().default(0),   // rounds left; reloading (0-100, 0 when not)
   salvage: t.uint16().default(0), relics: t.uint8().default(0), ext: t.uint8().default(0),   // what it carries; how far through extracting (0-100)
 }, 'Player');
-const Item = schema({ x: t.int16().default(0), y: t.int16().default(0), k: t.string().default('m'), v: t.string().default('') }, 'Item');
+const Item = schema({ x: t.int16().default(0), y: t.int16().default(0), k: t.string().default('s'), v: t.string().default('') }, 'Item');
 const Pad = schema({ x: t.int16().default(0), y: t.int16().default(0), open: t.boolean().default(false), in: t.uint8().default(0),
   call: t.uint8().default(0), shut: t.boolean().default(false) }, 'Pad');   // in: seconds until it opens; call: seconds until a called lift comes (0: none); shut: too late for a lift
 // one of the Seal's sentries (the city's old quarantine drones): a = aim, on = it has a rig in its sights
