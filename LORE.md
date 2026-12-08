@@ -1,4 +1,4 @@
-# Rustfall: Lore
+# Braking Light: Lore
 
 It's 2209. Twenty-three years ago a ship came to Earth, and Earth destroyed itself in one night. Every weapon that fell on a city that night was human. The first one was fired at the ship.
 

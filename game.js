@@ -1,4 +1,4 @@
-// Rustfall game rules: one extraction match. The Colyseus room (server.js) runs one of these
+// Braking Light game rules: one extraction match. The Colyseus room (server.js) runs one of these
 // per room, and the tests and sims drive update() directly.
 // The lore (LORE.md): on the night the Visitors' ship arrived, humans destroyed their own cities, and crippled
 // the ship too. Humans live in small settlements, the Visitors came down and live sealed in (they can't breathe Earth's air), and nobody can survive

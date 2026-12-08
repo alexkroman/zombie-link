@@ -1,4 +1,4 @@
-// Rustfall client: a Phaser scene drawing the match that Colyseus keeps in sync with the server.
+// Braking Light client: a Phaser scene drawing the match that Colyseus keeps in sync with the server.
 // The 8-bit look: every sprite is built from strings of palette letters, and the world camera
 // zooms in so one art pixel is PX screen pixels. A second camera draws the HUD at screen scale.
 // Bundled by esbuild when the server starts (server.js); Phaser itself comes from its own script tag.
@@ -231,10 +231,10 @@ function groundCanvas() {
 // the title on the join screen
 (function drawTitle() {
   const t = document.getElementById('title'), g = t.getContext('2d');
-  t.width = 74; t.height = 22; t.style.width = '296px'; t.style.height = '88px';
-  g.drawImage(raiderSpr('#ff5c5c', 0, false), 2, 7); g.drawImage(raiderSpr('#3ddbd9', 0, true, false, false, true), 61, 7);   // a human drone and a Visitor's
-  canvasText(g, 'RUSTFALL', 38, 6, 1, '#e8b830', 'center', '#2a1004');
-  g.fillStyle = '#c8641e'; g.fillRect(19, 14, 38, 1);
+  t.width = 96; t.height = 22; t.style.width = '288px'; t.style.height = '66px';
+  g.drawImage(raiderSpr('#ff5c5c', 0, false), 2, 7); g.drawImage(raiderSpr('#3ddbd9', 0, true, false, false, true), 83, 7);   // a human drone and a Visitor's
+  canvasText(g, 'BRAKING LIGHT', 48, 6, 1, '#e8b830', 'center', '#2a1004');
+  g.fillStyle = '#c8641e'; g.fillRect(23, 14, 50, 1);
 })();
 // kept on the phone: your wins, your salvage stash (each launch's build costs some), your archive of relics (a full
 // set unlocks a build or a perk for good), the plating you've bought, and your run of days with an extraction
@@ -382,7 +382,7 @@ function predictSelf() {   // once your drone is in the state, its movement runs
   myDrone = predict.reconciler(self, {
     input: moveInput, fields: ['x', 'y'], snap: 150, smoothMs: 80,
     // with ?debug in the address, every reconcile's correction (how far the server's answer moved your
-    // drone from where the phone had it) is kept in rustfall.corrections, for play tests
+    // drone from where the phone had it) is kept in brakinglight.corrections, for play tests
     ...(DEBUG ? { warnOnDivergence: 8, onReconcile: () => corrections.push(myDrone.lastCorrectionMag) } : {}),
     step: (ctx, state, cmd) => {
       const p = meState(); if (!p || p.s !== 'in' || !phys) return;
@@ -979,7 +979,7 @@ class Battle extends Phaser.Scene {
   }
 
   // how the phone ran over one life in the field: frame rate (median and the slowest 5%), long frames, ping.
-  // Sent when the life ends, for the server's log (tools/logs.js); window.rustfall.perf has the running numbers.
+  // Sent when the life ends, for the server's log (tools/logs.js); window.brakinglight.perf has the running numbers.
   perf(delta) {
     const self = room && room.state && room.state.players && room.state.players.get(String(me)), inField = !!self && self.s === 'in';
     const P = this.pf ||= { frames: [], pings: [], at: 0 };
@@ -993,7 +993,7 @@ class Battle extends Phaser.Scene {
     const pg = [...P.pings].sort((a, b) => a - b), secs = f.reduce((a, v) => a + v, 0) / 1000;
     const d = { fps: +(1000 / Math.max(1, q(f, 0.5))).toFixed(1), low: +(1000 / Math.max(1, q(f, 0.95))).toFixed(1), long: +(f.filter(v => v > 50).length / f.length).toFixed(3),
       ping: Math.round(q(pg, 0.5)), w: innerWidth | 0, h: innerHeight | 0, secs: +secs.toFixed(1) };
-    window.rustfall && (window.rustfall.perf = d);
+    window.brakinglight && (window.brakinglight.perf = d);
     if (secs > 5) room.send('perf', d);
     P.frames = []; P.pings = [];
   }
@@ -1613,6 +1613,6 @@ setInterval(() => {
 
 // for tests and the console: the room, which drone is yours, and where you're aiming
 let phaserGame = null;
-window.rustfall = { get scene() { return phaserGame && phaserGame.scene.getScene('battle'); }, get room() { return room; }, get me() { return me; }, get aim() { return aimA; }, setAim(a) { aimA = a; },   // play tests hold the aim stick this way (the gun fires on a lock, as for anyone)
+window.brakinglight = { get scene() { return phaserGame && phaserGame.scene.getScene('battle'); }, get room() { return room; }, get me() { return me; }, get aim() { return aimA; }, setAim(a) { aimA = a; },   // play tests hold the aim stick this way (the gun fires on a lock, as for anyone)
    get predict() { return predict; }, corrections,
   get sticks() { const s = phaserGame && phaserGame.scene.getScene('sticks'); return s && s.move ? { r: STICK_R, move: { x: s.move.x, y: s.move.y }, aim: { x: s.aim.x, y: s.aim.y } } : null; } };

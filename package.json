@@ -1,5 +1,5 @@
 {
-  "name": "rustfall",
+  "name": "braking-light",
   "version": "1.0.0",
   "description": "Tiny multiplayer 8-bit battle royale for phones",
   "main": "server.js",

@@ -54,23 +54,23 @@ async function phone(browser, n, results) {
   p.on('pageerror', e => errors.push(e.message));
   p.on('console', msg => { if (msg.type() === 'error' || (msg.type() === 'warning' && !/GPU|WebGL|AudioContext/i.test(msg.text()))) errors.push(`console ${msg.type()}: ${msg.text().slice(0, 200)}`); });
   await p.goto(`http://localhost:${PORT}`); await p.tap('#go');
-  await p.waitForFunction(() => window.rustfall && rustfall.room && rustfall.me && rustfall.room.state.players.get(String(rustfall.me)) && rustfall.sticks, null, { timeout: 30000 });
+  await p.waitForFunction(() => window.brakinglight && brakinglight.room && brakinglight.me && brakinglight.room.state.players.get(String(brakinglight.me)) && brakinglight.sticks, null, { timeout: 30000 });
   const cdp = await c.newCDPSession(p);
   // right thumb: every 50 ms aim at the nearest drone within 260 and hold the trigger (the message the aim stick sends)
   await p.evaluate(() => { window.pt = { shots: 0, aimOn: 0, ticks: 0 };
-    rustfall.room.onMessage('ev', evs => { for (const e of evs) if (e[0] === 'b' && e[6] === rustfall.me) pt.shots++; });
+    brakinglight.room.onMessage('ev', evs => { for (const e of evs) if (e[0] === 'b' && e[6] === brakinglight.me) pt.shots++; });
     setInterval(() => {
-      const st = rustfall.room.state, me = st.players.get(String(rustfall.me)); if (!me || me.s !== 'in') return;
-      const v = (o, k) => rustfall.predict.value(o, k), mx = v(me, 'x'), my = v(me, 'y'); let best = null, bd = 260;
-      st.players.forEach((o, k) => { if (k === String(rustfall.me) || o.s !== 'in') return; const d = Math.hypot(v(o, 'x') - mx, v(o, 'y') - my); if (d < bd) { bd = d; best = { x: v(o, 'x'), y: v(o, 'y') }; } });
+      const st = brakinglight.room.state, me = st.players.get(String(brakinglight.me)); if (!me || me.s !== 'in') return;
+      const v = (o, k) => brakinglight.predict.value(o, k), mx = v(me, 'x'), my = v(me, 'y'); let best = null, bd = 260;
+      st.players.forEach((o, k) => { if (k === String(brakinglight.me) || o.s !== 'in') return; const d = Math.hypot(v(o, 'x') - mx, v(o, 'y') - my); if (d < bd) { bd = d; best = { x: v(o, 'x'), y: v(o, 'y') }; } });
       pt.ticks++; if (best) pt.aimOn++;
-      best ? rustfall.setAim(Math.atan2(best.y - my, best.x - mx), 1) : rustfall.setAim(null, 0);
+      best ? brakinglight.setAim(Math.atan2(best.y - my, best.x - mx), 1) : brakinglight.setAim(null, 0);
     }, 50); });
   // the move stick's middle (Rex joysticks sit fixed in the bottom corners; a touch has to start on one)
-  const L = await p.evaluate(() => rustfall.sticks.move), shot = async name => { if (SHOTS && n <= SHOTPHONES) await p.screenshot({ path: path.join(SHOTS, name.replace(/^p1/, 'p' + n) + '.png') }); };
+  const L = await p.evaluate(() => brakinglight.sticks.move), shot = async name => { if (SHOTS && n <= SHOTPHONES) await p.screenshot({ path: path.join(SHOTS, name.replace(/^p1/, 'p' + n) + '.png') }); };
   const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((q, i) => ({ x: q.x, y: q.y, id: i + 1 })) });
   const read = () => p.evaluate(([SCORE, SLOT]) => {
-    const st = rustfall.room.state, me = st.players.get(String(rustfall.me)), goals = [];
+    const st = brakinglight.room.state, me = st.players.get(String(brakinglight.me)), goals = [];
     const kit = [me.weapon, me.armor, me.gadget], better = v => SCORE[v] > (SCORE[kit[SLOT[v]]] || 0);
     st.crates.forEach(cr => { if (!cr.open) goals.push({ x: cr.x, y: cr.y }); });
     st.items.forEach(it => { if (it.k !== 'g' || better(it.v)) goals.push({ x: it.x, y: it.y }); });
@@ -79,7 +79,7 @@ async function phone(browser, n, results) {
     let up = 0; st.players.forEach(o => { if (o.s === 'in') up++; });
     return { pads: [...st.pads].map(d => ({ x: d.x, y: d.y, open: d.open })), goals, kit: kit.filter(Boolean).join('+'), s: me.s, hp: me.hp, ar: me.ar,
       kills: me.kills, place: me.place, salvage: me.salvage, relics: me.relics, ext: me.ext, ph: st.phase, t: st.t, x: me.x, y: me.y,
-      gates: st.gates, up, stash: +localStorage.rstash || 0, bank: JSON.parse(localStorage.rarchive || '[]').length, build: me.build, perf: rustfall.perf || null, ...pt };
+      gates: st.gates, up, stash: +localStorage.rstash || 0, bank: JSON.parse(localStorage.rarchive || '[]').length, build: me.build, perf: brakinglight.perf || null, ...pt };
   }, [SCORE, SLOT]);
   let left = false, i = 0, trail = [], detour = 0, side = 1;
   for (let m = 0; m < MATCHES; m++) {
@@ -112,7 +112,7 @@ async function phone(browser, n, results) {
       await p.waitForTimeout(120); i++; r = await read();
     }
     if (left) { await touch('touchEnd', []); left = false; } trail = []; detour = 0;
-    await p.waitForTimeout(1500); const end = await read();   // (the phone's frame rate over the life: rustfall.perf, set when the life ends) await shot(`p1-m${m + 1}-end`);
+    await p.waitForTimeout(1500); const end = await read();   // (the phone's frame rate over the life: brakinglight.perf, set when the life ends) await shot(`p1-m${m + 1}-end`);
     if (end.ph === 'live') { await p.waitForTimeout(5000); await shot(`p1-m${m + 1}-watching`); }
     const how = end.s === 'out' && end.place === 1 ? 'LAST STANDING' : end.s === 'out' ? 'extracted' : end.s === 'in' ? 'alive at end' : 'downed';
     const res = { phone: n, match: m + 1, build: start.build, how, life: end.t - start.t, kills: end.kills, kit: end.kit,

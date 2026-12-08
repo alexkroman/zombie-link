@@ -1,4 +1,4 @@
-// Rustfall — a tiny 8-bit multiplayer battle royale for phones.
+// Braking Light — a tiny 8-bit multiplayer battle royale for phones.
 // The server is a Colyseus app: each room runs one match (game.js) for up to 8 people, with bots
 // filling the empty places, and Colyseus keeps every phone's copy of the room's state in sync.
 // Each phone predicts its own drone's movement (Colyseus input prediction): it sends its stick as a
@@ -378,6 +378,6 @@ async function main() {
   // a phone joins the fullest room with space, so people end up in the same matches (not one each, with bots)
   gameServer.define('battle', BattleRoom).sortBy({ clients: -1 });
   await gameServer.listen(PORT);
-  console.log(`Rustfall running on http://localhost:${PORT}`);
+  console.log(`Braking Light running on http://localhost:${PORT}`);
 }
 main();

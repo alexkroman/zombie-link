@@ -15,7 +15,7 @@ const { Client } = require('@colyseus/sdk');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const CPU = +arg('cpu', 0.5), MEM = +arg('mem', 512), HOLD = +arg('hold', 120), PEOPLE = +arg('people', 1), PORT = +arg('port', 3471);
 const GAMES = arg('games', '2,4,6,8,10,12,14,16').split(',').map(Number), URL = arg('url', '');
-const cg = n => `/sys/fs/cgroup/${n}/rustfall-load`;
+const cg = n => `/sys/fs/cgroup/${n}/brakinglight-load`;
 
 function startServer() {
   for (const n of ['cpu', 'memory']) fs.mkdirSync(cg(n), { recursive: true });
