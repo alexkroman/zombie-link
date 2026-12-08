@@ -4,6 +4,7 @@
 // Bundled by esbuild when the server starts (server.js); Phaser itself comes from its own script tag.
 import { Client } from '@colyseus/sdk';
 import { Predict } from '@colyseus/sdk/predict';
+import { html, render, nothing } from 'lit-html';
 import VirtualJoyStick from 'phaser4-rex-plugins/plugins/virtualjoystick.js';
 import { zzfx, ZZFX } from 'zzfx';
 import * as S from './shared/sim.js';
@@ -126,7 +127,7 @@ const ITEMS = {
 };
 
 // ---------- the ruins, each pre-rendered once per zoom level ----------
-function rng(seed) { let a = seed | 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const rng = S.seeded;
 // ivy hanging down a ruin's face and moss along its top: the city is slowly going green
 function vines(g, r, W, H) {
   for (let x = 1; x < W - 1; x++) {
@@ -374,6 +375,7 @@ function buildPhysics(ws) { if (phys) phys.world.free(); phys = S.makeWorld(ws |
 function startPrediction() {
   predict = Predict.get(room, { mode: 'lerp', delay: 80 });
   predict.attachAll('players', { fields: ['x', 'y'], snap: 150 });
+  predict.attachAll('sentries', { fields: ['x', 'y'], snap: 150 });
   moveInput = room.input({ mode: 'reliable' });
 }
 function predictSelf() {   // once your drone is in the state, its movement runs here too
@@ -427,100 +429,78 @@ if (window.visualViewport) visualViewport.addEventListener('resize', () => {
 
 const shown = p => ({ x: predict.value(p, 'x'), y: predict.value(p, 'y') });   // where to draw a drone
 
-// the starter builds: a button each, shown while you wait for a launch; your pick is kept on the phone
+// the starter builds, side, and bounties: declarative lit-html UI shown while waiting for a launch
 let build = 'scavenger'; try { if (S.BUILDS[localStorage.rbuild]) build = localStorage.rbuild; } catch {}
 const buildBar = document.getElementById('builds');
 // whose job you take this launch (LORE.md, Picking a side): Nine's, with human rigs, or the Visitors' camp's, with Visitor rigs.
-// It sets your rig's look and builds; everyone fights everyone
 let side = 'human'; try { if (localStorage.rside === 'visitor') side = 'visitor'; } catch {}
-const sides = {};
-for (const [id, label, rigs] of [['human', 'NINE', 'HUMAN RIGS'], ['visitor', 'THE CAMP', 'VISITOR RIGS']]) {
-  const btn = sides[id] = document.createElement('button'); btn.className = 'side';
-  btn.innerHTML = `<b>${label}<i>${rigs}</i></b>`;
-  btn.addEventListener('pointerdown', e => { e.preventDefault(); pickSide(id); });
-  buildBar.appendChild(btn);
-}
-function pickSide(id) {
-  side = id; try { localStorage.rside = id; } catch {}
-  for (const k in sides) sides[k].classList.toggle('on', k === id);
-  if (room) room.send('side', { id });
-  if (typeof pickBuild === 'function' && buildsReady) pickBuild(S.buildFor(build, id));   // each side has its own builds: the twin of your pick
-  if (jobsReady) pickJob(jobs[id]);   // and its own bounties
-}
-let buildsReady = false, jobsReady = false;
-// the bounty you take for the next launch: one of the three this match offers your side (shared/sim.js bountiesOn,
-// the same draw as the server's), kept on the phone per side while it's still offered
+const SIDES = [['human', 'NINE', 'HUMAN RIGS'], ['visitor', 'THE CAMP', 'VISITOR RIGS']];
+// the bounty you take for the next launch: one of the three this match offers your side (shared/sim.js bountiesOn)
 const jobs = { human: '', visitor: '' }; try { Object.assign(jobs, JSON.parse(localStorage.rjobs || '{}')); } catch {}
 let jobsOf = 1;   // the match the offer is for: the next one to launch (the room's number, plus one between matches)
 let deal = 0;   // the room's start in the bounty draw (state.deal): offers are for match deal + jobsOf
 const job = () => S.bountyFor(jobs[side], side, deal + jobsOf);
 let jobDone = false, launchedJob = null;   // this life's bounty (as the server set it at launch), and whether it's done
-const jobBar = document.createElement('div'); jobBar.className = 'jobs'; buildBar.appendChild(jobBar);
-const jobWhy = document.createElement('div'); jobWhy.className = 'why'; buildBar.appendChild(jobWhy);   // the buyer's reason (LORE.md)
-let jobKey = '';
-function renderJobs() {   // the offer's three buttons, rebuilt when the match or your side changes
-  const key = side + (deal + jobsOf); if (key === jobKey) return; jobKey = key;
-  jobBar.innerHTML = '';
-  for (const b of S.bountiesOn(deal + jobsOf, side)) {
-    const btn = document.createElement('button'); btn.className = 'job'; btn.dataset.job = b.id;
-    const t = S.TIERS[b.tier] || S.TIERS[0];   // easy, medium, hard: one of each
-    btn.innerHTML = `<b>${b.name}<i>${t.name} +${b.pay}${t.relic ? ' +RELIC' : ''}</i></b>${b.desc}`;
-    btn.addEventListener('pointerdown', e => { e.preventDefault(); pickJob(b.id); });
-    jobBar.appendChild(btn);
-  }
+const canLaunch = id => isOpen(id) && (S.BUILDS[id].cost <= stash || !!carry);   // carrying gear in, any open build is free
+const buildDesc = b => {
+  const arm = GEAR[S.STARTERS[b.side].weapon].name;
+  const extra = SLOTS.map(sl => b.kit[sl]).filter(k => k && !S.SIDEARMS.includes(k)).map(k => GEAR[k].name);
+  return extra.length ? (S.SIDEARMS.includes(b.kit.weapon) ? arm + ' + ' : '') + extra.join(' + ') : arm;
+};
+const tap = fn => e => { e.preventDefault(); e.stopPropagation(); fn(); };
+function renderBuilds() {
+  const offered = S.bountiesOn(deal + jobsOf, side), pickedJob = job();
+  const sideBuilds = Object.entries(S.BUILDS).filter(([, d]) => d.side === side);
+  render(html`
+    ${carry ? html`<div class="carry"><b>CARRYING IN</b> ${carryNames()}<br><i>lost if you go down; any build is free</i></div>` : nothing}
+    ${SIDES.map(([id, label, rigs]) => html`
+      <button class="side ${side === id ? 'on' : ''}" @pointerdown=${tap(() => pickSide(id))}><b>${label}<i>${rigs}</i></b></button>
+    `)}
+    <div class="jobs">
+      ${offered.map(b => {
+        const t = S.TIERS[b.tier] || S.TIERS[0];
+        return html`<button class="job ${pickedJob.id === b.id ? 'on' : ''}" @pointerdown=${tap(() => pickJob(b.id))}>
+          <b>${b.name}<i>${t.name} +${b.pay}${t.relic ? ' +RELIC' : ''}</i></b>${b.desc}
+        </button>`;
+      })}
+    </div>
+    <div class="why">${pickedJob.why || ''}</div>
+    ${sideBuilds.map(([id, d]) => {
+      const open = isOpen(id), set = S.ARCHIVE.find(a => a.name === d.set);
+      const price = !d.cost || (open && carry) ? 'FREE' : open ? `${d.cost} SALVAGE` : `${d.set} ${set.relics.filter(r => archive.includes(r)).length}/4`;
+      const cls = [!d.cost && 'scav', id === build && 'on', !open && 'locked', open && !carry && d.cost > stash && 'poor'].filter(Boolean).join(' ');
+      return html`<button class=${cls} @pointerdown=${tap(() => (!open ? openArchive() : pickBuild(id)))}>
+        <b>${d.name}<i>${price}</i></b>${buildDesc(d)}${d.trait ? html`<br>${d.trait}` : nothing}
+      </button>`;
+    })}
+    <button class="scav" @pointerdown=${tap(openArchive)}><b>ARCHIVE ${archive.length}/${S.RELICS.length}</b>WANTED TODAY: ${S.wantedOn(today())}</button>
+  `, buildBar);
+  const el = document.getElementById('stash'); if (el) el.textContent = stashLine();
+}
+function pickSide(id) {
+  side = id; try { localStorage.rside = id; } catch {}
+  if (room) room.send('side', { id });
+  pickBuild(S.buildFor(build, id));   // each side has its own builds: the twin of your pick
+  pickJob(jobs[id]);   // and its own bounties
 }
 function pickJob(id) {
-  renderJobs();
   const b = S.bountyFor(id, side, deal + jobsOf); jobs[side] = b.id; try { localStorage.rjobs = JSON.stringify(jobs); } catch {}
-  for (const btn of jobBar.children) btn.classList.toggle('on', btn.dataset.job === b.id);
-  jobWhy.textContent = b.why || '';
+  renderBuilds();
   if (room) room.send('job', { id: b.id });
 }
-jobsReady = true;
-pickSide(side);
-for (const [id, b] of Object.entries(S.BUILDS)) {
-  const btn = document.createElement('button'); btn.dataset.id = id; if (!b.cost) btn.className = 'scav';
-  const arm = GEAR[S.STARTERS[b.side].weapon].name, extra = SLOTS.map(sl => b.kit[sl]).filter(k => k && !S.SIDEARMS.includes(k)).map(k => GEAR[k]);
-  btn.innerHTML = `<b>${b.name}<i></i></b>${extra.length ? (S.SIDEARMS.includes(b.kit.weapon) ? arm + ' + ' : '') + extra.map(g => g.name).join(' + ') : arm}${b.trait ? '<br>' + b.trait : ''}`;
-  btn.addEventListener('pointerdown', e => {   // a locked build shows the archive set that unlocks it
-    e.preventDefault();
-    if (!isOpen(id)) openArchive(); else pickBuild(id);
-  });
-  buildBar.appendChild(btn);
-}
-const canLaunch = id => isOpen(id) && (S.BUILDS[id].cost <= stash || !!carry);   // carrying gear in, any open build is free
-// what you're carrying in, over the builds
-const carryBar = document.createElement('div'); carryBar.className = 'carry'; buildBar.prepend(carryBar);
-// the ARCHIVE button, under the builds
-const archiveBtn = document.createElement('button'); archiveBtn.className = 'scav';
-archiveBtn.addEventListener('pointerdown', e => { e.preventDefault(); openArchive(); });
-buildBar.appendChild(archiveBtn);
-// each card shows its price (or what unlocking it takes); one you can't use yet is dimmed, and picking it keeps your current pick
 function pickBuild(id) {
   id = S.buildFor(id, side); const mine = S.buildFor(build, side);   // only your side's builds
   if (!canLaunch(id)) id = canLaunch(mine) ? mine : S.buildFor('scavenger', side);
   build = id; try { localStorage.rbuild = id; } catch {}
-  for (const b of buildBar.children) if (b.dataset.id) {
-    const d = S.BUILDS[b.dataset.id], open = isOpen(b.dataset.id), set = S.ARCHIVE.find(a => a.name === d.set);
-    b.querySelector('i').textContent = !d.cost || (open && carry) ? 'FREE' : open ? `${d.cost} SALVAGE` : `${d.set} ${set.relics.filter(r => archive.includes(r)).length}/4`;
-    b.classList.toggle('on', b.dataset.id === id);
-    b.classList.toggle('locked', !open);
-    b.classList.toggle('poor', open && !carry && d.cost > stash);
-    b.style.display = d.side === side ? '' : 'none';   // the other side's builds are theirs
-  }
-  carryBar.style.display = carry ? 'block' : 'none';
-  carryBar.innerHTML = carry ? `<b>CARRYING IN</b> ${carryNames()}<br><i>lost if you go down; any build is free</i>` : '';
-  { const el = document.getElementById('stash'); if (el) el.textContent = stashLine(); }   // (the join screen, while it's there)
-  archiveBtn.innerHTML = `<b>ARCHIVE ${archive.length}/${S.RELICS.length}</b>WANTED TODAY: ${S.wantedOn(today())}`;
+  renderBuilds();
   if (room) room.send('build', { id });
 }
-buildsReady = true;
-pickBuild(build);
+pickSide(side);
 
 // ---------- the loot card ----------
 // Every piece of gear within reach gets a tab; the picked one is shown against what you have in that slot, stat by
 // stat, with bars (scaled to the best of that slot's gear) and an arrow where the new one is better or worse.
-const card = document.getElementById('offer'), tabsEl = card.querySelector('.tabs'), equipBtn = card.querySelector(':scope > button:not(.x)'), closeBtn = card.querySelector('.x');
+const card = document.getElementById('offer');
 let lootIds = [], lootPick = 0, cardKey = '';
 // closed (✕, Esc, or after you equip): the card stays away from the gear in reach then, and from what a swap puts
 // down in the next moment, until you walk off or something new comes into reach
@@ -534,26 +514,27 @@ const TOP = {};   // the best of each stat in each slot, for the bars
 for (const g of Object.values(GEAR)) for (const [k, v] of statsOf(g)) TOP[g.slot + k] = Math.max(TOP[g.slot + k] || 0, v);
 function gearCol(g, other, head) {
   const st = statsOf(g), ot = Object.fromEntries(statsOf(other));
-  const rows = st.map(([k, v]) => {
-    const top = TOP[g.slot + k], w = Math.max(4, Math.round(100 * Math.max(0, v) / top)), o = ot[k] ?? (k === 'SPEED' ? 1 : 0);
-    const mark = head === 'NEW' && Math.abs(v - o) > top * 0.02 ? (v > o ? '<b class="up">▲</b>' : '<b class="dn">▼</b>') : '<b></b>';
-    return `<div class="st">${k}<div class="bar"><i style="width:${w}%;background:${g.color}"></i></div>${mark}</div>`;
-  }).join('');
-  return `<div class="hd">${head}</div><div class="nm" style="color:${g ? g.color : '#6a6052'}">${g ? g.name : 'NOTHING'}</div><div class="ds">${g ? (g.make === 'visitor' ? 'VISITOR MAKE · ' : '') + g.desc : ''}</div>${rows}`;
+  return html`
+    <div class="hd">${head}</div>
+    <div class="nm" style="color:${g ? g.color : '#6a6052'}">${g ? g.name : 'NOTHING'}</div>
+    <div class="ds">${g ? (g.make === 'visitor' ? 'VISITOR MAKE · ' : '') + g.desc : ''}</div>
+    ${st.map(([k, v]) => {
+      const top = TOP[g.slot + k], w = Math.max(4, Math.round(100 * Math.max(0, v) / top)), o = ot[k] ?? (k === 'SPEED' ? 1 : 0);
+      const diff = head === 'NEW' && Math.abs(v - o) > top * 0.02;
+      return html`<div class="st">${k}<div class="bar"><i style="width:${w}%;background:${g.color}"></i></div>${diff ? (v > o ? html`<b class="up">▲</b>` : html`<b class="dn">▼</b>`) : html`<b></b>`}</div>`;
+    })}
+  `;
 }
 function pickLoot(i) { lootPick = lootIds[(i + lootIds.length) % lootIds.length] || 0; cardKey = ''; }
 function hush(swap) { hushed = { ids: new Set(lootIds), until: swap ? performance.now() + 800 : 0 }; card.style.display = 'none'; cardKey = ''; }
 function equipLoot() { if (room && lootPick) { room.send('equip', { id: lootPick }); hush(true); } }
-closeBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); hush(false); });
-equipBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); equipLoot(); });
-tabsEl.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation(); lootPick = +b.dataset.id; cardKey = ''; });
 addEventListener('keydown', e => {   // on a keyboard: E takes it, Q looks at the next one
   if (e.target.tagName === 'INPUT' || e.metaKey || !lootIds.length || hushed) return;
   if (e.code === 'KeyE') { e.preventDefault(); equipLoot(); }
   if (e.code === 'KeyQ') { e.preventDefault(); pickLoot(lootIds.indexOf(lootPick) + 1); }
   if (e.code === 'Escape') { e.preventDefault(); hush(false); }
 });
-// what's in reach, and the card for it (rebuilt only when something on it changes)
+// what's in reach, and the card for it (re-rendered only when something on it changes)
 function updateLoot(self, st, at) {
   const near = [];
   if (self.s === 'in') st.items.forEach((it, id) => { if (it.k === 'g' && GEAR[it.v] && Math.hypot(it.x - at.x, it.y - at.y) < REACH && !(phys && S.lineBlocked(phys, at, it))) near.push({ id: +id, v: it.v, d: Math.hypot(it.x - at.x, it.y - at.y) }); });
@@ -575,17 +556,25 @@ function updateLoot(self, st, at) {
   if (key === cardKey) return;
   cardKey = key;
   card.style.display = 'block'; card.style.borderColor = g.color;
-  tabsEl.innerHTML = near.length > 1 ? near.map(n => `<button data-id="${n.id}" class="${n.id === lootPick ? 'on' : ''}" style="color:${GEAR[n.v].color}">${GEAR[n.v].name}</button>`).join('') : '';
-  card.querySelector('.now').innerHTML = gearCol(cur, g, 'EQUIPPED');
-  card.querySelector('.new').innerHTML = gearCol(g, cur, 'NEW');
-  equipBtn.textContent = (cur ? 'SWAP FOR ' : 'EQUIP ') + g.name + (TOUCH ? '' : ' [E]');
+  render(html`
+    <button class="x" aria-label="Close" @pointerdown=${tap(() => hush(false))}>✕</button>
+    <div class="tabs">${near.length > 1 ? near.map(n => html`
+      <button class=${n.id === lootPick ? 'on' : ''} style="color:${GEAR[n.v].color}" @pointerdown=${tap(() => { lootPick = n.id; cardKey = ''; })}>${GEAR[n.v].name}</button>
+    `) : nothing}</div>
+    <div class="cmp">
+      <div class="now">${gearCol(cur, g, 'EQUIPPED')}</div>
+      <div class="new">${gearCol(g, cur, 'NEW')}</div>
+    </div>
+    <button @pointerdown=${tap(equipLoot)}>${(cur ? 'SWAP FOR ' : 'EQUIP ') + g.name + (TOUCH ? '' : ' [E]')}</button>
+  `, card);
 }
 
 // ---------- one texture for the world's sprites ----------
 // Drones, guns, crates, loot and walls are all painted on canvases. Each used to be its own texture, and on a
 // phone Phaser batches only sprites that share one (render.autoMobileTextures: one texture a draw), so a city
-// cost ~450 draw calls a frame. They're packed into shared 2048-pixel pages instead: a whole street of walls and
-// the drones between them is a handful of draws. A new sprite uploads only its own corner of the page.
+// cost ~450 draw calls a frame. They're packed into shared 2048-pixel Phaser DynamicTexture pages instead: a
+// whole street of walls and the drones between them is a handful of draws, and each new sprite stamps directly
+// onto the GPU page through Phaser's public API without re-uploading the whole 2048x2048 page.
 const ATLAS = 2048, ATLAS_PAD = 2;   // (transparent pixels around each sprite, so a neighbour never bleeds in)
 let atlasPages = 0;   // texture keys stay unique if the scene starts again
 class Atlas {
@@ -602,27 +591,19 @@ class Atlas {
     if (pg && pg.x + w > ATLAS) { pg.x = 0; pg.y += pg.row; pg.row = 0; }   // the next shelf
     if (!pg || pg.y + h > ATLAS) pg = this.page();
     const x = pg.x + ATLAS_PAD, y = pg.y + ATLAS_PAD;
-    pg.ct.context.drawImage(canvas, x, y);
-    pg.ct.add(key, 0, x, y, canvas.width, canvas.height);
-    this.upload(pg, canvas, x, y);
+    const tmp = '__atlas_stamp';
+    if (this.scene.textures.exists(tmp)) this.scene.textures.remove(tmp);
+    this.scene.textures.addCanvas(tmp, canvas);
+    pg.dt.stamp(tmp, undefined, x, y, { originX: 0, originY: 0 }).render();
+    this.scene.textures.remove(tmp);
+    pg.dt.add(key, 0, x, y, canvas.width, canvas.height);
     pg.x += w; pg.row = Math.max(pg.row, h); pg.used += w * h;
     f = { tex: pg.key, frame: key }; this.frames.set(key, f); return f;
   }
   page() {
-    const key = `atlas${++atlasPages}`, ct = this.scene.textures.createCanvas(key, ATLAS, ATLAS);
-    ct.refresh();
-    const pg = { key, ct, x: 0, y: 0, row: 0, used: 0 }; this.pages.push(pg); return pg;
-  }
-  // just the new sprite's rectangle to the GPU (the whole page would be 16 MB a time). Phaser's canvas textures are
-  // stored flipped, so the rectangle's y counts from the bottom; its own wrappers bind and set the unpack flags, so
-  // what it thinks is bound stays true. Without WebGL the canvas renderer draws from the page canvas as it is.
-  upload(pg, canvas, x, y) {
-    const r = this.scene.game.renderer, gl = r.gl, tw = pg.ct.source[0].glTexture;
-    if (!gl || !tw) return;
-    if (!r.glTextureUnits || !r.glWrapper) { pg.ct.refresh(); return; }
-    r.glTextureUnits.bind(tw, 0);
-    r.glWrapper.updateTexturing({ texturing: { flipY: tw.flipY, premultiplyAlpha: tw.pma } });
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, x, tw.flipY ? ATLAS - y - canvas.height : y, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    const key = `atlas${++atlasPages}`, dt = this.scene.textures.addDynamicTexture(key, ATLAS, ATLAS);
+    dt.clear().render();
+    const pg = { key, dt, x: 0, y: 0, row: 0, used: 0 }; this.pages.push(pg); return pg;
   }
   // how full the pages are (0..n): a new city starts the atlas again once it's past a page or so of old walls
   get fill() { return this.pages.reduce((a, pg) => a + pg.used / (ATLAS * ATLAS), 0); }
@@ -660,6 +641,8 @@ class Battle extends Phaser.Scene {
     this.top = this.add.graphics().setDepth(1e6); this.world.add(this.top);      // tracers, bars
     this.screen = this.add.graphics().setDepth(-1); this.hud.add(this.screen);    // screen-space dust, haze, markers (art px)
     this.ui = this.add.graphics().setDepth(1); this.hud.add(this.ui);             // HUD bars, panels and sticks
+    this.feedTxt = this.add.bitmapText(0, 0, 'px', '').setOrigin(1, 0).setRightAlign().setLineSpacing(4).setTint(hex('#d8c8a8')).setDropShadow(1, 1, 0x000000, 1).setDepth(1e6 + 1).setVisible(false);
+    this.hud.add(this.feedTxt);
     this.vignette = null;
 
     // object pools, refilled every frame: images and text in each layer
@@ -717,17 +700,13 @@ class Battle extends Phaser.Scene {
     const pool = layer === 'w' ? this.pools.wtxt : this.pools.htxt, i = layer === 'w' ? this.nw++ : this.nh++;
     let o = pool[i];
     if (!o) {
-      o = { sh: this.add.bitmapText(0, 0, 'px', ''), tx: this.add.bitmapText(0, 0, 'px', '') };
-      o.sh.setTint(0x000000);
-      (layer === 'w' ? this.world : this.hud).add([o.sh, o.tx]); pool.push(o);
+      o = this.add.bitmapText(0, 0, 'px', '').setDropShadow(1, 1, 0x000000, 1);
+      (layer === 'w' ? this.world : this.hud).add(o); pool.push(o);
     }
     s = clean(s);
     const w = s.length * 4 * sc - sc, x0 = Math.round(x - (align === 'center' ? w / 2 : align === 'right' ? w : 0));
-    for (const [t, off] of [[o.sh, sc], [o.tx, 0]]) {
-      if (t.text !== s) t.setText(s);
-      t.setScale(sc).setOrigin(0, 0).setPosition(x0 + off, Math.round(y) + off).setDepth(depth).setVisible(true);
-    }
-    o.tx.setTint(hex(col));
+    if (o.text !== s) o.setText(s);
+    o.setScale(sc).setOrigin(0, 0).setPosition(x0, Math.round(y)).setDepth(depth).setTint(hex(col)).setVisible(true);
     return w;
   }
   gfx(depth) {   // a graphics object drawn in the world at a depth (guns sort with their raider)
@@ -835,10 +814,9 @@ class Battle extends Phaser.Scene {
   // floating text over you that rises and fades: a Phaser tween
   floater(s, col) {
     const U = this.U, x = Math.round(this.camX / U), y = Math.round(this.camY / U) - 30;
-    const t = this.add.bitmapText(x, y, 'px', clean(s)).setOrigin(0.5, 0).setTint(hex(col)).setDepth(1e6 + 2);
-    const sh = this.add.bitmapText(x + 1, y + 1, 'px', clean(s)).setOrigin(0.5, 0).setTint(0).setDepth(1e6 + 1.5);
-    this.world.add([sh, t]);
-    this.tweens.add({ targets: [t, sh], y: '-=22', alpha: 0, duration: 1300, ease: 'Cubic.easeOut', onComplete: () => { t.destroy(); sh.destroy(); } });
+    const t = this.add.bitmapText(x, y, 'px', clean(s)).setOrigin(0.5, 0).setTint(hex(col)).setDropShadow(1, 1, 0x000000, 1).setDepth(1e6 + 2);
+    this.world.add(t);
+    this.tweens.add({ targets: t, y: '-=22', alpha: 0, duration: 1300, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
   }
 
   // the floor and the barrier around the map, rebuilt when the map or zoom changes
@@ -973,8 +951,8 @@ class Battle extends Phaser.Scene {
     if (room && room.state && room.state.pads && me) this.draw(now, dt);
     this.perf(delta);
     for (const o of this.pools.wimg.slice(this.ni)) o.setVisible(false);
-    for (const o of this.pools.wtxt.slice(this.nw)) { o.sh.setVisible(false); o.tx.setVisible(false); }
-    for (const o of this.pools.htxt.slice(this.nh)) { o.sh.setVisible(false); o.tx.setVisible(false); }
+    for (const o of this.pools.wtxt.slice(this.nw)) o.setVisible(false);
+    for (const o of this.pools.htxt.slice(this.nh)) o.setVisible(false);
     for (const o of this.pools.wgfx.slice(this.ng)) o.setVisible(false);
   }
 
@@ -1119,15 +1097,15 @@ class Battle extends Phaser.Scene {
       }
     }
 
-    // the Seal's sentries: hovering, a lens sweeping the way it looks (red when it has a rig in its sights)
+    // the Seal's sentries: hovering, smoothed by Colyseus Predict, a lens sweeping the way it looks
     const sents = [];
     st.sentries.forEach((q, id) => {
-      const k = 's' + id, s = this.seen[k] || (this.seen[k] = { rx: q.x, ry: q.y });
-      const f = Math.min(1, dt * 10); s.rx += (q.x - s.rx) * f; s.ry += (q.y - s.ry) * f;
+      const k = 's' + id, r = shown(q), s = this.seen[k] || (this.seen[k] = { rx: r.x, ry: r.y });
+      s.rx = r.x; s.ry = r.y;
       const o = (this.sobj ||= {})[k] || (this.sobj[k] = { id: k }); Object.assign(o, { x: q.x, y: q.y, s: 'in' }); sents.push(o);
-      const X = Math.round(s.rx / U), Y = Math.round(s.ry / U), bob = Math.round(Math.sin(now / 300 + X) * 1);
+      const X = Math.round(r.x / U), Y = Math.round(r.y / U), bob = Math.round(Math.sin(now / 300 + X) * 1);
       lo.fillStyle(0, 0.45); lo.fillRect(X - 4, Y + 3, 9, 2);
-      const spr = sentrySpr(q.on, q.hurt || now - (this.flashT[+id] ?? -1e9) < 90); this.img(spr.key, spr, X, Y - 1 + bob, s.ry / U);
+      const spr = sentrySpr(q.on, q.hurt || now - (this.flashT[+id] ?? -1e9) < 90); this.img(spr.key, spr, X, Y - 1 + bob, r.y / U);
       top.fillStyle(q.on ? 0xff3a2a : 0xffc040, q.on ? 0.7 : 0.3);   // its lens sweeping
       const sw = q.on ? 0 : Math.sin(now / 700 + X) * 0.6;
       for (let i = 6; i < (q.on ? 40 : 26); i += 3) top.fillRect(Math.round(X + Math.cos(q.a + sw) * i), Math.round(Y - 5 + bob + Math.sin(q.a + sw) * i), 1, 1);
@@ -1170,16 +1148,23 @@ class Battle extends Phaser.Scene {
       top.fillStyle(k < 0.4 ? 0xfff0c0 : 0xff8a3a, 0.9 * (1 - k));
       for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; top.fillRect(Math.round(cx + Math.cos(a) * rad), Math.round(cy + Math.sin(a) * rad), 1, 1); }
     }
-    // shots: tracers moved along from the shot events, stopped by walls
+    // shots: tracers moved along from the shot events, stopped or bounced by solid walls (Rapier ignores chain-link fences)
     this.shots = this.shots.filter(b => {
       b.life -= dt;
-      const nx = b.x + b.vx * dt, ny = b.y + b.vy * dt;
-      const inW = (x, y) => Math.abs(x) > half || Math.abs(y) > half || walls.some(wl => x > wl.x && x < wl.x + wl.w && y > wl.y && y < wl.y + wl.h);
       if (b.life <= 0) return false;
-      if (inW(nx, ny)) {   // a ricochet flips off the wall the way the server's does; anything else stops
+      const hit = phys && S.castWallRay(phys, b.x, b.y, b.vx, b.vy, dt);
+      if (hit) {
         if (!(b.bounce > 0)) return false;
-        b.bounce--; const fx = inW(nx, b.y), fy = inW(b.x, ny);
-        if (fx || !fy) b.vx = -b.vx; if (fy || !fx) b.vy = -b.vy;
+        b.bounce--;
+        const ix = b.x + b.vx * hit.t, iy = b.y + b.vy * hit.t, dot = b.vx * hit.nx + b.vy * hit.ny;
+        if (dot < 0) { b.vx -= 2 * dot * hit.nx; b.vy -= 2 * dot * hit.ny; } else { b.vx = -b.vx; b.vy = -b.vy; }
+        b.x = ix + hit.nx * 0.5; b.y = iy + hit.ny * 0.5;
+        return true;
+      }
+      const nx = b.x + b.vx * dt, ny = b.y + b.vy * dt;
+      if (Math.abs(nx) > half || Math.abs(ny) > half) {
+        if (!(b.bounce > 0)) return false;
+        b.bounce--; if (Math.abs(nx) > half) b.vx = -b.vx; if (Math.abs(ny) > half) b.vy = -b.vy;
         return true;
       }
       b.x = nx; b.y = ny; return true;
@@ -1346,16 +1331,15 @@ class Battle extends Phaser.Scene {
     if (linkDown) { this.text('h', 'SIGNAL LOST', w / 2, Math.round(h * 0.42), 4, '#f0ece0', 'center', 3); this.text('h', 'RECONNECTING', w / 2, Math.round(h * 0.42) + 30, 2, blink ? '#c8bca0' : '#8a8070', 'center', 3); }
     else if (now - this.cutT < this.cutLen && this.cutLabel) this.text('h', this.cutLabel, w / 2, Math.round(h * 0.62), 3, '#f0ece0', 'center', 3);
     const STRIP_Y = 44, STRIP_H = 30;   // the watching strip under the HUD; the feed moves below it while you watch
-    if (st.phase !== 'over') {   // the last few messages, wrapped so none runs into the rigs-left / gates readout in the middle
-      const fit = Math.max(16, Math.floor((w / 2 - 82) / 4)), lines = [];   // characters a line has, right of the middle (4 px a character)
-      for (const f of st.feed.toArray().slice(-4)) {
-        let cur = '';
-        for (const word of String(f).split(' ')) { if (cur && (cur + " " + word).length > fit) { lines.push(cur); cur = word; } else cur = cur ? cur + ' ' + word : word; }
-        if (cur) lines.push(cur);
-      }
+    const feedItems = st.phase !== 'over' ? st.feed.toArray().slice(-4).map(clean).filter(Boolean) : [];
+    if (feedItems.length) {   // the last few messages, auto-wrapped by Phaser BitmapText.setMaxWidth
+      const maxW = Math.max(64, Math.floor(w / 2 - 82));
       const y0 = st.phase === 'live' && self.s !== 'in' ? STRIP_Y + STRIP_H + 8 : st.phase === 'live' ? MINI_Y + MINI + 6 : 28;
-      lines.slice(-7).forEach((t, i) => this.text('h', t, w - 10, y0 + i * 9, 1, '#d8c8a8', 'right'));
-    }
+      const body = feedItems.join('\n');
+      if (this.feedTxt.text !== body) this.feedTxt.setText(body);
+      if (this.feedTxt.maxWidth !== maxW) this.feedTxt.setMaxWidth(maxW);
+      this.feedTxt.setPosition(w - 10, y0).setVisible(true);
+    } else this.feedTxt.setVisible(false);
 
     // big messages on a dark band
     // the band's top (the results start high, to fit every row above the build picker); each line takes 24 px, plus 24 of padding
@@ -1414,23 +1398,16 @@ class Battle extends Phaser.Scene {
 // Left: move (how far you push is how fast). Right: drag to aim; the gun fires while the aim is locked on something.
 const STICK_R = 56, STICK_IN = 24, STICK_UP = 40;   // stick radius; its gap from the side and from the bottom
 const stickAt = (w, h) => ({ lx: STICK_IN + STICK_R, rx: w - STICK_IN - STICK_R, y: h - STICK_UP - STICK_R, top: h - STICK_UP - 2 * STICK_R });
-// a circle (filled or not) with a stroke centred on its edge, painted once as an image. Phaser traces a stroked circle
-// again every frame, and the five on screen cost a phone more than every wall in view. Painted pixel by pixel,
-// unsmoothed, like the shape it stands in for (fill: null for a bare ring)
+// a circle (filled or not) with a stroke centred on its edge, baked once into a Phaser texture via Graphics.generateTexture
 function ring(scene, r, fill, fa, lw, stroke, sa) {
   const key = `ring${r}-${fill}-${fa}-${lw}-${stroke}-${sa}`;
   if (!scene.textures.exists(key)) {
-    const S = 2 * Math.ceil(r + lw) + 2, c = document.createElement('canvas'); c.width = c.height = S;
-    const g = c.getContext('2d'), im = g.createImageData(S, S), d = im.data, rgb = v => [(v >> 16) & 255, (v >> 8) & 255, v & 255];
-    const F = rgb(fill || 0), T = rgb(stroke);
-    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-      const at = Math.hypot(i + 0.5 - S / 2, j + 0.5 - S / 2);
-      let a = 0, col = F;
-      if (fill !== null && at <= r) a = fa;
-      if (Math.abs(at - r) <= lw / 2) { const na = sa + a * (1 - sa); col = T.map((v, k) => (v * sa + F[k] * a * (1 - sa)) / na); a = na; }   // the stroke over the fill
-      const o = (j * S + i) * 4; d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = Math.round(a * 255);
-    }
-    g.putImageData(im, 0, 0); scene.textures.addCanvas(key, c);
+    const S = 2 * Math.ceil(r + lw) + 2, c = S / 2;
+    const g = scene.make.graphics({ add: false });
+    if (fill !== null) g.fillStyle(fill, fa).fillCircle(c, c, r);
+    g.lineStyle(lw, stroke, sa).strokeCircle(c, c, r);
+    g.generateTexture(key, S, S);
+    g.destroy();
   }
   return scene.add.image(0, 0, key);
 }
@@ -1439,19 +1416,18 @@ class Sticks extends Phaser.Scene {
   constructor() { super({ key: 'sticks', active: true }); }
   create() {
     if (!TOUCH) return;
-    const stick = (fill, thumb) => new VirtualJoyStick(this, { radius: STICK_R, forceMin: 0,
+    const stick = (fill, thumb, forceMin = 0) => new VirtualJoyStick(this, { radius: STICK_R, forceMin,
       base: ring(this, STICK_R, fill, 0.16, 3, fill, 0.4), thumb: ring(this, 24, thumb, 0.4, 3, thumb, 0.9) });   // see-through: a sentry or rig under your thumb still shows
     this.move = stick(0xe8c896, 0xe8b830);
     this.move.on('update', () => {
-      const t = this.move.touchCursor, f = Math.min(1, t.force / STICK_R);
-      mv.dx = t.force ? Math.cos(t.rotation) * f : 0; mv.dy = t.force ? Math.sin(t.rotation) * f : 0;
+      const s = Math.max(STICK_R, this.move.force);
+      mv.dx = this.move.force ? this.move.forceX / s : 0; mv.dy = this.move.force ? this.move.forceY / s : 0;
     });
-    this.aim = stick(0xff7850, 0xff5a3a);
+    this.aim = stick(0xff7850, 0xff5a3a, STICK_R * DEAD);
     this.aim.on('pointerdown', () => { aiming = false; });
     this.aim.on('update', () => {
-      const t = this.aim.touchCursor;
-      // a drag aims (and the gun fires while that aim is locked on something)
-      if (t.pointer && t.force / STICK_R > DEAD) { aiming = true; aimA = t.rotation; }
+      // a drag past forceMin aims (and the gun fires while that aim is locked on something)
+      if (this.aim.pointer && !this.aim.noKey) { aiming = true; aimA = this.aim.rotation; }
     });
     this.aim.on('pointerup', () => {   // letting go: the gun holds that way a moment (facing() notes when)
       if (aiming) facing();
@@ -1496,33 +1472,43 @@ function bank(salvage, got, flew = side, pocket = false) {   // pocket: kept by 
 }
 const rewardName = id => { const b = S.BUILDS[id]; return b ? (b.twin ? `${b.name} / ${S.BUILDS[b.twin].name}` : b.name) : S.PERKS[id].name; };   // a build unlocks with its twin
 const archiveEl = document.getElementById('archive');
-const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 // a relic you have: its name, and under it its story (tap to read), if you've got it out for the side it belongs to
-const relicNote = r => { const v = ownerOf(r) === 'visitor', who = v ? 'VISITOR' : 'HUMAN';
-  return `<details><summary>${esc(r)}</summary>${read.has(r) ? `<p class="rd"><b>${who}:</b> ${esc(L.RELIC_NOTES[r].story)}</p>`
-    : `<p class="rd no"><b>${who}:</b> ? ? ? Only the ${v ? 'Visitors' : 'humans'} know what this is. Get one out for them to hear its story.</p>`}</details>`; };
-function openArchive() {
-  const want = S.wantedOn(today());
+const relicNote = r => {
+  const v = ownerOf(r) === 'visitor', who = v ? 'VISITOR' : 'HUMAN';
+  return html`<details><summary>${r}</summary>${read.has(r)
+    ? html`<p class="rd"><b>${who}:</b> ${L.RELIC_NOTES[r].story}</p>`
+    : html`<p class="rd no"><b>${who}:</b> ? ? ? Only the ${v ? 'Visitors' : 'humans'} know what this is. Get one out for them to hear its story.</p>`}</details>`;
+};
+function buyPlate() {
   const next = S.PLATING[plate];
-  archiveEl.innerHTML = `<button class="x">✕</button><h2>ARCHIVE ${archive.length}/${S.RELICS.length}</h2>
+  if (!next || stash < next.cost) return;
+  stash -= next.cost; plate++; saveStash(); pickBuild(build);
+  if (room) room.send('plate', { lvl: plate });
+  openArchive();
+}
+function openArchive() {
+  const want = S.wantedOn(today()), next = S.PLATING[plate];
+  render(html`
+    <button class="x" @pointerdown=${tap(() => { archiveEl.style.display = 'none'; })}>✕</button>
+    <h2>ARCHIVE ${archive.length}/${S.RELICS.length}</h2>
     <p>Relics come only from vaults. Each set of four unlocks something for good. One you already have pays ${S.DUPE_PAY} salvage. Each relic is a human thing or a Visitor thing, and only its owners know its story: get it out for them to hear it. Tap a relic to read it.</p>
-    <p class="want">WANTED TODAY: ${esc(want)} (+${S.DUPE_PAY * S.WANTED_PAY} salvage)</p>
+    <p class="want">WANTED TODAY: ${want} (+${S.DUPE_PAY * S.WANTED_PAY} salvage)</p>
     <p>Stash ${stash} salvage${streakNow() ? ` · ${streakNow()}-day streak` : ''}${bonusDay !== today() ? ' · first extraction today pays double' : ''}</p>
-    ${S.ARCHIVE.map(a => { const n = a.relics.filter(r => archive.includes(r)).length, done = n === 4;
-      return `<div class="set${done ? ' done' : ''}"><b>${a.name} ${n}/4</b><i>${done ? 'UNLOCKED' : 'UNLOCKS'}: ${rewardName(a.reward)}${S.PERKS[a.reward] ? ' (' + S.PERKS[a.reward].desc + ')' : ''}</i>
-        ${a.relics.map(r => archive.includes(r) ? relicNote(r) : '<span class="no">? ? ?</span>').join('')}</div>`; }).join('')}
-    <div class="set"><b>PLATING ${plate}/${S.PLATING.length}</b><i>YOUR RIG STARTS WITH ${S.platingAr(plate)} ARMOR</i>
-      ${next ? `<button class="buy"${stash < next.cost ? ' disabled' : ''}>+${next.ar - S.platingAr(plate)} ARMOR: ${next.cost} SALVAGE</button>` : '<span>FULLY PLATED</span>'}</div>`;
+    ${S.ARCHIVE.map(a => {
+      const n = a.relics.filter(r => archive.includes(r)).length, done = n === 4;
+      return html`<div class="set ${done ? 'done' : ''}">
+        <b>${a.name} ${n}/4</b>
+        <i>${done ? 'UNLOCKED' : 'UNLOCKS'}: ${rewardName(a.reward)}${S.PERKS[a.reward] ? ` (${S.PERKS[a.reward].desc})` : ''}</i>
+        ${a.relics.map(r => (archive.includes(r) ? relicNote(r) : html`<span class="no">? ? ?</span>`))}
+      </div>`;
+    })}
+    <div class="set">
+      <b>PLATING ${plate}/${S.PLATING.length}</b>
+      <i>YOUR RIG STARTS WITH ${S.platingAr(plate)} ARMOR</i>
+      ${next ? html`<button class="buy" ?disabled=${stash < next.cost} @pointerdown=${tap(buyPlate)}>+${next.ar - S.platingAr(plate)} ARMOR: ${next.cost} SALVAGE</button>` : html`<span>FULLY PLATED</span>`}
+    </div>
+  `, archiveEl);
   archiveEl.style.display = 'block';
-  archiveEl.querySelector('.x').addEventListener('pointerdown', e => { e.preventDefault(); archiveEl.style.display = 'none'; });
-  const buy = archiveEl.querySelector('.buy');
-  if (buy) buy.addEventListener('pointerdown', e => {
-    e.preventDefault();
-    if (!next || stash < next.cost) return;
-    stash -= next.cost; plate++; saveStash(); pickBuild(build);
-    if (room) room.send('plate', { lvl: plate });
-    openArchive();
-  });
 }
 document.getElementById('open-archive').addEventListener('click', openArchive);
 

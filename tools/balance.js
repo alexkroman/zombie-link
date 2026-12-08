@@ -26,7 +26,7 @@ G.init().then(() => {
     let fk = null, ticks = 0;
     { // sightlines: from open ground, 16 directions, to the first wall or the map edge
       const half = g.size / 2, inW = (x, y) => g.walls.some(w => x > w.x && x < w.x + w.w && y > w.y && y < w.y + w.h);
-      let r = (SEED + m) * 9301 % 233280; const rand = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+      const rand = S.seeded(SEED + m);
       card.cross.push(g.size / S.SPEED);
       // how evenly the crates are spread: crates in each of a 4x4 grid of the map (coefficient of variation: 0 is perfectly even)
       const cells = new Array(16).fill(0);

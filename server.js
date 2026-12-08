@@ -7,6 +7,7 @@
 const path = require('path');
 const fs = require('fs');
 const zlib = require('zlib');
+const { createHistogram, monitorEventLoopDelay } = require('perf_hooks');
 const esbuild = require('esbuild');
 const { z } = require('zod');
 const { Server, Room, validate, ServerError } = require('colyseus');
@@ -78,6 +79,13 @@ const Away = z.object({}).strict();   // (nothing: the message is the news)
 const Plate = z.object({ lvl: z.number().int().min(0).max(PLATING.length) });   // the plating it has bought
 const Slot = z.string().max(20).optional();
 const Carry = z.object({ kit: z.object({ weapon: Slot, armor: Slot, gadget: Slot }).nullable() });   // gear it got out with, for its next launch (the game checks it's real)
+// join options: checked by the same schemas as the messages they stand for (one bad field never blocks a join)
+const opt = s => s.optional().catch(undefined);
+const JoinOptions = z.object({
+  name: opt(Name.shape.name), build: opt(Build.shape.id), side: opt(Side.shape.id), job: opt(Job.shape.id),
+  have: opt(Have.shape.relics), plate: opt(Plate.shape.lvl), carry: opt(Carry.shape.kit),
+  anon: opt(Anon.shape.anon), first: opt(Anon.shape.first), touch: opt(Anon.shape.touch),
+}).catch({});
 
 // copy the plain match objects into the synced state; Colyseus only sends what changed.
 // Each synced type has a table: field -> how to read it from the match. Every schema field must have one
@@ -211,7 +219,7 @@ class BattleRoom extends Room {
     await this.match.newMatchOffThread();     // a city to show behind the first matchmaking countdown (built off the game's thread: a room opening doesn't stall the others)
     this.match.startLobby();
     this.setPatchRate(TICK);
-    this.ticks = [];   // how long each step took (ms): for the match's log line
+    this.tickHist = createHistogram(); this.tickCount = 0; this.tickOver = 0;   // step duration in 0.01 ms units (O(1) memory)
     this.setFixedTimestep(() => {
       const t0 = performance.now();
       // one buffered stick input per phone per step (if one is late, the drone keeps its last heading)
@@ -222,9 +230,10 @@ class BattleRoom extends Room {
       this.match.update();
       for (const l of this.match.takeLives()) if (!l.bot) stat('life', { room: this.roomId, ...l });
       for (const m of this.match.takeMatches()) {   // a match with people in it: was its loot found, and did the server keep up?
-        const tk = this.ticks.sort((a, b) => a - b), at = q => +(tk[Math.min(tk.length - 1, Math.floor(q * tk.length))] || 0).toFixed(2);
-        if (m.people) stat('match', { room: this.roomId, ...m, tick: { p50: at(0.5), p99: at(0.99), max: at(1), over: +(tk.filter(v => v > TICK).length / Math.max(1, tk.length)).toFixed(4), budget: +TICK.toFixed(1) } });
-        this.ticks = [];
+        const h = this.tickHist, n = this.tickCount;
+        const p = q => +(n ? h.percentile(q) / 100 : 0).toFixed(2);
+        if (m.people) stat('match', { room: this.roomId, ...m, tick: { p50: p(50), p99: p(99), max: +(n ? h.max / 100 : 0).toFixed(2), over: +(this.tickOver / Math.max(1, n)).toFixed(4), budget: +TICK.toFixed(1) } });
+        h.reset(); this.tickCount = 0; this.tickOver = 0;
       }   // a match with people in it: was its loot found?
       for (const c of this.match.takeCalls()) if (c.people) stat('lift', { room: this.roomId, ...c });   // a lift a person held: was it a fight?
       mirror(this.match, this.state);
@@ -238,8 +247,9 @@ class BattleRoom extends Room {
           : evs.filter(e => PLACED.has(e[0]) || e[1] === p.id);
         if (mine.length) client.send('ev', mine);
       }
-      if (this.ticks.length < 20000) this.ticks.push(performance.now() - t0);
-      load.steps++; if (load.ms.length < 50000) load.ms.push(performance.now() - t0); load.rooms.add(this);
+      const ms = performance.now() - t0, centi = Math.max(1, Math.round(ms * 100));
+      this.tickHist.record(centi); this.tickCount++; if (ms > TICK) this.tickOver++;
+      load.steps++; load.hist.record(centi); load.rooms.add(this);
       this.drain();
     }, 1000 / TICK);
   }
@@ -265,14 +275,20 @@ class BattleRoom extends Room {
   }
 
   onJoin(client, options) {
-    // the join's options are the phone's name, build and side: the messages they stand for, checked the same way
-    const o = options || {};
-    const join = [['name', Name, { name: o.name }], ['build', Build, { id: o.build }], ['side', Side, { id: o.side }], ['job', Job, { id: o.job }], ['have', Have, { relics: o.have }], ['plate', Plate, { lvl: o.plate }], ['carry', Carry, { kit: o.carry ?? null }]]
-      .filter(([, schema, d]) => schema.safeParse(d).success).map(([type, , d]) => [type, d]);
-    const a = Anon.safeParse({ anon: o.anon, first: o.first, touch: o.touch });
+    // the join's options are the phone's name, build and side: the messages they stand for, checked by one Zod schema
+    const o = JoinOptions.parse(options ?? {});
+    const join = [
+      o.name !== undefined && ['name', { name: o.name }],
+      o.build !== undefined && ['build', { id: o.build }],
+      o.side !== undefined && ['side', { id: o.side }],
+      o.job !== undefined && ['job', { id: o.job }],
+      o.have !== undefined && ['have', { relics: o.have }],
+      o.plate !== undefined && ['plate', { lvl: o.plate }],
+      ['carry', { kit: o.carry ?? null }],
+    ].filter(Boolean);
     const p = this.match.addPlayer('Raider', false, join);
-    if (a.success) p.anon = a.data.anon;
-    stat('join', { room: this.roomId, anon: p.anon || '', first: a.success ? a.data.first : '', touch: a.success ? a.data.touch : null, people: this.clients.length, archive: (p.have || []).length, plate: p.plate || 0 });
+    if (o.anon !== undefined) p.anon = o.anon;
+    stat('join', { room: this.roomId, anon: p.anon || '', first: o.first || '', touch: o.touch ?? null, people: this.clients.length, archive: (p.have || []).length, plate: p.plate || 0 });
     this.match.syncBots();
     client.userData = { p, seen: new Set(), at: Date.now() };
     client.view = new StateView();
@@ -333,17 +349,17 @@ function stat(t, d) { if (!process.env.NO_STATS) console.log('stat ' + JSON.stri
 // how hard the server is working, every LOAD_SECS (default 60) while any room is open: rooms and people; the steps each room
 // actually ran a second (30 is full speed: fewer means the game is running in slow motion); how long a step took; the CPU
 // used (1 is one whole core: the plan's share is the limit, 0.5 on a half-CPU plan); memory; and how late the event loop ran
-const LOAD_SECS = +process.env.LOAD_SECS || 60, load = { steps: 0, ms: [], rooms: new Set() };
-const loop = require('perf_hooks').monitorEventLoopDelay({ resolution: 10 }); loop.enable();
+const LOAD_SECS = +process.env.LOAD_SECS || 60, load = { steps: 0, hist: createHistogram(), rooms: new Set() };
+const loop = monitorEventLoopDelay({ resolution: 10 }); loop.enable();
 let cpu0 = process.cpuUsage(), wall0 = performance.now();
 setInterval(() => {
   const cpu = process.cpuUsage(cpu0), wall = performance.now() - wall0; cpu0 = process.cpuUsage(); wall0 = performance.now();
-  const rooms = [...load.rooms].filter(r => !r.disposed), ms = load.ms.sort((a, b) => a - b), q = f => +(ms[Math.min(ms.length - 1, Math.floor(f * ms.length))] || 0).toFixed(2);
+  const rooms = [...load.rooms].filter(r => !r.disposed), q = f => +(load.steps ? load.hist.percentile(f) / 100 : 0).toFixed(2);
   if (rooms.length) stat('load', { rooms: rooms.length, people: rooms.reduce((n, r) => n + r.clients.length, 0), live: rooms.filter(r => r.match.phase === 'live').length,
-    stepsPerSec: +(load.steps / rooms.length / (wall / 1000)).toFixed(1), stepMs: { p50: q(0.5), p99: q(0.99), max: q(1) },
+    stepsPerSec: +(load.steps / rooms.length / (wall / 1000)).toFixed(1), stepMs: { p50: q(50), p99: q(99), max: +(load.steps ? load.hist.max / 100 : 0).toFixed(2) },
     cpu: +((cpu.user + cpu.system) / 1000 / wall).toFixed(3), rssMB: Math.round(process.memoryUsage().rss / 1048576), heapMB: Math.round(process.memoryUsage().heapUsed / 1048576),
     lagMs: { p50: +(loop.percentile(50) / 1e6).toFixed(1), p99: +(loop.percentile(99) / 1e6).toFixed(1), max: +(loop.max / 1e6).toFixed(1) } });
-  load.steps = 0; load.ms = []; loop.reset();
+  load.steps = 0; load.hist.reset(); loop.reset();
 }, LOAD_SECS * 1000).unref();
 
 // the phone's code: client.js and what it imports (the Colyseus SDK, Rapier, Rex's joystick, ZzFX), bundled by
@@ -365,7 +381,7 @@ async function main() {
     greet: false,
     transport: new WebSocketTransport(),
     express: app => {
-      const file = (url, f) => app.get(url, (req, res) => res.sendFile(path.join(__dirname, f)));
+      const file = (url, f) => app.get(url, (req, res) => res.sendFile(f, { root: __dirname }));
       file('/', 'index.html');
       for (const [url, s] of Object.entries(scripts)) app.get(url, (req, res) => {
         const enc = req.acceptsEncodings('br', 'gzip');

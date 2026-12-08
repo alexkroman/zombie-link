@@ -22,19 +22,16 @@ if (!isMainThread) {
 // a pool of n workers (made the first time one is asked for); returns the buildNav that createMatch takes
 function navPool(n) {
   const workers = [], waiting = new Map(); let next = 0, ids = 0;
-  const start = () => {
-    for (let i = 0; i < n; i++) {
-      const w = new Worker(__filename);
-      w.on('message', ({ id, bytes, error }) => { const k = waiting.get(id); if (!k) return; waiting.delete(id); error ? k.reject(new Error(error)) : k.resolve(bytes); });
-      w.on('error', err => { for (const [id, k] of waiting) if (k.w === w) { waiting.delete(id); k.reject(err); } workers[workers.indexOf(w)] = null; });
-      w.unref();   // a worker doesn't keep the server (or a tool) running
-      workers.push(w);
-    }
+  const spawn = i => {
+    const w = new Worker(__filename);
+    w.on('message', ({ id, bytes, error }) => { const k = waiting.get(id); if (!k) return; waiting.delete(id); error ? k.reject(new Error(error)) : k.resolve(bytes); });
+    w.on('error', err => { for (const [id, k] of waiting) if (k.w === w) { waiting.delete(id); k.reject(err); } workers[i] = null; });
+    w.unref();   // a worker doesn't keep the server (or a tool) running
+    return (workers[i] = w);
   };
   return (pos, idx, cfg) => new Promise((resolve, reject) => {
-    if (!workers.length) start();
-    const live = workers.filter(Boolean); if (!live.length) return reject(new Error('no navmesh workers left'));
-    const w = live[next++ % live.length], id = ++ids;
+    if (!workers.length) for (let i = 0; i < n; i++) spawn(i);
+    const slot = next++ % n, w = workers[slot] || spawn(slot), id = ++ids;
     waiting.set(id, { resolve, reject, w });
     w.postMessage({ id, pos: new Float32Array(pos), idx: new Uint32Array(idx), cfg });
   });

@@ -15,15 +15,25 @@
 // --shots: save screenshots of the first phone at 1, 2 and 3 minutes, on a pad, and at the end.
 // --every n: with --shots, also one every n seconds of the match.  --shotphones n: screenshot the first n phones.
 const { spawn } = require('child_process');
+const { parseArgs } = require('util');
 const path = require('path'), fs = require('fs');
 const { chromium, devices } = require('playwright');
 const S = require('../shared/sim');
 
-const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
-const PHONES = +arg('phones', 1), MATCHES = +arg('matches', 1), PORT = +arg('port', 3100 + (process.pid % 500));
-const BUILD = arg('build', 'scavenger'), SIDE = arg('side', 'human'), STASH = +arg('stash', 1000), GREED = +arg('greed', 150);
-const VERBOSE = process.argv.includes('--verbose'), SHOTS = arg('shots', ''), SEED = arg('seed', ''), TUNE = arg('tune', process.env.TUNE || '');
-const EVERY = +arg('every', 0), SHOTPHONES = +arg('shotphones', 1);
+const { values: cli } = parseArgs({
+  options: {
+    phones: { type: 'string', default: '1' }, matches: { type: 'string', default: '1' }, port: { type: 'string' },
+    build: { type: 'string', default: 'scavenger' }, side: { type: 'string', default: 'human' }, stash: { type: 'string', default: '1000' },
+    greed: { type: 'string', default: '150' }, verbose: { type: 'boolean', default: false }, shots: { type: 'string', default: '' },
+    seed: { type: 'string', default: '' }, tune: { type: 'string' }, every: { type: 'string', default: '0' },
+    shotphones: { type: 'string', default: '1' }, raiders: { type: 'string' }, log: { type: 'string', default: '' },
+  },
+  strict: false,
+});
+const PHONES = +cli.phones, MATCHES = +cli.matches, PORT = +(cli.port ?? (3100 + (process.pid % 500)));
+const BUILD = cli.build, SIDE = cli.side, STASH = +cli.stash, GREED = +cli.greed;
+const VERBOSE = !!cli.verbose, SHOTS = cli.shots, SEED = cli.seed, TUNE = cli.tune ?? (process.env.TUNE || '');
+const EVERY = +cli.every, SHOTPHONES = +cli.shotphones;
 const SIDES = ['human', 'visitor'], BUILDS = Object.keys(S.BUILDS);
 const buildOf = n => (BUILD === 'mix' ? BUILDS[(n - 1) % BUILDS.length] : BUILD), sideOf = n => (SIDE === 'mix' ? SIDES[(n - 1) % 2] : SIDE);
 if (BUILD !== 'mix' && !BUILDS.includes(BUILD)) throw new Error(`unknown build ${BUILD}: ${BUILDS.join(' ')}`);
@@ -34,7 +44,7 @@ const fmt = s => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2,
 
 function startServer() {
   const env = { ...process.env, PORT };
-  if (arg('raiders')) env.RAIDERS = arg('raiders');
+  if (cli.raiders) env.RAIDERS = cli.raiders;
   if (SEED) env.SEED = SEED; if (TUNE) env.TUNE = TUNE;
   const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env });
   let log = '';
@@ -135,6 +145,6 @@ async function phone(browser, n, results) {
     console.log(`summary  median life ${fmt(med(results.map(r => r.life)))}  extracted ${count('extracted')}  last standing ${count('LAST STANDING')}  downed ${count('downed')}  of ${results.length}`
       + `  median stash +${med(results.map(r => r.stash))}  kills ${results.reduce((s, r) => s + r.kills, 0)}`);
     console.log('server:\n  ' + log().split('\n').filter(l => /seed|rror/.test(l)).join('\n  '));
-    if (arg('log', '')) fs.writeFileSync(arg('log', ''), log());
+    if (cli.log) fs.writeFileSync(cli.log, log());
   } finally { await browser.close(); srv.kill(); }
 })().catch(e => { console.error(e); process.exit(1); });
