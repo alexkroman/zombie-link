@@ -464,8 +464,13 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     for (const r of foes()) {
       const d = Math.hypot(r.x - x, r.y - y);
       if (r === b.own || d > b.blast + RAIDER_R || blocked({ x, y }, r)) continue;
-      events.push(['h', r.x | 0, r.y | 0, b.own.id, r.id]);
+      const ar0 = r.ar || 0, wasIn = r.state === 'in';
       hurt(r, b.dmg * (1 - 0.5 * Math.min(1, d / b.blast)) * (1 - ((GEAR[r.kit.armor] || {}).blastproof || 0)), src);   // (a reef carapace shrugs some off)
+      let hf = 0;
+      if (ar0 > 0) hf |= S.HIT.ARMOR;
+      if (ar0 > 0 && (r.ar || 0) <= 0) hf |= S.HIT.BREAK;
+      if (wasIn && r.state !== 'in') hf |= S.HIT.KILL;
+      events.push(['h', r.x | 0, r.y | 0, b.own.id, r.id, hf]);
     }
   }
   // a fresh relic out of a vault: usually one this person is still missing, so a collection doesn't stall on the last few
@@ -911,15 +916,16 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   const firstStrike = (p, src) => { const theirs = p.hitBy && p.hitBy[src.id], mine = src.hitBy && src.hitBy[p.id], live = e => e && time - e.last <= 5;
     return live(theirs) && live(mine) ? (theirs.t0 <= mine.t0 ? 'killer' : 'me') : null; };
   const flinch = p => S.FLINCH.spread * Math.max(0, 1 - (time - (p.hurtT ?? -9)) / S.FLINCH.time);   // just hit: the aim's thrown off
-  function fire(p, W, a, d = 0) {   // d: how far off the target is (past the gun's range, the shot goes wide: S.farSpread)
+  function fire(p, W, a, d = 0, crit = false) {   // d: how far off the target is (past the gun's range, the shot goes wide: S.farSpread)
     if (W.mag) { p.ammo--; p.shotT = time; if (p.ammo <= 0) { p.reloadT = W.reload; if (p.log) p.log.reloads++; } }
     if (p.log) { if (d > W.range + RAIDER_R) p.log.farShots++; if (flinch(p) > 0) p.log.flinchShots++; }   // a long shot; a shot thrown off by a hit
-    const spread = W.spread + S.farSpread(W, d) + flinch(p) + (p.bot ? (p.tgt && !asBot(p.tgt) ? VS_HUMAN.spread : BOT_SPREAD) : 0);
+    const spread = (W.spread * (crit ? S.CRIT.spread : 1)) + S.farSpread(W, d) + flinch(p) + (p.bot ? (p.tgt && !asBot(p.tgt) ? VS_HUMAN.spread : BOT_SPREAD) : 0);
+    const dmg = W.dmg * DMG * (crit ? S.CRIT.mult : 1);
     for (let i = 0; i < (W.pellets || 1); i++) {
       const aa = a + rand(-spread, spread);
-      events.push(['b', (p.x + Math.cos(aa) * 12) | 0, (p.y + Math.sin(aa) * 12) | 0, +aa.toFixed(3), W.speed, S.REACH, p.id]);
-      bullets.push({ x: p.x + Math.cos(aa) * 12, y: p.y + Math.sin(aa) * 12, vx: Math.cos(aa) * W.speed, vy: Math.sin(aa) * W.speed, dmg: W.dmg * DMG, own: p, life: S.REACH / W.speed, W,
-        bounce: W.bounce || 0, blast: W.blast || 0, pierce: !!W.pierce, drain: W.drain || 0, shred: W.shred || 1, hit: null });
+      events.push(['b', (p.x + Math.cos(aa) * 12) | 0, (p.y + Math.sin(aa) * 12) | 0, +aa.toFixed(3), W.speed, S.REACH, p.id, crit ? 1 : 0]);
+      bullets.push({ x: p.x + Math.cos(aa) * 12, y: p.y + Math.sin(aa) * 12, vx: Math.cos(aa) * W.speed, vy: Math.sin(aa) * W.speed, dmg, own: p, life: S.REACH / W.speed, W,
+        bounce: W.bounce || 0, blast: W.blast || 0, pierce: !!W.pierce, drain: W.drain || 0, shred: W.shred || 1, crit: !!crit, hit: null });
     }
     p.cool = 1 / W.rate; p.fired = true; p.recoilN = S.RECOIL;
     noise.push({ x: p.x, y: p.y, t: time, who: p });
@@ -941,11 +947,12 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       const tap = p.pull && p.aimA === null;   // a tap on the aim stick: fire at what you're facing
       const t = S.assistTarget(p, p.aim, S.REACH + RAIDER_R, foes().filter(o => o !== p), blocked, { prev: p.lock && p.lock.state === 'in' ? p.lock : null, tap });
       p.lock = t;
+      const crit = p.aimA !== null && !!t && S.isCritLock(p, p.aimA, W, t);   // precision inner cone: centered thumb within gun's range
       if (t) {   // lead them: where they'll be when the shot gets there
         const lead = dist(p, t) / W.speed;
         p.aim = Math.atan2(t.y + (t.y - (t.ly ?? t.y)) / DT * lead - p.y, t.x + (t.x - (t.lx ?? t.x)) / DT * lead - p.x);
       }
-      fire(p, W, p.aim, t ? dist(p, t) : 0); p.pull = false;
+      fire(p, W, p.aim, t ? dist(p, t) : 0, crit); p.pull = false;
     }
   }
   function botFire(p) {
@@ -1028,7 +1035,13 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         const r = hit.drone;
         if (b.own.sentry && r.sentry) return false;   // the Seal's shots don't hurt its own
         if (b.blast) { blast(b, b.x + b.vx * hit.t, b.y + b.vy * hit.t, src); return false; }
-        events.push(['h', r.x | 0, r.y | 0, b.own.id, r.id]); drainTo(src, b, hurt(r, b.dmg * S.farDmg(b.W, S.REACH - b.life * b.W.speed), src, b.shred));
+        const ar0 = r.ar || 0, wasIn = r.state === 'in';
+        drainTo(src, b, hurt(r, b.dmg * S.farDmg(b.W, S.REACH - b.life * b.W.speed), src, b.shred));
+        let hf = b.crit ? S.HIT.CRIT : 0;
+        if (ar0 > 0) hf |= S.HIT.ARMOR;
+        if (ar0 > 0 && (r.ar || 0) <= 0) hf |= S.HIT.BREAK;
+        if (wasIn && r.state !== 'in') hf |= S.HIT.KILL;
+        events.push(['h', r.x | 0, r.y | 0, b.own.id, r.id, hf]);
         if (b.own.log && S.REACH - b.life * b.W.speed > b.W.range + RAIDER_R) b.own.log.farHits++;   // a hit from past its range   // weaker for having flown past its range
         if (!b.pierce) return false;
         b.pierce = false; b.hit = r;   // a nail goes on through this one (and stops at the next)
