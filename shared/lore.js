@@ -115,7 +115,7 @@ const RELIC_NOTES = {
  },
  "A RED KITE": {
   "side": "human",
-  "story": "A twelve-year-old flew it off a roof in the first spring, while the sky was still brown, so anyone alive would see where people were. She flew it every clear day for a month. The family carried it to Nine with the string still knotted to a chair leg."
+  "story": "A twelve-year-old flew it off a roof in the first spring, while the sky was still brown, so anyone alive would see where people were. She flew it every clear day for a month. The family carried it to Nine with the string knotted to a chair leg."
  },
  "A SIGNAL MIRROR": {
   "side": "visitor",
@@ -123,7 +123,7 @@ const RELIC_NOTES = {
  },
  "A WEATHER VANE": {
   "side": "human",
-  "story": "An iron rooster with a deed number stamped under one foot. A family took it down from their farm in the hills east of the city in the first year, meaning to put it back up. Their grandchildren at Nine can still point to where."
+  "story": "An iron rooster with a deed number stamped under one foot. A family took it down from their farm in the hills east of the city in the first year, meaning to put it back up. Their grandchildren at Nine can point to the ridge from the overpass."
  },
  "A SEED CASE": {
   "side": "visitor",
@@ -159,6 +159,16 @@ const LOGS = {
     "LOG: FLEW FOR THE CAMP. NO FEET. REACHED FOR MY MUG AFTER AND MISSED.",
     "LOG: TRADER FROM PAST EXIT TWELVE WANTED TWICE AS MUCH FOR LEAGUE WIRE.",
     "LOG: PULLED A UNION-STAMPED CELL OUT OF A COMPACT RIG. BOTH WORK.",
+    "LOG: I TOLD MY MOTHER WHAT THEY SAY ABOUT FOUR. SHE ASKED WHO PAID ME.",
+    "LOG: SIX YEARS ON THE WALL. THE SCHOOL ASKED ME TO TALK. I TALKED ABOUT LIFTS.",
+    "LOG: TRADER PAST EXIT TWENTY SAYS HIS PEOPLE TELL THE NIGHT DIFFERENTLY.",
+    "LOG: KIDS BURNED A PATCH OF THE PALE FLOWERS. TWO OF THEM ARE SICK.",
+    "LOG: MY SISTER WENT HOME TO SIX AFTER FOUR YEARS. SHE WAS BACK IN ONE.",
+    "LOG: NINE PAINTS NAMES ON THE OVERPASS PILLARS. THE ROUTE 9 PILLAR IS BARE.",
+    "LOG: MARSH'S WASH TAKES A TWENTIETH AT THE NORTH BAY. EVERYONE PAYS IT.",
+    "LOG: SEVEN'S PEOPLE WORK THE BEAN BEDS. TWO HUNDRED OF THEM, ZERO SEATS.",
+    "LOG: VISITOR RIG FROZE DEAD IN THE STREET. THOUGHT IT WAS AIMING. IT WASN'T.",
+    "LOG: TOMAS MARKED ANOTHER LINE BY HIS BUNK. HIS SISTER THINKS HE WORKS BOARD.",
     "LOG: BEA CLAMPED A VISITOR GIMBAL ONTO MY RAIL LANCE. ONLY TOOK TWO BOLTS."
   ],
   "visitor": [
@@ -176,14 +186,23 @@ const LOGS = {
     "LOG: OUR GREEN REACHED THE RIVER THIS YEAR.",
     "LOG: THE YELLOW WATCHERS OPEN THE DOOR, THEN SHOOT WHOEVER USES IT.",
     "LOG: THE RIG WAS STILL LOOTING WHEN WE FOUND ITS OPERATOR.",
-    "LOG: THE EMBER WENT OVER TONIGHT. NOBODY ON IT NOW.",
+    "LOG: THE EMBER WENT OVER AT DUSK. ALL ITS WINDOWS DARK.",
     "LOG: NINE PAID MORE TODAY. WE FLEW FOR NINE.",
     "LOG: A HUMAN POST LEFT FILTERS IN AN OPEN CRATE. WE LEFT COPPER.",
-    "LOG: SIX HUNDRED LAMPS, AND NOBODY BORN TO THEM.",
+    "LOG: SIX HUNDRED LAMPS IN THE CORRIDOR. NO EGG WARMED IN SIX YEARS.",
     "LOG: FLEW FOR NINE. HIGH LENS, NARROW VIEW. THE STREET HAD A BACK TO IT.",
     "LOG: WE PUT HER UNDER THE GREEN. ON THE EMBER SHE WOULD HAVE FED US.",
     "LOG: THESSA SAYS THE SHORE HAS NO LAST CABIN. TAVI SAYS THE AIR DOES.",
     "LOG: THEY BURNED THEIR OWN SHORE. HESH SAYS THAT IS LETTING GO OF IT.",
+    "LOG: THE LITTLE KNOT ON OUR NEIGHBOUR'S CORD. MY ROW CHANGES THE SUBJECT.",
+    "LOG: THE EMBER'S DISH POINTS AT THE SHORE. THE LAST CREW LEFT IT THERE.",
+    "LOG: THE CHILDREN ASK WHY WE HIDE. TAVI HANDS THEM THE AIR COUNT.",
+    "LOG: WE CUT THE OLD GREEN AND BURY IT DEEP. WE DO NOT BURN IT.",
+    "LOG: A HUMAN RIG HELD ITS HANDS OPEN IN THE PLAZA. I FIRED BEFORE THE GRAB.",
+    "LOG: WE SEALED CABIN NINE TO KEEP THE COLD STORE RUNNING.",
+    "LOG: HUMAN VOICE KEPT DRIFTING OFF THE WIRE. HARD TO TELL IF THEY ATTENDED.",
+    "LOG: THE EAST RUN CALLS ITSELF THE ROW NOW. TAVI DOES NOT LIKE THE WORD.",
+    "LOG: HESH REFUSED A WHITE-RAG JOB AGAIN. TOOK THE SENTRY RUN INSTEAD.",
     "LOG: FITTED A HUMAN RIOT COLLAR ONTO A SEED BLOOM. THEIR GAUGES MATCH OURS."
   ],
   "either": [
@@ -195,6 +214,12 @@ const LOGS = {
     "LOG: FOUND A KETTLE ON A STOVE, LID STILL ON. LEFT IT.",
     "LOG: NOBODY ASKS WHO YOU FLY FOR. THAT'S THE RULE.",
     "LOG: POST 31 WENT QUIET. WE CHECK ON IT NEXT STAND-DOWN.",
+    "LOG: POST 12 SAYS THE NORTH MAST'S BOARD WAS LIT ALL NIGHT.",
+    "LOG: MORE SHOES IN THE PLAZA TODAY. STANDING IN PAIRS, IN ROWS.",
+    "LOG: CROWS LIFT OFF THE WALL TEN SECONDS BEFORE THE GUNS COME BACK.",
+    "LOG: LIFT PRINTED ANOTHER LOOTING FINE FOR MY FRAME. WE PAPERED THE DOOR.",
+    "LOG: SEF FEELS THE WALL GUNS THROUGH THE FLOOR BEFORE THE SIRENS START.",
+    "LOG: DRAGGED OUR DOWNED FRAME OUT AT STAND-DOWN. STRIPPED, STILL STANDS.",
     "LOG: STRIP-BAY BENCH HAD A NAIL DRIVER RAIL TAPED TO A HULL STITCHER. IT RAN."
   ]
 };
@@ -209,19 +234,25 @@ const VOICES = {
       "HALE: THE KIDS CHALK YOUR LOADS ON THE TRUCK DOOR.",
       "HALE: IF YOU SEE A RIG FROM EXIT FOUR, TELL ME.",
       "HALE: KADE'S RIG IS OUT TODAY. I CAN'T TELL YOU WHICH ONE.",
-      "HALE: THAT RIG FOUGHT TWELVE YEARS. BRING IT BACK."
+      "HALE: THAT RIG FOUGHT TWELVE YEARS. BRING IT BACK.",
+      "HALE: CHECK THE VAULTS. FOLKS PUT HALF THEIR LIVES IN BOXES THAT YEAR.",
+      "HALE: MARSH'S SCALE RUNS LIGHT AT THE NORTH BAY. WATCH YOUR WEIGHT."
     ],
     "home": [
       "HALE: LOAD'S IN. THAT'S A WEEK OF CLEAN WATER.",
       "HALE: TRUCK COMES THURSDAY. THE KIDS WILL BE ON THE ROOF.",
       "HALE: GOOD. SAME TIME TOMORROW.",
-      "HALE: THE COUNCIL SAYS THANKS. SO DO I."
+      "HALE: THE COUNCIL SAYS THANKS. SO DO I.",
+      "HALE: SEVEN'S ROWS GET FIRST DRAW OFF THIS ONE. GOOD WORK.",
+      "HALE: LOAD'S ON THE TRUCK. TELL BEA THE PUMP FITS."
     ],
     "down": [
-      "HALE: RIG'S GONE. BEA ALREADY KNOWS.",
+      "HALE: RIG'S DOWN. BEA ALREADY KNOWS.",
       "HALE: THE CITY KEEPS WHAT IT KEEPS. GO AND EAT.",
-      "HALE: WE'LL BUILD ANOTHER. WE ALWAYS DO.",
-      "HALE: YOU'RE STILL ON THE WALL. THAT'S WHAT MATTERS."
+      "HALE: WE'LL PATCH IT UP. WE ALWAYS DO.",
+      "HALE: YOU'RE STILL ON THE WALL. THAT'S WHAT MATTERS.",
+      "HALE: TOUGH BREAK. OREN'S GOT ANOTHER FRAME ON THE LIFT.",
+      "HALE: KEEP YOUR HEAD DOWN. NEXT WINDOW OPENS FURTHER EAST."
     ]
   },
   "visitor": {
@@ -235,22 +266,100 @@ const VOICES = {
       "IXIL: THIS RIG GUARDED OUR FIELDS IN THE WAR. BE KIND TO IT.",
       "IXIL: THE POSTS NEED FILTERS. THE HILLS NEED WIRE. BRING EITHER.",
       "IXIL: THESSA'S RIG IS OUT TODAY. YOU WILL NOT KNOW WHICH ONE.",
-      "IXIL: THEY HAVE TWO EYES. THESSA SAYS YOU NEVER KNOW WHICH ONE IS LOOKING."
+      "IXIL: THEY HAVE TWO EYES. THESSA SAYS YOU NEVER KNOW WHICH ONE IS LOOKING.",
+      "IXIL: I HEARD A COASTAL WEATHER VOICE FOR TEN YEARS. SHE NEVER KNEW.",
+      "IXIL: HESH'S RIG IS OUT TODAY. DO NOT WAIT FOR IT TO HOLD FIRE."
     ],
     "home": [
       "IXIL: THE LOAD IS HERE. IT IS COUNTED.",
       "IXIL: WE WILL BREATHE EASIER THIS CYCLE.",
       "IXIL: THESSA ASKED WHICH POST IT CAME FROM. WE TOLD HER.",
-      "IXIL: IT IS ALL HERE. WE WILL USE ALL OF IT."
+      "IXIL: IT IS ALL HERE. WE WILL USE ALL OF IT.",
+      "IXIL: COPPER GOES TO DECK FOUR'S SCRUBBER. WE WILL USE ALL OF IT.",
+      "IXIL: THE COLD STORE HOLDS ANOTHER CYCLE. THE LOAD IS COUNTED."
     ],
     "down": [
-      "IXIL: THE RIG IS GONE. WE WILL TIE ITS NAME.",
+      "IXIL: THE LINK IS DOWN. WE WILL HAUL THE FRAME FURTHER ALONG.",
       "IXIL: ONE LESS FRAME ON THE EAST WALL. WE GO ON.",
       "IXIL: THE CELL CAME OVER THE WALL. ONE THING ALWAYS COMES HOME.",
-      "IXIL: THE GATES OPEN AGAIN FURTHER ALONG. WE WILL BE HERE."
+      "IXIL: THE GATES OPEN AGAIN FURTHER ALONG. WE WILL BE HERE.",
+      "IXIL: WE WILL TIE THE FRAME'S NUMBER. ANOTHER WAITS AT THE LIFT.",
+      "IXIL: THIS RUN ENDS HERE. ANOTHER WINDOW OPENS FURTHER ALONG."
     ]
   }
 };
+// the north mast crew (Oren, Bea, Tomas, Sef): spoken on the post's side of the link between launches
+const CREW = {
+  "launch": [
+    "BEA: WELDED THE LEFT KNEE BACK ON. DON'T BRING IT HOME IN TWO PIECES.",
+    "OREN: NORTH STRETCH OPENS IN TEN. LINK'S CLEAN.",
+    "TOMAS: WALKED YOUR FRAME TO LIFT FOUR. GALLERY'S QUIET TODAY.",
+    "SEF: FLOOR IS QUIET. THE WALL GUNS ARE DOWN.",
+    "BEA: GOOD FRAME, THIS ONE. KEEP IT OFF THE PLAZA.",
+    "OREN: FOURTEEN MINUTES TO NEXT PASS. DON'T CUT IT CLOSE.",
+    "TOMAS: SUIT'S PATCHED. GET IT ON THE PAD AND I'LL HAUL IT.",
+    "SEF: POST FILTERS HOLD TWO MORE CYCLES. BRING COPPER."
+  ],
+  "home": [
+    "BEA: STILL IN ONE PIECE. I'LL WASH THE DUST OFF IN THE BAY.",
+    "OREN: LIFT CLEARED THE WALL. SUPPER'S STILL WARM.",
+    "TOMAS: HAULED YOUR LOAD TO THE BAY. HEAVY ONE TODAY.",
+    "SEF: THE LOAD IS WASHED. WE EAT WHEN YOU ARE OUT OF THE CHAIR."
+  ],
+  "down": [
+    "BEA: LINK'S DEAD. WE'LL DRAG THE HULL OUT NEXT WINDOW AND WELD IT.",
+    "OREN: SIGNAL'S GONE. COME OUT OF THE CHAIR AND EAT.",
+    "TOMAS: NO FRAME AT THE LIFT. I'LL CHECK THE CELL DROP.",
+    "SEF: THE FLOOR SHOOK BEFORE THE SIREN. YOU ARE STILL HERE."
+  ]
+};
+// archive milestone logs (stages 1, 2, 3 at 8, 16 and 24 relics): clocks tick down and later threads surface
+const MILESTONE_LOGS = [
+  {
+    "minRelics": 8,
+    "clocks": {
+      "human": "LOG: PURIFIERS AT 59 PERCENT. LAST YEAR, 61.",
+      "visitor": "LOG: AIR PLANT AT 56 PERCENT. LAST YEAR, 58."
+    },
+    "human": [
+      "LOG: SOMEONE AGES BUS PASSES IN TEA. NINE BOUGHT THE FIRST CRANE THREE TIMES."
+    ],
+    "visitor": [],
+    "either": [
+      "LOG: RIG MARKED EXIT FOUR CAME OUT OF THE SOUTH RUN. ITS RADIO STAYED DEAD."
+    ]
+  },
+  {
+    "minRelics": 16,
+    "clocks": {
+      "human": "LOG: PURIFIERS AT 57 PERCENT. LAST YEAR, 59.",
+      "visitor": "LOG: AIR PLANT AT 54 PERCENT. LAST YEAR, 56."
+    },
+    "human": [
+      "LOG: NINE'S ACTING CLERK FILED TWELVE LOOTING FINES THIS MONTH. SAME STAMP."
+    ],
+    "visitor": [],
+    "either": [
+      "LOG: FOUND A SCHEDULE CARD IN LIFT NINE. DATED ELEVEN YEARS AFTER THE NIGHT.",
+      "LOG: OREN KEEPS THE OLD LOGBOOK ON THE HIGH SHELF. HE WIPES THE DUST OFF IT."
+    ]
+  },
+  {
+    "minRelics": 24,
+    "clocks": {
+      "human": "LOG: PURIFIERS AT 54 PERCENT. LAST YEAR, 57.",
+      "visitor": "LOG: AIR PLANT AT 51 PERCENT. LAST YEAR, 54."
+    },
+    "human": [
+      "LOG: CLEAN SOIL FROM THE EAST VALLEY GREW BEANS TWICE AS HIGH THIS SPRING."
+    ],
+    "visitor": [
+      "LOG: DECK SEVEN SEALED THIS MORNING. THESSA MOVED HER RAIL TO DECK FOUR.",
+      "LOG: ASKED HESH WHAT THE YARD AT SEVEN BUILT. HESH SAID A DEPOT, AND LEFT."
+    ],
+    "either": []
+  }
+];
 // the buyers' jobs on the wall channel (see Bounties): each match, three of each side's are offered
 const BOUNTIES = {
  "human": [
@@ -396,7 +505,7 @@ const BOUNTIES = {
    "pay": 100,
    "goal": "clean",
    "n": 100,
-   "why": "To prove a run can be made without adding a knot to the cord, or costing another crew a frame it cannot replace."
+   "why": "To prove a run can be made without dropping another crew's link or costing a post parts it cannot spare."
   },
   {
    "id": "quiet",
@@ -470,7 +579,7 @@ const BOUNTIES = {
    "goal": "late",
    "n": 30,
    "min": 100,
-   "why": "The last half-minute is when everyone else has gone."
+   "why": "In the last half-minute the other crews have gone, and a careful rig works uncontested."
   },
   {
    "id": "last",
@@ -478,7 +587,7 @@ const BOUNTIES = {
    "desc": "BE THE LAST RIG STANDING",
    "pay": 400,
    "goal": "last",
-   "why": "Whoever is left standing takes what everyone else dropped."
+   "why": "When no other rig is left in the sector, every part on the ground goes to the air plants."
   },
   {
    "id": "heavy",
@@ -529,8 +638,8 @@ const MOD_NOTES = {
   heavy_charge: "Over-packed propellant casings or over-driven emitter cells pressed on a strip-bay bench—harder hits, shorter bursts, sharper kick.",
 };
 // the bots who appear in the lore fly for their own side (the rest pick either)
-const LORE_SIDES = { Kade: 'human', Juno: 'human', Ixil: 'visitor', Thessa: 'visitor' };
-// longer documents (LORE.md, Documents), unlocked in the archive when you complete their relic set of four
+const LORE_SIDES = { Kade: 'human', Juno: 'human', Ixil: 'visitor', Thessa: 'visitor', Hesh: 'visitor' };
+// longer documents (LORE.md, Documents), unlocked in the archive when you complete their relic set (plus north mast logbook at 24 relics)
 const DOCUMENTS = [
   {
     id: 'exit-nine-card',
@@ -689,6 +798,18 @@ const DOCUMENTS = [
     ],
   },
   {
+    id: 'council-minutes-ninth',
+    set: 'THE WAR',
+    side: 'human',
+    title: 'Council minutes, Exit Nine, ninth year',
+    note: 'a carbon copy, not posted',
+    body: [
+      'Item 4. Request from Exit Seven: one purifier unit on loan following the east-valley raid on their machine house.',
+      'Motion to send Purifier 4. Against: 5. For: 4. Motion fails.',
+      "Note for the board: Seven's water house was destroyed by Visitor rigs. Post notice to all crews.",
+    ],
+  },
+  {
     id: 'field-log-ninth',
     set: 'THE WAR',
     side: 'visitor',
@@ -718,6 +839,19 @@ const DOCUMENTS = [
     note: '',
     body: [
       'The humans burned the east valley again. That was three seasons of planting. We will plant again, further up. We are fitting the cutters to keep their machines off the fields.',
+    ],
+  },
+  {
+    id: 'mast-logbook',
+    set: null,
+    minRelics: 24,
+    side: 'human',
+    title: 'North mast logbook, extracts',
+    note: 'on the high shelf by the board, in one steady hand',
+    body: [
+      'NIGHT +14. Inside phone at West Gate rang six times. Act forbids manual lift release during core containment. Logged, unanswered.',
+      'NIGHT +29. Inside phones quiet since 0400. East and south crews gone. Holding the board.',
+      'YEAR 11, DAY 190. Stand-down cut from 60m to 3m, vaults prioritized. Entered with relay override. Ines asked so Carrow would last for the child. Keyed it in. —O.',
     ],
   },
 ];
@@ -995,9 +1129,10 @@ function reactiveTriggers(last, side = 'human') {
   if (out && last.jobDone) keys.push('out_job');
   return keys;
 }
-// per-launch operator log: first run shows the opening line; else reactive lines for how your last life ended, skipping recent repeats
-function pickLog(n, side = 'human', last = null, { first = false, seen = null } = {}) {
-  const sd = LOGS[side] ? side : 'human', own = LOGS[sd], all = [...own, ...LOGS.either];
+// per-launch operator log: first run shows the opening line; else reactive lines for how your last life ended,
+// falling back to general logs (with archive-stage clocks & milestone logs mixed in as relics grow)
+function pickLog(n, side = 'human', last = null, { first = false, seen = null, relics = 0 } = {}) {
+  const sd = LOGS[side] ? side : 'human', own = [...LOGS[sd]];
   if (first) return { text: own[0], reactive: false, trigger: '' };
   const idx = Math.abs(n | 0);
   const heard = seen ? (seen instanceof Set ? seen : new Set(seen)) : null;
@@ -1009,6 +1144,14 @@ function pickLog(n, side = 'human', last = null, { first = false, seen = null } 
       if (fresh.length) return { text: fresh[idx % fresh.length], reactive: true, trigger: key };
     }
   }
+  const ms = MILESTONE_LOGS.filter(m => relics >= m.minRelics);
+  if (ms.length) {
+    const clockPrefix = sd === 'visitor' ? 'LOG: AIR PLANT AT ' : 'LOG: PURIFIERS AT ';
+    const ci = own.findIndex(l => l.startsWith(clockPrefix));
+    if (ci >= 0) own[ci] = ms[ms.length - 1].clocks[sd];
+    for (const m of ms) own.push(...(m[sd] || []), ...(m.either || []));
+  }
+  const all = [...own, ...LOGS.either];
   return { text: all[idx % all.length], reactive: false, trigger: '' };
 }
-module.exports = { RELIC_NOTES, GUN_NOTES, MOD_NOTES, LOGS, VOICES, BOUNTIES, BUYERS, LORE_SIDES, DOCUMENTS, docsForSet, REACTIVE_LOGS, reactiveTriggers, pickLog };
+module.exports = { RELIC_NOTES, GUN_NOTES, MOD_NOTES, LOGS, MILESTONE_LOGS, VOICES, CREW, BOUNTIES, BUYERS, LORE_SIDES, DOCUMENTS, docsForSet, REACTIVE_LOGS, reactiveTriggers, pickLog };
