@@ -65,6 +65,116 @@ for (const [k, g] of Object.entries(GEAR)) if (g.slot === 'weapon') {
   [g.mag, g.reload] = MAGS[k] || MAGS[g.like];
   [g.floor, g.fall] = FALLOFF[k] || FALLOFF[g.like];
 }
+
+// visible combat traits: promotes the existing gear twists (drain, shred, pierce, bounce, blast, regrow, blastproof)
+// into a first-class, inspectable trait layer shared across innate gear and weapon attachments (mods).
+const TRAITS = {
+  drain:      { id: 'drain',      name: 'DRAIN',      color: '#8ce36a', slot: 'weapon', desc: 'HEALS YOU ON A HIT' },
+  shred:      { id: 'shred',      name: 'SHRED',      color: '#7ff0c8', slot: 'weapon', desc: 'TEARS ARMOR FASTER' },
+  pierce:     { id: 'pierce',     name: 'PIERCE',     color: '#b8c8ff', slot: 'weapon', desc: 'PUNCHES THROUGH RIGS' },
+  bounce:     { id: 'bounce',     name: 'RICOCHET',   color: '#5ad8a0', slot: 'weapon', desc: 'SHOTS SKIP OFF WALLS' },
+  blast:      { id: 'blast',      name: 'BLAST',      color: '#ff7a4a', slot: 'weapon', desc: 'BLASTS AN AREA ON HIT' },
+  regrow:     { id: 'regrow',     name: 'REGROW',     color: '#c8e08a', slot: 'armor',  desc: 'ARMOR REGROWS FASTER' },
+  blastproof: { id: 'blastproof', name: 'BLASTPROOF', color: '#ff9ac0', slot: 'armor',  desc: 'SHRUGS OFF BLAST DAMAGE' },
+};
+
+// weapon attachments (mods): every gun carries MOD_SLOTS (2) standard mounts (LORE.md: the two-clamp standard from the
+// quiet wars and east-wall refits). Up to two distinct mods fit any weapon—human or Visitor—turning 16 fixed guns
+// into a build space. Four trait mods graft or deepen combat traits; six tuning mods reshape handling and cadence.
+const MOD_SLOTS = 2;
+const MODS = {
+  shred_tip:    { id: 'shred_tip',    name: 'CARBIDE FEED',    make: 'human',   trait: 'shred',  color: '#7ff0c8', cost: 55, score: 1.4, desc: '+SHRED (TEARS ARMOR), SLIGHTLY SLOWER',
+    shredAdd: 0.7, rateMul: 0.94 },
+  siphon_tap:   { id: 'siphon_tap',   name: 'SIPHON LINE',     make: 'visitor', trait: 'drain',  color: '#8ce36a', cost: 55, score: 1.4, desc: '+DRAIN (20% HEAL ON HIT), -5% DMG',
+    drainAdd: 0.2, dmgMul: 0.95 },
+  bank_choke:   { id: 'bank_choke',   name: 'DEFLECTOR CHOKE', make: 'human',   trait: 'bounce', color: '#5ad8a0', cost: 50, score: 1.1, desc: '+1 RICOCHET OFF WALLS, +10% RANGE',
+    bounceAdd: 1, rangeMul: 1.1 },
+  bore_rail:    { id: 'bore_rail',    name: 'OVERDRIVE RAIL',  make: 'human',   trait: 'pierce', color: '#b8c8ff', cost: 55, score: 1.2, desc: '+1 PIERCE THROUGH RIGS, +15% SPEED, -8% RATE',
+    pierceAdd: 1, speedMul: 1.15, rateMul: 0.92 },
+  long_barrel:  { id: 'long_barrel',  name: 'LONG BARREL',     make: 'human',   color: '#9ad0ff', cost: 50, score: 1.3, desc: '+22% RANGE, -30% SPREAD, -5% MOVE',
+    rangeMul: 1.22, spreadMul: 0.7, moveAdd: -0.05 },
+  drum_mag:     { id: 'drum_mag',     name: 'EXTENDED MAG',    make: 'human',   color: '#ffd27a', cost: 45, score: 1.1, desc: '+50% MAG SIZE, +15% RELOAD TIME',
+    magMul: 1.5, reloadMul: 1.15 },
+  quick_feed:   { id: 'quick_feed',   name: 'QUICK FEED',      make: 'human',   color: '#f0b86a', cost: 50, score: 1.2, desc: '-35% RELOAD TIME, +12% FIRE RATE',
+    reloadMul: 0.65, rateMul: 1.12 },
+  hair_trigger: { id: 'hair_trigger', name: 'CYCLER',          make: 'visitor', color: '#ff9f6a', cost: 55, score: 1.3, desc: '+25% FIRE RATE, +25% SPREAD',
+    rateMul: 1.25, spreadMul: 1.25 },
+  gyro_mount:   { id: 'gyro_mount',   name: 'GYRO MOUNT',      make: 'visitor', color: '#80e8ff', cost: 50, score: 1.2, desc: '-40% SPREAD, +6% MOVE, LESS KICK',
+    spreadMul: 0.6, moveAdd: 0.06, kickKeep: 0.5 },
+  heavy_charge: { id: 'heavy_charge', name: 'HOT LOAD',        make: 'human',   color: '#ff6a4a', cost: 60, score: 1.4, desc: '+20% DMG (+15 BLAST), -20% MAG',
+    dmgMul: 1.2, blastAdd: 15, magMul: 0.8, kickMul: 0.94 },
+};
+const MOD_IDS = Object.keys(MODS);
+function cleanMods(mods) {
+  const arr = typeof mods === 'string' ? (mods ? mods.split(',') : []) : Array.isArray(mods) ? mods : [];
+  const out = [];
+  for (const id of arr) {
+    if (typeof id === 'string' && MODS[id] && !out.includes(id)) {
+      out.push(id);
+      if (out.length >= MOD_SLOTS) break;
+    }
+  }
+  return out;
+}
+const modKey = mods => cleanMods(mods).join(',');
+function weaponStats(weaponKey, mods) {
+  const base = typeof weaponKey === 'string' ? GEAR[weaponKey] : weaponKey;
+  if (!base) return null;
+  const ms = cleanMods(mods).map(id => MODS[id]);
+  if (!ms.length) return base;
+  const w = { ...base, mods: ms.map(m => m.id) };
+  let dmg = base.dmg, rate = base.rate, range = base.range, spread = base.spread, speed = base.speed;
+  let mag = base.mag || 0, reload = base.reload || 0, move = base.move || 0, kick = base.kick ?? 1;
+  let bounce = base.bounce || 0, blast = base.blast || 0, drain = base.drain || 0, shred = base.shred || 1;
+  let pierce = typeof base.pierce === 'number' ? base.pierce : (base.pierce ? 1 : 0);
+  for (const m of ms) {
+    if (m.dmgMul) dmg *= m.dmgMul;
+    if (m.rateMul) rate *= m.rateMul;
+    if (m.rangeMul) range *= m.rangeMul;
+    if (m.spreadMul) spread *= m.spreadMul;
+    if (m.speedMul) speed *= m.speedMul;
+    if (m.magMul && mag) mag = Math.max(2, m.magMul > 1 ? Math.ceil(mag * m.magMul) : Math.floor(mag * m.magMul));
+    if (m.reloadMul && reload) reload *= m.reloadMul;
+    if (m.moveAdd) move += m.moveAdd;
+    if (m.kickMul) kick *= m.kickMul;
+    if (m.kickKeep) kick += (1 - kick) * m.kickKeep;
+    if (m.bounceAdd) bounce += m.bounceAdd;
+    if (m.blastAdd && blast > 0) blast += m.blastAdd;
+    if (m.drainAdd) drain += m.drainAdd;
+    if (m.shredAdd) shred += m.shredAdd;
+    if (m.pierceAdd) pierce += m.pierceAdd;
+  }
+  w.dmg = +dmg.toFixed(2);
+  w.rate = +rate.toFixed(2);
+  w.range = Math.min(REACH, Math.round(range));
+  w.spread = Math.max(0.005, +spread.toFixed(4));
+  w.speed = Math.round(speed);
+  if (mag) w.mag = mag;
+  if (reload) w.reload = Math.max(0.5, +reload.toFixed(2));
+  w.move = +move.toFixed(3);
+  w.kick = Math.max(0.45, Math.min(1, +kick.toFixed(3)));
+  w.bounce = bounce;
+  w.blast = blast;
+  w.drain = Math.min(0.65, +drain.toFixed(2));
+  w.shred = +shred.toFixed(2);
+  w.pierce = pierce;
+  return w;
+}
+function traitsOf(keyOrObj, mods) {
+  const g = typeof keyOrObj === 'string' ? GEAR[keyOrObj] : keyOrObj;
+  if (!g) return [];
+  const w = g.slot === 'weapon' ? weaponStats(g, mods) : g;
+  const out = [];
+  if (w.drain > 0) out.push({ ...TRAITS.drain, tag: `DRAIN ${Math.round(w.drain * 100)}%`, val: w.drain });
+  if (w.shred > 1) out.push({ ...TRAITS.shred, tag: `SHRED ${Number(w.shred.toFixed(1))}X`, val: w.shred });
+  const pc = typeof w.pierce === 'number' ? w.pierce : (w.pierce ? 1 : 0);
+  if (pc > 0) out.push({ ...TRAITS.pierce, tag: pc > 1 ? `PIERCE X${pc}` : 'PIERCE', val: pc });
+  if (w.bounce > 0) out.push({ ...TRAITS.bounce, tag: w.bounce > 1 ? `RICOCHET X${w.bounce}` : 'RICOCHET', val: w.bounce });
+  if (w.blast > 0) out.push({ ...TRAITS.blast, tag: `BLAST ${w.blast}`, val: w.blast });
+  if (w.regrow) out.push({ ...TRAITS.regrow, tag: 'REGROW', val: 1 });
+  if (w.blastproof > 0) out.push({ ...TRAITS.blastproof, tag: `BLASTPROOF ${Math.round(w.blastproof * 100)}%`, val: w.blastproof });
+  return out;
+}
 // crits, the duel skill: a shot whose line passes within CRIT.core of a rig's (or sentry's) middle hits its core for
 // CRIT.mult the damage. A still target in range takes a crit from about half of a steady pistol's shots; flinch, range,
 // a bad lead or a strafe turn them into body shots. Pellets and blasts never crit (they're position guns), nor does
@@ -182,8 +292,11 @@ const buildFor = (id, side) => { const b = BUILDS[id]; if (!b) return side === '
 // your ground and running away are different choices
 const TICK = 1000 / 30, STEP = TICK / 1000;   // the server's step, which the phone's prediction also runs at
 const RECOIL = 6;   // steps (0.2 s): counted in whole steps so the phone and the server agree exactly
-const speedOf = (kit, stim, recoil) => SPEED * (1 + SLOTS.reduce((m, k) => m + ((GEAR[kit[k]] || {}).move || 0), 0)) * (stim ? 1.5 : 1)
-  * (recoil ? (GEAR[kit.weapon] || {}).kick || 1 : 1);
+const speedOf = (kit, stim, recoil) => {
+  const W = weaponStats(kit.weapon, kit.mods);
+  const move = ((W || {}).move || 0) + ((GEAR[kit.armor] || {}).move || 0) + ((GEAR[kit.gadget] || {}).move || 0);
+  return SPEED * (1 + move) * (stim ? 1.5 : 1) * (recoil ? (W || {}).kick || 1 : 1);
+};
 
 // collision groups: what a query or a collider is, and what it touches
 // a fence (k 'f', chain-link) stops a drone but not a shot or a look: it's in its own group, which only movement checks
@@ -290,4 +403,4 @@ function assistTarget(me, a, range, others, blocked, { prev = null, tap = false 
 // move the server's drone colliders to where the drones now are, for the shot and sight queries
 function syncQueries(phys) { phys.world.step(); }
 
-module.exports = { CRIT, FALLOFF, REGEN, REGEN_MEDIC, regenOf, TIERS, RELOAD_IDLE, FLINCH, REACH, FAR, farSpread, farDmg, BAG, STACK, bagUsed, bagRoom, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, syncQueries };
+module.exports = { CRIT, FALLOFF, REGEN, REGEN_MEDIC, regenOf, TIERS, RELOAD_IDLE, FLINCH, REACH, FAR, farSpread, farDmg, BAG, STACK, bagUsed, bagRoom, TRAITS, MOD_SLOTS, MODS, MOD_IDS, cleanMods, modKey, weaponStats, traitsOf, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, syncQueries };

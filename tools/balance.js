@@ -67,7 +67,10 @@ G.init().then(() => {
     for (const id in g.players) { card.first.push(met[id] ?? g.time); card.contact.push(near[id] || 0); }
     loot.opened.push(g.crates.filter(c => c.open).length / g.crates.length); loot.left.push(g.items.filter(it => it.k === 'g').length);
     lens.push(g.time); firstKill.push(fk ?? g.time);
-    for (const p of Object.values(g.players)) if (p.place) for (const k of [p.kit.weapon, p.kit.armor || 'no armor', p.kit.gadget || 'no gadget']) (placeBy[k] ??= []).push(p.place);
+    for (const p of Object.values(g.players)) if (p.place) {
+      for (const k of [p.kit.weapon, p.kit.armor || 'no armor', p.kit.gadget || 'no gadget']) (placeBy[k] ??= []).push(p.place);
+      for (const m of p.kit.mods || []) (placeBy['mod:' + m] ??= []).push(p.place);
+    }
     for (const p of Object.values(g.players)) {   // how each drone's match ended
       if (p.state === 'out' && p.place !== 1) atPad.out++;
       if (p.place === 1) out.won++; else if (p.state === 'out') out.extracted++; else out.downed++;
@@ -119,7 +122,7 @@ G.init().then(() => {
   console.log('loot:');
   console.log(`  spread            crates across a 4x4 grid vary by ${(100 * avg(loot.cv)).toFixed(0)}% (0 is perfectly even; target under 40%); by district ${top(loot.byDistrict, v => `${(100 * v / Object.values(loot.byDistrict).reduce((a, b) => a + b, 0)).toFixed(0)}%`)}`);
   console.log(`  first crate       median ${fmt(med(L.map(l => l.firstCrate)))} into a life (target under 0:20); never opened one ${pctOf(L, l => !l.crates)}`);
-  console.log(`  first upgrade     median ${fmt(med(L.map(l => l.firstEquip)))}; never swapped gear ${pctOf(L, l => !l.equips)}`);
+  console.log(`  first upgrade     median ${fmt(med(L.map(l => l.firstEquip)))}; never swapped gear ${pctOf(L, l => !l.equips)}; fitted a mod ${pctOf(L, l => (l.modEquips || 0) > 0)}`);
   console.log(`  used up           ${(100 * avg(loot.opened)).toFixed(0)}% of crates opened by the end; ${avg(loot.left).toFixed(1)} pieces of gear left lying`);
   const where = {}; for (const l of L) (where[l.where] ??= []).push(l);
   console.log('  by district (where lives ended):  ' + Object.entries(where).sort((a, b) => b[1].length - a[1].length)
