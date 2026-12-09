@@ -7,13 +7,7 @@ export const STARTER = S.STARTERS.human;
 export const starterOf = p => S.STARTERS[p.side] || STARTER;
 export const sidearm = v => S.SIDEARMS.includes(v);
 
-export const keepable = kit => {
-  const k = {};
-  for (const sl of SLOTS) { const v = kit && kit[sl]; if (GEAR[v] && GEAR[v].slot === sl && !sidearm(v)) k[sl] = v; }
-  const ms = S.cleanMods(kit && kit.mods);
-  if (ms.length) k.mods = ms;
-  return Object.keys(k).length ? k : null;
-};
+export const { keepable } = S;
 
 export const keepableTiers = (kit, tiers) => {
   const k = {};
@@ -87,6 +81,9 @@ export function betterMod(p, id) {
 export const bagCapOf = p => S.bagCap(p.rigMods);
 export const bagUsed = p => S.bagUsed(p.salvage, p.relics.length, (p.mats || []).length);
 export const bagRoom = p => S.bagRoom(p.salvage, p.relics.length, (p.mats || []).length, bagCapOf(p));
+export const bagFull = p => bagUsed(p) >= bagCapOf(p);
+// a relic or a named material takes a whole slot; salvage stacks into whatever room is left
+export const noRoomFor = (p, k) => ((k === 'r' || k === 'm') && bagFull(p)) || (k === 's' && !bagRoom(p));
 
 // shuffled loot bag: every piece turns up `copies` times before the bag refills and reshuffles
 export function shuffleBag(items, copies, rnd) {
@@ -98,6 +95,28 @@ export function shuffleBag(items, copies, rnd) {
         for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
       }
       return bag.pop();
+    },
+  };
+}
+
+// a uniform grid of anything with x, y (rigs, sentries, crates, loot, gunshots; the room's view and event bins): asks
+// about "what's near here" touch a few cells instead of the whole city
+const GC = 512, gkey = (cx, cy) => (cx + 4096) * 8192 + (cy + 4096);
+export function makeGrid() {
+  const cells = new Map();
+  const addAt = (x, y, v) => { const k = gkey(Math.floor(x / GC), Math.floor(y / GC)); let a = cells.get(k); if (!a) cells.set(k, a = []); a.push(v); };
+  return {
+    clear() { for (const a of cells.values()) a.length = 0; },
+    add(o) { addAt(o.x, o.y, o); },
+    addAt,   // v filed at (x, y) (when v isn't itself a point: an event's index)
+    // fn(v) for each value in the cells covering the square of radius r around (x, y); fn returning true stops it
+    each(x, y, r, fn) {
+      const x0 = Math.floor((x - r) / GC), x1 = Math.floor((x + r) / GC), y0 = Math.floor((y - r) / GC), y1 = Math.floor((y + r) / GC);
+      for (let cx = x0; cx <= x1; cx++) for (let cy = y0; cy <= y1; cy++) {
+        const a = cells.get(gkey(cx, cy)); if (!a) continue;
+        for (let i = 0; i < a.length; i++) if (fn(a[i])) return true;
+      }
+      return false;
     },
   };
 }

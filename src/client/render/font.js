@@ -13,7 +13,6 @@ export const GLYPHS = {
   '#': '#.# ### #.# ### #.#', '(': '.#. #.. #.. #.. .#.', ')': '.#. ..# ..# ..# .#.', ' ': '... ... ... ... ...',
 };
 for (const k in GLYPHS) GLYPHS[k] = GLYPHS[k].split(' ').join('');
-export const FONT_CHARS = Object.keys(GLYPHS).join('');
 
 const cleanCache = new Map();
 export function clean(s) {

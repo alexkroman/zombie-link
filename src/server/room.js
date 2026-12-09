@@ -5,6 +5,7 @@ import { Room, validate, ServerError } from 'colyseus';
 import { StateView, Encoder } from '@colyseus/schema';
 import { createWorld, TICK, TUNE } from './world/index.js';
 import { navPool } from './nav-worker.js';
+import { makeGrid } from './world/helpers.js';
 import {
   State, Wall, District, MoveInput, Equip, Name, Build, Side, Job, Mods, Have, Perf, Away, Plate, Bench, RigMods, Carry, JoinOptions,
   WALL, copy, mirror,
@@ -25,14 +26,17 @@ const RECONNECT = 30;
 const EVAC_SPARE = 25;   // seconds between the pads shutting and the server going: a called lift lands, the phones move
 const PLACED = new Set(['b', 'h', 'w', 'x', 'B', 'X', 'D', 'm']);
 const halt = (m, p) => { if (p) { m.input(p, 'input', { dx: 0, dy: 0, a: 0, aiming: false, f: false, dash: false }); p.pull = false; } };
-// the rigs an event is about (they get it wherever they are): a shot's shooter, a hit's or a downing's two sides
-const involved = e => (e[0] === 'b' ? [e[6]] : e[0] === 'D' ? [e[3]] : e[0] === 'h' || e[0] === 'x' ? [e[3], e[4]] : []);
-const CELL = 512, ckey = (cx, cy) => (cx + 4096) * 8192 + (cy + 4096);
-function cellsAround(x, y, r, fn) {
-  for (let cx = Math.floor((x - r) / CELL); cx <= Math.floor((x + r) / CELL); cx++)
-    for (let cy = Math.floor((y - r) / CELL); cy <= Math.floor((y + r) / CELL); cy++) fn(ckey(cx, cy));
-}
 const bin = (map, k, v) => { let a = map.get(k); if (!a) map.set(k, a = []); a.push(v); };
+// the rigs an event is about (they get it wherever they are): a shot's shooter, a hit's or a downing's two sides
+function binInvolved(about, e, i) {
+  const k = e[0];
+  if (k === 'b') bin(about, e[6], i);
+  else if (k === 'D') bin(about, e[3], i);
+  else if (k === 'h' || k === 'x') { bin(about, e[3], i); bin(about, e[4], i); }
+}
+const NONE = [];
+const JOIN = [['name', 'name', 'name'], ['build', 'build', 'id'], ['side', 'side', 'id'], ['job', 'job', 'id'], ['have', 'have', 'relics'],
+  ['plate', 'plate', 'lvl'], ['bench', 'bench', 'lvl'], ['carry'], ['mods', 'mods', 'mods'], ['rigMods', 'rigmods', 'mods']];
 
 export class WorldRoom extends Room {
   maxClients = WORLD_MAX;
@@ -40,24 +44,19 @@ export class WorldRoom extends Room {
 
   inputs = this.defineInput(MoveInput);
 
+  // (a message is only taken from a client that has joined, so client.userData is always there in these)
+  forward = (Schema, type) => validate(Schema, (client, d) => this.world.input(client.userData.p, type, d));
   messages = {
-    equip: validate(Equip, (client, d) => this.world.input(client.userData.p, 'equip', d)),
-    name: validate(Name, (client, d) => this.world.input(client.userData.p, 'name', d)),
-    build: validate(Build, (client, d) => this.world.input(client.userData.p, 'build', d)),
-    side: validate(Side, (client, d) => this.world.input(client.userData.p, 'side', d)),
-    job: validate(Job, (client, d) => this.world.input(client.userData.p, 'job', d)),
-    mods: validate(Mods, (client, d) => this.world.input(client.userData.p, 'mods', d)),
-    have: validate(Have, (client, d) => this.world.input(client.userData.p, 'have', d)),
-    plate: validate(Plate, (client, d) => this.world.input(client.userData.p, 'plate', d)),
-    bench: validate(Bench, (client, d) => this.world.input(client.userData.p, 'bench', d)),
-    rigmods: validate(RigMods, (client, d) => this.world.input(client.userData.p, 'rigmods', d)),
+    equip: this.forward(Equip, 'equip'), name: this.forward(Name, 'name'), build: this.forward(Build, 'build'),
+    side: this.forward(Side, 'side'), job: this.forward(Job, 'job'), mods: this.forward(Mods, 'mods'), have: this.forward(Have, 'have'),
+    plate: this.forward(Plate, 'plate'), bench: this.forward(Bench, 'bench'), rigmods: this.forward(RigMods, 'rigmods'), carry: this.forward(Carry, 'carry'),
     perf: validate(Perf, (client, d) => stat('perf', { room: this.roomId, anon: client.userData.p.anon || '', ...d })),
-    carry: validate(Carry, (client, d) => this.world.input(client.userData.p, 'carry', d)),
     launch: validate(Away, client => { if (!this.drainAt) this.world.input(client.userData.p, 'launch', {}); }),   // (the server's about to restart: no new launches)
-    away: validate(Away, client => halt(this.world, client.userData && client.userData.p)),
-    bye: validate(Away, client => { if (client.userData) client.userData.bye = true; }),
-    watch: validate(Away, client => { if (client.userData) this.watch(client, true); }),   // the next rig to follow from the launch screen
+    away: validate(Away, client => halt(this.world, client.userData.p)),
+    bye: validate(Away, client => { client.userData.bye = true; }),
+    watch: validate(Away, client => { this.watch(client, true); }),   // the next rig to follow from the launch screen
   };
+  evGrid = makeGrid(); viewGrid = makeGrid(); crateGrid = makeGrid(); crateGridN = -1;
 
   async onCreate() {
     if (worlds >= WORLDS) { stat('full', { worlds }); throw new ServerError(503, 'FULL'); }
@@ -91,7 +90,7 @@ export class WorldRoom extends Room {
     }
     w.update();
     for (const client of this.clients) if (client.userData) client.userData.eye = this.watch(client);
-    for (const l of w.takeLives()) if (!l.bot) stat('life', { room: this.roomId, ...l });
+    this.logLives();
     for (const c of w.takeCalls()) if (c.people) stat('lift', { room: this.roomId, ...c });
     this.sendEvents(w.events);
     const ms = performance.now() - t0, centi = Math.max(1, Math.round(ms * 100));
@@ -100,6 +99,8 @@ export class WorldRoom extends Room {
     if (Date.now() - this.statT > 60000) this.tickStat();
     this.drain();
   }
+
+  logLives() { for (const l of this.world.takeLives()) if (!l.bot) stat('life', { room: this.roomId, ...l }); }
 
   // once a minute: how long the world's steps take, with how many people and rigs in it
   tickStat() {
@@ -121,8 +122,9 @@ export class WorldRoom extends Room {
       if (Date.now() - u.lost < 2500) return cur;
     }
     u.lost = 0;
-    const live = []; for (const k in ps) { const q = ps[k]; if (q.state === 'in' && q !== cur) live.push(q); }
-    const people = live.filter(q => !q.bot), pool = people.length && Math.random() < 0.5 ? people : live;
+    let { live, people } = this.inField();
+    if (cur && cur.state === 'in') { live = live.filter(q => q !== cur); people = people.filter(q => q !== cur); }   // ('next': another one)
+    const pool = people.length && Math.random() < 0.5 ? people : live;
     const pick = pool.length ? pool[Math.floor(Math.random() * pool.length)] : cur && cur.state === 'in' ? cur : null;
     const eye = pick || this.world.warden;   // (nobody in the field: the Warden on its rounds)
     const id = eye ? eye.id : 0;
@@ -138,62 +140,75 @@ export class WorldRoom extends Room {
     if ((this.patches = (this.patches || 0) + 1) % 2 === 0) this.views();
   }
 
+  // the rigs in the field (and the people among them), worked out once a step for every phone on the launch screen
+  inField() {
+    const t = this.world.time;
+    if (this.field && this.field.t === t) return this.field;
+    const ps = this.world.players, live = [];
+    for (const k in ps) if (ps[k].state === 'in') live.push(ps[k]);
+    return (this.field = { t, live, people: live.filter(q => !q.bot) });
+  }
+
   // each phone gets the events near its drone (news within FEED_R), the ones about its own rig wherever it is, and its own
   sendEvents(evs) {
     if (!evs.length || !this.clients.length) return;
-    const near = new Map(), about = new Map(), own = new Map(), feed = [];
+    const near = this.evGrid, about = new Map(), own = new Map(), feed = [];
+    near.clear();
     for (let i = 0; i < evs.length; i++) {
       const e = evs[i];
       if (e[0] === 'f') feed.push(i);
-      else if (PLACED.has(e[0])) { bin(near, ckey(Math.floor(e[1] / CELL), Math.floor(e[2] / CELL)), i); for (const id of involved(e)) bin(about, id, i); }
+      else if (PLACED.has(e[0])) { near.addAt(e[1], e[2], i); binInvolved(about, e, i); }
       else bin(own, e[1], i);
     }
+    // each phone's events, once each: marked with the phone's turn instead of a Set per phone
+    const mark = new Int32Array(evs.length), got = [];
+    let turn = 0, p = null;
+    const take = i => { if (mark[i] !== turn) { mark[i] = turn; got.push(i); } };
+    const takeNear = i => { const e = evs[i], dx = e[1] - p.x, dy = e[2] - p.y; if (dx * dx + dy * dy < VIEW_OUT2) take(i); };
     for (const client of this.clients) {
       const u = client.userData; if (!u) continue;
-      const me = u.p, p = u.eye || me, got = new Set(own.get(me.id) || []);
-      for (const i of about.get(p.id) || []) got.add(i);
-      if (p !== me) for (const i of about.get(me.id) || []) got.add(i);
-      cellsAround(p.x, p.y, VIEW_OUT, k => { const a = near.get(k); if (a) for (const i of a) { const e = evs[i], dx = e[1] - p.x, dy = e[2] - p.y; if (dx * dx + dy * dy < VIEW_OUT2) got.add(i); } });
-      for (const i of feed) { const e = evs[i], dx = e[1] - p.x, dy = e[2] - p.y; if (dx * dx + dy * dy < FEED2) got.add(i); }
-      if (got.size) client.send('ev', [...got].sort((a, b) => a - b).map(i => evs[i]));
+      const me = u.p; p = u.eye || me; turn++; got.length = 0;
+      for (const i of own.get(me.id) || NONE) take(i);
+      for (const i of about.get(p.id) || NONE) take(i);
+      if (p !== me) for (const i of about.get(me.id) || NONE) take(i);
+      near.each(p.x, p.y, VIEW_OUT, takeNear);
+      for (const i of feed) { const e = evs[i], dx = e[1] - p.x, dy = e[2] - p.y; if (dx * dx + dy * dy < FEED2) take(i); }
+      if (got.length) client.send('ev', got.sort((a, b) => a - b).map(i => evs[i]));
     }
   }
 
   // what each phone sees of the world: what's near its drone (where it was last, when it's not in the field)
   views() {
-    const st = this.state, IN = VIEW * VIEW, OUT = VIEW_OUT2, grid = new Map();
-    const put = s => bin(grid, ckey(Math.floor(s.x / CELL), Math.floor(s.y / CELL)), s);
-    st.players.forEach(put); st.items.forEach(put); st.crates.forEach(put); st.sentries.forEach(put);
+    const st = this.state, IN = VIEW * VIEW, OUT = VIEW_OUT2, grid = this.viewGrid, crates = this.crateGrid;
+    const put = s => grid.add(s);
+    grid.clear(); st.players.forEach(put); st.items.forEach(put); st.sentries.forEach(put);
+    if (this.crateGridN !== st.crates.size) {   // (crates stand still: filed again only when there are new ones)
+      this.crateGridN = st.crates.size; crates.clear(); st.crates.forEach(s => crates.add(s));
+    }
+    let p = null, v = null, seen = null;
+    const look = s => { if (seen.has(s)) return; const dx = s.x - p.x, dy = s.y - p.y; if (dx * dx + dy * dy < IN) { v.add(s); seen.add(s); } };
     for (const client of this.clients) {
-      const u = client.userData, v = client.view; if (!u || !v) continue;
-      const p = u.eye || u.p, seen = u.seen, mine = st.players.get(String(u.p.id));
+      const u = client.userData; v = client.view; if (!u || !v) continue;
+      p = u.eye || u.p; seen = u.seen;
+      const mine = st.players.get(String(u.p.id));
       if (mine && !seen.has(mine)) { v.add(mine); seen.add(mine); }
       for (const s of seen) {
         if (s === mine) continue;
         const dx = s.x - p.x, dy = s.y - p.y;
         if (dx * dx + dy * dy > OUT) { v.remove(s); seen.delete(s); }
       }
-      cellsAround(p.x, p.y, VIEW, k => {
-        const a = grid.get(k); if (!a) return;
-        for (const s of a) { if (seen.has(s)) continue; const dx = s.x - p.x, dy = s.y - p.y; if (dx * dx + dy * dy < IN) { v.add(s); seen.add(s); } }
-      });
+      grid.each(p.x, p.y, VIEW, look); crates.each(p.x, p.y, VIEW, look);
     }
   }
 
   onJoin(client, options) {
     const o = JoinOptions.parse(options ?? {});
-    const join = [
-      o.name !== undefined && ['name', { name: o.name }],
-      o.build !== undefined && ['build', { id: o.build }],
-      o.side !== undefined && ['side', { id: o.side }],
-      o.job !== undefined && ['job', { id: o.job }],
-      o.have !== undefined && ['have', { relics: o.have }],
-      o.plate !== undefined && ['plate', { lvl: o.plate }],
-      o.bench !== undefined && ['bench', { lvl: o.bench }],
-      ['carry', { kit: o.carry ?? null, tiers: o.carryTiers ?? null }],
-      o.mods !== undefined && ['mods', { mods: o.mods }],
-      o.rigMods !== undefined && ['rigmods', { mods: o.rigMods }],
-    ].filter(Boolean);
+    // the join's picks, as the messages they'd otherwise come in: [option, message, its field] (the carry always comes)
+    const join = [];
+    for (const [opt, type, key] of JOIN) {
+      if (opt === 'carry') join.push(['carry', { kit: o.carry ?? null, tiers: o.carryTiers ?? null }]);
+      else if (o[opt] !== undefined) join.push([type, { [key]: o[opt] }]);
+    }
     const p = this.world.addPlayer('Raider', false, join);
     if (!p) throw new ServerError(503, 'FULL');
     if (o.anon !== undefined) p.anon = o.anon;
@@ -223,17 +238,17 @@ export class WorldRoom extends Room {
     if (!client.userData) return;
     const p = client.userData.p, state = p.state;
     this.world.removePlayer(p);
-    for (const l of this.world.takeLives()) if (!l.bot) stat('life', { room: this.roomId, ...l });
+    this.logLives();
     stat('leave', { room: this.roomId, anon: p.anon || '', mins: +((Date.now() - client.userData.at) / 60000).toFixed(1), state,
       how: this.moved ? 'deploy' : client.userData.bye ? 'button' : client.userData.dropped ? 'drop' : 'closed' });
   }
 
   // a deploy: people in the field get DRAIN seconds to get out; anyone on the launch screen moves now
   onBeforeShutdown() {
-    // the city evacuates like it would in play: every pad opens and they all shut together, with time left
-    // for the last lift to come before the server stops (a pad's countdown tops out at 255s)
-    const evac = this.world ? this.world.evacuate(Math.min(255, DRAIN - EVAC_SPARE)) : 0;
-    // (a short DRAIN can't cut the evacuation off: evacuate() never shuts the pads sooner than a lift takes)
+    // the city evacuates like it would in play: every pad opens and they all shut together, with time left for the
+    // last lift to come before the server stops (evacuate() keeps that time between a lift's length and a pad's 255s
+    // countdown, so with a short DRAIN the server waits for the pads)
+    const evac = this.world ? this.world.evacuate(DRAIN - EVAC_SPARE) : 0;
     this.drainAt = Date.now() + Math.max(DRAIN, evac + EVAC_SPARE) * 1000;
     stat('drain', { room: this.roomId, people: this.clients.length, evac: Math.round(evac) });
     this.broadcast('update', {});

@@ -50,13 +50,7 @@ let ownedRigMods = new Set(S.STARTER_RIG_MODS);
 let activeRigMods = ['loader', 'unflinching'];
 let carry = null, modPick = [], keptGunMods = [];
 const mkUid = () => Math.random().toString(36).slice(2, 9);
-const keepable = kit => {
-  const k = {};
-  for (const sl of SLOTS) { const v = kit && kit[sl]; if (GEAR[v] && GEAR[v].slot === sl && !S.SIDEARMS.includes(v)) k[sl] = v; }
-  const ms = S.cleanMods(kit && kit.mods);
-  if (ms.length) k.mods = ms;
-  return Object.keys(k).length ? k : null;
-};
+const { keepable } = S;
 const lockerByUid = uid => locker.find(it => it.uid === uid) || null;
 const cleanLoadout = () => { for (const sl of SLOTS) if (loadout[sl] && !lockerByUid(loadout[sl])) loadout[sl] = ''; };
 const activeCarry = () => {
@@ -121,9 +115,9 @@ try {
     }
   }
   activeCarry();
-  if (localStorage.rblueprints) { for (const id of arr(localStorage.rblueprints)) if (GEAR[id] && !S.SIDEARMS.includes(id)) blueprints.add(id); }
-  if (localStorage.rpatterns) { for (const [id, n] of Object.entries(obj(localStorage.rpatterns))) if (GEAR[id] && !S.SIDEARMS.includes(id)) patterns[id] = Math.max(0, Math.floor(+n) || 0); }
-  if (localStorage.rrigmods_own) { for (const id of arr(localStorage.rrigmods_own)) if (S.RIG_MODS[id]) ownedRigMods.add(id); }
+  for (const id of arr(localStorage.rblueprints)) if (GEAR[id] && !S.SIDEARMS.includes(id)) blueprints.add(id);
+  for (const [id, n] of Object.entries(obj(localStorage.rpatterns))) if (GEAR[id] && !S.SIDEARMS.includes(id)) patterns[id] = Math.max(0, Math.floor(+n) || 0);
+  for (const id of arr(localStorage.rrigmods_own)) if (S.RIG_MODS[id]) ownedRigMods.add(id);
   if (localStorage.rrigmods !== undefined) activeRigMods = S.validRigMods(arr(localStorage.rrigmods).filter(id => ownedRigMods.has(id)), bench);
   { const st = obj(localStorage.rstanding); standing.human = Math.max(0, +st.human || 0); standing.visitor = Math.max(0, +st.visitor || 0); }
   modPick = S.cleanMods(arr(localStorage.rmods, null) || carriedMods());
@@ -134,7 +128,7 @@ try {
 } catch {}
 const rewards = () => S.rewardsOf(archive);
 // each relic belongs to one side, and only they know its story (LORE.md): getting it out for them opens it
-const read = new Set(); try { for (const r of JSON.parse(localStorage.rread || '[]')) if (S.RELICS.includes(r)) read.add(r); } catch {}
+const read = new Set(); try { for (const r of arr(localStorage.rread)) if (S.RELICS.includes(r)) read.add(r); } catch {}
 const ownerOf = r => L.RELIC_NOTES[r].side;
 // archives from before relics had owners (sets of other relics): each set keeps as many relics as it had, with their stories open
 const OLD_SETS = { scout: ['A FAMILY PHOTO', 'A WEDDING RING', "A CHILD'S DRAWING", 'A MUSIC BOX'], mechanic: ['A POCKET RADIO', 'A LIBRARY CARD', 'A PAPER CRANE', 'A SEED PACKET'],
@@ -142,7 +136,7 @@ const OLD_SETS = { scout: ['A FAMILY PHOTO', 'A WEDDING RING', "A CHILD'S DRAWIN
   demolisher: ['A BUS PASS', 'A DOOR KEY', 'A NEON LETTER', 'A SUBWAY MAP'], trickshot: ['A ROAD ATLAS', 'A LICENSE PLATE', 'A CASSETTE TAPE', 'A MOTEL KEY'],
   quick: ['A VISITOR LETTER', 'A COLD STAR-LAMP', 'A WOVEN NAME', 'A WORN AIR FILTER', 'A SLEEPING EGG'], pockets: ['A STAR CHART', 'A MOON ROCK', 'A RED KITE', 'A WEATHER VANE'] };
 try { if (localStorage.rrelicv !== '2') {
-  const old = JSON.parse(localStorage.rarchive || '[]'); archive = [];
+  const old = arr(localStorage.rarchive); archive = [];
   for (const set of S.ARCHIVE) {
     const n = Math.min(4, new Set(old.filter(r => OLD_SETS[set.reward].includes(r))).size);
     archive.push(...[...set.relics].sort((a, b) => old.includes(b) - old.includes(a)).slice(0, n));
@@ -218,8 +212,8 @@ saveStash();
 // a brand-new keeper's first launch shows each list's first line (the first minute of the story); localStorage.rheard is set once a life ends
 let lastLife = null, seenLogs = [], shownReactive = '';
 try {
-  const rl = JSON.parse(localStorage.rlast || 'null'); if (rl && typeof rl === 'object' && rl.outcome) lastLife = rl;
-  const rs = JSON.parse(localStorage.rseen || '[]'); if (Array.isArray(rs)) seenLogs = rs.filter(x => typeof x === 'string').slice(-24);
+  const rl = parsed(localStorage.rlast, null); if (rl && typeof rl === 'object' && rl.outcome) lastLife = rl;
+  const rs = arr(localStorage.rseen); seenLogs = rs.filter(x => typeof x === 'string').slice(-24);
 } catch {}
 const saveReactive = () => { try { Object.assign(localStorage, { rlast: JSON.stringify(lastLife), rseen: JSON.stringify(seenLogs) }); } catch {} };
 const noteSeen = line => { if (!line) return; seenLogs = [...seenLogs.filter(x => x !== line), line].slice(-24); saveReactive(); };
@@ -315,7 +309,7 @@ function bindInput(canvas) {
 // every stick input, then checks it against the server's answer; everyone else is smoothed between updates.
 let predict = null, moveInput = null, myDrone = null, phys = null, myCol = null;
 const DEBUG = /[?&]debug\b/.test(location.search), corrections = [];
-function buildPhysics(ws) { if (phys) phys.world.free(); phys = S.makeWorld(ws || []); myCol = S.addDrone(phys, 0, 0, null); }
+function buildPhysics(ws) { phys = S.makeWorld(ws || []); myCol = S.addDrone(phys, 0, 0, null); }
 function startPrediction() {
   predict = Predict.get(room, { mode: 'lerp', delay: 80 });
   predict.attachAll('players', { fields: ['x', 'y'], snap: 150 });
@@ -421,7 +415,7 @@ let side = 'human'; try { if (localStorage.rside === 'visitor') side = 'visitor'
 const SIDE_META = [['human', 'NINE', 'HUMAN RIGS'], ['visitor', 'THE CAMP', 'VISITOR RIGS']];
 const sideLabel = id => (id === 'visitor' ? 'THE CAMP' : 'NINE');
 let drawerOpen = false;
-const jobs = { human: '', visitor: '' }; try { Object.assign(jobs, JSON.parse(localStorage.rjobs || '{}')); } catch {}
+const jobs = { human: '', visitor: '' }; try { Object.assign(jobs, obj(localStorage.rjobs)); } catch {}
 let jobsOf = 0;   // the buyers' shift (state.shift): their offers change every few minutes
 let deal = 0;   // the world's start in the bounty draw (state.deal): offers are for deal + jobsOf
 const job = () => S.bountyFor(jobs[side], side, deal + jobsOf);
@@ -2284,11 +2278,8 @@ addEventListener('pointerdown', () => ZZFX.audioContext.resume(), { once: true }
     let anon = '', first = '';   // for the play log: a random id made up on this phone and the day it first played, nothing else
     try { anon = localStorage.ranon || (localStorage.ranon = Math.random().toString(36).slice(2, 14).padEnd(10, '0')); first = localStorage.rfirst || (localStorage.rfirst = today()); } catch {}
     const ac = activeCarry();
-    const [, joined] = await Promise.all([
-      S.initPhysics(),
-      client.joinOrCreate('world', { name, build, side, job: job().id, have: archive, plate, bench, carry: ac.kit, carryTiers: ac.tiers, mods: modPick, rigMods: activeRigMods, anon, first, touch: TOUCH }),   // your picks come with you, in case you drop straight in
-    ]);
-    room = joined;
+    // your picks come with you, in case you drop straight in
+    room = await client.joinOrCreate('world', { name, build, side, job: job().id, have: archive, plate, bench, carry: ac.kit, carryTiers: ac.tiers, mods: modPick, rigMods: activeRigMods, anon, first, touch: TOUCH });
     startPrediction();
   } catch (e) {
     console.error(e);

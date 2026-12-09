@@ -12,6 +12,7 @@ import {
   TIERS,
   energyOf,
   standingRank,
+  SLOTS,
 } from './constants.js';
 
 export { BOUNTIES, BUYERS };
@@ -236,6 +237,14 @@ export const does = key => (GEAR[key] ? GEAR[key].does || key : '');
 // each side's sidearm and empty slots: what a rig has with no build. Never loot, never kept, never spilled
 export const STARTERS = { human: { weapon: 'pistol', armor: '', gadget: '' }, visitor: { weapon: 'thorn', armor: '', gadget: '' } };
 export const SIDEARMS = ['pistol', 'thorn'];
+// what of a kit a run keeps (the stash carry): real gear in its own slot, never a sidearm, and the gun mods that are real
+export const keepable = kit => {
+  const k = {};
+  for (const sl of SLOTS) { const v = kit && kit[sl]; if (GEAR[v] && GEAR[v].slot === sl && !SIDEARMS.includes(v)) k[sl] = v; }
+  const ms = cleanMods(kit && kit.mods);
+  if (ms.length) k.mods = ms;
+  return Object.keys(k).length ? k : null;
+};
 
 // rare named materials: each takes 1 bag slot and pays salvage (plus a bonus and standing when delivered to the buyer who needs it)
 export const MATERIALS = {
@@ -246,7 +255,6 @@ export const MATERIALS = {
   warden_core:   { id: 'warden_core',   name: 'WARDEN CORE',       value: 175, buyer: 'both',    bonus: 0,  rep: 20, color: '#ff6a4a', boss: true, desc: 'UNIQUE SEAL CORE' },
 };
 export const CRATE_MATS = Object.keys(MATERIALS).filter(k => !MATERIALS[k].boss);
-export const MAT_IDS = Object.keys(MATERIALS);
 export const matPay = (id, side) => { const m = MATERIALS[id]; return m ? m.value + (m.buyer === side ? m.bonus : 0) : 0; };
 export const matRep = (id, side) => { const m = MATERIALS[id]; return m && (m.buyer === 'both' || m.buyer === side) ? m.rep : 0; };
 
