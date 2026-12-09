@@ -5,6 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "build": "node tools/build.js",
     "test": "node --test",
     "balance": "node tools/balance.js",
     "duels": "node tools/duels.js",
