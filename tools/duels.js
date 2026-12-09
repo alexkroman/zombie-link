@@ -57,7 +57,8 @@ function inWall(walls, x, y, pad) {
 // Reset a fighter in place without rebuilding the physics world or scanning spawn points.
 function placeFighter(g, p, kit, plate, x, y, aim) {
   Object.assign(p, {
-    kit: { weapon: kit.weapon || 'pistol', armor: kit.armor || '', gadget: kit.gadget || '' },
+    kit: { weapon: kit.weapon || 'pistol', armor: kit.armor || '', gadget: kit.gadget || '', mods: S.cleanMods(kit.mods) },
+    build: kit.build || '',   // a build's aspect (Strider, Vanguard...) applies only with its name
     plate: plate || 0,
     hp: 100, ar: 0, x, y, lx: x, ly: y, dx: 0, dy: 0,
     state: 'in', place: 0, kills: 0, salvage: 0, relics: [], ext: 0, banked: 0, bankedRelics: 0,
@@ -260,7 +261,7 @@ function runDuels({ rounds = 2, seed = 101 } = {}) {
       const ba = BUILDS[i], bb = BUILDS[j];
       for (const range of RANGES) {
         for (let r = 0; r < rounds; r++) {
-          const res = fightDuel(arenas[(r + i) % 2], G.BUILDS[ba].kit, G.BUILDS[bb].kit, { range, swap: (r + i + j) % 2 === 1, rand });
+          const res = fightDuel(arenas[(r + i) % 2], { ...G.BUILDS[ba].kit, build: ba }, { ...G.BUILDS[bb].kit, build: bb }, { range, swap: (r + i + j) % 2 === 1, rand });
           const aWin = res.winner === 'A', draw = res.winner === 'draw';
           tally(bStats[ba], aWin, draw, res.ttk);
           tally(bStats[bb], !aWin, draw, res.ttk);
@@ -300,6 +301,23 @@ function runDuels({ rounds = 2, seed = 101 } = {}) {
     }
   }
 
+  // 7. Weapon mods: a gun with one mod against the same gun bare, across ranges, open and cover (cover gives ricochet walls)
+  const modGuns = ['pistol', 'rifle', 'smg', 'scatter', 'rail', 'bouncer'];
+  const modRounds = Math.max(2, rounds * 2);
+  const mStats = Object.fromEntries(S.MOD_IDS.map(m => [m, { w: 0, n: 0, ttk: [], byGun: Object.fromEntries(modGuns.map(w => [w, { w: 0, n: 0, ttk: [] }])) }]));
+  for (const mod of S.MOD_IDS) {
+    for (const weapon of modGuns) {
+      for (const range of RANGES) {
+        for (let r = 0; r < modRounds; r++) {
+          const res = fightDuel(arenas[r % 2], { weapon, mods: [mod] }, { weapon }, { range, swap: r % 2 === 1, rand });
+          const aWin = res.winner === 'A', draw = res.winner === 'draw';
+          tally(mStats[mod], aWin, draw, res.ttk);
+          tally(mStats[mod].byGun[weapon], aWin, draw, res.ttk);
+        }
+      }
+    }
+  }
+
   open.g.dispose();
   cover.g.dispose();
 
@@ -308,6 +326,7 @@ function runDuels({ rounds = 2, seed = 101 } = {}) {
     weaponTwins,
     armors: aStats,
     gadgets: gStats,
+    mods: mStats,
     builds: bStats,
     mirror: { noAr: mirrorNoAr, withAr: mirrorAr },
     firstStrike: { w: firstStrikeW, n: firstStrikeN },
@@ -358,6 +377,13 @@ function duelReport(res, indent = '  ') {
   lines.push(`${indent}combat gadgets (1v1 win % with vest):`);
   for (const [k, s] of Object.entries(res.gadgets).sort((a, b) => b[1].w / b[1].n - a[1].w / a[1].n)) {
     lines.push(`${indent}  ${k.padEnd(10)} ${pc(s.w, s.n).padStart(4)}   (${s.n} duels)`);
+  }
+
+  lines.push(`${indent}weapon mods (1v1 win % of gun+mod vs the same gun bare, target 50%-70%; best gun):`);
+  for (const [k, s] of Object.entries(res.mods).sort((a, b) => b[1].w / b[1].n - a[1].w / a[1].n)) {
+    const r = s.w / s.n, [bg, bs] = Object.entries(s.byGun).sort((a, b) => b[1].w / b[1].n - a[1].w / a[1].n)[0];
+    const mark = r < 0.5 ? '  LOW' : r > 0.7 ? '  HIGH' : '';
+    lines.push(`${indent}  ${S.MODS[k].name.padEnd(16)} ${pc(s.w, s.n).padStart(4)}   best on ${bg} ${pc(bs.w, bs.n)}   (${s.n} duels)${mark}`);
   }
 
   lines.push(`${indent}starter builds (1v1 win % right off the drop):`);

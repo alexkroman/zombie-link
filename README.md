@@ -47,7 +47,7 @@ Both sides tell the story of that night, and their stories don't agree: see [LOR
 - **Capacity:** one server runs at most `MAX_GAMES` games (default 36). On the 0.5 CPU / 512 MB plan, `tools/load.js` measured full speed up to 20 games and slowdown at 24. Past the cap a new game is refused, and the phone says every lift is busy and tries again by itself after 8 seconds.
 - **Client:** Canvas 2D + `lit-html` (`src/client/main.js`, `src/client/render/`, `src/client/audio.js`, `public/index.html`, `public/styles.css`). All the 8-bit art is built in code from strings of palette letters, and the screen looks like a rig's camera feed: static and a feed readout, with a blast ring when a rig is wrecked nearby. A minimap in the top right, the city's walls painted once a match, shows you, what's on screen, the lifts and the vaults not yet cracked; it shows rigs only to a scanner, and shots only as the edge markers do, so it never tells you more than the HUD already did. Every screen sees the same 800 world units across its short side and at most 1280 across its long side (dark bands cover the rest), so a big monitor never sees a rig a phone can't; the longest guns reach 360, inside that view. The thumb sticks are `nipplejs` virtual joysticks fixed in the bottom corners, and the sound effects are [ZzFX](https://github.com/KilledByAPixel/ZzFX).
 - `tools/build.js` pre-bundles `src/client/main.js` and `public/styles.css` with [esbuild](https://esbuild.github.io) and pre-compresses them with Brotli and Gzip into `dist/`. Needs Node 22 or newer.
-- **Tests:** `npm test` runs the match rules and a check that bots don't get stuck.
+- **Tests:** `npm test` runs the match rules, a check that bots don't get stuck, the economy, match pacing and combat variety.
 
 ## Run locally
 
@@ -58,9 +58,9 @@ Open http://<your-computer-ip>:3000 on phones on the same Wi-Fi.
 
 ## Test and tune
 
-    npm test                       # the rules: lobby, builds, extraction, vaults and relics, seeded replays
+    npm test                       # the rules, plus economy, pacing and combat-variety checks (about a minute)
     npm run balance -- 40          # 40 bot-only matches + 1-on-1 player duels: length, extraction, gear, duels, space
-    npm run duels -- 4             # standalone 1-on-1 player duels (weapons, twins, armors, gadgets, builds, plating)
+    npm run duels -- 4             # standalone 1-on-1 player duels (weapons, twins, armors, gadgets, mods, builds, plating)
     npm run economy -- 30          # what 30 bot matches pay, what everything costs, and how long the progression loop lasts
     npm run playtest -- --phones 2 # scripted iPhones play a real match against a local server
     npm run logs                   # how real people play on the live server (see Play log below)
@@ -74,6 +74,15 @@ people sharing?), how often the Seal came (30-50%) and how often everyone left t
 Bots fight anyone on a pad, so riders only means something in `npm run logs`, which prints the same scorecard
 for people's lifts on the live server. It also reports the bag (how many lives fill it, and when), the Seal
 (lives it hurt, sentries downed), lifts called, what the safe pocket kept, and how long a server step takes.
+
+`test/pacing.test.js` checks the balance run (20 matches, `pacing()` in `tools/balance.js`) and
+`test/duels.test.js` checks the duels: how fast the action starts, that intensity builds and never goes quiet,
+who downs whom, time to kill, dogpiling, gun variety, sightlines, districts, loot, the lift and the server step;
+then that no gun dominates or is useless, every gun has a range it's good at, Visitor twins match their human
+guns and builds, armor, gadgets and mods each earn their slot (a mod duels the same gun bare), and paying for a
+build buys an edge, not a win. Each has two kinds of check: guardrails, which fail CI, and targets, which run as
+TODO: a miss is listed with its numbers (`npm test 2>&1 | grep -A1 TODO`) without failing CI. When tuning brings
+a target in, make it a plain test so it stays there.
 
 The economy run (`tools/economy.js`, checked by `test/economy.test.js`) counts what each life banks the way the
 phone does (salvage, named materials, bounties, kill bounties, the safe pocket, relics, Seal Cores), then walks an
