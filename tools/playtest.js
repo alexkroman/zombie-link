@@ -14,11 +14,14 @@
 // --log: write the server's whole output to a file (its play log can be read with node tools/logs.js --file <file>).
 // --shots: save screenshots of the first phone at 1, 2 and 3 minutes, on a pad, and at the end.
 // --every n: with --shots, also one every n seconds of the match.  --shotphones n: screenshot the first n phones.
-const { spawn } = require('child_process');
-const { parseArgs } = require('util');
-const path = require('path'), fs = require('fs');
-const { chromium, devices } = require('playwright');
-const S = require('../shared/sim');
+import { spawn } from 'node:child_process';
+import { parseArgs } from 'node:util';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { chromium, devices } from 'playwright';
+import * as S from '../src/shared/sim.js';
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const { values: cli } = parseArgs({
   options: {
@@ -46,7 +49,7 @@ function startServer() {
   const env = { ...process.env, PORT };
   if (cli.raiders) env.RAIDERS = cli.raiders;
   if (SEED) env.SEED = SEED; if (TUNE) env.TUNE = TUNE;
-  const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env });
+  const srv = spawn(process.execPath, [path.join(__dirname, '..', 'src/server/index.js')], { env });
   let log = '';
   return new Promise((ok, fail) => {
     const t = setTimeout(() => fail(new Error('server did not start:\n' + log)), 30000);

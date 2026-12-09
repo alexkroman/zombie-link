@@ -1154,4 +1154,4 @@ function pickLog(n, side = 'human', last = null, { first = false, seen = null, r
   const all = [...own, ...LOGS.either];
   return { text: all[idx % all.length], reactive: false, trigger: '' };
 }
-module.exports = { RELIC_NOTES, GUN_NOTES, MOD_NOTES, LOGS, MILESTONE_LOGS, VOICES, CREW, BOUNTIES, BUYERS, LORE_SIDES, DOCUMENTS, docsForSet, REACTIVE_LOGS, reactiveTriggers, pickLog };
+export { RELIC_NOTES, GUN_NOTES, MOD_NOTES, LOGS, MILESTONE_LOGS, VOICES, CREW, BOUNTIES, BUYERS, LORE_SIDES, DOCUMENTS, docsForSet, REACTIVE_LOGS, reactiveTriggers, pickLog };

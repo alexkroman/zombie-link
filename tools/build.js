@@ -1,21 +1,25 @@
-// Pre-builds the phone bundle (client.js) and compresses it with Brotli + Gzip into dist/.
-// Run at deploy build time (npm run build) so server.js never needs to load esbuild or run level-9 compression at runtime.
-const path = require('path');
-const fs = require('fs');
-const zlib = require('zlib');
-const crypto = require('crypto');
+// Pre-builds the phone bundle (src/client/main.js) and stylesheet (public/styles.css) and compresses them
+// with Brotli + Gzip into dist/. Run at deploy build time (npm run build) so the server never needs to load
+// esbuild or run level-9 compression at runtime.
+import path from 'node:path';
+import fs from 'node:fs';
+import zlib from 'node:zlib';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = path.join(__dirname, '..');
-const DIST = path.join(ROOT, 'dist');
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, '..');
+export const DIST = path.join(ROOT, 'dist');
 
 function hashOf(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex').slice(0, 10);
 }
 
-async function buildBundle() {
-  const esbuild = require('esbuild');
+export async function buildBundle() {
+  const esbuild = await import('esbuild');
   const res = await esbuild.build({
-    entryPoints: [path.join(ROOT, 'client.js')],
+    entryPoints: [path.join(ROOT, 'src/client/main.js')],
     bundle: true,
     write: false,
     format: 'iife',
@@ -28,7 +32,19 @@ async function buildBundle() {
   return Buffer.from(res.outputFiles[0].contents);
 }
 
-function packTo(name, buf) {
+export async function buildStyles() {
+  const esbuild = await import('esbuild');
+  const res = await esbuild.build({
+    entryPoints: [path.join(ROOT, 'public/styles.css')],
+    bundle: true,
+    write: false,
+    minify: true,
+    logLevel: 'warning',
+  });
+  return Buffer.from(res.outputFiles[0].contents);
+}
+
+function packTo(name, buf, type) {
   fs.mkdirSync(DIST, { recursive: true });
   const rawPath = path.join(DIST, name);
   const brPath = rawPath + '.br';
@@ -38,24 +54,23 @@ function packTo(name, buf) {
   const gz = zlib.gzipSync(buf, { level: 9 });
   fs.writeFileSync(brPath, br);
   fs.writeFileSync(gzPath, gz);
-  return { hash: hashOf(buf), raw: name, br: name + '.br', gz: name + '.gz', bytes: { raw: buf.length, br: br.length, gz: gz.length } };
+  return { hash: hashOf(buf), type, raw: name, br: name + '.br', gz: name + '.gz', bytes: { raw: buf.length, br: br.length, gz: gz.length } };
 }
 
-async function buildAll() {
-  const bundleBuf = await buildBundle();
+export async function buildAll() {
+  const [bundleBuf, cssBuf] = await Promise.all([buildBundle(), buildStyles()]);
   const manifest = {
-    '/bundle.js': packTo('bundle.js', bundleBuf),
+    '/bundle.js': packTo('bundle.js', bundleBuf, 'js'),
+    '/styles.css': packTo('styles.css', cssBuf, 'css'),
   };
   fs.writeFileSync(path.join(DIST, 'manifest.json'), JSON.stringify(manifest, null, 2));
   return manifest;
 }
 
-if (require.main === module) {
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
   buildAll().then(m => {
     for (const [url, info] of Object.entries(m)) {
       console.log(`built ${url} (${info.hash}): raw ${(info.bytes.raw / 1024).toFixed(1)} KB, br ${(info.bytes.br / 1024).toFixed(1)} KB, gz ${(info.bytes.gz / 1024).toFixed(1)} KB`);
     }
   }).catch(e => { console.error(e); process.exit(1); });
 }
-
-module.exports = { buildBundle, buildAll, DIST };

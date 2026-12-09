@@ -2,8 +2,8 @@
 // Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert';
-import G from '../game.js';
-import D from '../tools/duels.js';
+import * as G from '../src/server/match/index.js';
+import * as D from '../tools/duels.js';
 
 await G.init();
 

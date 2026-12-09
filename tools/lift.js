@@ -40,4 +40,4 @@ function liftReport(calls, indent = '  ', bots = false) {
   if (hits.length) lines.push(`${indent}first shot at the pad  median ${hits[Math.floor(hits.length / 2)]} s into the countdown`);
   return lines;
 }
-module.exports = { TARGETS, liftScores, liftReport };
+export { TARGETS, liftScores, liftReport };

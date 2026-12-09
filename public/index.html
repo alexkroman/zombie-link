@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Braking Light</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div id="game"></div>
+<div id="hud"></div>
+<div id="sticks">
+  <div id="stick-l" class="zone"><span class="lbl" style="color:#e8c896">MOVE</span></div>
+  <div id="stick-r" class="zone"><svg class="aim-ring" viewBox="0 0 136 136"><circle class="bg" cx="68" cy="68" r="62" fill="none" stroke="none" stroke-width="4"/><circle class="fg" cx="68" cy="68" r="62" fill="none" stroke="none" stroke-width="3" transform="rotate(-90 68 68)"/></svg><span class="lbl" style="color:#ffd27a">AIM</span></div>
+  <button id="dash-btn" aria-label="Dash"><span>»</span><svg viewBox="0 0 52 52"><circle class="cd" cx="26" cy="26" r="24" fill="none" stroke="#7fe0ff" stroke-width="3" transform="rotate(-90 26 26)"/></svg></button>
+</div>
+<div id="offer"></div>
+<div id="builds"></div>
+<div id="modbench"></div>
+<div id="archive"></div>
+<div id="workshop"></div>
+<button id="leave">✕ EXIT</button>
+<div id="join">
+  <div class="join-panel">
+    <canvas id="title"></canvas>
+    <p class="tagline">Drop a remote rig into the ruined city. Loot parts &amp; Seal Cores, craft your build in the Workshop, and extract before the gates shut.</p>
+    <div class="steps">
+      <div class="steps-hd">HOW TO PLAY</div>
+      <div class="step s1"><span class="step-num">1</span><span><b>MOVE &amp; SHOOT:</b> <span id="ctrl-hint">Left thumb moves. Right thumb aims &amp; dashes — auto-fires when locked on.</span></span></div>
+      <div class="step s2"><span class="step-num">2</span><span><b>LOOT:</b> <span id="loot-hint">Stand by crates &amp; blue vaults to open them. Tap gear to equip.</span></span></div>
+      <div class="step s3"><span class="step-num">3</span><span><b>EXTRACT:</b> Hold a green lift pad before the gates close to keep your salvage.</span></div>
+    </div>
+    <div class="stash" id="stash"></div>
+    <div class="pre-loadout">
+      <label class="field-lbl" for="name">1. YOUR CALLSIGN</label>
+      <input id="name" placeholder="Enter name (e.g. Kade)" maxlength="12" autocomplete="off">
+      <div class="field-lbl">2. PICK SIDE <span>Changes rig look &amp; gear</span></div>
+      <div class="join-sides" id="join-sides"></div>
+      <div class="field-lbl">3. STARTING RIG <span id="join-rig-hint">Free starter rig</span></div>
+      <div class="join-carry" id="join-carry"></div>
+      <div class="join-rigs" id="join-rigs"></div>
+    </div>
+    <div class="actions">
+      <button id="go">Launch rig</button>
+      <button id="open-workshop">Workshop</button>
+      <button id="open-archive">Armor &amp; Archive</button>
+    </div>
+  </div>
+</div>
+<script src="/bundle.js"></script>
+</body>
+</html>

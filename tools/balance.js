@@ -2,7 +2,10 @@
 // matches last, how many drones are still up over time, how drones go down, and which gear wins.
 // Run: node tools/balance.js [matches] [first seed]   (match m uses seed + m, so any match can be replayed)
 // Tune without editing code: TUNE='{"BOT_CALM":[90,120]}' node tools/balance.js; '{"PEOPLE":true}' approximates a room of people.
-const G = require('../game');
+import * as G from '../src/server/match/index.js';
+import * as S from '../src/shared/sim.js';
+import { liftReport } from './lift.js';
+import { runDuels, duelReport } from './duels.js';
 const N = +process.argv[2] || 40, SEED = +process.argv[3] || 1;
 const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
 const avg = a => a.reduce((s, v) => s + v, 0) / a.length;
@@ -10,7 +13,6 @@ const inc = (o, k) => { o[k] = (o[k] || 0) + 1; };
 const top = (o, show, n = Infinity) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${show(v)}`).join(', ');
 const fmt = s => { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const HZ = Math.round(1000 / G.TICK);   // steps a second (TICK is ms per step)
-const S = require('../shared/sim');
 const NEAR = Math.min(S.VIEW.short, S.VIEW.long) / 2;   // a rig this close is on screen on every device
 const REACH = Math.max(...Object.values(G.GEAR).filter(g => g.slot === 'weapon').map(g => g.range));   // the longest gun
 const GATES = G.TUNE.GATES;   // seconds until the gates close and the match is over
@@ -99,7 +101,7 @@ G.init().then(() => {
   console.log(`still up       ` + checks.map(t => `${fmt(t)}: ${avg(aliveAt[t]).toFixed(1)}`).join('   '));
   const downs = how.gun + how.gates + how.seal;
   console.log(`downed by      rigs ${(100 * how.gun / downs).toFixed(0)}%, the Seal's sentries ${(100 * how.seal / downs).toFixed(0)}%, caught when the gates closed ${(100 * how.gates / downs).toFixed(0)}%`);
-  console.log('the lift'); for (const l of require('./lift').liftReport(lifts, '  ', true)) console.log(l);
+  console.log('the lift'); for (const l of liftReport(lifts, '  ', true)) console.log(l);
   console.log(`the Seal       ${(seal.downed / N).toFixed(1)} sentries downed a match; lives ending with a full bag ${(100 * loot.lives.filter(l => S.bagUsed(l.salvage, l.relics) >= S.BAG).length / Math.max(1, loot.lives.length)).toFixed(0)}%`);
   { const L = loot.lives, full = L.filter(l => l.full !== null), pc = f => `${(100 * L.filter(f).length / Math.max(1, L.length)).toFixed(0)}%`;
     console.log(`the bag        filled ${pc(l => l.full !== null)} of lives, at median ${fmt(pct(full.map(l => l.full), 0.5) || 0)}; left salvage in a crate ${pc(l => l.spilled > 0)}; vaults opened ${pc(l => l.vaults > 0)} of lives`);
@@ -164,7 +166,6 @@ G.init().then(() => {
   }
   console.log(`server step     median ${pct(stepMs, 0.5).toFixed(2)} ms, 99% ${pct(stepMs, 0.99).toFixed(2)} ms, slowest ${pct(stepMs, 1).toFixed(1)} ms (budget ${G.TICK.toFixed(1)}; the game alone, without the network)`);
   if (!process.env.NO_DUELS) {
-    const { runDuels, duelReport } = require('./duels');
     const rounds = +process.env.DUEL_ROUNDS || 1;
     console.log('1-on-1 player duels (two human rigs, real player aim/flinch/falloff/reloads):');
     for (const l of duelReport(runDuels({ rounds, seed: SEED }), '  ')) console.log(l);
