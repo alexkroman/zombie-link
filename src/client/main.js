@@ -563,7 +563,8 @@ function setName(v) {
 }
 // on the launch screen the camera follows some rig in the field (the room picks it and says which with 'watch')
 let watchId = 0;
-const watchName = () => { const p = watchId && room && room.state && room.state.players && room.state.players.get(String(watchId)); return p ? clean(p.name) : ''; };
+const watched = () => { const st = watchId && room && room.state, k = String(watchId); return st && st.players ? st.players.get(k) || st.sentries.get(k) : null; };   // (a rig, or the Warden when the field is empty)
+const watchName = () => { const p = watched(); return p ? clean(p.name) : ''; };
 const nextWatch = () => { if (room) room.send('watch', {}); };
 // into the city with what's picked here (the room already has the picks: they're sent as they change)
 let launching = false;
@@ -1296,9 +1297,9 @@ class Battle {
     }
     const pos = p => this.seen[p.id] || p;
     {   // the camera stays on your drone in the field; on the launch screen, on the rig you're watching
-      const seen = self.s !== 'in' && watchId && st.players.get(String(watchId)), eye = seen || self;
-      if (eye.id !== this.eyeId) { this.eyeId = eye.id; this.leadX = this.leadY = 0; }
-      const s = pos(eye), L = Math.min(140, Math.min(w, h) * 0.16 * U / PX), on = self.s === 'in' && aimA !== null, k = Math.min(1, dt * 6);
+      const seen = self.s !== 'in' && watched(), eye = seen || self, eyeId = seen ? watchId : self.id;
+      if (eyeId !== this.eyeId) { this.eyeId = eyeId; this.leadX = this.leadY = 0; }
+      const s = seen && !seen.id ? this.seen['s' + watchId] || { rx: seen.x, ry: seen.y } : pos(eye), L = Math.min(140, Math.min(w, h) * 0.16 * U / PX), on = self.s === 'in' && aimA !== null, k = Math.min(1, dt * 6);
       this.leadX += ((on ? Math.cos(aimA) * L : 0) - this.leadX) * k; this.leadY += ((on ? Math.sin(aimA) * L : 0) - this.leadY) * k;
       this.camX = s.rx + this.leadX; this.camY = s.ry + this.leadY; this.camSet = true;
     }
