@@ -109,7 +109,8 @@ export class WorldRoom extends Room {
   }
 
   // what a phone looks at: its own rig in the field; on the launch screen, some other rig in the field (a bot or a person),
-  // kept until it's down or out (or the phone asks for the next one). The phone hears which one with 'watch'.
+  // kept until it's down or out (or the phone asks for the next one), or the Warden while nobody is out there. The phone
+  // hears which one with 'watch'.
   watch(client, next = false) {
     const u = client.userData, p = u.p, ps = this.world.players;
     if (p.state === 'in' || this.world.time - p.endT < 4) { if (u.watch) { u.watch = 0; client.send('watch', { id: 0 }); } return p; }   // (your own wreck or lift-off, a moment)
@@ -123,10 +124,11 @@ export class WorldRoom extends Room {
     const live = []; for (const k in ps) { const q = ps[k]; if (q.state === 'in' && q !== cur) live.push(q); }
     const people = live.filter(q => !q.bot), pool = people.length && Math.random() < 0.5 ? people : live;
     const pick = pool.length ? pool[Math.floor(Math.random() * pool.length)] : cur && cur.state === 'in' ? cur : null;
-    const id = pick ? pick.id : 0;
+    const eye = pick || this.world.warden;   // (nobody in the field: the Warden on its rounds)
+    const id = eye ? eye.id : 0;
     if (id !== u.watch) { u.watch = id; client.send('watch', { id }); }
-    if (pick) { u.ex = pick.x; u.ey = pick.y; }
-    return pick || { x: u.ex ?? this.world.size / 2, y: u.ey ?? this.world.size / 2 };
+    if (eye) { u.ex = eye.x; u.ey = eye.y; }
+    return eye || { x: u.ex ?? this.world.size / 2, y: u.ey ?? this.world.size / 2 };
   }
 
   // state goes out at the patch rate: copy the world into it, and work out each phone's view, just before
