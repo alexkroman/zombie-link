@@ -18,17 +18,19 @@ This file is the source for everything the game says about its world. The relic 
 
 **The story has a belief, and never says it in its own voice.** It is that need earns refuge, not ground. The Visitors had every right to come and nowhere else to go. The ground they came to was somebody's, and it was owed an asking. Being shot for arriving doesn't cancel that debt, and burning your own ground doesn't forfeit it. One person in the fiction says this aloud, a hill-family elder called Marit, late, and it costs her her family (see The long arc). Nobody else does, and the narration never does. Writers should hold it and not state it.
 
-**The player learns the truth backwards.** You start believing your side's story. Each relic you bring home adds a piece. Every human relic has a Visitor twin that tells the other half of the same event, and the gap between the two halves is where the truth is.
+**The player learns the truth backwards.** You start believing your side's story. Each relic you bring home adds a piece. Every human relic has a Visitor twin that tells the same event from the other side of it. They are not two halves of one account, and they do not add up to one: each is whole from where its writer stands, and the two leave a remainder neither side can see. What the keeper learns, run by run, is not the whole story. It is how to hold both stories without closing the gap between them — and to notice that the gap is not a failure of the record. It is the record.
 
 **Nothing happens because the plot needs it.** Everything in the world happens because people were afraid, or poor, or tired, or because a machine kept doing what it was built to do. Nobody is stupid, and nothing is magic.
 
 **The war ran out; it didn't end.** Nobody signed anything. The machines that fought it are still out there, and so are the habits: shoot first, no transponder, never trust a rig you can't see the pilot of. Every rig anyone pilots fought in it.
 
+**The war is the past tense. Keeping is the present.** Almost everything anyone in this world does now is maintenance: air kept in a room, water kept in a purifier, flowers cut and buried before leaf-drop, a count read aloud in a corridor so nobody has to take it on trust. The war stands behind the story the way winter stands behind a story about a house. What people do inside it, season by season, is the story.
+
 **Small lives in a big ruin.** The world that ended was huge: cities that ran themselves, machines for everything, a sky full of weapons. What's left is people living under an overpass, growing beans in hauled soil, and keeping one purifier running. The machines outlived the people who built them, and most of them are still doing their jobs.
 
 **Ordinary things carry the weight.** Nobody gives speeches. The end of the world is told through a coffee ring on a road atlas, a music box that catches after eleven notes, a sheet tied to a pipe.
 
-**Something is growing back.** Pale flowers are coming up in the craters, and the ground they grow in is coming clean. It's the one hopeful thing in the world, and it's what both sides will end up needing.
+**Something is growing back.** Pale flowers are coming up in the craters, and the ground they grow in is coming clean. They are not growing for anyone. Ground they clean can be lived on, which is a fact, not a promise. What either side does with that fact is the story.
 
 ---
 
@@ -57,6 +59,8 @@ You pilot for the crew of the north mast, one of the forty posts built into the 
 **The work.** You fly launch by launch for whoever pays most—usually Nine or the camp—because the post's panels, filters and batteries are wearing out, and five people live on what you bring out.
 
 **What you hear.** Every wall pilot hears both sides' stories, and wall rules forbid carrying one buyer's business to the other. Pilots who return to Nine sometimes repeat what they heard, get told it's "wall talk," and stop. Your archive is your record of both halves.
+
+**What the rule costs.** The wall rule — nobody asks who you're flying for today — is what keeps the posts alive, and the keeper is where its price lands. The same parts keep Nine's purifiers and the camp's air plants running, against the same deadline, and the keeper is the only person who has seen both counts. The job is to bring up what each side needs and never say so. Nine and the camp both take the wall's silence for neutrality. It is a person deciding, every run, what not to carry across — and carrying the not-carrying home.
 
 The keeper never speaks on screen and has no face or name in the game. Both sides call you "keeper." Your real past stays under The long arc until late in the archive.
 
@@ -397,6 +401,8 @@ The humans call it the Seal, and its drones the yellow ones. The Visitors call t
 
 Its name is Carrow, stamped on every lift door; at Nine people just say "the city." A million people lived inside its containment wall until a nearby strike broke open its reactors on the Night. Most got out through the gates before they shut. Behind concrete walls, whoever was left went on living for weeks: luggage still stands in neat rows in lift lobbies, apartment doors hold chalked day-tallies, and kitchen radios sit tuned to 88.1 where their batteries died.
 
+The Visitors call the ground inside the wall **the fallow**: in thread, ground under a discipline, left unworked while it cleans itself. You do not plant the fallow. You wait on it, and you keep the waiting. Humans who hear it translated hear good ground going to waste, which to a settlement hauling soil in sacks sounds like a reason. The camp hears a promise being kept slowly. Both are listening to the same word.
+
 Nobody has moved anything since, though everything else has moved: birch splits the plaza paving, underpasses are flooded, black mould thickens on walls facing the reactors, and crows know the stand-down schedule. In the plaza, pairs of shoes stand in neat rows—more every year, and no feed has ever caught one being set down.
 
 Each sector mixes four districts: **downtown** (big blocks, stopped cars, long lanes), **the ruins** (gutted buildings where Night fires started), **the yard** (sandbag bunkers, chain-link fences, stalled olive tanks from the Night), and **the plaza** (open square nobody crosses willingly). War wrecks lie everywhere: grey humanoid frames and dark, round Visitor shells.
@@ -525,7 +531,7 @@ The other names in the game's operator pool (Rook, Vex, Pike, Moss, Wren, Sable,
 
 The wall has a column of its own, and it isn't a mirror of anything. Someone at the north mast cut the windows for both sides without asking either. And a couple of hundred people on the wall, and more who have gone home, know both halves of most of this and have learned not to say it.
 
-### Four misunderstandings
+### Five misunderstandings
 
 *Canon. Not secrets, and not wrongs: places where each side is certain it understood the other, and both are wrong, because of what their bodies taught them.*
 
@@ -533,6 +539,8 @@ The wall has a column of its own, and it isn't a mirror of anything. Someone at 
 - **The freeze.** A Visitor rig stops dead because its pilot is afraid. A human pilot sees a machine taking aim.
 - **The green.** Nine burns Visitor fields, flowers and all. The camp's dead are under them. Each has watched the other do it and drawn the only conclusion available.
 - **The pacing voice.** A human talking on the wall channel while walking around the room sounds, to a Visitor holding the wire, like a voice that keeps drifting away—someone who is not attending to what they are saying.
+
+- **The ground.** The shore-born young have started calling the shore "the ground." Humans hear a claim settling in: people who call a place *the ground* mean to stay on it. But in the Visitors' own speech the ground is where things fell and died — their ancestors never came down to it, and the camp's dead go under the flowers because the ground is the place of the fallen. A young Visitor who says "the ground" is saying that they live among the dead, and means it as grief, or as plain fact. Neither side has the word the other is using, and neither can see this one, because each side's word is the one it grew up inside.
 
 ### The open question
 
