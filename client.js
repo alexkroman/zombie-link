@@ -1342,7 +1342,6 @@ class Battle {
       const c = wallCanvas(wl, U);
       return { wl, c, x: Math.round(wl.x / U), y: Math.round(wl.y / U) - c.F, depth: (wl.y + wl.h) / U };
     });
-    this.atlas.flush();
     this.wallU = U;
     this.buildDecor(U);
     this.buildMini();
