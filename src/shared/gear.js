@@ -18,17 +18,17 @@ export { BOUNTIES, BUYERS };
 // average place within about 4-5 of 8, the rail slow so it can still down a rig in two)
 export const GEAR = {
   pistol:  { slot: 'weapon', name: 'ARM PISTOL', desc: 'RELIABLE SIDEARM', color: '#c8c0b0', range: 230, dmg: 7, rate: 2.6, spread: 0.05, speed: 1800, kick: 0.85, score: 1, fence: 0 },
-  rifle:   { slot: 'weapon', name: 'PULSE RIFLE', desc: 'RAPID FIRE, MID RANGE', color: '#8ce36a', range: 300, dmg: 5.2, rate: 5, spread: 0.05, speed: 1800, kick: 0.8, score: 3, fence: 65 },
-  scatter: { slot: 'weapon', name: 'SCATTER CANNON', desc: 'DEVASTATING UP CLOSE', color: '#ff9f1c', range: 190, dmg: 5.8, rate: 1.3, spread: 0.16, speed: 700, pellets: 6, hold: 0.45, kick: 0.7, score: 3, fence: 65 },
+  rifle:   { slot: 'weapon', name: 'PULSE RIFLE', desc: 'RAPID FIRE, MID RANGE', color: '#8ce36a', range: 300, dmg: 4.9, rate: 5, spread: 0.05, speed: 1800, kick: 0.8, score: 3, fence: 65 },
+  scatter: { slot: 'weapon', name: 'SCATTER CANNON', desc: 'DEVASTATING UP CLOSE', color: '#ff9f1c', range: 190, dmg: 7.4, rate: 1.3, spread: 0.16, speed: 820, pellets: 6, hold: 0.45, kick: 0.7, score: 3, fence: 65 },
   // guns with a trick of their own: bounce (off walls, this many times), blast (a radius that hurts everyone in it
   // who isn't behind a wall, the shooter spared), pierce (on through the first rig it hits)
   smg:     { slot: 'weapon', name: 'RIVET SMG', desc: 'SPRAYS FAST, LOOSE AIM', color: '#e8d05a', range: 240, dmg: 4.0, rate: 10, spread: 0.09, speed: 850, kick: 0.9, hold: 0.55, score: 3, fence: 55 },
   bouncer: { slot: 'weapon', name: 'RICOCHET GUN', desc: 'SHOTS BOUNCE OFF WALLS', color: '#5ad8a0', range: 360, dmg: 11, rate: 2.7, spread: 0.04, speed: 820, bounce: 2, kick: 0.85, hold: 0.6, score: 3, fence: 60 },
-  frag:    { slot: 'weapon', name: 'FRAG TUBE', desc: 'SLOW SHELLS THAT BLAST AN AREA', color: '#ff5a3a', range: 320, dmg: 17.5, rate: 1.05, spread: 0.03, speed: 520, blast: 70, kick: 0.65, move: -0.05, hold: 0.75, score: 3, fence: 70 },
+  frag:    { slot: 'weapon', name: 'FRAG TUBE', desc: 'HEAVY SHELLS THAT BLAST AN AREA', color: '#ff5a3a', range: 320, dmg: 22, rate: 1.25, spread: 0.03, speed: 720, blast: 88, kick: 0.65, move: -0.05, hold: 0.75, score: 3, fence: 70 },
   nailer:  { slot: 'weapon', name: 'NAIL DRIVER', desc: 'PUNCHES THROUGH RIGS', color: '#b0b8c8', range: 340, dmg: 10, rate: 1.8, spread: 0.02, speed: 1100, pierce: true, kick: 0.75, hold: 0.7, score: 3, fence: 65 },
   rail:    { slot: 'weapon', name: 'RAIL LANCE', desc: 'LONG RANGE, HITS HARD, HEAVY', color: '#d08cff', range: 360, dmg: 21, rate: 0.78, spread: 0.01, speed: 1200, move: -0.1, kick: 0.6, score: 3, fence: 75 },
   vest:    { slot: 'armor', name: 'SCRAP PLATING', desc: '+55 ARMOR', color: '#b8b0a0', ar: 55, score: 3, fence: 50 },
-  plate:   { slot: 'armor', name: 'BULWARK PLATING', desc: '+60 ARMOR, BUT SLOWER', color: '#4da6ff', ar: 60, move: -0.25, score: 3, fence: 60 },
+  plate:   { slot: 'armor', name: 'BULWARK PLATING', desc: '+70 ARMOR, -25% FLINCH, SLOWER', color: '#4da6ff', ar: 70, move: -0.15, flinchResist: 0.25, score: 3, fence: 60 },
   rig:     { slot: 'armor', name: 'LIGHT FRAME', desc: '+35 ARMOR, MUCH FASTER', color: '#3ddbd9', ar: 35, move: 0.2, score: 3, fence: 55 },
   medic:   { slot: 'gadget', name: 'REPAIR NANITES', desc: 'HEALTH COMES BACK SOONER AND FASTER', color: '#ff5c5c', score: 2, fence: 60 },
   stim:    { slot: 'gadget', name: 'OVERCLOCK', desc: 'SPEED BURST WHEN HIT', color: '#ffd23f', score: 2, fence: 55 },
@@ -37,15 +37,15 @@ export const GEAR = {
   // Visitor make (see LORE.md): the Ember was a colony ship and carried no weapons, so its rigs fight with what it
   // did carry, rebuilt in haste: hull-repair and cutting tools, seed stock and the planters for it.
   thorn:   { slot: 'weapon', make: 'visitor', like: 'pistol', name: 'THORN SPITTER', desc: 'SIDEARM, HEALS A LITTLE ON A HIT', color: '#a8d08a', range: 230, dmg: 6.5, rate: 2.6, spread: 0.05, speed: 1800, drain: 0.25, kick: 0.85, score: 1, fence: 0 },
-  chorus:  { slot: 'weapon', make: 'visitor', like: 'rifle', name: 'HULL STITCHER', desc: 'RAPID RIVETS THAT TEAR ARMOR', color: '#7ff0c8', range: 300, dmg: 4.7, rate: 5, spread: 0.05, speed: 1800, shred: 2, kick: 0.8, score: 3, fence: 65 },
-  bloom:   { slot: 'weapon', make: 'visitor', like: 'scatter', name: 'SEED BLOOM', desc: 'CLOSE BURST, SEEDS SKIP OFF WALLS', color: '#ffb86a', range: 190, dmg: 5.5, rate: 1.3, spread: 0.16, speed: 700, pellets: 6, bounce: 1, hold: 0.45, kick: 0.7, score: 3, fence: 65 },
+  chorus:  { slot: 'weapon', make: 'visitor', like: 'rifle', name: 'HULL STITCHER', desc: 'RAPID RIVETS THAT TEAR ARMOR', color: '#7ff0c8', range: 300, dmg: 4.35, rate: 5, spread: 0.05, speed: 1800, shred: 1.75, kick: 0.8, score: 3, fence: 65 },
+  bloom:   { slot: 'weapon', make: 'visitor', like: 'scatter', name: 'SEED BLOOM', desc: 'CLOSE BURST, SEEDS SKIP OFF WALLS', color: '#ffb86a', range: 190, dmg: 7.0, rate: 1.3, spread: 0.16, speed: 820, pellets: 6, bounce: 1, hold: 0.45, kick: 0.7, score: 3, fence: 65 },
   swarm:   { slot: 'weapon', make: 'visitor', like: 'smg', name: 'NEEDLE SWARM', desc: 'SPRAYS NEEDLES THROUGH RIGS', color: '#f0e08a', range: 240, dmg: 3.9, rate: 10, spread: 0.1, speed: 850, pierce: true, kick: 0.9, hold: 0.55, score: 3, fence: 55 },
-  echo:    { slot: 'weapon', make: 'visitor', like: 'bouncer', name: 'GRAFT SLING', desc: 'BOUNCES ONCE, HEALS ON A HIT', color: '#8ad8ff', range: 360, dmg: 10, rate: 2.7, spread: 0.04, speed: 820, bounce: 1, drain: 0.3, kick: 0.85, hold: 0.6, score: 3, fence: 60 },
-  pod:     { slot: 'weapon', make: 'visitor', like: 'frag', name: 'SEED POD', desc: 'SLOW POD, WIDE BLAST', color: '#ff8a6a', range: 320, dmg: 17, rate: 1.1, spread: 0.03, speed: 460, blast: 85, kick: 0.65, move: -0.05, hold: 0.75, score: 3, fence: 70 },
+  echo:    { slot: 'weapon', make: 'visitor', like: 'bouncer', name: 'GRAFT SLING', desc: 'BOUNCES ONCE, HEALS ON A HIT', color: '#8ad8ff', range: 360, dmg: 10.6, rate: 2.7, spread: 0.04, speed: 880, bounce: 1, drain: 0.3, kick: 0.85, hold: 0.6, score: 3, fence: 60 },
+  pod:     { slot: 'weapon', make: 'visitor', like: 'frag', name: 'SEED POD', desc: 'HEAVY POD, WIDE BLAST', color: '#ff8a6a', range: 320, dmg: 21.5, rate: 1.25, spread: 0.03, speed: 660, blast: 100, kick: 0.65, move: -0.05, hold: 0.75, score: 3, fence: 70 },
   spear:   { slot: 'weapon', make: 'visitor', like: 'nailer', name: 'LIGHT SPEAR', desc: 'FAST BOLT THAT TEARS ARMOR', color: '#e0c8ff', range: 340, dmg: 9.5, rate: 1.8, spread: 0.02, speed: 1100, shred: 2, kick: 0.75, hold: 0.7, score: 3, fence: 65 },
   greeting:{ slot: 'weapon', make: 'visitor', like: 'rail', name: 'HULL CUTTER', desc: 'LONG RANGE, HITS HARD, HEALS YOU', color: '#ffe0f0', range: 360, dmg: 20, rate: 0.78, spread: 0.01, speed: 1200, drain: 0.3, move: -0.1, kick: 0.6, score: 3, fence: 75 },
   husk:    { slot: 'armor', make: 'visitor', like: 'vest', name: 'SEED HUSK', desc: '+50 ARMOR, REGROWS SOONER AND FASTER', color: '#c8b88a', ar: 50, regrow: { stagger: 1, rate: 18 }, score: 3, fence: 50 },
-  carapace:{ slot: 'armor', make: 'visitor', like: 'plate', name: 'REEF CARAPACE', desc: '+60 ARMOR, SLOWER, SHRUGS OFF BLASTS', color: '#ff8ab8', ar: 60, move: -0.25, blastproof: 0.5, score: 3, fence: 60 },
+  carapace:{ slot: 'armor', make: 'visitor', like: 'plate', name: 'REEF CARAPACE', desc: '+68 ARMOR, SLOWER, SHRUGS OFF BLASTS', color: '#ff8ab8', ar: 68, move: -0.15, blastproof: 0.5, score: 3, fence: 60 },
   veil:    { slot: 'armor', make: 'visitor', like: 'rig', name: 'DRIFT VEIL', desc: '+30 ARMOR, FASTEST', color: '#b8f0ff', ar: 30, move: 0.25, score: 3, fence: 55 },
   choir:   { slot: 'gadget', make: 'visitor', like: 'medic', does: 'medic', name: 'MENDING MOSS', desc: 'HEALTH COMES BACK SOONER AND FASTER', color: '#ff9ac0', score: 2, fence: 60 },
   surge:   { slot: 'gadget', make: 'visitor', like: 'stim', does: 'stim', name: 'SURGE SAC', desc: 'SPEED BURST WHEN HIT', color: '#ffe08a', score: 2, fence: 55 },
@@ -249,7 +249,7 @@ export function gearStats(id, tier = 1) {
   } else if (g.slot === 'armor') {
     const bumpRegrow = (rg, add) => !rg ? rg : (typeof rg === 'object' ? { ...rg, rate: (rg.rate || 9) + add } : rg + add);
     if (t === 2) out = { ...out, ar: g.ar + 15, regrow: bumpRegrow(g.regrow, 2) };
-    else out = { ...out, ar: g.ar + 30, move: +((g.move || 0) + 0.05).toFixed(3), flinchResist: 0.2, regrow: bumpRegrow(g.regrow, 4) };
+    else out = { ...out, ar: g.ar + 30, move: +((g.move || 0) + 0.05).toFixed(3), flinchResist: Math.min(0.5, (g.flinchResist || 0) + 0.2), regrow: bumpRegrow(g.regrow, 4) };
   }
   TIER_CACHE.set(key, out);
   return out;
@@ -259,10 +259,10 @@ export const stimOf = tier => STIM_TIER[clampTier(tier)];
 const SENSOR_MULT = [1, 1, 1.25, 1.5];
 export const sensorMult = tier => SENSOR_MULT[clampTier(tier)];
 
-// two-stage regen, like Destiny 2's
-export const REGEN = { delay: 4, rate: 25, arStagger: 2.25, arRate: 9 };
-export const REGEN_MEDIC = { delay: 2, rate: 40, arStagger: 2.25, arRate: 9 };
-const REGEN_MEDIC_TIER = [REGEN_MEDIC, REGEN_MEDIC, { delay: 1.6, rate: 48, arStagger: 2.0, arRate: 11 }, { delay: 1.2, rate: 55, arStagger: 1.75, arRate: 13 }];
+// two-stage regen, like Destiny 2's (tuned for 3-minute extraction matches)
+export const REGEN = { delay: 3.2, rate: 28, arStagger: 1.5, arRate: 13 };
+export const REGEN_MEDIC = { delay: 1.8, rate: 42, arStagger: 1.5, arRate: 13 };
+const REGEN_MEDIC_TIER = [REGEN_MEDIC, REGEN_MEDIC, { delay: 1.5, rate: 50, arStagger: 1.35, arRate: 15 }, { delay: 1.2, rate: 58, arStagger: 1.2, arRate: 17 }];
 export function regenOf(kit, gadgetTier = 1, buildId = '', armorTier = 1) {
   const base = does(kit.gadget) === 'medic' ? (REGEN_MEDIC_TIER[clampTier(gadgetTier)] || REGEN_MEDIC) : REGEN;
   const r = (gearStats(kit.armor, armorTier) || {}).regrow;

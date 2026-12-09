@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 export const T = {
   BETWEEN: 6,           // seconds of results after a match
-  LOBBY: 12,            // then this many seconds of matchmaking (pick a build) before everyone drops in together
+  LOBBY: 18,            // then this many seconds of matchmaking (pick a build) before everyone drops in together
   DONE_GRACE: 4,        // once every human is out of the match, it ends this many seconds later
   JOIN_WINDOW: 20,      // a person who arrives this early in a match drops straight in, and a bot makes room
   LATE_JOIN: 100,       // up to this far in they still drop in (as an extra drone); later, they wait
@@ -17,7 +17,7 @@ export const T = {
     hear:   { buildup: 1.2, peak: 1.1,  sustain: 1.0, relax: 0.3,  crescendo: 1.5 },
   },
   CRESCENDO: { at: 30, fleeMul: 0.65 },
-  SEAL_SURGE: { at: 60, extra: 3, respawn: 0.35, speed: 1.18, hear: 1.4, leash: 1.8, crescendoSpeed: 1.28, crescendoAcq: 0.75 },
+  SEAL_SURGE: { at: 95, extra: 3, respawn: 0.35, speed: 1.22, hear: 1.4, leash: 1.8, crescendoSpeed: 1.3, crescendoAcq: 0.75 },
   STYLES: {
     hunter: { w: 3, calm: 0.5, flee: 35, chase: 6, hear: 600, greed: 1.4 },
     looter: { w: 4, calm: 1, flee: 60, chase: 0, hear: 0 },
@@ -35,7 +35,7 @@ export const T = {
   DMG: 3,
   BOT_GREED: [150, 300],
   PEOPLE: false,
-  SEAL: { per: 0.45, hp: 280, speed: 0.55, patrol: 0.6, sight: 300, hear: 650, vault: 900, call: 900, acquire: 0.5, guard: 140, leash: 450,
+  SEAL: { per: 0.45, hp: 280, speed: 0.62, patrol: 0.6, sight: 300, hear: 650, vault: 900, call: 1300, acquire: 0.5, guard: 140, leash: 450,
     W: { range: 280, dmg: 6, rate: 1.6, spread: 0.06, speed: 650, hold: 0.6, mag: 8, reload: 2.2 }, salvage: [45, 75], respawn: 45, coreChance: 0.4 },
   WARDEN: { hp: 520, speed: 0.48, patrol: 0.55, sight: 340, hear: 750, vault: 1100, call: 1000, acquire: 0.45, guard: 160, leash: 520,
     W: { range: 310, dmg: 7, pellets: 2, rate: 1.15, spread: 0.08, speed: 620, hold: 0.65, mag: 6, reload: 2.5 }, salvage: [60, 90] },
