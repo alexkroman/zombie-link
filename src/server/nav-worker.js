@@ -1,6 +1,6 @@
-// Building a city's navigation mesh off the game's thread: Recast takes about 100 ms for a city, and on the
-// game's thread that stalls every room on the server for three or four steps. A few workers (shared by every
-// room) build it and send it back exported; the match engine imports it in under a millisecond.
+// Building a city's navigation mesh off the game's thread: Recast takes a few seconds for the open world, and on the
+// game's thread that would stall the server. A few workers (shared by every
+// room) build it and send it back exported; the world imports it in under a millisecond.
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 
 if (!isMainThread) {
@@ -12,7 +12,7 @@ if (!isMainThread) {
   parentPort.on('message', async ({ id, pos, idx, cfg }) => {
     try {
       const { rn, gen } = await ready;
-      const r = gen.generateSoloNavMesh(pos, idx, cfg);
+      const r = gen.generateTiledNavMesh(pos, idx, cfg);
       if (!r.success) return parentPort.postMessage({ id, error: String(r.error) });
       const bytes = rn.exportNavMesh(r.navMesh);
       r.navMesh.destroy();
@@ -23,7 +23,7 @@ if (!isMainThread) {
   });
 }
 
-// a pool of n workers (made the first time one is asked for); returns the buildNav that createMatch takes.
+// a pool of n workers (made the first time one is asked for); returns the buildNav that createWorld takes.
 // Idle workers terminate after idleMs (default 15 s) to reclaim their ~100 MB V8/WASM heap between bursts.
 export function navPool(n, idleMs = 15000) {
   const workers = [], busy = [], timers = [], waiting = new Map();

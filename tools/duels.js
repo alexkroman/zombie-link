@@ -2,10 +2,10 @@
 // magazines, recoil, far-range falloff, drain, shred, blast, bounce, stim, armor) head-to-head
 // across close, mid, and long range (open ground and with flanking walls).
 // Run standalone: node tools/duels.js [rounds] [seed]
-// Also called by tools/balance.js so every balance run checks 1v1 combat alongside full matches.
+// test/duels.test.js checks the matchups stay balanced.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as G from '../src/server/match/index.js';
+import * as G from '../src/server/world/index.js';
 import * as S from '../src/shared/sim.js';
 
 const WEAPONS = Object.keys(G.GEAR).filter(k => G.GEAR[k].slot === 'weapon');
@@ -37,14 +37,16 @@ const COVER_WALLS = [
 ];
 
 function makeArena(walls, seed) {
-  const g = G.createMatch({ withSeal: false, seed });
+  // a small world with nobody in it but the two of them: no bots, no Seal, no crates or pads
+  const g = G.createWorld({ withSeal: false, seed, bots: 0, size: 1600 });
+  g.start();
   const a = g.addPlayer('A', false);
   const b = g.addPlayer('B', false);
   const resetWorld = () => {
-    g.newMatch();
     g.walls = walls.map(w => ({ ...w }));
     g.crates = [];
     g.items = [];
+    g.pads = [];
   };
   resetWorld();
   return { g, a, b, walls, resetWorld };
@@ -63,8 +65,8 @@ function placeFighter(g, p, kit, plate, x, y, aim) {
     rigMods: kit.rigMods || [], rigModFx: S.rigModEffects(kit.rigMods || []),   // Workshop combat mods
     plate: plate || kit.plate || 0,
     hp: 100, ar: 0, x, y, lx: x, ly: y, dx: 0, dy: 0,
-    state: 'in', place: 0, kills: 0, salvage: 0, relics: [], ext: 0, banked: 0, bankedRelics: 0,
-    bounty: 0, sentriesDowned: 0, alone: false, stimT: 0, stimCd: 0, offer: null,
+    state: 'in', kills: 0, salvage: 0, relics: [], ext: 0, banked: 0, bankedRelics: 0,
+    bounty: 0, sentriesDowned: 0, stimT: 0, stimCd: 0, offer: null,
     cool: 0, acq: 0, tgt: null, foe: null, goal: null, path: null,
     hurtT: -9, hitT: -9, shotT: -9, aim, face: aim, aimA: null, trig: false, pull: false,
     lock: null, recoilN: 0, dashN: 0, dashCd: 0, _wKey: '', hitBy: {}, killer: '', killerId: 0, magOf: null, reloadT: 0, log: null,
@@ -110,8 +112,6 @@ function steer(g, walls, p, foe, st, rand, delay) {
 // Returns { winner: 'A'|'B'|'draw', ttk, duration, hpLeft }
 function fightDuel(arena, kitA, kitB, { range = 220, plateA = 0, plateB = 0, delayA = 0, delayB = 0, swap = false, rand }) {
   const { g, a, b, walls } = arena;
-  if (g.phase !== 'live') arena.resetWorld();
-
   // Drain any stray bullets and spilled loot from the previous duel before placing fighters.
   g.items = [];
   g.takeLives();

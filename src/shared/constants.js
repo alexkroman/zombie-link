@@ -163,3 +163,32 @@ export const ASSIST = { width: 85, cone: 0.9, sticky: { width: 110, cone: 1.1 },
 export const PRECISION = { width: 13, cone: 0.16, spread: 0.6 };
 // hit event flags (bitmask on 'h' event index 6): crit, broke armor, hit health (no armor left), downed it
 export const HIT = { CRIT: 1, BREAK: 2, HEALTH: 4, KILL: 8 };
+
+// the district a point is in: the nearest of the city's district centres ({x, y, k}). A match city has a handful; the
+// open world has a hundred or more, so they're bucketed in a grid and only the rings of cells around the point are read
+export function districtLookup(centres) {
+  if (!centres || !centres.length) return () => '';
+  if (centres.length <= 8) return (x, y) => centres.reduce((m, c) => (Math.hypot(c.x - x, c.y - y) < Math.hypot(m.x - x, m.y - y) ? c : m)).k;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const c of centres) { x0 = Math.min(x0, c.x); y0 = Math.min(y0, c.y); x1 = Math.max(x1, c.x); y1 = Math.max(y1, c.y); }
+  const cell = Math.max(64, Math.sqrt(((x1 - x0) * (y1 - y0) || 1) / centres.length));
+  const cols = Math.floor((x1 - x0) / cell) + 1, rows = Math.floor((y1 - y0) / cell) + 1, b = new Array(cols * rows);
+  for (const c of centres) { const i = Math.floor((c.y - y0) / cell) * cols + Math.floor((c.x - x0) / cell); (b[i] ||= []).push(c); }
+  return (x, y) => {
+    const ci = Math.min(cols - 1, Math.max(0, Math.floor((x - x0) / cell))), cj = Math.min(rows - 1, Math.max(0, Math.floor((y - y0) / cell)));
+        let best = null, bd = Infinity;
+    for (let r = 0; r <= cols + rows; r++) {
+      for (let j = cj - r; j <= cj + r; j++) {
+        if (j < 0 || j >= rows) continue;
+        const step = j === cj - r || j === cj + r ? 1 : 2 * r || 1;
+        for (let i = ci - r; i <= ci + r; i += step) {
+          if (i < 0 || i >= cols) continue;
+          const bucket = b[j * cols + i]; if (!bucket) continue;
+          for (const c of bucket) { const d = (c.x - x) * (c.x - x) + (c.y - y) * (c.y - y); if (d < bd) { bd = d; best = c; } }
+        }
+      }
+      if (best && Math.sqrt(bd) <= r * cell) return best.k;   // nothing unread can be nearer (a point off the grid: nearer still to the grid's edge)
+    }
+    return best ? best.k : '';
+  };
+}

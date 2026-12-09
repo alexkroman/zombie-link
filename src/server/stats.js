@@ -24,7 +24,7 @@ export function startLoadMonitor() {
       stat('load', {
         rooms: rooms.length,
         people: rooms.reduce((n, r) => n + r.clients.length, 0),
-        live: rooms.filter(r => r.match.phase === 'live').length,
+        rigs: rooms.reduce((n, r) => n + r.world.info().alive, 0),
         stepsPerSec: +(load.steps / rooms.length / (wall / 1000)).toFixed(1),
         stepMs: { p50: q(50), p99: q(99), max: +(load.steps ? load.hist.max / 100 : 0).toFixed(2) },
         cpu: +((cpu.user + cpu.system) / 1000 / wall).toFixed(3),

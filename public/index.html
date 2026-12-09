@@ -21,36 +21,11 @@
 <div id="modbench"></div>
 <div id="archive"></div>
 <div id="workshop"></div>
-<button id="leave">✕ EXIT</button>
-<div id="join">
-  <div class="join-panel">
-    <canvas id="title"></canvas>
-    <p class="tagline">Drop a remote rig into the ruined city. Loot parts &amp; Seal Cores, craft your build in the Workshop, and extract before the gates shut.</p>
-    <div class="steps">
-      <div class="steps-hd">HOW TO PLAY</div>
-      <div class="step s1"><span class="step-num">1</span><span><b>MOVE &amp; SHOOT:</b> <span id="ctrl-hint">Left thumb moves. Right thumb aims &amp; dashes — auto-fires when locked on.</span></span></div>
-      <div class="step s2"><span class="step-num">2</span><span><b>LOOT:</b> <span id="loot-hint">Stand by crates &amp; blue vaults to open them. Tap gear to equip.</span></span></div>
-      <div class="step s3"><span class="step-num">3</span><span><b>EXTRACT:</b> Hold a green lift pad before the gates close to keep your salvage.</span></div>
-    </div>
-    <div class="stash" id="stash"></div>
-    <div class="pre-loadout">
-      <label class="field-lbl" for="name">1. YOUR CALLSIGN</label>
-      <div class="name-row">
-        <input id="name" placeholder="Enter a callsign" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Your callsign">
-        <button id="name-roll" type="button" aria-label="Pick another random callsign" title="Random callsign">↻</button>
-      </div>
-      <div class="field-lbl">2. PICK SIDE <span>Changes rig look &amp; gear</span></div>
-      <div class="join-sides" id="join-sides"></div>
-      <div class="field-lbl">3. STARTING RIG <span id="join-rig-hint">Free starter rig</span></div>
-      <div class="join-carry" id="join-carry"></div>
-      <div class="join-rigs" id="join-rigs"></div>
-    </div>
-    <div class="actions">
-      <button id="go">Launch rig</button>
-      <button id="open-workshop">Workshop</button>
-      <button id="open-archive">Armor &amp; Archive</button>
-    </div>
-  </div>
+<div id="brand">
+  <canvas id="title"></canvas>
+  <p class="tagline">Live from the ruined city. Pick a mission and a rig, drop in, and ride a lift out whenever you like.</p>
+  <div class="stash" id="stash"></div>
+  <p class="hint" id="ctrl-hint"></p>
 </div>
 <script src="/bundle.js"></script>
 </body>

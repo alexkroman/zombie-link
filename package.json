@@ -1,7 +1,7 @@
 {
   "name": "braking-light",
   "version": "1.0.0",
-  "description": "Tiny multiplayer 8-bit battle royale for phones",
+  "description": "Tiny multiplayer 8-bit open-world extraction game for phones",
   "type": "module",
   "main": "src/server/index.js",
   "scripts": {
@@ -9,11 +9,12 @@
     "build": "node tools/build.js",
     "test": "node --test",
     "balance": "node tools/balance.js",
-    "duels": "node tools/duels.js",
     "economy": "node tools/economy.js",
-    "playtest": "node tools/playtest.js",
     "progression": "node tools/progression.js",
-    "logs": "node tools/logs.js"
+    "duels": "node tools/duels.js",
+    "logs": "node tools/logs.js",
+    "load": "node tools/load.js",
+    "playtest": "node tools/playtest.js"
   },
   "license": "ISC",
   "dependencies": {

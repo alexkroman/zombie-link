@@ -1,4 +1,4 @@
-// Pure loadout, kit, bag, and loot-bag helpers shared by match rules and room state syncing.
+// Pure loadout, kit, bag, and loot-bag helpers shared by the world's rules and room state syncing.
 import * as S from '../../shared/sim.js';
 
 const { SPEED, SLOTS, GEAR, BUILDS } = S;

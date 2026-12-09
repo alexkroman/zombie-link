@@ -5,4 +5,4 @@ services:
     plan: free
     buildCommand: npm install && npm run build
     startCommand: node src/server/index.js
-    maxShutdownDelaySeconds: 300   # a deploy lets the match being played finish (DRAIN_SECS in src/server/room.js) before the old server stops
+    maxShutdownDelaySeconds: 300   # a deploy lets the runs in the field finish (DRAIN_SECS in src/server/room.js) before the old server stops

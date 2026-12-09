@@ -463,14 +463,6 @@ const BOUNTIES = {
    "why": "A rig that comes home whole costs Nine nothing to mend."
   },
   {
-   "id": "hold",
-   "name": "HOLD THE CITY",
-   "desc": "BE THE LAST RIG STANDING",
-   "pay": 400,
-   "goal": "last",
-   "why": "The last rig standing takes what the others dropped, and Nine wants all of it."
-  },
-  {
    "id": "warden",
    "name": "HEAVY METAL",
    "desc": "DOWN THE WARDEN",
@@ -570,24 +562,6 @@ const BOUNTIES = {
    "n": 120,
    "min": 150,
    "why": "The camp would rather have a small load early than lose a large one late."
-  },
-  {
-   "id": "deep",
-   "name": "DEEP SHIFT",
-   "desc": "GET OUT IN THE LAST 30 SECONDS WITH 100 SALVAGE",
-   "pay": 400,
-   "goal": "late",
-   "n": 30,
-   "min": 100,
-   "why": "In the final half-minute the other crews have gone, and a careful rig works uncontested."
-  },
-  {
-   "id": "last",
-   "name": "LAST LIGHT",
-   "desc": "BE THE LAST RIG STANDING",
-   "pay": 400,
-   "goal": "last",
-   "why": "When no other rig remains in the sector, every part on the ground goes to the air-plants."
   },
   {
    "id": "heavy",
@@ -898,19 +872,6 @@ const REACTIVE_LOGS = {
       "LOG: MET THESSA'S SHELL ON THE SAME BLOCK. DECK SEVEN NEEDED THE FILTERS TOO.",
     ],
   },
-  by_gates: {
-    human: [
-      'LOG: MISSED THE LAST LIFT. THE WALL GUNS TURNED THE FRAME TO SCRAP AT ZERO.',
-      'LOG: THREE MINUTES IS SHORT WHEN YOUR BAG IS FULL. THE GATES BEAT ME BACK.',
-    ],
-    visitor: [
-      'LOG: THE WALL GUNS WOKE BEFORE MY RIG REACHED THE PAD. ONLY STATIC CAME BACK.',
-      'LOG: STAYED FOR ONE MORE CRATE AND LOST THE STAND-DOWN. THE WALL KEEPS COUNT.',
-    ],
-    either: [
-      'LOG: THE WALL GUNS SHAKE THE FLOOR THREE SECONDS BEFORE THE FEED CUTS.',
-    ],
-  },
   on_pad: {
     human: [
       'LOG: CALLED THE LIFT AND DREW THE WHOLE BLOCK. LOST IT TWO SECONDS SHORT.',
@@ -981,16 +942,6 @@ const REACTIVE_LOGS = {
       'LOG: DOWNED BY ONE OF OUR OWN FRAMES. WHOEVER FLEW IT NEEDED COPPER MORE.',
     ],
   },
-  won: {
-    human: [
-      'LOG: LAST FRAME WALKING IN THE SECTOR. TOOK THE LIFT UP WITH AN EMPTY STREET.',
-      'LOG: CLEARED THE WHOLE STAND-DOWN. THE KIDS WILL NEED MORE CHALK ON THE TRUCK.',
-    ],
-    visitor: [
-      'LOG: EVERY OTHER SIGNAL DROPPED BEFORE THE LIFT CAME. THE STREET WAS QUIET.',
-      'LOG: LAST SHELL IN THE SECTOR. BROUGHT THE WHOLE LOAD BACK TO THE EAST WALL.',
-    ],
-  },
   unhurt: {
     human: [
       'LOG: BROUGHT THE RIG HOME WITHOUT A DENT. BEA ACTUALLY SMILED AT THE BENCH.',
@@ -1009,16 +960,6 @@ const REACTIVE_LOGS = {
     visitor: [
       'LOG: NO RIGS DOWNED, FULL PACK HOME. NO NEW KNOT ON THE CORD TONIGHT.',
       'LOG: CARRIED WHITE CLOTH PAST TWO FRAMES AND BOTH LET ME PASS TO THE PAD.',
-    ],
-  },
-  late_out: {
-    human: [
-      'LOG: RODE THE LIFT OUT WITH THE SIRENS ALREADY SCREAMING. PAINT SCORCHED.',
-      'LOG: LAST TEN SECONDS BEFORE THE GATES. THE WALL GUNS WERE ALREADY HUMMING.',
-    ],
-    visitor: [
-      'LOG: LIFT CLEARED THE WALL WITH SECONDS LEFT. THE FLOOR SHOOK UNDER THE BOARD.',
-      'LOG: WORKED THE DEEP SHIFT UNTIL THE SIRENS WOKE. EVERYONE ELSE HAD GONE.',
     ],
   },
   scraped_out: {
@@ -1104,9 +1045,8 @@ const NAMED_TRIGGERS = { Kade: 'by_kade', Juno: 'by_juno', Ixil: 'by_ixil', Thes
 // priority-ordered triggers matching how your last life ended (the summary emitted by endLife)
 function reactiveTriggers(last, side = 'human') {
   if (!last || !last.outcome) return [];
-  const keys = [], down = last.outcome === 'down', out = last.outcome === 'out' || last.outcome === 'won';
+  const keys = [], down = last.outcome === 'down', out = last.outcome === 'out';
   if (down && last.foe && NAMED_TRIGGERS[last.foe]) keys.push(NAMED_TRIGGERS[last.foe]);
-  if (down && last.by === 'gates') keys.push('by_gates');
   if (down && last.holding) keys.push('on_pad');
   if (down && last.by === 'seal') keys.push('by_seal');
   if (down && last.pocket === 'relic') keys.push('pocket_relic');
@@ -1114,10 +1054,8 @@ function reactiveTriggers(last, side = 'human') {
   if (down && typeof last.life === 'number' && last.life < 25) keys.push('quick_down');
   if (down && typeof last.foeHp === 'number' && last.foeHp <= 15) keys.push('close_fight');
   if (down && last.foeSide && last.side && last.foeSide === last.side) keys.push('friendly_fire');
-  if (last.outcome === 'won') keys.push('won');
   if (out && last.taken === 0 && (last.salvage || 0) >= 100) keys.push('unhurt');
   if (out && (last.kills || 0) === 0 && (last.salvage || 0) >= 100) keys.push('clean');
-  if (out && typeof last.gates === 'number' && last.gates <= 15) keys.push('late_out');
   if (out && typeof last.low === 'number' && last.low > 0 && last.low <= 20) keys.push('scraped_out');
   if (out && (last.kills || 0) >= 2) keys.push('heavy_kills');
   if (out && (last.relics || 0) > 0) keys.push('relic_out');

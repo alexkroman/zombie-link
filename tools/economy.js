@@ -1,22 +1,23 @@
-// Economy balance: what a match pays, what everything costs, and how long the loop lasts.
+// Economy balance: what a run pays, what everything costs, and how long the loop lasts.
 //
 // Two halves:
-//  - measure(): plays whole bot matches (as tools/balance.js does) and counts every source of income the way the phone
-//    banks it (src/client/main.js bank(): extracted salvage and named materials, bounties, kill bounties, the safe
-//    pocket, relics, Seal Cores, gear you could fence), per life and per match, plus how scarce each drop is.
-//  - progress(): an "average operator" model on top of those numbers: start with the new-operator stash, play match
-//    after match at the measured average income, buy the cheapest permanent upgrade you can afford, and see when each
-//    purchase lands. That gives the reward cadence (how often something new happens), the first purchase (the hook) and
-//    how long it takes to finish everything (the tail).
+//  - measure(): runs the open world with bots (tools/balance.js simulate()) and counts every source of income the way
+//    the phone banks it (src/client/main.js bank(): extracted salvage and named materials, bounties, kill bounties, the
+//    safe pocket, relics, Seal Cores, gear you could fence), per run and per hour of play, plus how scarce each drop is.
+//  - progress() and cohort(): an "average operator" model on top of those numbers: start with the new-operator stash,
+//    play run after run, buy the cheapest permanent upgrade you can afford, and see when each purchase lands. That gives
+//    the reward cadence (how often something new happens), the first purchase (the hook) and how long it takes to
+//    finish everything (the tail).
 //
-// Run: node tools/economy.js [matches] [first seed]      (npm run economy -- 30)
+// Run: node tools/economy.js [minutes] [seed]      (npm run economy -- 30)
 // The targets the report marks are the ones test/economy.test.js checks.
 import { pathToFileURL } from 'node:url';
-import * as G from '../src/server/match/index.js';
+import * as G from '../src/server/world/index.js';
+import { simulate } from './balance.js';
 import * as S from '../src/shared/sim.js';
 
 export const START_STASH = 100;   // a new operator's stash (src/client/main.js)
-export const MATCH_MIN = (G.LOBBY + G.GATES + G.BETWEEN) / 60;   // minutes of real time per match, lobby and results included
+export const PICK_S = 30;   // seconds on the launch screen between runs (picking a mission and a rig, the Workshop)
 
 const avg = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
 const pct = (a, p) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
@@ -27,48 +28,55 @@ export const gini = a => {   // 0: everyone gets the same; 1: one gets it all
 };
 const fenceOf = (kit, tiers) => S.SLOTS.reduce((t, sl) => t + (kit && kit[sl] ? S.fencePrice(kit[sl]) * (1 + 0.5 * (S.clampTier((tiers || {})[sl]) - 1)) : 0), 0);
 
-// ---------- measuring: whole bot matches ----------
-export async function measure({ matches = 20, seed = 1 } = {}) {
-  await G.init();
-  const lives = [], perMatch = [], jobs = { 0: { took: 0, done: 0 }, 1: { took: 0, done: 0 }, 2: { took: 0, done: 0 } };
+// ---------- measuring: the open world, bots only ----------
+// every run (deploy to downed or out) of every bot, with what it brought home
+export async function measure({ minutes = 20, seed = 1, size, rigs } = {}) {
+  const lives = [], jobs = { 0: { took: 0, done: 0 }, 1: { took: 0, done: 0 }, 2: { took: 0, done: 0 } };
   const drops = { crates: 0, cratesOpened: 0, vaults: 0, vaultsOpened: 0, sentries: 0, wardens: 0, relicsOut: 0, coresOut: 0, matsOut: 0, gearOut: 0 };
-  for (let m = 0; m < matches; m++) {
-    const g = G.createMatch({ seed: seed + m }); g.syncBots(); g.newMatch();
-    const life = {}, L = id => (life[id] ??= { salvage: 0, mats: 0, bounty: 0, kills: 0, relics: 0, cores: 0, gear: 0, pocket: 0, outcome: 'down', side: g.players[id]?.side, build: g.players[id]?.build, day: g.players[id]?.day ?? 0 });
-    for (const p of Object.values(g.players)) { L(p.id); if (p.job) jobs[p.job.tier].took++; }
-    drops.crates += g.crates.filter(c => !c.vault).length; drops.vaults += g.crates.filter(c => c.vault).length;
-    while (g.phase === 'live' && g.time < G.GATES + 5) {
-      g.update();
+  const run = {}, was = {};   // each rig's run in progress, and its state last step
+  const start = p => (run[p.id] = { salvage: 0, mats: 0, bounty: 0, kills: 0, relics: 0, cores: 0, gear: 0, pocket: 0, outcome: 'down', side: p.side, build: p.build, day: p.day ?? 0, t0: 0, job: p.job ? p.job.tier : null });
+  let measured = 0;
+  await simulate({ minutes, seed, size, rigs }, {
+    start(g) { drops.crates = g.crates.filter(c => !c.vault).length; drops.vaults = g.crates.filter(c => c.vault).length; },
+    step(g, on) {
+      for (const p of Object.values(g.players)) {   // a run starts when a rig drops into the field
+        if (p.state === 'in' && was[p.id] !== 'in') { const r = start(p); r.on = on; r.t0 = g.time; }
+        was[p.id] = p.state;
+      }
       for (const e of g.events) {
         if (e[0] === 'e') {   // extracted: salvage, relics, carry, mats, tiers, cores
-          const l = L(e[1]), p = g.players[e[1]];
+          const l = run[e[1]], p = g.players[e[1]]; if (!l) continue;
           l.outcome = 'out'; l.salvage += e[2]; l.relics += (e[3] || []).length; l.cores += +e[7] || 0;
           l.mats += (e[5] || []).reduce((t, id) => t + S.matPay(id, p.side), 0);
           l.gear += fenceOf(e[4], e[6]);
           l.carry = S.SLOTS.map(sl => e[4] && e[4][sl]).filter(id => id && S.patternNeed(id));   // gear that counts toward a blueprint
-          drops.relicsOut += (e[3] || []).length; drops.matsOut += (e[5] || []).length; drops.coresOut += +e[7] || 0;
-          drops.gearOut += S.SLOTS.filter(sl => e[4] && e[4][sl] && !S.SIDEARMS.includes(e[4][sl])).length;
+          if (on) { drops.relicsOut += (e[3] || []).length; drops.matsOut += (e[5] || []).length; drops.coresOut += +e[7] || 0;
+            drops.gearOut += S.SLOTS.filter(sl => e[4] && e[4][sl] && !S.SIDEARMS.includes(e[4][sl])).length; }
         } else if (e[0] === 'k') {   // the safe pocket, going down
-          const l = L(e[1]), p = g.players[e[1]];
+          const l = run[e[1]], p = g.players[e[1]]; if (!l) continue;
           l.pocket += (e[2] || 0) + (e[4] || []).reduce((t, id) => t + S.matPay(id, p.side), 0); l.relics += (e[3] || []).length;
-        } else if (e[0] === 'J') L(e[1]).bounty += e[2];
-        else if (e[0] === 'x' && e[3] && g.players[e[3]]) L(e[3]).kills++;
-        else if (e[0] === 'X') { drops.sentries++; if (e[5]) drops.wardens++; }
+        } else if (e[0] === 'J') { if (run[e[1]]) { run[e[1]].bounty += e[2]; run[e[1]].jobDone = true; } }
+        else if (e[0] === 'x' && e[3] && run[e[3]]) run[e[3]].kills++;
+        else if (e[0] === 'X' && on) { drops.sentries++; if (e[5]) drops.wardens++; }
       }
-    }
-    drops.cratesOpened += g.crates.filter(c => c.open && !c.vault).length; drops.vaultsOpened += g.crates.filter(c => c.open && c.vault).length;
-    for (const p of Object.values(g.players)) if (p.job && p.jobDone) { jobs[p.job.tier].done++; if (life[p.id]) life[p.id].jobTier = p.job.tier; }
-    let tot = 0;
-    for (const l of Object.values(life)) {
-      l.income = l.salvage + l.mats + l.bounty + l.kills * S.KILL_BOUNTY + l.pocket;   // salvage into the stash (before standing, perks, daily x2)
-      tot += l.income; lives.push(l);
-    }
-    perMatch.push(tot);
-    g.dispose();
-  }
+      for (const p of Object.values(g.players)) {   // a run ends when its rig leaves the field; only runs that started after the warmup count
+        const l = run[p.id];
+        if (!l || p.state === 'in') continue;
+        delete run[p.id];
+        if (!l.on) continue;
+        l.life = g.time - l.t0;
+        l.income = l.salvage + l.mats + l.bounty + l.kills * S.KILL_BOUNTY + l.pocket;   // salvage into the stash (before standing, perks, daily x2)
+        if (l.job !== null) { jobs[l.job].took++; if (l.jobDone) { jobs[l.job].done++; l.jobTier = l.job; } }
+        lives.push(l);
+      }
+      if (on) measured = g.time;
+    },
+    end(g) { drops.cratesOpened = g.crates.filter(c => c.open && !c.vault).length; drops.vaultsOpened = g.crates.filter(c => c.open && c.vault).length; },
+  });
   const inc = lives.map(l => l.income), out = lives.filter(l => l.outcome === 'out');
+  const runMin = (avg(lives.map(l => l.life)) + PICK_S) / 60;   // minutes of real time a run takes, the launch screen included
   return {
-    matches, lives,
+    minutes, lives, runMin, perHour: avg(inc) * 60 / runMin,
     income: { mean: avg(inc), median: pct(inc, 0.5), p90: pct(inc, 0.9), gini: gini(inc), zero: lives.filter(l => l.income === 0).length / lives.length,
       top10: (() => { const s = [...inc].sort((a, b) => b - a); return s.slice(0, Math.ceil(s.length / 10)).reduce((t, v) => t + v, 0) / Math.max(1, s.reduce((t, v) => t + v, 0)); })(),
       extracted: out.length / lives.length, outMean: avg(out.map(l => l.income)), downMean: avg(lives.filter(l => l.outcome !== 'out').map(l => l.income)) },
@@ -77,7 +85,7 @@ export async function measure({ matches = 20, seed = 1 } = {}) {
       bySource: Object.fromEntries(['salvage', 'mats', 'bounty', 'pocket'].map(k => [k, avg(lives.map(l => l[k]))]).concat([['kills', avg(lives.map(l => l.kills * S.KILL_BOUNTY))]])),
     },
     jobs: Object.fromEntries(Object.entries(jobs).map(([t, j]) => [t, { ...j, rate: j.took ? j.done / j.took : 0, pay: S.TIERS[t].pay }])),
-    drops: { ...drops, perMatch: Object.fromEntries(Object.entries(drops).map(([k, v]) => [k, v / matches])) },
+    drops: { ...drops, perMin: Object.fromEntries(Object.entries(drops).map(([k, v]) => [k, v / minutes])) },
   };
 }
 
@@ -94,8 +102,8 @@ export function sinks() {
 }
 
 // ---------- the average operator ----------
-// income per match: what an average life banks, times standing pay (rank goes up with extractions and bounties), the
-// daily first-out double once per `perDay` matches; cores and relics as measured. Each match the player buys
+// income per run: what an average life banks, times standing pay (rank goes up with extractions and bounties), the
+// daily first-out double once per `perDay` runs; cores and relics as measured. Each run the player buys
 // the cheapest upgrade it can afford whose prerequisite it has. A relic is new with the chance VAULT_BIAS gives it.
 export function progress(meas, { perDay = 8, cap = 5000 } = {}) {
   const left = sinks(), have = new Set(), buys = [];
@@ -118,23 +126,23 @@ export function progress(meas, { perDay = 8, cap = 5000 } = {}) {
     for (;;) {
       const ok = left.filter(s => (!s.after || have.has(s.after)) && s.salvage <= stash && s.cores <= cores).sort((a, b) => a.salvage - b.salvage);
       if (!ok.length) break;
-      const s = ok[0]; stash -= s.salvage; cores -= s.cores; have.add(s.id); left.splice(left.indexOf(s), 1); buys.push({ ...s, match: m });
+      const s = ok[0]; stash -= s.salvage; cores -= s.cores; have.add(s.id); left.splice(left.indexOf(s), 1); buys.push({ ...s, run: m });
     }
     if (!left.length && done === null) done = m;
   }
-  const gaps = buys.map((b, i) => b.match - (i ? buys[i - 1].match : 0));
+  const gaps = buys.map((b, i) => b.run - (i ? buys[i - 1].run : 0));
   return { buys, gaps, done, left: left.map(s => s.id), rank: S.standingRank(rep), archiveDone, relics };
 }
 
 // ---------- retention: a cohort of players, day by day ----------
-// Each simulated player plays `perDay` matches a day (a ~20-minute session). Every match is a real life drawn from the
-// bot matches, with its luck: a big haul, a wipe, a relic. Salvage is banked as the phone does (standing pay, the
+// Each simulated player plays `perDay` runs a day (a ~20-minute session). Every run is a real life drawn from the
+// bot runs, with its luck: a big haul, a wipe, a relic. Salvage is banked as the phone does (standing pay, the
 // day's first extraction doubled, duplicates paid), relics are named the way the server names them (usually one
-// you're missing) so sets really finish, and each match the player buys the cheapest permanent upgrade it can
+// you're missing) so sets really finish, and each run the player buys the cheapest permanent upgrade it can
 // afford. What comes out is what a player feels: when the first reward lands, whether every day of the first week
-// brings one, how close the next one is when a session ends (the "one more match" pull), and how often a whole
+// brings one, how close the next one is when a session ends (the "one more run" pull), and how often a whole
 // session brings nothing new.
-// the server's relicFor (src/server/match/index.js): with VAULT_BIAS, one you're missing from the set you're closest to
+// the server's relicFor (src/server/world/index.js): with VAULT_BIAS, one you're missing from the set you're closest to
 // finishing; otherwise any relic
 export function nameRelic(archive, rnd, bias = G.TUNE.VAULT_BIAS) {
   const missing = S.RELICS.filter(x => !archive.has(x)), any = a => a[Math.floor(rnd() * a.length)];
@@ -150,7 +158,7 @@ export function cohort(meas, { players = 300, perDay = 6, days = 30, seed = 7 } 
     const left = sinks(), have = new Set(), archive = new Set(), sets = new Set(), log = [], patterns = {}, prints = new Set(S.STARTER_BLUEPRINTS);
     let stash = START_STASH, cores = 0, rep = 0, m = 0;
     const afford = () => left.filter(s => (!s.after || have.has(s.after)) && s.salvage <= stash && s.cores <= cores);
-    // how many matches of this player's average income the next purchase is away (0: affordable now)
+    // how many runs of this player's average income the next purchase is away (0: affordable now)
     const nextAway = () => {
       const open = left.filter(s => !s.after || have.has(s.after)); if (!open.length) return Infinity;
       return Math.min(...open.map(s => Math.max(0, (s.salvage - stash) / meas.perLife.salvage, s.cores ? (s.cores - cores) / Math.max(1e-9, meas.perLife.cores) : 0)));
@@ -195,7 +203,7 @@ export function cohort(meas, { players = 300, perDay = 6, days = 30, seed = 7 } 
   const rewarded = dy => dy.buys > 0 || dy.sets > 0 || dy.prints > 0;   // a permanent upgrade, a finished set (a new build or perk) or a new blueprint
   return {
     players: P.length, perDay, days, roster: P,   // roster: every player's log (buys, sets, blueprints, day by day)
-    firstBuy: P.map(p => firstOf(p, e => e.kind === 'buy')),                       // matches until the first permanent upgrade
+    firstBuy: P.map(p => firstOf(p, e => e.kind === 'buy')),                       // runs until the first permanent upgrade
     session1Buys: med(P.map(p => p.days[0].buys)),                                   // upgrades in the first session
     firstSetDay: med(P.map(p => { const e = p.log.find(e => e.kind === 'set'); return e ? e.d : Infinity; })),   // the first new build
     week1Rewarded: avg(dayRange(1, 7).map(dy => rewarded(dy) ? 1 : 0)),             // share of first-week days that bring an upgrade, set or blueprint
@@ -213,10 +221,10 @@ export function cohort(meas, { players = 300, perDay = 6, days = 30, seed = 7 } 
   };
 }
 
-// how many matches of average income each sink costs, by its scarcer currency
-export const matchesFor = (s, pl) => Math.max(s.salvage / Math.max(1e-9, pl.salvage), s.cores ? s.cores / Math.max(1e-9, pl.cores) : 0);
+// how many runs of average income each sink costs, by its scarcer currency
+export const runsFor = (s, pl) => Math.max(s.salvage / Math.max(1e-9, pl.salvage), s.cores ? s.cores / Math.max(1e-9, pl.cores) : 0);
 
-// the two currencies: matches of average income to pay every sink's salvage, and every sink's Seal Cores. Far apart,
+// the two currencies: runs of average income to pay every sink's salvage, and every sink's Seal Cores. Far apart,
 // one currency stops mattering (piles up unspent) while the other is the whole grind
 export function poles(pl) {
   const all = sinks(), salvage = all.reduce((t, s) => t + s.salvage, 0), cores = all.reduce((t, s) => t + s.cores, 0);
@@ -240,7 +248,7 @@ export function cacheValue() {
 }
 
 // once everything permanent is bought: what a launch still costs (a paid build at the best discount reached, two
-// gun mods at Bea's Bench) against what a match brings in at the best pay. Without a sink left, salvage piles up
+// gun mods at Bea's Bench) against what a run brings in at the best pay. Without a sink left, salvage piles up
 // and stops meaning anything
 export function endgame(meas, rank = S.STANDING_RANKS[S.STANDING_RANKS.length - 2]) {
   const paid = Object.keys(S.BUILDS).filter(k => S.BUILDS[k].cost), pts = rank.need;
@@ -252,33 +260,35 @@ export function endgame(meas, rank = S.STANDING_RANKS[S.STANDING_RANKS.length - 
 
 // ---------- the report ----------
 export function economyReport(meas, pad = '') {
-  const r = [], I = meas.income, pl = meas.perLife, d = meas.drops.perMatch, f = v => Math.round(v);
-  r.push(`income a life  mean ${f(I.mean)}, median ${f(I.median)}, 90% ${f(I.p90)} salvage; got out ${(100 * I.extracted).toFixed(0)}% (those brought ${f(I.outMean)}, the downed ${f(I.downMean)})`);
+  const r = [], I = meas.income, pl = meas.perLife, d = meas.drops.perMin, f = v => Math.round(v);
+  r.push(`income a run   mean ${f(I.mean)}, median ${f(I.median)}, 90% ${f(I.p90)} salvage; got out ${(100 * I.extracted).toFixed(0)}% (those brought ${f(I.outMean)}, the downed ${f(I.downMean)})`);
   r.push(`  from         ` + Object.entries(pl.bySource).map(([k, v]) => `${k} ${f(v)}`).join(', ') + `; gear worth ${f(pl.gear)} if fenced`);
-  r.push(`  spread       gini ${I.gini.toFixed(2)} (target 0.35-0.80), top 10% of lives take ${(100 * I.top10).toFixed(0)}% (target under 55%), nothing at all ${(100 * I.zero).toFixed(0)}% (target under 60%)`);
-  r.push(`scarcity       a life brings ${pl.cores.toFixed(2)} Seal Cores, ${pl.relics.toFixed(2)} relics; a match has ${d.crates.toFixed(1)} crates, ${d.vaults.toFixed(1)} vaults (${(100 * meas.drops.vaultsOpened / Math.max(1, meas.drops.vaults)).toFixed(0)}% cracked), ${d.sentries.toFixed(1)} sentries downed, a Warden ${(100 * d.wardens).toFixed(0)}% of matches`);
+  r.push(`  spread       gini ${I.gini.toFixed(2)} (target 0.35-0.80), top 10% of runs take ${(100 * I.top10).toFixed(0)}% (target under 55%), nothing at all ${(100 * I.zero).toFixed(0)}% (target under 60%)`);
+  r.push(`scarcity       a run brings ${pl.cores.toFixed(2)} Seal Cores, ${pl.relics.toFixed(2)} relics; the city has ${meas.drops.crates} crates and ${meas.drops.vaults} vaults; a minute, ${d.sentries.toFixed(1)} sentries go down, a Warden ${(60 * d.wardens).toFixed(1)} an hour`);
+  r.push(`a run          ${meas.runMin.toFixed(1)} minutes with the launch screen; ${f(meas.perHour)} salvage an hour of play`);
   r.push(`bounties       ` + Object.values(meas.jobs).map((j, i) => `${S.TIERS[i].name} ${j.pay}: done ${(100 * j.rate).toFixed(0)}% of ${j.took} (worth ${f(j.pay * j.rate)})`).join(', '));
   const P = progress(meas);
-  r.push(`the loop       first buy at match ${P.buys[0]?.match ?? '-'} (${P.buys[0]?.id ?? '-'}), everything at match ${P.done ?? `>${5000} (left: ${P.left.join(', ')})`} (~${P.done ? (P.done * MATCH_MIN / 60).toFixed(0) : '?'} h), archive full at ${P.archiveDone ?? '-'}, standing ${P.rank.name}`);
-  r.push(`  cadence      gaps between buys (matches): ${P.gaps.join(' ')}`);
+  r.push(`the loop       first buy at run ${P.buys[0]?.run ?? '-'} (${P.buys[0]?.id ?? '-'}), everything at run ${P.done ?? `>${5000} (left: ${P.left.join(', ')})`} (~${P.done ? (P.done * meas.runMin / 60).toFixed(0) : '?'} h), archive full at ${P.archiveDone ?? '-'}, standing ${P.rank.name}`);
+  r.push(`  cadence      gaps between buys (runs): ${P.gaps.join(' ')}`);
   const pp = poles(pl), eg = endgame(meas), cv = cacheValue();
-  r.push(`  currencies   every sink's salvage (${pp.salvageTotal}) takes ${pp.salvage.toFixed(0)} matches, its Seal Cores (${pp.coresTotal}) ${pp.cores.toFixed(0)} (target: within 2.5x of each other); a core is worth ~${f(coreValue())} salvage`);
-  r.push(`  endgame      a launch still costs ${f(eg.cost)} of a match's ${f(eg.income)} (${(100 * eg.share).toFixed(0)}%, target 20%-80%)`);
+  r.push(`  currencies   every sink's salvage (${pp.salvageTotal}) takes ${pp.salvage.toFixed(0)} runs, its Seal Cores (${pp.coresTotal}) ${pp.cores.toFixed(0)} (target: within 2.5x of each other); a core is worth ~${f(coreValue())} salvage`);
+  r.push(`  endgame      a launch still costs ${f(eg.cost)} of a run's ${f(eg.income)} (${(100 * eg.share).toFixed(0)}%, target 20%-80%)`);
   r.push(`  caches       a crate is worth ~${f(cv.crate)} (${f(cv.crateRate)}/s searching), a vault ~${f(cv.vault)} (${f(cv.vaultRate)}/s, target at least 1.5x a crate's rate)`);
   for (const [who, perDay] of [['regular', 6], ['casual', 3]]) {
     const c = cohort(meas, { perDay }), fb = [...c.firstBuy].sort((x, y) => x - y);
-    r.push(`retention      ${who} (${perDay} matches a day, ${c.players} players): first upgrade at match ${fb[fb.length >> 1]} (90% by ${fb[Math.floor(fb.length * 0.9)]}), ${c.session1Buys} in the first session; first new build on day ${c.firstSetDay}`);
+    r.push(`retention      ${who} (${perDay} runs a day, ${c.players} players): first upgrade at run ${fb[fb.length >> 1]} (90% by ${fb[Math.floor(fb.length * 0.9)]}), ${c.session1Buys} in the first session; first new build on day ${c.firstSetDay}`);
     r.push(`  days         with a reward (upgrade, set or blueprint) by week: ${c.weekly.map(v => `${(100 * v).toFixed(0)}%`).join(' ')}; sessions ending within half a session of the next upgrade ${(100 * c.pull).toFixed(0)}%`);
     r.push(`  dry & bust   sessions with nothing new ${(100 * c.dry).toFixed(0)}%, paying under a quarter of the usual ${(100 * c.bust).toFixed(0)}%; by day 7/14/30: ${[7, 14, 30].map(d => `${c.boughtBy(d)} upgrades, ${c.setsBy(d)} sets, ${c.printsBy(d)} blueprints`).join(' / ')}`);
   }
-  r.push(`  big wins     ${(100 * cohort(meas, { players: 1 }).jackpot).toFixed(0)}% of lives pay 3x the median (target 10%-35%)`);
-  r.push(`  each sink    matches of average income: ` + sinks().map(s => `${s.id} ${matchesFor(s, pl).toFixed(1)}`).join(', '));
+  r.push(`  big wins     ${(100 * cohort(meas, { players: 1 }).jackpot).toFixed(0)}% of runs pay 3x the median (target 10%-35%)`);
+  r.push(`  each sink    runs of average income: ` + sinks().map(s => `${s.id} ${runsFor(s, pl).toFixed(1)}`).join(', '));
   return r.map(l => pad + l);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const meas = await measure({ matches: +process.argv[2] || 30, seed: +process.argv[3] || 1 });
-  console.log(`${meas.matches} matches of ${G.RAIDERS} bots${process.env.TUNE ? `, tune ${process.env.TUNE}` : ''}`);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [mins, seed, size, rigs] = process.argv.slice(2).map(Number);
+  const meas = await measure({ minutes: mins || 30, seed: seed || 1, size: size || undefined, rigs: rigs || undefined });
+  console.log(`${meas.lives.length} bot runs in ${meas.minutes} minutes of the world${process.env.TUNE ? `, tune ${process.env.TUNE}` : ''}`);
   for (const l of economyReport(meas)) console.log(l);
   process.exit(0);
 }

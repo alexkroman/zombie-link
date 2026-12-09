@@ -1,25 +1,34 @@
-// The match rules, driven directly: shooting, loot, the gates, winning, late joiners.
+// The world's rules, driven directly: shooting, loot, extraction, launching and relaunching, the city's lifecycles.
 // Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
-import * as GMod from '../src/server/match/index.js';
+import * as G from '../src/server/world/index.js';
 import * as L from '../src/shared/lore.js';
 import * as S from '../src/shared/sim.js';
 
-await GMod.init();
-const makeMatch = GMod.createMatch;
-const G = { ...GMod, createMatch: (o = {}) => makeMatch({ withSeal: false, ...o }) };   // the rules, without the Seal's sentries (they have their own tests)
-const g = G.createMatch();
+await G.init();
+// a small world with no bots and (unless asked for) none of the Seal's sentries: they have their own tests
+const world = (o = {}) => { const w = G.createWorld({ withSeal: false, bots: 0, size: 4000, ...o }); w.start(); return w; };
+// an empty arena in a world: everyone given is (re)launched into the field, and the walls, crates, loot and pads are cleared
+function arena(w, ...ps) { for (const p of ps) w.deploy(p); w.walls = []; w.crates = []; w.items = []; w.pads = []; }
+// an open extraction pad (it never shuts on its own)
+const openPad = (x, y) => ({ x, y, open: true, at: 0, closeAt: 1e9, call: null, cool: 0, arm: 0 });
+const g = world();
 const ok = (c, m) => test(m, () => assert.ok(c, m));   // checked now, reported in order
 const a = g.addPlayer('A', false), b = g.addPlayer('B', false), c = g.addPlayer('C', false);
-ok(g.phase === 'lobby' && a.state === 'spec', 'a new room starts with matchmaking');
+ok([a, b, c].every(p => p.state === 'spec'), 'a person joins on the launch screen, not in the field');
 for (const p of [a, b, c]) p.build = '';   // no build: the plain arm pistol, for the shooting tests
+g.update();
+ok([a, b, c].every(p => p.state === 'spec'), 'nobody is dropped in without launching');
+for (const p of [a, b, c]) g.input(p, 'launch', {});
+g.update();
+ok([a, b, c].every(p => p.state === 'in' && p.kit.weapon === 'pistol' && p.ar === 0), 'launching drops you in with a pistol');
+g.walls = []; g.crates = []; g.items = []; g.pads = [];
 const park = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
 const run = (s, f) => { for (let i = 0; i < 30 * s; i++) { f && f(); g.update(); } };
-function fresh() { g.newMatch(); g.walls = []; g.crates = []; g.items = []; }
+function fresh() { arena(g, a, b, c); }
 fresh();
-ok([a, b, c].every(p => p.state === 'in' && p.kit.weapon === 'pistol' && p.ar === 0), 'a new match drops everyone in with a pistol');
 // shooting is manual
 park(a, 0, 0); park(b, 150, 0); park(c, -900, 900); a.hp = b.hp = 100;
 run(1, () => { park(a, 0, 0); park(b, 150, 0); park(c, -900, 900); });
@@ -36,13 +45,13 @@ fresh();
 g.input(a, 'name', { name: 'same' }); g.input(c, 'name', { name: 'same' });
 g.damageRaider(b, 999, c);
 ok(b.killer === 'same' && b.killerId === c.id && b.killerId !== a.id, 'a death records the killer ID even when names match');
-for (const name of ['rook', 'THE STORM', 'the gates', 'A SENTRY']) {
+for (const name of ['rook', 'THE CITY', 'the city', 'A SENTRY']) {
   g.input(a, 'name', { name });
-  ok(a.name === 'Raider', 'reserved name cannot impersonate a game actor');
+  ok(a.name === 'Raider', `reserved name cannot impersonate a game actor (${name})`);
 }
 g.input(a, 'name', { name: 'A' }); g.input(c, 'name', { name: 'C' });
 fresh();
-ok(b.killerId === 0, 'a new match clears the previous killer ID');
+ok(b.killerId === 0 && b.killer === '', 'launching again clears the previous killer ID');
 // loot
 fresh(); park(a, 0, 0); park(b, 900, 900); park(c, -900, 900);
 g.crates = [{ x: 0, y: 0, open: false, t: 0 }];
@@ -67,44 +76,20 @@ g.items = [{ id: 9001, x: 0, y: 0, k: 'g', v: 'plate' }]; g.update();
 ok(a.offer && a.offer.id === 9001 && a.kit.armor === '', 'standing on gear offers it without equipping it');
 g.equip(a, g.items[0]);
 ok(a.kit.armor === 'plate' && a.ar === G.GEAR.plate.ar, `equipping bulwark plating gives ${G.GEAR.plate.ar} armor`);
-// going down
+// going down ends your run; you launch again from the launch screen, with the build you picked there
 g.damageRaider(b, 999, c);
-ok(b.state === 'dead' && b.killer === 'C' && b.place === 3, `going down places you by how many are still up (#${b.place})`);
-// last one standing
-const sv = a.salvage; g.damageRaider(c, 999, a); g.update();
-ok(g.phase === 'live' && a.state === 'in' && a.salvage === sv + G.TUNE.LAST_BONUS && c.place === 2, 'a person left standing alone gets the bonus and plays on: they still have to get out');
-g.pads.push({ x: 0, y: 0, open: true, at: 0 });
-run(G.EXTRACT + G.TUNE.DONE_GRACE + 0.5, () => park(a, 0, 0));
-ok(g.phase === 'over' && a.state === 'out' && a.place === 1 && a.banked >= sv + G.TUNE.LAST_BONUS && a.kills === 1, 'the last one standing wins by getting out');
-// after the results comes matchmaking, then everyone drops in together with their build
-run(G.BETWEEN + 0.5);
-ok(g.phase === 'lobby' && [a, b, c].every(p => p.state === 'spec'), 'after the results, matchmaking: nobody is in the field');
+ok(b.state === 'dead' && b.killer === 'C' && b.endT === g.time && a.state === 'in' && c.state === 'in', 'going down ends your run (and only yours): the world goes on');
+g.damageRaider(a, 999, null); g.damageRaider(c, 999, null);
 g.input(a, 'build', { id: 'brawler' }); g.input(b, 'build', { id: 'scout' }); g.input(c, 'build', { id: 'nope' });
-run(G.LOBBY + 0.5);
-ok(g.phase === 'live' && a.state === 'in' && a.kit.weapon === 'scatter' && b.kit.weapon === 'smg' && b.ar === 0 && c.kit.weapon === 'pistol',
-  'when the countdown ends everyone drops in with the build they picked');
-const early = g.addPlayer('F', false);
-ok(early.state === 'in' && g.phase === 'live', 'joining early in a match drops you straight in');
-g.removePlayer(early);
-run(G.JOIN_WINDOW + 1, () => { for (const p of [a, b, c]) { p.hp = 100; } });
-const mid = g.addPlayer('D', false);
-ok(mid.state === 'in' && g.phase === 'live', 'joining mid-match still drops you in');
-g.removePlayer(mid);
-run(G.LATE_JOIN - G.JOIN_WINDOW, () => { for (const p of [a, b, c]) { p.hp = 100; } });
-const late = g.addPlayer('D', false);
-ok(late.state === 'spec' && g.phase === 'live', 'joining near the end of a match means waiting for the next launch');
-const bot = g.addPlayer('Y', true); g.deploy(bot); park(bot, 2000, 2000);
-for (const p of [a, b, c]) g.damageRaider(p, 999, null);
-run(6, () => park(bot, 0, 0));
-ok(g.phase === 'over', 'with every human out, the match ends a few seconds later');
-run(G.BETWEEN + G.LOBBY + 1); for (const p of [a, b, c, late]) g.damageRaider(p, 999, null);
-const solo = g.addPlayer('E', false);
-ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bots are in drops you straight in');
+for (const p of [a, b, c]) g.input(p, 'launch', {});
+run(G.TUNE.RELAUNCH + 0.5);
+ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit.weapon === 'smg' && b.ar === 0 && c.kit.weapon === 'pistol',
+  'launching again drops you in with the build you picked');
 
 // aim assist (always on): a shot aimed close to a drone bends onto it; it never fires for you
 {
-  const g2 = G.createMatch(), A = g2.addPlayer('A', false), B = g2.addPlayer('B', false);
-  const setup = () => { g2.newMatch(); g2.walls = []; g2.crates = []; g2.items = []; };
+  const g2 = world(), A = g2.addPlayer('A', false), B = g2.addPlayer('B', false);
+  const setup = () => arena(g2, A, B);
   const hold = () => { Object.assign(A, { x: 0, y: 0, dx: 0, dy: 0, lx: 0, ly: 0 }); Object.assign(B, { x: 150, y: 0, dx: 0, dy: 0, lx: 150, ly: 0 }); };
   const shoot = (aim, f = 1) => { setup(); hold(); B.hp = 100; B.ar = 0; g2.input(A, 'aim', { a: aim, f }); for (let i = 0; i < 30; i++) { hold(); g2.update(); } g2.input(A, 'aim', { a: null, f: 0 }); for (let i = 0; i < 20; i++) { hold(); g2.update(); } return B.hp; };
   ok(shoot(0.18) < 100, 'aiming 10 degrees off a drone still hits');
@@ -148,9 +133,9 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
 
 // extraction: salvage from crates and wrecks; stand on an open pad to get out with it
 {
-  const g3 = G.createMatch(), A = g3.addPlayer('A', false), B = g3.addPlayer('B', false), C = g3.addPlayer('C', false);
+  const g3 = world(), A = g3.addPlayer('A', false), B = g3.addPlayer('B', false), C = g3.addPlayer('C', false);
   for (const p of [A, B, C]) p.build = '';
-  g3.newMatch(); g3.walls = []; g3.items = [];
+  arena(g3, A, B, C);
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
   const hold = () => { at(A, 0, 0); at(B, 600, 0); at(C, -600, 0); };
   const step = (s, f = hold) => { for (let i = 0; i < 30 * s; i++) { f(); g3.update(); } };
@@ -161,51 +146,51 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   ok(kept && kept[2] === 50, 'but its safe pocket keeps one stack (50), sent to the phone for the stash');
   const s0 = C.salvage, drop = g3.items.find(i => i.k === 's'), dv = drop.v; step(0.2, () => { at(A, 0, 0); at(C, drop.x, drop.y); });
   ok(C.salvage === s0 + dv, 'walking over salvage picks it up');
-  g3.pads.push({ x: 0, y: 0, open: true, at: 0 });
-  step(0.5); ok(!g3.feed.some(f => /CALLED THE LIFT/.test(f.text)), 'walking across a pad doesn\'t call the lift');
-  step(G.CALL_ARM); ok(g3.feed.some(f => /CALLED THE LIFT/.test(f.text)), 'standing on an open pad a moment calls the lift, and everyone is told');
+  g3.pads.push(openPad(0, 0));
+  // (news of a lift is told to the phones near it: an 'f' event)
+  const told = (re, s, f) => { let heard = false; step(s, () => { (f || hold)(); heard = heard || g3.events.some(e => e[0] === 'f' && re.test(e[3])); }); return heard || g3.events.some(e => e[0] === 'f' && re.test(e[3])); };
+  ok(!told(/CALLED THE LIFT/, 0.5), 'walking across a pad doesn\'t call the lift');
+  ok(told(/CALLED THE LIFT/, G.CALL_ARM), 'standing on an open pad a moment calls the lift, and everyone near is told');
   step(G.EXTRACT / 2); g3.damageRaider(A, 1, C); step(1);
   ok(A.state === 'in' && A.ext > G.EXTRACT / 2, 'a hit doesn\'t stop a called lift: hold the pad');
   const carried = A.salvage + (A.mats || []).reduce((s, m) => s + S.matPay(m, A.side), 0); step(G.EXTRACT / 2);
-  ok(A.state === 'out' && A.banked === carried && g3.phase === 'live' && C.state === 'in', `still on the pad when the lift comes (${G.EXTRACT}s) gets you out with your salvage (and the match goes on for whoever's still in)`);
-  ok(C.alone && C.salvage >= G.TUNE.LAST_BONUS, 'the last person left gets the bonus to carry');
-  { const at2 = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y }); step(G.TUNE.GATES - g3.time + 0.5, () => at2(C, -600, 0)); }
-  ok(g3.phase !== 'live' && C.state !== 'in' && C.place === 2 && C.banked === 0, `caught by the gates alone is still a loss: the carried salvage is gone, and no win (${g3.phase} ${C.state} place ${C.place} banked ${C.banked} t ${g3.time | 0})`);
+  ok(A.state === 'out' && A.endT > 0 && A.endT <= g3.time && A.banked === carried && C.state === 'in', `still on the pad when the lift comes (${G.EXTRACT}s) gets you out with your salvage (and the world goes on for whoever's still in: ${A.state} banked ${A.banked} of ${carried}, C ${C.state})`);
+  g3.dispose();
 }
 
-// a seed replays a match: the same city, the same loot, the same bots' choices
+// a seed replays a world: the same city, the same loot, the same bots' choices
 {
-  const play = () => { const m = G.createMatch({ seed: 7 }); m.syncBots(); m.newMatch(); for (let i = 0; i < 30 * 40; i++) m.update();
-    const r = JSON.stringify([m.walls.length, m.walls[3], m.items.map(i => i.v), Object.values(m.players).map(p => [p.x | 0, p.y | 0, p.hp | 0])]); m.dispose(); return r; };
-  ok(play() === play(), 'the same seed replays the same match');
+  const play = () => { const m = world({ seed: 7, bots: 6 }); for (let i = 0; i < 30 * 40; i++) m.update();
+    const r = JSON.stringify([m.walls.length, m.walls[3], m.crates.map(c => [c.x | 0, c.y | 0, c.open]), m.pads.map(d => [d.x | 0, d.y | 0]), m.items.map(i => i.v), Object.values(m.players).map(p => [p.name, p.x | 0, p.y | 0, p.hp | 0, p.job && p.job.id])]); m.dispose(); return r; };
+  ok(play() === play(), 'the same seed replays the same world');
 }
 
 // relics: found in the ruins, dropped by downed drones, banked on extraction; launching with a build is announced so the phone pays
 {
-  const g4 = G.createMatch({ seed: 3 }), A = g4.addPlayer('A', false), B = g4.addPlayer('B', false), C = g4.addPlayer('C', false);
+  const g4 = world({ seed: 3 }), A = g4.addPlayer('A', false), B = g4.addPlayer('B', false), C = g4.addPlayer('C', false);
   A.build = 'scout';
-  g4.newMatch();
+  arena(g4, A, B, C);
   const launched = g4.events.find(e => e[0] === 'l' && e[1] === A.id);
   ok(launched && launched[2] === 'scout' && A.kit.weapon === 'smg', 'launching with a build is announced to the phone, which pays for it from its salvage stash');
-  g4.walls = []; g4.crates = []; g4.items = [];
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
   const step = (s, f) => { for (let i = 0; i < 30 * s; i++) { f(); g4.update(); } };
-  g4.items.push({ id: 9100, x: 0, y: 0, k: 'r', v: 'A PAPER CRANE' }); step(0.2, () => { at(A, 0, 0); at(B, 600, 0); at(C, -600, 0); });
+  g4.items = [{ id: 9100, x: 0, y: 0, k: 'r', v: 'A PAPER CRANE' }]; step(0.2, () => { at(A, 0, 0); at(B, 600, 0); at(C, -600, 0); });
   ok(A.relics.length === 1 && A.relics[0] === 'A PAPER CRANE' && !g4.items.length, 'walking over a relic picks it up');
   A.relics.unshift('A DOOR KEY');   // the first relic goes in the safe pocket
   g4.damageRaider(A, 999, B); const kept4 = g4.events.find(e => e[0] === 'k' && e[1] === A.id); g4.update();
   ok(kept4 && kept4[3][0] === 'A DOOR KEY' && kept4[2] === 0, 'the safe pocket keeps a relic first');
   ok(A.relics.length === 0 && g4.items.filter(i => i.k === 'r' && i.v === 'A PAPER CRANE').length === 1, 'a downed drone drops its relics, by name');
   const r = g4.items.find(i => i.k === 'r'); step(0.2, () => { at(B, r.x, r.y); at(C, -600, 0); });
-  g4.pads.push({ x: B.x, y: B.y, open: true, at: 0 }); const bx = B.x, by = B.y;
+  g4.pads.push(openPad(B.x, B.y)); const bx = B.x, by = B.y;
   step(G.EXTRACT + G.CALL_ARM + 0.5, () => { at(B, bx, by); at(C, -600, 0); });
   ok(B.state === 'out' && B.bankedRelics === 1, 'extracting banks the relics you carry');
+  g4.dispose();
 }
 { // vaults: the only relics; slow to crack, loud, and they hand out what you're missing; the archive's sets unlock things
-  const g7 = G.createMatch({ seed: 8 }), A = g7.addPlayer('A', false, [['have', { relics: S.RELICS.slice(0, -1) }]]), B = g7.addPlayer('B', false);
-  g7.syncBots(); g7.newMatch();
+  const g7 = world({ seed: 8, bots: 4 }), A = g7.addPlayer('A', false, [['have', { relics: S.RELICS.slice(0, -1) }]]), B = g7.addPlayer('B', false);
+  g7.deploy(A); g7.deploy(B);
   const vaults = g7.crates.filter(c => c.vault);
-  ok(vaults.length >= 3 && vaults.length <= 4, `each map has 3 or 4 vaults (${vaults.length})`);
+  ok(vaults.length >= 3 && vaults.length === Math.max(1, Math.round(g7.crates.length * G.TUNE.VAULT_SHARE)), `a share of the city's crates are vaults (${vaults.length} of ${g7.crates.length})`);
   ok(Object.values(g7.players).every(p => p.relics.length === 0), 'nobody drops in carrying a relic');
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
   const others = Object.values(g7.players).filter(p => p !== A);
@@ -214,14 +199,14 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   for (let i = 0; i < 30 * 1.2; i++) { at(A, crate.x, crate.y); hold(); g7.update(); }
   ok(crate.open && !g7.items.some(i => i.k === 'r'), 'an ordinary crate opens in about a second and holds no relic');
   const v = vaults[0]; let loud = false;
-  for (let i = 0; i < 30 * 2; i++) { at(A, v.x, v.y); hold(); g7.update(); loud = loud || g7.feed.some(f => /CRACKING A VAULT/.test(f.text)); }
-  ok(!v.open && loud, 'a vault takes longer, and everyone hears it being cracked');
+  for (let i = 0; i < 30 * 2; i++) { at(A, v.x, v.y); hold(); g7.update(); loud = loud || g7.events.some(e => e[0] === 'f' && /CRACKING A VAULT/.test(e[3])); }
+  ok(!v.open && loud, 'a vault takes longer, and everyone near hears it being cracked');
   for (let i = 0; i < 30 * 2.5 && !v.open; i++) { at(A, v.x, v.y); hold(); g7.update(); }
   const r = g7.items.find(i => i.k === 'r');   // (it lands at the vault's foot: A may have picked it up already)
   if (r) for (let i = 0; i < 3; i++) { at(A, r.x, r.y); hold(); g7.update(); }
   ok(v.open && A.relics.length === 1 && S.RELICS.includes(A.relics[0]), `a cracked vault drops a relic, named when it's picked up (${A.relics[0]})`);
   // with all but one, the one still missing turns up far more often than chance
-  let hits = 0; for (let i = 0; i < 200; i++) { A.relics = []; g7.items.push({ id: 9900 + i, x: A.x, y: A.y, k: 'r', v: '?' }); g7.update(); hits += A.relics[0] === S.RELICS.at(-1); }
+  let hits = 0; for (let i = 0; i < 200; i++) { A.relics = []; g7.items = [...g7.items, { id: 9900 + i, x: A.x, y: A.y, k: 'r', v: '?' }]; at(A, A.x, A.y); hold(); g7.update(); hits += A.relics[0] === S.RELICS.at(-1); }
   ok(hits > 100, `a vault relic is usually one you're missing (${hits}/200)`);
   ok(S.rewardsOf(S.RELICS.slice(0, 4)).has('scout') && !S.rewardsOf(S.RELICS.slice(0, 3)).size, 'a full set of four unlocks its reward');
   g7.input(A, 'have', { relics: S.ARCHIVE.find(a => a.reward === 'quick').relics });
@@ -232,28 +217,29 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   g7.dispose();
 }
 { // a kill pays a bounty at once, kept if the killer goes down; the score adds what you extract
-  const g6 = G.createMatch({ seed: 6 }), A = g6.addPlayer('A', false), B = g6.addPlayer('B', false), C = g6.addPlayer('C', false); g6.newMatch();
+  const g6 = world({ seed: 6 }), A = g6.addPlayer('A', false), B = g6.addPlayer('B', false), C = g6.addPlayer('C', false); arena(g6, A, B, C);
   g6.damageRaider(B, 999, A);
   ok(A.bounty === S.KILL_BOUNTY && g6.events.some(e => e[0] === 'p' && e[1] === A.id), 'a kill pays its bounty at once');
   g6.damageRaider(A, 999, C);
   ok(A.bounty === S.KILL_BOUNTY, 'the bounty is kept when the killer goes down');
-  ok(S.EXTRACT <= 15 && G.TUNE.PADS[0][1] <= 60, 'extraction: the first pad opens by 1:00, and a called lift comes within 15 seconds');
+  ok(S.EXTRACT <= 15, 'extraction: a called lift comes within 15 seconds');
   g6.dispose();
 }
-{ // bounties: each side has its own pool; every match offers a fresh three of them, and doing yours pays at once
+{ // bounties: each side has its own pool; every shift the buyers offer a fresh three of them, and doing yours pays at once
   ok(S.BOUNTIES.human.length >= 10 && S.BOUNTIES.visitor.length >= 10 && new Set(S.BOUNTY_IDS).size === S.BOUNTY_IDS.length, 'each side has a big pool of its own bounties');
   const offers = n => S.bountiesOn(n, 'human').map(b => b.id).join();
-  ok(S.bountiesOn(7, 'human').length === S.OFFER && offers(7) === offers(7) && new Set([1, 2, 3, 4, 5, 6].map(offers)).size >= 5, 'each match offers its own three (the same draw everywhere)');
+  ok(S.bountiesOn(7, 'human').length === S.OFFER && offers(7) === offers(7) && new Set([1, 2, 3, 4, 5, 6].map(offers)).size >= 5, 'each shift offers its own three (the same draw everywhere)');
   ok(S.bountiesOn(7, 'visitor').every(b => S.BOUNTIES.visitor.includes(b)), "a side is only offered its own side's bounties");
   ok(S.KILL_BOUNTY >= 100, `a downed rig pays a big bounty (${S.KILL_BOUNTY})`);
   ok(Object.values(S.BOUNTIES).flat().every(b => b.why && b.name && b.desc && b.pay > 0) && S.BOUNTIES === L.BOUNTIES, 'every bounty comes from LORE.md with a reason the buyer wants it');
   const kinds = new Set(Object.values(S.BOUNTIES).flat().map(b => b.goal));
-  const g8 = G.createMatch({ seed: 9 }), rig = (sd, n) => g8.addPlayer(n, false, [['side', { id: sd }]]);
+  const g8 = world({ seed: 9 }), rig = (sd, n) => g8.addPlayer(n, false, [['side', { id: sd }]]);
   const A = rig('human', 'A'), B = rig('human', 'B'), C = rig('human', 'C'), V = rig('visitor', 'V');
-  g8.newMatch();
+  arena(g8, A, B, C, V);
+  const on = sd => S.bountiesOn(g8.deal + g8.shift, sd);
   const give = (p, id) => { p.job = S.bountyById(id); p.jobDone = false; p.bounty = 0; };   // a bounty as if it were offered
-  ok(A.job && S.bountiesOn(g8.deal + 1, 'human').includes(A.job) && V.job && S.bountiesOn(g8.deal + 1, 'visitor').includes(V.job), "everyone launches with one of this match's offers for their side");
-  ok(new Set([1, 2, 3, 4, 5, 6, 7, 8].map(sd => S.bountiesOn(G.createMatch({ seed: sd }).deal + 1, 'human').map(b => b.id).join())).size >= 6, "a new room's first match doesn't offer the same bounties as the last room's");
+  ok(A.job && on('human').includes(A.job) && V.job && on('visitor').includes(V.job), "everyone launches with one of this shift's offers for their side");
+  ok(new Set([1, 2, 3, 4, 5, 6, 7, 8].map(sd => S.bountiesOn(G.createWorld({ seed: sd }).deal, 'human').map(b => b.id).join())).size >= 6, "a new world doesn't offer the same bounties as the last one");
   give(A, 'clear'); g8.damageRaider(B, 999, A);
   ok(!A.jobDone && A.bounty === S.KILL_BOUNTY, 'one rig down is not yet CLEAR THE FIELD');
   g8.damageRaider(C, 999, A);
@@ -264,40 +250,30 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   ok(S.TIERS[S.bountyById('clear').tier].relic && A.relics.length === had + 1 && A.bankedRelics === A.relics.length, 'a hard bounty brings a relic home');
   give(V, 'rag'); V.salvage = 120; g8.extract(V);
   ok(V.jobDone && V.bounty === S.bountyById('rag').pay, 'WHITE RAG: getting out with salvage, having downed no rig, pays');
-  const g9 = G.createMatch({ seed: 10 }), P = g9.addPlayer('P', false), Q = g9.addPlayer('Q', false), R = g9.addPlayer('R', false); g9.newMatch();
+  const g9 = world({ seed: 10 }), P = g9.addPlayer('P', false), Q = g9.addPlayer('Q', false), R = g9.addPlayer('R', false); arena(g9, P, Q, R);
   give(P, 'scratch'); P.salvage = 150; P.log.taken = 5; g9.extract(P);
   ok(!P.jobDone && !P.bounty, 'a bounty not done pays nothing (NOT A SCRATCH, after a hit)');
   give(Q, 'truck'); Q.salvage = S.BAG * S.STACK; g9.extract(Q);
   ok(Q.jobDone, 'FULL TRUCK: getting out with a full bag pays');
-  ok([1, 2, 3, 4, 5, 6].every(n => ['human', 'visitor'].every(sd => S.bountiesOn(n, sd).map(b => b.tier).join() === '0,1,2')), 'every match offers an easy, a medium and a hard bounty');
+  ok([1, 2, 3, 4, 5, 6].every(n => ['human', 'visitor'].every(sd => S.bountiesOn(n, sd).map(b => b.tier).join() === '0,1,2')), 'every shift offers an easy, a medium and a hard bounty');
   ok(Object.values(S.BOUNTIES).flat().every(b => S.TIERS[b.tier].pay === b.pay), "a bounty's pay is its tier's");
-  { const g7 = G.createMatch({ seed: 12 }); g7.addPlayer('H', false); g7.syncBots(); g7.newMatch();
+  { const g7 = world({ seed: 12, bots: 6 }); g7.addPlayer('H', false); for (let i = 0; i < 30 * 3.5; i++) g7.update();
     const bots = Object.values(g7.players).filter(p => p.bot && p.state === 'in');
-    ok(bots.length && bots.every(b => b.job && S.bountiesOn(g7.deal + 1, b.side).includes(b.job) && b.st), "bots take one of the match's bounties too, and play for it");
+    ok(bots.length && bots.every(b => b.job && S.bountiesOn(g7.deal + g7.shift, b.side).includes(b.job) && b.st), "bots take one of the shift's bounties too, and play for it");
     g7.dispose(); }
-  ok(['kills', 'sentries', 'vaults', 'crates', 'banked', 'relics', 'full', 'clean', 'unhurt', 'fast', 'late', 'last'].every(k => kinds.has(k)), 'the pools use every kind of goal');
+  ok(['kills', 'sentries', 'vaults', 'crates', 'banked', 'relics', 'full', 'clean', 'unhurt', 'fast', 'warden'].every(k => kinds.has(k)) && kinds.size === 11, 'the pools use every kind of goal');
   g8.dispose(); g9.dispose();
-}
-{ // every person out, bots still fighting: the match ends, and the bots left standing leave together, tied
-  const g5 = G.createMatch({ seed: 5 }); const h = g5.addPlayer('H', false); g5.syncBots(); g5.newMatch();
-  for (let i = 0; i < 30 && g5.phase === 'live'; i++) g5.update();
-  g5.damageRaider(h, 999, null);
-  for (let i = 0; i < 30 * 6 && g5.phase === 'live'; i++) g5.update();
-  const rest = Object.values(g5.players).filter(p => p !== h);
-  const places = new Set(rest.filter(p => p.state === 'out').map(p => p.place));
-  ok(g5.phase === 'over' && rest.every(p => p.state !== 'in') && places.size === 1 && !places.has(1),
-    `with no person left the match ends and the bots still up leave tied (places ${[...places]})`);
-  g5.dispose();
 }
 { // bots don't get stuck: none stands still for 3 s unless it's searching a crate, on a pad, in a fight or camping
   const stuck = [];
   for (const seed of [4, 10, 12, 23]) {
-    const m = G.createMatch({ seed }); m.syncBots(); m.newMatch();
+    const m = world({ seed, bots: 10 });
     const seen = {};
-    for (let i = 0; m.phase === 'live' && m.time < 300; i++) {
+    for (let i = 0; m.time < 180; i++) {
       m.update();
       if (i % 15) continue;   // every half second; stuck: within 20 of where it was, the whole of the last 3 s
       for (const b of Object.values(m.players)) {
+        if (b.state !== 'in') { delete seen[b.id]; continue; }
         const h = (seen[b.id] ??= []); h.push({ x: b.x, y: b.y, act: b.act }); if (h.length > 7) h.shift();
         const onPad = m.pads.some(d => Math.hypot(d.x - b.x, d.y - b.y) < G.PAD_R), busy = h.some(s => ['search', 'fight', 'camp'].includes(s.act));
         if (b.state === 'in' && h.length === 7 && !onPad && !busy && h.every(s => Math.hypot(s.x - b.x, s.y - b.y) < 20)) stuck.push(`seed ${seed} ${b.name} @${m.time | 0}s ${b.act}`);
@@ -309,10 +285,10 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
 }
 
 { // the guns with tricks: ricochets come off walls, nails go through a rig, frag shells blast an area (never the shooter)
-  const g8 = G.createMatch({ seed: 9 }), A = g8.addPlayer('A', false), B = g8.addPlayer('B', false), C = g8.addPlayer('C', false), D = g8.addPlayer('D', false);
-  g8.newMatch();
+  const g8 = world({ seed: 9 }), A = g8.addPlayer('A', false), B = g8.addPlayer('B', false), C = g8.addPlayer('C', false), D = g8.addPlayer('D', false);
+  arena(g8, A, B, C, D);
   const wall = { x: 100, y: -200, w: 40, h: 400, k: 'w' };   // (a ricochet gun reaches 380: out 100, back 220)
-  g8.walls = [wall]; g8.crates = []; g8.items = [];
+  g8.walls = [wall];
  
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
   const kit = (p, w) => { p.kit.weapon = w; p.hp = 100; p.ar = 0; };
@@ -339,32 +315,10 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   g8.dispose();
 }
 
-{ // the gates: every pad opens before they close; when they close every pad shuts and anyone still in the city goes down
-  const g9 = G.createMatch({ seed: 3 }), A = g9.addPlayer('A', false), B = g9.addPlayer('B', false);
-  g9.newMatch(); g9.crates = []; g9.items = [];
-  const hold = () => { for (const [p, x] of [[A, -300], [B, 300]]) Object.assign(p, { x, y: 0, dx: 0, dy: 0, lx: x, ly: 0 }); };
-  for (let i = 0; i < 30 * (G.PADS[G.PADS.length - 1][1] + 1); i++) { hold(); A.hp = B.hp = 100; g9.update(); }
-  ok(g9.pads.length === G.PADS.length && g9.pads.every(d => d.open), 'every pad is open before the gates close');
-  ok(g9.gates > 0 && g9.gates <= G.GATES - G.PADS[G.PADS.length - 1][1], `the gates count down (${g9.gates | 0} s left)`);
-  for (let i = 0; g9.phase === 'live' && i < 30 * G.GATES; i++) { hold(); A.hp = B.hp = 100; g9.update(); }
-  ok(A.state === 'dead' && B.state === 'dead' && A.killer === 'THE GATES' && A.place === B.place, 'when the gates close everyone still in the city goes down, tied');
-  ok(g9.pads.every(d => !d.open) && g9.phase === 'over', 'and every pad shuts');
-  g9.dispose();
-}
-
-{ // the play log: each match's end says how much of its loot was found
-  const m = G.createMatch({ seed: 5 }); m.syncBots(); m.newMatch();
-  while (m.phase === 'live' && m.time < 400) m.update();
-  const [r] = m.takeMatches();
-  ok(r && r.crates > 0 && r.opened > 0 && r.opened <= r.crates && r.byPeople === 0 && m.takeMatches().length === 0,
-    `a match's end records the crates opened (${r && r.opened} of ${r && r.crates}, gear left ${r && r.gearLeft})`);
-  m.dispose();
-}
-
 { // reach: you search, scoop up and equip things a step away, but never through a wall
-  const g = G.createMatch(), A = g.addPlayer('A', false), B = g.addPlayer('B', false);
+  const g = world(), A = g.addPlayer('A', false), B = g.addPlayer('B', false);
   for (const p of [A, B]) p.build = '';
-  g.newMatch(); g.walls = []; g.items = [];
+  arena(g, A, B);
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
   const step = (s, f) => { for (let i = 0; i < 30 * s; i++) { f(); g.update(); } };
   const hold = () => { at(A, 0, 0); at(B, 900, 900); };
@@ -380,18 +334,18 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
 }
 
 { // carrying gear in: what you got out with is your next launch's kit (the build fills the rest, free); going down loses it
-  const g = G.createMatch(), A = g.addPlayer('A', false), B = g.addPlayer('B', false);
+  const g = world(), A = g.addPlayer('A', false), B = g.addPlayer('B', false);
   A.build = 'brawler'; B.build = '';
-  g.newMatch(); g.walls = []; g.items = []; g.crates = [];
+  arena(g, A, B);
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
   const step = (s, f) => { for (let i = 0; i < 30 * s; i++) { f(); g.update(); } };
-  A.kit.weapon = 'rail'; A.kit.gadget = 'stim'; A.kit.armor = ''; g.pads.push({ x: 0, y: 0, open: true, at: 0 });
+  A.kit.weapon = 'rail'; A.kit.gadget = 'stim'; A.kit.armor = ''; g.pads.push(openPad(0, 0));
   const seen = []; step(G.EXTRACT + G.CALL_ARM + 0.5, () => { seen.push(...g.events); at(A, 0, 0); at(B, 900, 900); }); seen.push(...g.events);
   const ev = seen.find(e => e[0] === 'e' && e[1] === A.id);
   ok(A.state === 'out' && A.carry && A.carry.weapon === 'rail' && A.carry.gadget === 'stim' && A.carry.armor === undefined && ev && ev[4] && ev[4].weapon === 'rail',
     'extracting keeps the gear you got out with (and tells the phone)');
-  g.newMatch();
-  const l = g.events.find(e => e[0] === 'l' && e[1] === A.id);
+  const seen2 = []; g.input(A, 'launch', {}); step(G.TUNE.RELAUNCH + 0.2, () => { seen2.push(...g.events); at(B, 900, 900); }); seen2.push(...g.events);
+  const l = seen2.find(e => e[0] === 'l' && e[1] === A.id);
   ok(A.kit.weapon === 'rail' && A.kit.gadget === 'stim' && A.kit.armor === 'vest' && l && l[3] === 1 && !A.carry,
     'the next launch carries it in, the build fills the empty slot, and the launch is free');
   g.damageRaider(A, 999, B); g.update();
@@ -404,12 +358,12 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
 }
 
 { // the Visitors' own arsenal: same roles as the human gear, each with a twist; both makes lie on the ground
-  const g = G.createMatch(), A = g.addPlayer('A', false), B = g.addPlayer('B', false);
+  const g = world(), A = g.addPlayer('A', false), B = g.addPlayer('B', false);
   g.input(A, 'side', { id: 'visitor' }); A.build = 'scout'; B.build = '';
-  g.newMatch(); g.walls = []; g.items = []; g.crates = [];
+  arena(g, A, B);
   ok(A.build === 'drifter' && A.kit.weapon === 'swarm' && A.kit.armor === '', 'a Visitor who picks a human build launches with its Visitor twin');
   ok(B.kit.weapon === 'pistol', 'a human with no build has the arm pistol');
-  A.build = ''; g.newMatch(); g.walls = []; g.items = []; g.crates = [];
+  A.build = ''; arena(g, A, B);
   ok(A.kit.weapon === 'thorn', 'a Visitor with no build has the thorn spitter');
   const kinds = new Set(); for (let i = 0; i < 400; i++) kinds.add(G.GEAR[G.LOOT[Math.floor(Math.random() * G.LOOT.length)]].make);
   ok(kinds.has('visitor') && kinds.has('human') && !G.LOOT.includes('thorn') && !G.LOOT.includes('pistol'), 'crates hold both makes (never a sidearm)');
@@ -493,18 +447,18 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   ok(S.RELICS.every(r => md.includes(L.RELIC_NOTES[r].story)) && logs.every(l => md.includes(l)) && voices.every(v => md.includes(v))
     && Object.values(L.BOUNTIES).flat().every(b => md.includes(b.why))
     && L.DOCUMENTS.every(d => d.body.every(p => md.includes(p))), 'everything in shared/lore.js comes word for word from LORE.md');
-  const g = G.createMatch();
+  const g = world();
   for (const n of ['Kade', 'Juno', 'Ixil', 'Thessa', 'Hesh']) { const p = g.addPlayer(n, true); ok(p.side === L.LORE_SIDES[n], `${n} flies for ${p.side}s`); }
   g.dispose();
 }
 
 { // the Seal's sentries: patrol, come to what they hear, shoot any rig, drop salvage when downed
-  const g = makeMatch({ seed: 5 }), A = g.addPlayer('A', false), B = g.addPlayer('B', false);
-  g.newMatch();
+  const g = world({ seed: 5, withSeal: true }), A = g.addPlayer('A', false), B = g.addPlayer('B', false);
+  g.deploy(A); g.deploy(B);
   ok(g.sentries.length >= 3 && g.sentries.every(t => t.state === 'in'), `the city has the Seal's sentries (${g.sentries.length})`);
   { const vs = g.crates.filter(c => c.vault); ok(vs.every(v => g.sentries.some(t => t.post === v && Math.hypot(t.x - v.x, t.y - v.y) < 120)), 'every vault has a sentry on guard beside it'); }
   ok(g.sentries.every(t => t.post && !t.post.open), 'the rest guard crates');
-  g.walls = []; g.crates = []; g.items = [];
+  g.walls = []; g.crates = []; g.items = []; g.pads = [];
   const [t] = g.sentries; g.sentries = [t];   // one, to watch
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
   Object.assign(t, { x: 0, y: 0, lx: 0, ly: 0, home: { x: 0, y: 0 } }); t.col.setTranslation({ x: 0, y: 0 });
@@ -529,26 +483,32 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
 { // nobody launches into a sentry's sights: a launch can't end before you can move
   const near = [];
   for (const seed of [1, 2, 3, 4, 5]) {
-    const g = makeMatch({ seed }); g.syncBots(); g.newMatch();
-    for (const p of Object.values(g.players)) for (const t of g.sentries) { const d = Math.hypot(t.x - p.x, t.y - p.y); if (d < G.TUNE.SEAL.sight) near.push(`seed ${seed} ${p.name} ${d | 0}`); }
+    const g = world({ seed, withSeal: true, bots: 8 }), h = g.addPlayer('H', false);
+    g.update(); g.input(h, 'launch', {});
+    for (let i = 0; i < 30 * 4; i++) {   // each rig checked the step it lands (bots drop in over the first few seconds)
+      g.update();
+      for (const p of Object.values(g.players)) if (p.state === 'in' && p.log && p.log.t0 === g.time)
+        for (const t of g.sentries) { const d = Math.hypot(t.x - p.x, t.y - p.y); if (t.state === 'in' && d < G.TUNE.SEAL.sight) near.push(`seed ${seed} ${p.name} ${d | 0}`); }
+    }
+    if (h.state !== 'in') near.push(`seed ${seed}: H never launched`);
     g.dispose();
   }
   ok(!near.length, `no rig starts within a sentry's sight (${near.join(', ') || 'none'})`);
 }
 { // a called lift is loud: a sentry a long way off comes to see
-  const g = makeMatch({ seed: 9 }), A = g.addPlayer('A', false);
-  g.newMatch(); g.walls = []; g.crates = []; g.items = [];
+  const g = world({ seed: 9, withSeal: true }), A = g.addPlayer('A', false);
+  arena(g, A);
   const [t] = g.sentries; g.sentries = [t];
   Object.assign(t, { x: 850, y: 0, lx: 850, ly: 0, home: { x: 850, y: 0 }, tgt: null, alert: null }); t.col.setTranslation({ x: 850, y: 0 });
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
-  g.pads.push({ x: 0, y: 0, open: true, at: 0 });
+  g.pads.push(openPad(0, 0));
   for (let i = 0; i < 45; i++) { at(A, 0, 0); g.update(); }
   ok(t.alert && Math.hypot(t.alert.x, t.alert.y) < 30 && t.x < 850, `the Seal hears a called lift from far off, and comes (sentry at ${t.x | 0})`);
   g.dispose();
 }
 { // the bag: slots of 50 salvage or one relic. Full is full
-  const g = G.createMatch(), A = g.addPlayer('A', false), B = g.addPlayer('B', false);
-  g.newMatch(); g.walls = []; g.crates = []; g.items = [];
+  const g = world(), A = g.addPlayer('A', false), B = g.addPlayer('B', false);
+  arena(g, A, B);
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
   const step = (s, f) => { for (let i = 0; i < 30 * s; i++) { f(); g.update(); } };
   A.salvage = (S.BAG - 1) * S.STACK - 20; A.relics = ['A DOOR KEY'];
@@ -559,20 +519,11 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   g.dispose();
 }
 
-// a phone that has dropped (server.js onDrop) isn't deployed into a new match: no rig without a phone
-{
-  const m = G.createMatch({ seed: 9 }), A = m.addPlayer('A', false), B = m.addPlayer('B', false);
-  m.syncBots(); B.dropped = true; m.newMatch();
-  ok(A.state === 'in' && B.state !== 'in', 'a dropped phone sits out the next match');
-  B.dropped = false; m.startLobby(); m.newMatch();
-  ok(B.state === 'in', 'and is deployed again once it is back');
-}
-
 // magazines and flinch
 {
-  const gm = G.createMatch({ seed: 5 }), x = gm.addPlayer('X', false), y = gm.addPlayer('Y', false);
+  const gm = world({ seed: 5 }), x = gm.addPlayer('X', false), y = gm.addPlayer('Y', false);
   for (const p of [x, y]) p.build = '';
-  gm.newMatch(); gm.walls = []; gm.crates = []; gm.items = [];
+  arena(gm, x, y);
   const hold = () => { Object.assign(x, { x: 0, y: 0, dx: 0, dy: 0, lx: 0, ly: 0, hp: 100 }); Object.assign(y, { x: 900, y: 900, dx: 0, dy: 0, lx: 900, ly: 900, hp: 100 }); };
   const steps = (s, f) => { for (let i = 0; i < 30 * s; i++) { hold(); f && f(); gm.update(); } };
   const P = G.GEAR.pistol;
@@ -604,9 +555,9 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
 
 // dash: burst of speed in move (or facing) direction, locked during burst, cooldown, wall collision, reset on deploy
 {
-  const gd = G.createMatch({ seed: 11 }), p = gd.addPlayer('P', false), q = gd.addPlayer('Q', false);
+  const gd = world({ seed: 11 }), p = gd.addPlayer('P', false), q = gd.addPlayer('Q', false);
   for (const r of [p, q]) r.build = '';
-  gd.newMatch(); gd.walls = []; gd.crates = []; gd.items = [];
+  arena(gd, p, q);
   const place = (r, x, y) => { Object.assign(r, { x, y, dx: 0, dy: 0, lx: x, ly: y }); r.col.setTranslation({ x, y }); };
   place(p, 0, 0); place(q, 900, 900);
   // dash right while moving right; even if stick changes mid-dash, direction stays locked
@@ -629,24 +580,25 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   for (let i = 0; i < S.DASH.steps; i++) { gd.update(); gd.input(p, 'input', { dx: 0, dy: 0, a: Math.PI / 2, aiming: true, f: false, dash: false }); }
   ok(Math.abs(p.y - expected) < 1 && Math.abs(p.x) < 1, `standing still dashes along aim direction (${p.x.toFixed(1)}, ${p.y.toFixed(1)})`);
   // wall stops a dash cleanly instead of tunneling through
-  gd.newMatch(); gd.walls = [{ x: 30, y: -100, w: 20, h: 200, k: 'w' }]; gd.crates = []; gd.items = [];
+  const cd0 = p.dashCd;
+  arena(gd, p, q); gd.walls = [{ x: 30, y: -100, w: 20, h: 200, k: 'w' }];
   place(p, 0, 0); place(q, 900, 900);
-  ok(p.dashCd === 0 && p.dashN === 0, 'new match resets dash state and cooldown');
+  ok(cd0 > 0 && p.dashCd === 0 && p.dashN === 0, 'a new launch resets dash state and cooldown');
   gd.input(p, 'input', { dx: 1, dy: 0, a: 0, aiming: false, f: false, dash: true });
   for (let i = 0; i < S.DASH.steps; i++) { gd.update(); gd.input(p, 'input', { dx: 1, dy: 0, a: 0, aiming: false, f: false, dash: false }); }
   ok(p.x < 30 - S.RAIDER_R + 1, `a wall stops a dash cleanly (x=${p.x.toFixed(1)})`);
   gd.dispose();
 }
 
-// pacing: calm math + progress-triggered calm breaks, concurrent-attacker budget, L4D phase machine, Seal surge, final-30s crescendo
+// pacing: calm math + progress-triggered calm breaks, and the concurrent-attacker budget
 {
   const maxStyleCalm = Math.max(...Object.values(G.TUNE.STYLES).map(st => G.TUNE.BOT_CALM[1] * st.calm));
-  ok(maxStyleCalm < G.GATES, `no bot style has a calm timer past the gates (${maxStyleCalm}s < ${G.GATES}s)`);
+  ok(maxStyleCalm < G.TUNE.BOT_LIFE[0], `no bot style stays calm its whole time in the city (${maxStyleCalm}s < ${G.TUNE.BOT_LIFE[0]}s)`);
 
   // progress-triggered calm breaks: equipping gear and opening crates pull calm forward, while pacifist bounties stay calm
-  const gp = G.createMatch({ seed: 17 });
+  const gp = world({ seed: 17 });
   const b1 = gp.addPlayer('B1', true), b2 = gp.addPlayer('B2', true);
-  gp.newMatch(); gp.walls = []; gp.crates = []; gp.items = [];
+  arena(gp, b1, b2);
   b1.style = 'looter'; b1.st = { ...G.TUNE.STYLES.looter }; b1.calm = b1.calm0 = 110; b1.calmAt = null; b1.calmProg = false;
   b2.style = 'looter'; b2.st = { ...G.TUNE.STYLES.looter, pacifist: true }; b2.calm = b2.calm0 = Infinity; b2.calmAt = null;
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
@@ -660,11 +612,11 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   ok(b2.calm === Infinity, 'a pacifist bounty bot stays calm');
   gp.dispose();
 
-  // concurrent-attacker budget: at most pace.budget bots lock onto a target; shooting a non-slotted bot gives it priority
-  const gb = G.createMatch({ seed: 19 });
+  // concurrent-attacker budget: at most ATTACKERS bots lock onto a target; shooting a non-slotted bot gives it priority
+  const gb = world({ seed: 19 });
   const target = gb.addPlayer('T', false);
   const bots = [1, 2, 3, 4].map(i => gb.addPlayer(`Bot${i}`, true));
-  gb.newMatch(); gb.walls = []; gb.crates = []; gb.items = [];
+  arena(gb, target, ...bots);
   for (const b of bots) { b.calm = 0; b.calmAt = 0; b.st = { ...G.TUNE.STYLES.hunter }; b.kit.weapon = 'pistol'; b.hp = 100; b.ar = 0; }
   target.hp = 100; target.ar = 0; target.build = '';
   const ring = () => {
@@ -673,64 +625,24 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   };
   for (let i = 0; i < 30; i++) { ring(); gb.update(); }
   const countTargeting = () => bots.filter(b => b.foe === target || b.tgt === target).length;
-  ok(countTargeting() <= gb.pace.budget && countTargeting() > 0, `concurrent attackers stay within budget (${countTargeting()} <= ${gb.pace.budget} in ${gb.pace.phase})`);
+  const budget = G.TUNE.ATTACKERS;
+  ok(countTargeting() <= budget && countTargeting() > 0, `concurrent attackers stay within budget (${countTargeting()} <= ${budget})`);
   const bystander = bots.find(b => b.foe !== target && b.tgt !== target);
   if (bystander) {
     gb.damageRaider(bystander, 10, target);
     ring(); gb.update();
-    ok((bystander.foe === target || bystander.tgt === target) && countTargeting() <= gb.pace.budget,
-      `a bot you shoot retaliates while total attackers stay capped (${countTargeting()} <= ${gb.pace.budget})`);
+    ok((bystander.foe === target || bystander.tgt === target) && countTargeting() <= budget,
+      `a bot you shoot retaliates while total attackers stay capped (${countTargeting()} <= ${budget})`);
   }
   gb.dispose();
-
-  // lightweight phase machine: buildup -> peak -> sustain -> relax -> buildup, plus intensity curve in match log
-  const gd = G.createMatch({ seed: 23 });
-  const h = gd.addPlayer('H', false), f = gd.addPlayer('F', false);
-  gd.newMatch(); gd.walls = []; gd.crates = []; gd.items = [];
-  const seenPhases = new Set([gd.pace.phase]);
-  const park2 = () => { at(h, -400, 0); at(f, 400, 0); h.hp = 100; f.hp = 100; };
-  // spike intensity to trigger buildup -> peak -> sustain -> relax
-  gd.damageRaider(h, 80, f); h.hp = 100;
-  for (let i = 0; i < 30 * 35; i++) {
-    park2();
-    if (gd.pace.phase === 'peak' || (gd.pace.phase === 'sustain' && i < 30 * 10)) h.stress = 70;
-    gd.update();
-    seenPhases.add(gd.pace.phase);
-    if (seenPhases.has('relax') && gd.pace.phase === 'buildup') break;
-  }
-  ok(['buildup', 'peak', 'sustain', 'relax'].every(ph => seenPhases.has(ph)) && gd.pace.phase === 'buildup',
-    `phase machine cycles buildup -> peak -> sustain -> relax -> buildup (saw ${[...seenPhases].join(' -> ')})`);
-  gd.endMatch(h);
-  const [mRec] = gd.takeMatches();
-  ok(Array.isArray(mRec.curve) && mRec.curve.length >= 12 && mRec.peaks >= 1, `match log records intensity curve (${mRec.curve.length} bins, ${mRec.peaks} waves)`);
-  gd.dispose();
-
-  // final-minute Seal surge (60s left) and scheduled final-30s crescendo (30s left)
-  const gf = makeMatch({ seed: 29 });
-  const H = gf.addPlayer('H', false), L = gf.addPlayer('L', true);
-  gf.newMatch(); gf.walls = []; gf.crates = []; gf.items = [];
-  L.style = 'looter'; L.st = { ...G.TUNE.STYLES.looter }; L.calm = 175; L.calmAt = null;
-  const s0 = gf.sentries.length;
-  gf.time = G.GATES - G.TUNE.SEAL_SURGE.at + 0.1;
-  at(H, 0, 0); at(L, 800, 800); H.hp = L.hp = 100;
-  gf.update();
-  const surgedNear = gf.sentries.slice(s0).some(t => Math.hypot(t.x - H.x, t.y - H.y) < G.TUNE.SEAL.sight);
-  ok(gf.pace.surge && gf.sentries.length === s0 + G.TUNE.SEAL_SURGE.extra && !surgedNear && gf.feed.some(x => /SURGING/.test(x.text)),
-    `final-minute Seal surge reinforces safely (${s0} -> ${gf.sentries.length} sentries)`);
-  gf.time = G.GATES - G.TUNE.CRESCENDO.at + 0.1;
-  at(H, 0, 0); at(L, 800, 800); H.hp = L.hp = 100;
-  gf.update();
-  ok(gf.pace.crescendo && gf.pace.phase === 'crescendo' && gf.pace.budget === G.TUNE.PACE.budget.crescendo && L.calmAt !== null && L.calmBy === 'crescendo',
-    `final-30s crescendo locks phase, opens budget (${gf.pace.budget}), and breaks remaining calm (${L.calmBy})`);
-  gf.dispose();
 }
 
 // crits, the armor crack and falloff (Destiny's duel feel): a shot through a rig's core hits for CRIT.mult; a hit says
 // how much it did and whether it broke armor; each archetype falls off to its own floor past its range
 {
-  const gm = G.createMatch({ seed: 6 }), x = gm.addPlayer('X', false), y = gm.addPlayer('Y', false);
+  const gm = world({ seed: 6 }), x = gm.addPlayer('X', false), y = gm.addPlayer('Y', false);
   for (const p of [x, y]) p.build = '';
-  gm.newMatch(); gm.walls = []; gm.crates = []; gm.items = [];
+  arena(gm, x, y);
   const hold = () => { Object.assign(x, { x: 0, y: 0, dx: 0, dy: 0, lx: 0, ly: 0, trig: false, pull: false, aimA: null }); Object.assign(y, { x: 100, y: 0, dx: 0, dy: 0, lx: 100, ly: 0 }); };
   const P = G.GEAR.pistol, body = P.dmg * G.TUNE.DMG;
   const shoot = (off, ar = 0) => {   // one pistol round from just left of Y, passing `off` from its middle
@@ -751,16 +663,16 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
 
 // named things: elite Warden target with unique drops, named materials with buyer preference, named buyers with standing, and fence prices on gear
 {
-  const gw = makeMatch({ seed: 11 }), A = gw.addPlayer('A', false), B = gw.addPlayer('B', false);
-  gw.newMatch();
+  const gw = world({ seed: 11, withSeal: true }), A = gw.addPlayer('A', false), B = gw.addPlayer('B', false);
+  gw.deploy(A); gw.deploy(B);
   const wardens = gw.sentries.filter(t => t.elite);
   ok(wardens.length === 1 && S.WARDEN_NAMES.includes(wardens[0].name) && gw.warden === wardens[0] && wardens[0].hp === G.TUNE.WARDEN.hp,
-    `each sector spawns one named Warden elite (${wardens[0] && wardens[0].name}, ${wardens[0] && wardens[0].hp} hp)`);
+    `each city has one named Warden elite (${wardens[0] && wardens[0].name}, ${wardens[0] && wardens[0].hp} hp)`);
   ok(wardens[0].post && wardens[0].post.vault, 'the Warden guards a vault');
   ok(S.BOSS_GEAR.length === 3 && S.BOSS_GEAR.every(k => !G.LOOT.includes(k) && G.GEAR[k].make === 'seal'), 'boss-only Seal gear never spawns in ordinary crates');
   for (const nm of ['WARDEN', 'THE WARDEN', 'WARDEN-04']) { gw.input(A, 'name', { name: nm }); ok(A.name === 'Raider', `reserved Warden name blocked (${nm})`); }
   gw.input(A, 'name', { name: 'A' });
-  gw.walls = []; gw.crates = []; gw.items = [];
+  gw.walls = []; gw.crates = []; gw.items = []; gw.pads = [];
   const w = wardens[0]; gw.sentries = [w];
   A.job = S.bountyById('warden'); A.jobDone = false; A.bounty = 0;
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
@@ -773,7 +685,7 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   ok(gw.items.some(i => i.k === 'g' && S.BOSS_GEAR.includes(i.v)), 'a downed Warden drops boss-only Seal gear');
   ok(A.wardensDowned === 1 && A.jobDone && A.bounty === S.bountyById('warden').pay / 2, 'downing the Warden completes the Warden bounty');
   gw.time += G.TUNE.SEAL.respawn + 10; gw.update();
-  ok(w.state === 'dead' && gw.warden === null, 'a downed Warden never respawns in the same window');
+  ok(w.state === 'dead' && gw.warden === null && G.TUNE.WARDEN_BACK > G.TUNE.SEAL.respawn + 10, 'a downed Warden is not back for a long while (WARDEN_BACK)');
 
   // named materials: bag slots, buyer bonuses, extraction payout, safe pocket priority
   const core = gw.items.find(i => i.k === 'm' && i.v === 'warden_core');
@@ -836,10 +748,10 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   const gyroSpd = S.speedOf({ weapon: 'rail', armor: '', gadget: '', mods: ['gyro_mount'] }, false, true);
   ok(gyroSpd > baseSpd, `GYRO MOUNT raises move speed and softens recoil slowdown (${baseSpd.toFixed(1)} -> ${gyroSpd.toFixed(1)})`);
 
-  // 3. In-match fitting, slot swapping, duplicate rejection, weapon swap preservation, vault drops, and death spill
-  const gm = G.createMatch({ seed: 31 }), A = gm.addPlayer('A', false), B = gm.addPlayer('B', false);
+  // 3. In-the-field fitting, slot swapping, duplicate rejection, weapon swap preservation, vault drops, and death spill
+  const gm = world({ seed: 31 }), A = gm.addPlayer('A', false), B = gm.addPlayer('B', false);
   for (const p of [A, B]) p.build = '';
-  gm.newMatch(); gm.walls = []; gm.crates = []; gm.items = [];
+  arena(gm, A, B);
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
   gm.items = [
     { id: 9101, x: 0, y: 0, k: 'd', v: 'shred_tip' },
@@ -936,13 +848,13 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   // every reactive log matches LORE.md verbatim, starts with LOG:, fits on a phone screen, and uses only pixel-font glyphs
   const allowedGlyph = /^[A-Z0-9/.,!?:+\-'#() ]+$/;
   const allReactive = Object.values(L.REACTIVE_LOGS).flatMap(b => [...(b.human || []), ...(b.visitor || []), ...(b.either || [])]);
-  ok(allReactive.length >= 90 && allReactive.every(l => l.startsWith('LOG: ') && l.length <= 80 && allowedGlyph.test(l)),
+  ok(allReactive.length >= 80 && !['by_gates', 'won', 'late_out'].some(k => L.REACTIVE_LOGS[k]) && allReactive.every(l => l.startsWith('LOG: ') && l.length <= 80 && allowedGlyph.test(l)),
     `all reactive operator logs fit the pixel font and phone line width (${allReactive.length} lines)`);
   ok(allReactive.every(l => loreMd.includes(l)), 'every reactive operator log matches LORE.md verbatim');
 
   // endLife emits a compact 'L' summary event for people (never bots) with the fields reactive logs key on
-  const gl = makeMatch({ seed: 13 }), H = gl.addPlayer('H', false), K = gl.addPlayer('Kade', true), V = gl.addPlayer('V', false, [['side', { id: 'visitor' }]]);
-  gl.newMatch(); gl.walls = []; gl.crates = []; gl.items = []; gl.events.length = 0;
+  const gl = world({ seed: 13, withSeal: true }), H = gl.addPlayer('H', false), K = gl.addPlayer('Kade', true), V = gl.addPlayer('V', false, [['side', { id: 'visitor' }]]);
+  arena(gl, H, K, V); gl.events.length = 0;
   const sentry = gl.sentries[0];
   gl.damageRaider(H, 999, sentry);
   const sEv = gl.events.find(e => e[0] === 'L' && e[1] === H.id);
@@ -951,7 +863,7 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   ok(!gl.events.some(e => e[0] === 'L' && e[1] === K.id), 'bots never emit per-player endLife summary events');
 
   // downed by a named lore rig + safe pocket relic + mid-reload
-  gl.newMatch(); gl.walls = []; gl.crates = []; gl.items = []; gl.events.length = 0;
+  arena(gl, H, K, V); gl.events.length = 0;
   H.relics = ['A FAMILY PHOTO']; H.reloadT = 0.5;
   gl.damageRaider(H, 999, K);
   const kEv = gl.events.find(e => e[0] === 'L' && e[1] === H.id);
@@ -962,11 +874,11 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
     `reactiveTriggers orders named rig ahead of secondary triggers (${kTrigs.slice(0, 4).join(', ')})`);
 
   // extracted unhurt & clean with a relic
-  gl.newMatch(); gl.walls = []; gl.crates = []; gl.items = []; gl.events.length = 0;
+  arena(gl, H, K, V); gl.events.length = 0;
   V.salvage = 150; V.relics = ['A WATCH LOG'];
   gl.extract(V);
   const eEv = gl.events.find(e => e[0] === 'L' && e[1] === V.id);
-  ok(eEv && (eEv[2].outcome === 'out' || eEv[2].outcome === 'won') && eEv[2].taken === 0 && eEv[2].relics === 1,
+  ok(eEv && eEv[2].outcome === 'out' && eEv[2].taken === 0 && eEv[2].relics === 1,
     'extracting emits an endLife summary with taken damage and relics');
 
   // pickLog: first run stays on the opening line; subsequent runs pick reactive lines, skip seen ones, switch sides, and fall back to LOGS
@@ -979,7 +891,7 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   const pFall = L.pickLog(0, 'human', { outcome: 'down', by: 'seal', side: 'human', life: 60 }, { seen: L.REACTIVE_LOGS.by_seal.human });
   ok(!pFall.reactive && (L.LOGS.human.includes(pFall.text) || L.LOGS.either.includes(pFall.text)),
     'when all matching reactive lines have been seen recently, pickLog falls back to the general operator logs');
-  const pSwitch = L.pickLog(0, 'visitor', { outcome: 'out', side: 'human', salvage: 50, taken: 30, kills: 1, gates: 90, low: 70 });
+  const pSwitch = L.pickLog(0, 'visitor', { outcome: 'out', side: 'human', salvage: 50, taken: 30, kills: 1, low: 70 });
   ok(pSwitch.reactive && pSwitch.trigger === 'switched' && L.REACTIVE_LOGS.switched.visitor.includes(pSwitch.text),
     'switching buyers between launches triggers a buyer-switch reactive log');
   gl.dispose();
@@ -987,9 +899,9 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
 
 // precision inner-cone crits and hit event flags (armor, armor break, crit, kill)
 {
-  const gm = G.createMatch({ seed: 7 }), A = gm.addPlayer('A', false), B = gm.addPlayer('B', false);
+  const gm = world({ seed: 7 }), A = gm.addPlayer('A', false), B = gm.addPlayer('B', false);
   for (const p of [A, B]) p.build = '';
-  gm.newMatch(); gm.walls = []; gm.crates = []; gm.items = [];
+  arena(gm, A, B);
   const W = G.GEAR.pistol;
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
   at(A, 0, 0); at(B, 140, 0);
@@ -1033,7 +945,7 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   ok(S.validRigMods(['loader', 'unflinching', 'scav_mod', 'sprint_mod'], 5).length === 3, 'at most 3 rig combat mods can be socketed at once');
 
   // In-field mechanics: tiered carry-in, Seal Cores from Warden/sentries, Siphon + Vanguard + Masterwork kill perks, Smuggler Rig bag cap
-  const g = G.createMatch({ seed: 11, withSeal: true });
+  const g = world({ seed: 11, withSeal: true });
   const A = g.addPlayer('A', false, [
     ['build', { id: 'brawler' }],
     ['bench', { lvl: 5 }],
@@ -1041,8 +953,8 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
     ['carry', { kit: { weapon: 'rifle', armor: 'vest' }, tiers: { weapon: 3, armor: 2 } }],
   ]);
   const B = g.addPlayer('B', false);
-  g.newMatch(); g.walls = []; g.crates = []; g.items = [];
-  ok(A.kit.weapon === 'rifle' && A.tiers.weapon === 3 && A.kit.armor === 'vest' && A.tiers.armor === 2, 'custom stash loadout carries gear and tiers into the match');
+  arena(g, A, B);
+  ok(A.kit.weapon === 'rifle' && A.tiers.weapon === 3 && A.kit.armor === 'vest' && A.tiers.armor === 2, 'custom stash loadout carries gear and tiers into the city');
   ok(G.armorOf(A) === S.GEAR.vest.ar + S.TIER_FX[2].armor.ar + S.RIG_MODS.heavy_plate.ar, `Mk II armor + Reinforced Chassis mod combine (${G.armorOf(A)})`);
   ok(S.bagCap(A.rigMods) === S.BAG + 2, 'Smuggler Rig mod expands bag capacity to 10 slots');
 
@@ -1069,9 +981,101 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   g.dispose();
 }
 
+// ---------- the open world: launching, relaunching, and the city's own lifecycles ----------
+{ // the launch screen: join, pick a bounty, launch; go down, and launch again once RELAUNCH has passed
+  const w = world({ seed: 41 }), P = w.addPlayer('P', false), Q = w.addPlayer('Q', false);
+  const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
+  ok(P.state === 'spec' && !P.job, 'a person who joins is on the launch screen');
+  const offers = S.bountiesOn(w.deal + w.shift, 'human'), pick = offers[offers.length - 1];
+  w.input(P, 'job', { id: pick.id }); w.input(P, 'launch', {}); w.update();
+  ok(P.state === 'in' && P.job && P.job.id === pick.id && !P.jobDone && Q.state === 'spec', `launching drops you in with the bounty you picked (${pick.id}), and nobody else`);
+  w.input(P, 'job', { id: 'not-a-bounty' });
+  ok(P.jobPick === pick.id, 'a bounty that does not exist cannot be picked');
+  w.deploy(Q); w.walls = []; w.crates = []; w.items = []; w.pads = [];
+  w.damageRaider(P, 999, Q); const downT = w.time;
+  ok(P.state === 'dead' && P.endT === downT && Q.kills === 1, 'going down ends your run: you are back on the launch screen');
+  w.input(P, 'launch', {}); w.update();
+  ok(P.state === 'dead', `you can't launch again straight away (RELAUNCH ${G.TUNE.RELAUNCH}s)`);
+  for (let i = 0; i < 30 * G.TUNE.RELAUNCH + 2 && P.state !== 'in'; i++) { at(Q, 900, 900); w.update(); }
+  ok(P.state === 'in' && w.time - downT >= G.TUNE.RELAUNCH && P.hp === 100 && P.killer === '' && P.kills === 0, `a launch asked for early goes once RELAUNCH has passed (${(w.time - downT).toFixed(2)}s)`);
+  w.pads.push(openPad(P.x, P.y)); const px = P.x, py = P.y;
+  for (let i = 0; i < 30 * (G.EXTRACT + G.CALL_ARM + 0.5) && P.state === 'in'; i++) { at(P, px, py); at(Q, 900, 900); w.update(); }
+  ok(P.state === 'out' && P.endT === w.time, 'extracting ends the run too (outcome out)');
+  const lives = w.takeLives();
+  ok(lives.some(l => !l.bot && l.outcome === 'down') && lives.some(l => !l.bot && l.outcome === 'out') && lives.every(l => l.outcome !== 'won'), 'each life ends as down or out: nobody "wins"');
+  w.input(P, 'launch', {}); for (let i = 0; i < 30 * (G.TUNE.RELAUNCH + 0.2); i++) { at(Q, 900, 900); w.update(); }
+  ok(P.state === 'in', 'and you can launch again after getting out');
+  w.dispose();
+}
+{ // an opened crate fills up again CRATE_BACK after, once no rig is near it
+  const w = world({ seed: 42 }), P = w.addPlayer('P', false);
+  arena(w, P);
+  const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
+  w.crates = [{ x: 0, y: 0, open: false, t: 0 }];
+  for (let i = 0; i < 36; i++) { at(P, 0, 0); w.update(); }
+  const cr = w.crates[0];
+  ok(cr.open && cr.back >= G.TUNE.CRATE_BACK[0] && cr.back <= G.TUNE.CRATE_BACK[1], `an opened crate is due back in CRATE_BACK (${cr.back | 0}s)`);
+  w.time = cr.openT + cr.back + 1;
+  for (let i = 0; i < 45; i++) { at(P, 150, 0); w.update(); }
+  ok(cr.open, 'it stays open while a rig is near it');
+  for (let i = 0; i < 45; i++) { at(P, 1500, 1500); w.update(); }
+  ok(!cr.open && cr.t === 0, 'once nobody is near it fills up again');
+  for (let i = 0; i < 36; i++) { at(P, 0, 0); w.update(); }
+  ok(cr.open, 'and can be searched again');
+  w.dispose();
+}
+{ // loot left on the ground is gone after ITEM_LIFE
+  const w = world({ seed: 43 }), P = w.addPlayer('P', false);
+  arena(w, P);
+  const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
+  w.items = [{ id: 9990, x: 500, y: 500, k: 's', v: 20 }, { id: 9991, x: 520, y: 500, k: 'g', v: 'rifle' }];
+  w.time += G.TUNE.ITEM_LIFE - 2;
+  for (let i = 0; i < 30; i++) { at(P, -1500, -1500); w.update(); }
+  ok(w.items.length === 2, 'loot on the ground lasts a while');
+  for (let i = 0; i < 60; i++) { at(P, -1500, -1500); w.update(); }
+  ok(w.items.length === 0, `and is gone ITEM_LIFE (${G.TUNE.ITEM_LIFE}s) after it was dropped`);
+  w.items = [{ id: 9992, x: 500, y: 500, k: 's', v: 20 }];
+  for (let i = 0; i < 45; i++) { at(P, -1500, -1500); w.update(); }
+  ok(w.items.length === 1, 'loot dropped later lasts its own ITEM_LIFE');
+  w.dispose();
+}
+{ // the lift pads: open a while, shut, and open again somewhere else
+  const w = world({ seed: 44 });
+  ok(w.pads.length >= 4 && w.pads.every(d => d.at <= G.TUNE.PADS.warn && d.closeAt > d.at), `the city has its pads (${w.pads.length}), each open within ${G.TUNE.PADS.warn}s`);
+  const d0 = w.pads[0];
+  w.time = Math.max(w.time, d0.at); w.update();
+  ok(d0.open && w.events.some(e => e[0] === 'f' && /PAD OPEN/.test(e[3])), 'a pad opens when its time comes (told to the rigs near it)');
+  w.time = d0.closeAt; w.update();
+  const d1 = w.pads[0];
+  ok(d1 !== d0 && !d1.open && Math.hypot(d1.x - d0.x, d1.y - d0.y) > 1 && d1.at >= w.time + G.TUNE.PADS.warn, `then it shuts and moves (${d0.x | 0},${d0.y | 0} -> ${d1.x | 0},${d1.y | 0})`);
+  w.time = d1.at; w.update();
+  ok(d1.open && w.pads[0] === d1, 'and opens again in its new place');
+  w.dispose();
+}
+{ // bots keep the city at its count: a downed bot comes back, and a person's place is a bot's
+  const w = world({ seed: 45, bots: 4 });
+  const bots = () => Object.values(w.players).filter(p => p.bot);
+  for (let i = 0; i < 30 * 3.5; i++) w.update();   // (they drop in over the first few seconds)
+  ok(bots().length === 4 && bots().every(b => b.state === 'in'), 'a new world is filled with its bots');
+  const [b0, b1] = bots();
+  w.damageRaider(b0, 999, null); w.extract(b1);
+  ok(b0.state === 'dead' && b1.state === 'out', 'bots go down and get out like anyone');
+  for (let i = 0; i < 30 * (G.TUNE.BOT_BACK[1] + 2); i++) w.update();
+  ok(bots().length === 4 && bots().filter(b => b.state === 'in').length === 4, `bots that left the field are back within BOT_BACK (${bots().filter(b => b.state === 'in').length} of 4 in)`);
+  const H = w.addPlayer('H', false); w.update();
+  ok(bots().length === 4, 'a person joining does not pull a bot out of the field');
+  w.damageRaider(bots()[0], 999, null);
+  for (let i = 0; i < 40; i++) w.update();
+  ok(bots().length === 3, 'but the next bot out of the field makes room for them');
+  w.removePlayer(H);
+  for (let i = 0; i < 30 * 5; i++) w.update();
+  ok(bots().length === 4 && bots().every(b => b.state === 'in'), 'when the person leaves, a bot takes their place again');
+  w.dispose();
+}
+
 test('starting callsigns: none is reserved, all fit, and a reroll never repeats the current one', async () => {
-  const { BOT_NAMES } = await import('../src/server/match/tuning.js');
-  const reserved = new Set(['THE STORM', 'THE GATES', 'A SENTRY', 'WARDEN', 'THE WARDEN', 'RAIDER', ...S.WARDEN_NAMES, ...BOT_NAMES].map(n => n.toUpperCase()));
+  const { BOT_NAMES } = await import('../src/server/world/tuning.js');
+  const reserved = new Set(['THE CITY', 'THE STORM', 'THE GATES', 'A SENTRY', 'WARDEN', 'THE WARDEN', 'RAIDER', ...S.WARDEN_NAMES, ...BOT_NAMES].map(n => n.toUpperCase()));
   assert.equal(new Set(S.PILOT_NAMES.map(n => n.toUpperCase())).size, S.PILOT_NAMES.length, 'no duplicates');
   for (const n of S.PILOT_NAMES) {
     assert.ok(n.length <= 12, `${n} fits the 12-character limit`);

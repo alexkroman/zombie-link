@@ -1,9 +1,8 @@
 // Bots launch like people do: each launch, a bot stands in for a player some days into the game, drawn the way the
-// people in a match are spread (most launches come from players who stayed: retention), and brings what that player
+// people in the city are spread (most launches come from players who stayed: retention), and brings what that player
 // would own by then. That covers builds unlocked (archive sets), plating, rig energy and combat mods, Mk II/III gear
 // carried in from the stash, and bench-fitted gun mods.
-// The rows (T.BOT_LADDER, src/server/match/tuning.js) come from the economy model: `npm run progression` works them out
-// from bot matches and the 30-day cohort (tools/economy.js), and test/progression.test.js checks they still match it.
+// The rows are T.BOT_LADDER (src/server/world/tuning.js), each a stage of a player's first two months.
 // TUNE='{"BOT_LADDER":[]}' turns it off: every bot then launches a random paid build and nothing else, as before.
 import * as S from '../../shared/sim.js';
 import { T } from './tuning.js';
@@ -23,7 +22,7 @@ export function pickRow(rand, ladder = T.BOT_LADDER) {
   return ladder.find(row => (r -= row.w) < 0) || ladder[ladder.length - 1];
 }
 
-// what a bot launches with, standing in for a player at `row` (rand: the match's seeded random)
+// what a bot launches with, standing in for a player at `row` (rand: the world's seeded random)
 export function profileFor(row, rand) {
   const pick = a => a[Math.floor(rand() * a.length)];
   const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };

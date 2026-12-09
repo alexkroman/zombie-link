@@ -1,0 +1,76 @@
+// The world's tuning table (overridable via TUNE='{"RIGS":20}', and SIZE via WORLD_SIZE) and world-level constants.
+import { z } from 'zod';
+
+export const T = {
+  // the world: one city, always running. People launch into it when they like and leave by extracting (or not)
+  SIZE: 12000,          // the city is SIZE units on a side (a phone sees 800 across)
+  RIGS: 40,             // bots keep at least this many rigs in the city; each person who joins takes a bot's place
+  BOT_BACK: [6, 16],    // seconds before a bot that went down or got out launches again (if it's still wanted)
+  BOT_LIFE: [240, 480], // a bot heads for a pad after this long in the city, whatever it carries
+  RELAUNCH: 2,          // a person can launch again this long after going down or getting out
+  CRATE_BACK: [90, 180], VAULT_BACK: [240, 420],   // an opened crate (vault) fills up again this long after (once nobody is near)
+  ITEM_LIFE: 150,       // loot left on the ground is gone after this long
+  WARDEN_BACK: 480,     // the Warden is back this long after going down
+  SHIFT: 600,           // the buyers put up new bounties this often
+  PADS: { area: 12e6, warn: 20, open: [100, 170], gap: [4, 12] },   // a lift pad for every area units^2; announced warn s ahead, open a while, then it moves
+  SLEEP: 1400,          // a sentry with no rig this close stands still (nobody's there to see it)
+  ATTACKERS: 2,         // at most this many bots and sentries go after the same rig at once (one that shoots back always may)
+  FEED_R: 2400,         // a kill, a lift or a vault is told to the phones this close to it
+  BOT_LEAD: 0.5, BOT_ACQUIRE: 0.4, BOT_SPREAD: 0.06,   // bots aim like a decent human, not a machine
+  BOT_CALM: [100, 130], CALM: { sight: 140, reach: 120, flee: 70 }, HUNT: { sight: 300, flee: 45 },
+  CALM_BREAK: { min: 22, crate: 3, equip: 4, vault: 25, padOpen: 15, salvage: { hunter: 100, camper: 180, looter: 260 } },
+  STYLES: {
+    hunter: { w: 3, calm: 0.5, flee: 35, chase: 6, hear: 600, greed: 1.4 },
+    looter: { w: 4, calm: 1, flee: 60, chase: 0, hear: 0 },
+    camper: { w: 2, calm: 0.8, flee: 45, chase: 2, hear: 350, camp: true },
+  },
+  COVER_AT: 60,
+  VS_HUMAN: { acquire: 0.75, spread: 0.1, calmSight: 90, crit: 0.6 },
+  CRATE_SALVAGE: [12, 28],
+  CRATE_AREA: 75000,
+  FILL: 0.16,
+  COVER: [240, 5],
+  VAULT_SHARE: 0.06, VAULT_TIME: 4, VAULT_SALVAGE: [40, 80], VAULT_BIAS: 0.9,
+  DMG: 3,
+  BOT_GREED: [150, 300],
+  SEAL: { per: 0.45, hp: 280, speed: 0.62, patrol: 0.6, sight: 300, hear: 650, vault: 900, call: 1300, respond: 0.3, acquire: 0.5, guard: 140, leash: 450,
+    W: { range: 280, dmg: 6, rate: 1.6, spread: 0.06, speed: 650, hold: 0.6, mag: 8, reload: 2.2 }, salvage: [45, 75], respawn: 45, coreChance: 0.5, answer: 60 },
+  WARDEN: { hp: 520, speed: 0.48, patrol: 0.55, sight: 340, hear: 750, vault: 1100, call: 1000, acquire: 0.45, guard: 160, leash: 520,
+    W: { range: 310, dmg: 7, pellets: 2, rate: 1.15, spread: 0.08, speed: 620, hold: 0.65, mag: 6, reload: 2.5 }, salvage: [60, 90] },
+  BOT_LADDER: [   // bots launch as players some days in, with what they'd own (ladder.js); w: share of launches
+    {day: 1, w: 0.125, plate: 0, energy: 0, rig: 0, mk: 0, builds: 0, sets: 0, carry: 0.15, mods: 0},
+    {day: 2, w: 0.05, plate: 3, energy: 1, rig: 1, mk: 0, builds: 0, sets: 0, carry: 0.35, mods: 0.5},
+    {day: 3, w: 0.064, plate: 4, energy: 1, rig: 2, mk: 0, builds: 0, sets: 0, carry: 0.35, mods: 0.5},
+    {day: 5, w: 0.047, plate: 6, energy: 1, rig: 3, mk: 1, builds: 0, sets: 0, carry: 0.7, mods: 1},
+    {day: 7, w: 0.057, plate: 7, energy: 2, rig: 3, mk: 2, builds: 0, sets: 1, carry: 0.7, mods: 1},
+    {day: 10, w: 0.062, plate: 8, energy: 2, rig: 5, mk: 3, builds: 1, sets: 1, carry: 0.7, mods: 1},
+    {day: 14, w: 0.088, plate: 10, energy: 3, rig: 7, mk: 3, builds: 1, sets: 2, carry: 0.7, mods: 1.5},
+    {day: 21, w: 0.092, plate: 10, energy: 4, rig: 8, mk: 4, builds: 2, sets: 3, carry: 0.7, mods: 1.5},
+    {day: 30, w: 0.231, plate: 10, energy: 5, rig: 8, mk: 6, builds: 4, sets: 5, carry: 0.7, mods: 1.5},
+    {day: 60, w: 0.182, plate: 10, energy: 5, rig: 8, mk: 6, builds: 6, sets: 8, carry: 0.7, mods: 1.5},
+  ],
+  GEAR_CHANCE: 0.10,
+  MAT_CHANCE: 0.18,
+  MOD_CHANCE: 0.06,
+};
+
+const tuneShape = Object.fromEntries(Object.entries(T).map(([k, v]) => [k,
+  typeof v === 'number' ? z.number().finite() : typeof v === 'boolean' ? z.boolean() : Array.isArray(v) ? z.array(z.any()) : z.record(z.string(), z.any())]));
+const tune = z.object(tuneShape).partial().strict().parse(JSON.parse(process.env.TUNE || '{}'));
+Object.assign(T, tune);
+if (process.env.WORLD_SIZE) T.SIZE = +process.env.WORLD_SIZE;
+if (process.env.WORLD_RIGS) T.RIGS = +process.env.WORLD_RIGS;
+
+export const CALL_ARM = 1;
+export const SEARCH_TIME = 1;
+export const SEARCH_R = 80;
+export const PICKUP_R = 64;
+export const GRAB = 72;
+export const asBot = t => t.bot;
+export const COLORS = ['#4da6ff', '#ff5c5c', '#ffd23f', '#c77dff', '#3ddbd9', '#ff9f1c', '#ff6fb5', '#8ce36a', '#e8e0c8'];
+export const BOT_NAMES = ['Rook', 'Vex', 'Kade', 'Juno', 'Pike', 'Moss', 'Wren', 'Sable', 'Ash', 'Ixil', 'Oro', 'Thessa', 'Quill', 'Ume', 'Hesh'];
+// the navigation mesh's settings (nav-worker.js builds with the same ones): tiled, so a city of any size builds
+export const NAV = {
+  cs: 6, ch: 2, walkableRadius: 2, walkableHeight: 5, walkableClimb: 1, walkableSlopeAngle: 45, tileSize: 128,
+  maxEdgeLen: 200, maxSimplificationError: 1.3, minRegionArea: 4, mergeRegionArea: 20, maxVertsPerPoly: 6, detailSampleDist: 6, detailSampleMaxError: 1,
+};
