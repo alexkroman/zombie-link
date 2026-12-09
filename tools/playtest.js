@@ -118,7 +118,7 @@ function findPath(m, from, to) {
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let b = k; if (l < heap.length && heap[l][0] < heap[b][0]) b = l; if (r < heap.length && heap[r][0] < heap[b][0]) b = r; if (b === k) break; [heap[b], heap[k]] = [heap[k], heap[b]]; k = b; } } return top; };
   cost[si] = 0; push(h(si), si);
   let found = false, steps = 0;
-  while (heap.length && steps++ < 400000) {
+  while (heap.length && steps++ < n * n) {
     const [, i] = pop(); if (done[i]) continue; done[i] = 1;
     if (i === gi) { found = true; break; }
     const x = i % n, y = (i / n) | 0;
@@ -148,6 +148,7 @@ async function phone(browser, n, results, server) {
   }, [buildOf(n, 0), sideOf(n), STASH, `TEST${n}`, [...new Set([...UNLOCKED, ...builds])]]);
   const p = await c.newPage(), errors = [];
   p.on('pageerror', e => errors.push(e.message));
+  p.on('response', q => { if (q.status() >= 400) errors.push(`HTTP ${q.status()} ${q.request().method()} ${q.url().replace(/^https?:\/\/[^/]+/, '')}`); });
   p.on('console', msg => { if (msg.type() === 'error' || (msg.type() === 'warning' && !/GPU|WebGL|AudioContext|GL Driver/i.test(msg.text()))) errors.push(`console ${msg.type()}: ${msg.text().slice(0, 200)}`); });
   await p.goto(`http://localhost:${PORT}`);
   await p.waitForFunction(() => window.brakinglight && brakinglight.room && brakinglight.me && brakinglight.room.state.players.get(String(brakinglight.me)) && brakinglight.room.state.walls.length, null, { timeout: 60000 });
@@ -284,7 +285,8 @@ async function phone(browser, n, results, server) {
       }
       if (!g) {   // nothing in sight: a far point of the city (a new one now and then)
         if (!goal || !goal.wander || d2(goal) < 60 || Date.now() - goalT > 45000) {
-          const lim = map.half * 0.85; goal = { id: 'w' + i, wander: 1, x: (Math.random() * 2 - 1) * lim, y: (Math.random() * 2 - 1) * lim }; goalT = Date.now(); pathTo = null;
+          const lim = map.half * 0.85, a = Math.random() * Math.PI * 2, far = 500 + Math.random() * 1000, c = v => Math.max(-lim, Math.min(lim, v));
+          goal = { id: 'w' + i, wander: 1, x: c(r.x + Math.cos(a) * far), y: c(r.y + Math.sin(a) * far) }; goalT = Date.now(); pathTo = null;
         }
         g = goal;
       }
@@ -299,7 +301,10 @@ async function phone(browser, n, results, server) {
       // the way there: planned on the walk grid (again every few seconds, or when it changes)
       if (!pathTo || pathTo !== goal.id || Date.now() - pathT > 4000 || !path_ || !path_.length) {
         path_ = findPath(map, r, goal); pathTo = goal.id; pathT = Date.now();
-        if (!path_) { if (goal.wander) { goal = null; } else bad.add(goal.id); pathTo = null; r = await read(); i++; continue; }
+        if (!path_) {   // no way found on the grid: give up on loot; for a pad or a walk, head straight for it and let the unsticking sort it out
+          if (!goal.pad && !goal.wander) { bad.add(goal.id); pathTo = null; r = await read(); i++; continue; }
+          path_ = [{ x: goal.x, y: goal.y }];
+        }
       }
       while (path_.length > 1 && d2(path_[0]) < 20) path_.shift();
       const wp = path_[0];

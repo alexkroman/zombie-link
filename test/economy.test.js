@@ -9,8 +9,8 @@ import * as E from '../tools/economy.js';
 
 const meas = await E.measure({ minutes: 20, seed: 1 });
 const loop = E.progress(meas);
-// two kinds of player, a session a day: regular (6 runs) and casual (3 runs)
-const regular = E.cohort(meas, { perDay: 6 }), casual = E.cohort(meas, { perDay: 3 });
+// two kinds of player, a session a day: regular (20 minutes) and casual (10 minutes)
+const regular = E.cohort(meas, { perDay: E.runsIn(meas, E.SESSIONS.regular) }), casual = E.cohort(meas, { perDay: E.runsIn(meas, E.SESSIONS.casual) });
 console.log(E.economyReport(meas, '# ').join('\n'));
 
 const R5 = S.STANDING_RANKS[S.STANDING_RANKS.length - 1].need;   // the best standing: the best fence pay, the biggest discount
@@ -138,7 +138,7 @@ test('rewards keep coming, spacing out gradually, with no wall', () => {
 test('the whole loop lasts many hours without becoming a hopeless grind', () => {
   assert.ok(loop.done, `the average operator never finishes: ${loop.left.join(', ')}`);
   const h = loop.done * meas.runMin / 60;
-  assert.ok(loop.done >= 100 && loop.done <= 600, `everything bought at run ${loop.done} (~${h.toFixed(0)} h; target 100-600 runs)`);
+  assert.ok(h >= 3 && h <= 15, `everything bought at run ${loop.done} (~${h.toFixed(1)} h of play; target 3-15 h)`);
   assert.ok(loop.archiveDone >= 30 && loop.archiveDone <= 400, `archive full at run ${loop.archiveDone} (target 30-400)`);
   const p = E.poles(meas.perLife), r = Math.max(p.salvage, p.cores) / Math.min(p.salvage, p.cores);
   assert.ok(r <= 2.5, `salvage takes ${p.salvage.toFixed(0)} runs, cores ${p.cores.toFixed(0)}: one currency stops mattering`);

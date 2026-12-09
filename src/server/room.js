@@ -35,6 +35,7 @@ const bin = (map, k, v) => { let a = map.get(k); if (!a) map.set(k, a = []); a.p
 
 export class WorldRoom extends Room {
   maxClients = WORLD_MAX;
+  autoDispose = false;   // the city keeps going with nobody in it (index.js opens it at startup, so joins never race to make it)
 
   inputs = this.defineInput(MoveInput);
 
@@ -63,6 +64,7 @@ export class WorldRoom extends Room {
     this.state = new State();
     this.world = createWorld({
       seed: process.env.SEED ? +process.env.SEED >>> 0 : undefined,
+      bots: process.env.WORLD_RIGS ? TUNE.RIGS : 0,   // the live city is people only; WORLD_RIGS fills it with bots (load and play tests)
       buildNav,
       onWalls: (walls, districts = []) => {
         const sw = this.state.walls; sw.clear();
@@ -244,6 +246,6 @@ export class WorldRoom extends Room {
     if (this.counted) { worlds--; this.counted = false; }
     this.disposed = true;
     load.rooms.delete(this);
-    this.world.dispose();
+    if (this.world) this.world.dispose();
   }
 }

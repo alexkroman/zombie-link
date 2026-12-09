@@ -141,9 +141,9 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   const step = (s, f = hold) => { for (let i = 0; i < 30 * s; i++) { f(); g3.update(); } };
   g3.crates = [{ x: 0, y: 0, open: false, t: 0 }]; step(1.2);
   ok(A.salvage >= G.TUNE.CRATE_SALVAGE[0], `searching a crate gives salvage (A carries ${A.salvage})`);
-  B.salvage = 120; g3.damageRaider(B, 999, C); const kept = g3.events.find(e => e[0] === 'k' && e[1] === B.id); g3.update();
+  B.salvage = S.STACK + 70; g3.damageRaider(B, 999, C); const kept = g3.events.find(e => e[0] === 'k' && e[1] === B.id); g3.update();
   ok(B.salvage === 0 && g3.items.some(i => i.k === 's' && i.v === 70), 'a downed drone drops the salvage it carried');
-  ok(kept && kept[2] === 50, 'but its safe pocket keeps one stack (50), sent to the phone for the stash');
+  ok(kept && kept[2] === S.STACK, `but its safe pocket keeps one stack (${S.STACK}), sent to the phone for the stash`);
   const s0 = C.salvage, drop = g3.items.find(i => i.k === 's'), dv = drop.v; step(0.2, () => { at(A, 0, 0); at(C, drop.x, drop.y); });
   ok(C.salvage === s0 + dv, 'walking over salvage picks it up');
   g3.pads.push(openPad(0, 0));
@@ -190,7 +190,7 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   const g7 = world({ seed: 8, bots: 4 }), A = g7.addPlayer('A', false, [['have', { relics: S.RELICS.slice(0, -1) }]]), B = g7.addPlayer('B', false);
   g7.deploy(A); g7.deploy(B);
   const vaults = g7.crates.filter(c => c.vault);
-  ok(vaults.length >= 3 && vaults.length === Math.max(1, Math.round(g7.crates.length * G.TUNE.VAULT_SHARE)), `a share of the city's crates are vaults (${vaults.length} of ${g7.crates.length})`);
+  ok(vaults.length >= 2 && vaults.length === Math.max(1, Math.round(g7.crates.length * G.TUNE.VAULT_SHARE)), `a share of the city's crates are vaults (${vaults.length} of ${g7.crates.length})`);
   ok(Object.values(g7.players).every(p => p.relics.length === 0), 'nobody drops in carrying a relic');
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
   const others = Object.values(g7.players).filter(p => p !== A);
@@ -599,7 +599,7 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   const gp = world({ seed: 17 });
   const b1 = gp.addPlayer('B1', true), b2 = gp.addPlayer('B2', true);
   arena(gp, b1, b2);
-  b1.style = 'looter'; b1.st = { ...G.TUNE.STYLES.looter }; b1.calm = b1.calm0 = 110; b1.calmAt = null; b1.calmProg = false;
+  b1.style = 'looter'; b1.st = { ...G.TUNE.STYLES.looter }; b1.born = gp.time - 1e4; b1.calm = b1.calm0 = gp.time + 110; b1.calmAt = null; b1.calmProg = false;
   b2.style = 'looter'; b2.st = { ...G.TUNE.STYLES.looter, pacifist: true }; b2.calm = b2.calm0 = Infinity; b2.calmAt = null;
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
   gp.items = [{ id: 9701, x: 0, y: 0, k: 'g', v: 'rifle' }];

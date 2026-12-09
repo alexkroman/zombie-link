@@ -1772,14 +1772,14 @@ class Sticks {
     this.visible = false; this.rlKey = '';
     const mk = (zone, color) => nipplejs.create({ zone, mode: 'static', position: { left: '50%', top: '50%' }, size: STICK_R * 2, color: { back: `${color}1f`, front: color }, restOpacity: 0.75, fadeTime: 0 });
     this.move = mk(this.lEl, '#e8b830');
-    this.move.on('move', (_, d) => {
+    this.move.on('move', ({ data: d }) => {   // nipplejs 1.x hands one {type, target, data} event
       const f = Math.min(1, d.force || 0);
       mv.dx = Math.cos(d.angle.radian) * f; mv.dy = -Math.sin(d.angle.radian) * f;
     });
     this.move.on('end', () => { mv.dx = mv.dy = 0; });
     this.aim = mk(this.rEl, '#ff5a3a');
     this.aim.on('start', () => { aiming = false; });
-    this.aim.on('move', (_, d) => {
+    this.aim.on('move', ({ data: d }) => {
       if (d.distance >= STICK_R * DEAD) { aiming = true; aimA = Math.atan2(-Math.sin(d.angle.radian), Math.cos(d.angle.radian)); }
     });
     this.aim.on('end', () => { if (aiming) facing(); aiming = false; aimA = null; });

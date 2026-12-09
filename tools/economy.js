@@ -135,7 +135,10 @@ export function progress(meas, { perDay = 8, cap = 5000 } = {}) {
 }
 
 // ---------- retention: a cohort of players, day by day ----------
-// Each simulated player plays `perDay` runs a day (a ~20-minute session). Every run is a real life drawn from the
+// A session is play time, not a number of runs: runs get longer or shorter as the world is tuned
+export const SESSIONS = { regular: 20, casual: 10 };   // minutes a day
+export const runsIn = (meas, minutes) => Math.max(1, Math.round(minutes / meas.runMin));
+// Each simulated player plays `perDay` runs a day (runsIn(meas, SESSIONS[who])). Every run is a real life drawn from the
 // bot runs, with its luck: a big haul, a wipe, a relic. Salvage is banked as the phone does (standing pay, the
 // day's first extraction doubled, duplicates paid), relics are named the way the server names them (usually one
 // you're missing) so sets really finish, and each run the player buys the cheapest permanent upgrade it can
@@ -274,9 +277,10 @@ export function economyReport(meas, pad = '') {
   r.push(`  currencies   every sink's salvage (${pp.salvageTotal}) takes ${pp.salvage.toFixed(0)} runs, its Seal Cores (${pp.coresTotal}) ${pp.cores.toFixed(0)} (target: within 2.5x of each other); a core is worth ~${f(coreValue())} salvage`);
   r.push(`  endgame      a launch still costs ${f(eg.cost)} of a run's ${f(eg.income)} (${(100 * eg.share).toFixed(0)}%, target 20%-80%)`);
   r.push(`  caches       a crate is worth ~${f(cv.crate)} (${f(cv.crateRate)}/s searching), a vault ~${f(cv.vault)} (${f(cv.vaultRate)}/s, target at least 1.5x a crate's rate)`);
-  for (const [who, perDay] of [['regular', 6], ['casual', 3]]) {
+  for (const [who, mins] of Object.entries(SESSIONS)) {
+    const perDay = runsIn(meas, mins);
     const c = cohort(meas, { perDay }), fb = [...c.firstBuy].sort((x, y) => x - y);
-    r.push(`retention      ${who} (${perDay} runs a day, ${c.players} players): first upgrade at run ${fb[fb.length >> 1]} (90% by ${fb[Math.floor(fb.length * 0.9)]}), ${c.session1Buys} in the first session; first new build on day ${c.firstSetDay}`);
+    r.push(`retention      ${who} (${mins} minutes a day: ${perDay} runs, ${c.players} players): first upgrade at run ${fb[fb.length >> 1]} (90% by ${fb[Math.floor(fb.length * 0.9)]}), ${c.session1Buys} in the first session; first new build on day ${c.firstSetDay}`);
     r.push(`  days         with a reward (upgrade, set or blueprint) by week: ${c.weekly.map(v => `${(100 * v).toFixed(0)}%`).join(' ')}; sessions ending within half a session of the next upgrade ${(100 * c.pull).toFixed(0)}%`);
     r.push(`  dry & bust   sessions with nothing new ${(100 * c.dry).toFixed(0)}%, paying under a quarter of the usual ${(100 * c.bust).toFixed(0)}%; by day 7/14/30: ${[7, 14, 30].map(d => `${c.boughtBy(d)} upgrades, ${c.setsBy(d)} sets, ${c.printsBy(d)} blueprints`).join(' / ')}`);
   }

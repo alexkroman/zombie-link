@@ -22,8 +22,8 @@ export const EXTRACT = 12;
 
 // the bag: BAG slots, each a stack of up to STACK salvage, one relic, or one rare named material. Full is full: time
 // to get out. Going down, you keep one slot (the safe pocket): a relic first, else your best named material, else a stack of salvage
-export const BAG = 8;
-export const STACK = 50;
+export const BAG = 12;
+export const STACK = 100;
 export const bagCap = rigMods => BAG + (Array.isArray(rigMods) && rigMods.includes('deep_pocket') ? 2 : 0);
 export const bagUsed = (salvage, relics, mats = 0) => Math.ceil(Math.max(0, salvage) / STACK) + relics + mats;
 export const bagRoom = (salvage, relics, mats = 0, cap = BAG) => Math.max(0, (cap - relics - mats) * STACK - salvage);   // salvage that still fits
