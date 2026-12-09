@@ -30,7 +30,11 @@ This document is the source for everything the game says about its world. The re
 
 **Small lives in a vast ruin.** The world that ended was immense: cities that ran themselves, a machine for every kind of work, a sky crowded with weapons. What is left is people living under a highway overpass, growing beans in hauled earth, keeping one water purifier turning. The machines outlived their makers, and most of them are still at their posts.
 
-**Most people are not pilots.** Nine has eleven hundred people and no pilots at all. They haul soil, mind the purifiers, teach in a bus depot, cook, deliver babies, and chalk the day's water on a shed. In the camp nearly everyone old enough takes a shift at the link, and that is its own grief: a people who crossed nine hundred years without a weapon now teach every child to fly one. The pilots work for the others. When a line could be about the fight or about who is waiting for the load, write who is waiting.
+**Most people are not pilots.** Nine has eleven hundred people and no pilots at all. They haul soil, mind the purifiers, wash the wall's dust out of work clothes, cook, deliver babies, and chalk the day's water on a shed. In the camp nearly everyone old enough takes a shift at the link, and still the real work is the cold store, the air-plant scrubbers, the vats, and the rows that raise the young. The pilots work for the others, and the cost of every full bag is paid in bodies that never sit in a chair: the midwife's ledger, the women who cannot bring a wall-carried child home, the soil-haulers' lungs, the old Visitors who seal a cabin so the cold store stays cold. When a line could be about the fight or about who is waiting for the load—or who is paying for it—write who is waiting.
+
+**Neither people can afford to admit what is already keeping it alive.** Nine's clean beds are built from east-valley earth the Visitors cut and buried during the war. The camp's bio-vats have been fermenting Nine's beans for years, bought through wall trade because ship crops will not set seed on Earth. Both peoples' survival is already tangled in the other's hands, and both have built their politics on pretending it is not.
+
+**Nothing is settled by a signature.** The two clocks, the cold store, the hills, and the names of the creeks do not resolve into a treaty. People in this world do not get to legislate their way out of twenty-three years of fear, silence, and graves. Precision is the strength; over-closure is the risk.
 
 **Ordinary things carry the weight.** No one makes speeches. The end of a world is told through a coffee ring on a road atlas, a music box that catches after eleven notes, a white sheet tied to a length of pipe.
 
@@ -281,7 +285,11 @@ Nine trades with the other settlements along the highway when they still answer,
 - **Exit Four** has not answered in years. Its day is kept at Nine now, by people who were never there.
 - **Past Exit Twenty** the towns were Union or League, and tell the Night differently (see The long arc).
 
-**A day at Nine.** Before light, someone reads the purifier gauges and chalks liters per head on the shed. The cookhouse has been up for an hour by then. The soil haul goes out while it is cool: twenty people with barrows and one truck, bringing back earth that the testers have passed, a bed's worth a week in a good season. Children go to the depot, where the teacher was a bus mechanic and teaches reading from repair manuals and the school text. The old sit where the sun reaches under the overpass and sort beans, and there are not many old, because the first years took them and the dose is taking the rest early. In the evening the radio room plays music, and the children of the truck rows climb onto the roof to watch for the truck. None of these people has ever flown a rig. All of it is what the rigs are for.
+**A day at Nine.** Before light, someone reads the purifier gauges and chalks liters per head on the shed. The cookhouse has been up for an hour by then, soaking beans in second-draw water and sorting out grit by hand—work done almost wholly by women from Seven's rows and the older bus families, whose wrists swell from the cold wash. The soil haul goes out while it is cool: twenty people with barrows and one truck, bringing back earth that Wyn has passed, a bed's worth a week in a good season. Children go to the depot, where Amos teaches reading from repair manuals and the school text. In the evening the radio room plays music, and the children of the truck rows climb onto the roof to watch for the truck and chalk the day's load on its door. None of these people has ever flown a rig. All of it is what the rigs are for.
+
+**The cookhouse, the birth room, and who may refuse.** At Nine, refusal is sorted by row. An east-wall veteran can turn down soil-haul duty by citing his dose; a woman from Seven's rows cannot turn down the wash or the bean beds without losing her household's place at the purifier tap. The birth room sits behind the cookhouse so it shares the boiled water. Nell runs it with two apprentices who are never named in council minutes. When a woman comes home from the wall early to keep her child inside the carrying rule, she owes a year of double shifts at the wash to make up the salvage her post lost. Nobody calls this a fine. The council calls it keeping the ledger even.
+
+**What the children notice.** Nine teaches its children in the bus depot: the school text, the Landing Day play, the bare Route 9 pillar. The children are not fools. They notice that the bus depot's repair manuals have Union and League stamps beside the Compact ones. They notice that Seven's children sit in the back of the play and never get cast as the Children of Four. They notice that the chalked liters on the purifier shed drop by a tenth every spring while the council's speeches stay the same. When a child asks why the Route 9 pillar has no names on it, the adults say everyone got out, and the child looks at the size of the bus.
 
 **Who Nine is made of.** It is not one people with one memory.
 
@@ -336,6 +344,8 @@ The eleven thousand who died on the Night stayed in the burned decks. Some six h
 
 **Whose eggs.** A Visitor lays in the first years of being grown, a few clutches, and then no more. The eggs go to the cold store unmarked, and that is deliberate: the ship wanted every child to be the hull's child, owed to a lamp and not to a layer. So everyone past youth has eggs in the cold, or had, and no one knows which. Before the Night that was a comfort. Since the Night it means that anyone who laid on the Ember may have lost all of theirs in the burned decks, or none, and cannot find out. The old do not speak of it. Some of them go and hold the casing of the cold store's compressor for a while, as one listens at a door. The young have gone on laying, on the shore, into a store that has not warmed an egg in six years. Whoever warms one without a lamp will not be warming their own. They cannot know which is theirs. They will be warming a child, any child, and that is harder for the camp to forgive than wanting one's own would be.
 
+**Who tends the cold.** Keeping the cold store running is not pilot work. It is three rows of older Visitors on Deck Four who sleep beside the compressor casings so they can feel a bearing going bad before it seizes, who scrub the condensation lines by hand, and who carry the weight of knowing that every cabin sealed to save power is a vote for the eggs over the living. None of them may refuse the shift, because no younger row has been taught the compressor's tolerances. When the camp's pilots come back from the east wall with copper, the tenders do not thank them; they weigh the wire against the compressor's hum and say how many cycles it buys.
+
 **The lot, and refusing it.** The ship drew lots for who boarded, who ate less in the thin years, who kept a deck, who went down first. In nine hundred years it never drew one for who would die. A lot was also never enforced by hands. It did not need to be: there was nowhere on the Ember to go, and a person who would not take their lot was simply not counted afterward, their name tied with no lamp to follow it, the end of a line. Deck Five is the only time a whole deck refused, and it cost a generation. On the shore there is a door, and outside the door an hour of air. The camp has no custom for a person who will not walk through it.
 
 **What they laugh at.** Slip-knots: a knot tied so that it reads as one word and comes undone under the reader's hold into another. It is the oldest joke they have and children learn it before they learn the count. Walking, which looks to them like someone falling down with great confidence. The humans' weather voices, who for thirty years said what the sky would do and were wrong, and came back the next day unashamed. On the rails, the young play a chasing game that the old pretend not to watch. Nobody has played it under the sky.
@@ -364,6 +374,8 @@ The eleven thousand who died on the Night stayed in the burned decks. Some six h
 **What they believe, and what they leave untied.** They watched Earth's cities burn from orbit and know humans did it to themselves. Most do not hate humans; they fear them. Some hate them and say so. They assume every human heard the Ember's warning and burned the valley fields anyway, and they call east-wall pilots who say otherwise soft. Most still believe Exit Seven was a rig depot.
 
 The young are not taught there was a long way in. What Seven truly was has never been tied in cord at all. No one says aloud that the letter was sorry for the drive and never asked to stay, that the east hills were farmed, or that the camp lives only so long as Nine believes those hills hold a fortress.
+
+**What the shore-born notice.** The camp teaches its young by withholding: speak fewer things. The count hangs in the open corridor in knot-forms the children are not taught to read. The shore-born have eyes and limbs of their own. They notice Yeth's extra knot, and they notice that the adults change the subject when a child's hold passes over it. They notice that the bio-vats smell of human beans—the same smell that drifts off the open crates from the north—while the elders still call the humans fire. Ili is six and already knows that when an elder hands you the air count, it means you asked a question they will not answer.
 
 **How they talk.** Plainly, and mostly *we*. What appears here is translated. They learned human words from the radio, so they call people "humans" and the planet "the shore"; the young, born on it or brought down too small to remember anything else, have begun calling it "the ground." Their own dead world is "home," though none of them has ever seen it. The Ember was the only home any of them knew, and they have no word for what it is to them now.
 
@@ -421,6 +433,12 @@ The gallery is plugged with concrete at each of the city's four gates, where the
 - **The row.** East wall crews have begun calling themselves "the row," and include the north mast's humans in it. The camp hears desertion.
 - **Kade and the thread.** The east wall knows Kade burned a cord, which is the worst thing a person can do. No Visitor crew has left anything in an open crate for his post since.
 
+**Factional pressure on the wire.** The wall's neutrality is a custom, not a law, and the fractures at Nine and in the camp bleed onto the channel every week.
+
+- **Quiet redirection.** Posts with Seven's people on their crews—or crews who remember Nell's book—have begun splitting loads before Marsh's scale: a crate of copper for Nine's council, and a second, unmarked crate handed off to Tomas's truck marked for Seven's rows or the birth room. Hale looks the other way. The council suspects and cannot prove it without auditing Marsh, which would shut down the north wash.
+- **Refused jobs.** After Hesh's people began posting bounties for downed human frames during a dry month, two east-wall posts tied a slip-knot on the board and refused to fly them. On the west wall, three posts run by east-wall veterans will not touch a camp job even when Ixil pays double, and they lean on neighboring posts to do the same.
+- **The cost of standing.** High standing with Hale or Ixil is not free. A crew that hits First Call with Nine gets better rates at the north bay, but east-wall posts stop leaving filters in open crates for them, and Tavi's buyers quietly drop their priority on air-plant parts. A crew that hits First Call with the camp gets paid in high-grade copper and catalyst, but Nine's council clerks start "losing" their bean rations at the truck bay. Neutrality on the wall has to be paid for, shift by shift.
+
 **Every pilot works both kinds of rig.** A crew takes whichever job pays best, and keeps frames of both shapes in its workshop to suit whichever bay is buying. A rig is built in its makers' shape, and a pilot works it like their own body, so a human pilot learns to hover with no shoulders, no footsteps, and limbs that drift if attention wanders, while a Visitor pilot learns to walk. On the wall, you learn both or you do not work.
 
 ---
@@ -429,7 +447,16 @@ The gallery is plugged with concrete at each of the city's four gates, where the
 
 What people call the sealed city's machines: the wall, the wall guns, the lifts, and the security robots, all still turning on their own power and their last orders. The name comes from the hazard seals stenciled across everything. The machines belong to a government that no longer exists.
 
-Crews say it is not hunting anyone. No one has caught it learning, though every crew has a story, and the writers do not decide (see Never answered). The wall keeps its own power: a sealed plant beneath the north wall, built to outlast the city's reactors because the wall exists for the day the reactors fail. It feeds the electromagnetic wall guns (whose stamped-slug magazines lie deep beneath the ring), the lifts, the doors, the street repeaters, and the wire, and nothing else. The posts' lights and air were always drawn from the city's grid, which is why every post now lives on solar panels. The wall keeps everything in. The guns stand down on schedule for crews who never come. The security robots—hazard-yellow drones marked SEAL—guard the stores from looters, and every rig is a looter. They cannot tell a human rig from a Visitor one, and they do not try.
+Crews say it is not hunting anyone, and the manuals say it cannot learn. Lately, the crews are less sure. The wall keeps its own power: a sealed plant beneath the north wall, built to outlast the city's reactors because the wall exists for the day the reactors fail. It feeds the electromagnetic wall guns (whose stamped-slug magazines lie deep beneath the ring), the lifts, the doors, the street repeaters, and the wire, and nothing else. The posts' lights and air were always drawn from the city's grid, which is why every post now lives on solar panels. The guns stand down on schedule for crews who never come, and the security robots—hazard-yellow drones marked SEAL—guard the stores from looters. Every rig is a looter. They cannot tell a human rig from a Visitor one, and they do not try.
+
+Yet the distinction between still following orders and beginning to decide has grown thin:
+
+- **Shifting patrols.** Sentries no longer stay strictly on their pre-Night grid. Crews report yellow ones waiting silently behind corners where a lift was called two stand-downs earlier, as if remembering which blocks draw traffic.
+- **The Wardens' routes.** WARDEN-04 and WARDEN-11 have been logged walking out of their vault sectors to inspect downed rigs that were stripped by autopilots, standing over the empty chassis for ten seconds, and returning without firing.
+- **The uncancelled autopilots.** Several wartime rigs with dead radios still walk Carrow. They do not merely repeat old loops: one Exit Four frame has been seen setting salvage down outside a bank vault rather than inside it, and a Visitor shell with no link has twice stepped aside to let a sentry pass without either machine raising a gun.
+- **The shoes in the plaza.** More pairs appear each year, lined up toe-to-heel. No live feed has ever caught a rig, a sentry, or a human setting one down.
+
+No one knows whether Carrow's civil-defense network is running an obscure emergency subroutine, degrading into strange habits, or quietly adapting to twenty-three years of salvage. The archive never settles it, and the writers do not decide (see Never answered).
 
 Humans call it the Seal, and its drones the yellow ones. Visitors call the drones the yellow watchers. The game's rules call them sentries.
 
@@ -585,7 +612,7 @@ The remaining names in the operator pool (Rook, Vex, Pike, Moss, Wren, Sable, As
 
 The wall has a column of its own, mirroring nothing. Someone at the north mast cut the windows for both sides without asking either. And a couple of hundred people on the wall, and more who have gone home, know both halves of most of this and have learned not to speak it.
 
-### Four misunderstandings
+### Six misunderstandings
 
 *Canon. Neither secrets nor wrongs: places where each people is certain it understood the other, and both are mistaken, because of what their bodies taught them.*
 
@@ -593,6 +620,8 @@ The wall has a column of its own, mirroring nothing. Someone at the north mast c
 - **The freeze.** A Visitor rig stops dead because its pilot is afraid. A human pilot sees a machine steadying its aim.
 - **The green.** Nine burns Visitor fields, flowers and all. The camp's dead lie beneath them. Each has watched the other act and drawn the only conclusion available.
 - **The pacing voice.** A human speaking on the wall channel while walking around the room sounds, to a Visitor holding the wire, like a voice that keeps drifting away—someone not attending to what they say.
+- **Whose child.** To a human, a child belongs to a body and a family; Nell's book lists mother, date, and survival. To a Visitor, a child belongs to a lamp and a row, and asking who laid an egg is an obscenity. When a human pilot on the wall asks an east-wall crew how their "kids" are doing, the Visitor hears a question about private ownership of the hull's future. When a Visitor hears that Nine turned away a wall-carried child to protect the town, they hear a people throwing an egg out of the cold store—and cannot understand why Nine's women still live there.
+- **When a debt ends.** Humans measure time in years and generations; a deed from before the Night is still a deed, and a wrong from Year 9 is still owed. Visitors measure time as distance along a cord: what is tied is behind the hold, and what matters is how much unknotted thread remains ahead. When Nine says *we have not forgotten Seven*, the camp hears a people walking backward down a rail. When the camp says *that knot is already tied*, Nine hears a people refusing to pay.
 
 ### The open question
 
@@ -604,7 +633,7 @@ The game opens this question through the archive's mast files (at 16 and 24 reli
 
 ## Documents
 
-*Longer pieces, copied verbatim into `shared/lore.js` for the archive. Completing each relic set of four opens its paired files: **HOME** (Exit Nine card, What every Visitor child is told), **SIGNALS** (Decoded transmission, The count, The small knot), **THE SEA** (Juno's log, Thessa's log), **THE NIGHT** (Last broadcast, Council memo, Ixil's testimony), **THE CITY** (Maintenance notice, Schedule change), **THE ROAD** (Exit Four field note, Landing Day play, The landing party), **THE WAR** (War order, Council minutes Exit Nine ninth year, The shed board, Field log ninth year), **THE SKY** (Field report: Visitor wreck, Soil card, Field log fifth year, What Ili asked). Reaching 24 relics also opens `North mast logbook, extracts` and `Midwife's book, Exit Nine`. Keep each brief enough to read on a phone.*
+*Longer pieces, copied verbatim into `shared/lore.js` for the archive. Completing each relic set of four opens its paired files: **HOME** (Exit Nine card, What every Visitor child is told), **SIGNALS** (Decoded transmission, The count, The small knot), **THE SEA** (Juno's log, Thessa's log), **THE NIGHT** (Last broadcast, Council memo, Ixil's testimony), **THE CITY** (Maintenance notice, Schedule change, Relay anomaly note), **THE ROAD** (Exit Four field note, Landing Day play, School exercise book, The landing party), **THE WAR** (War order, Council minutes Exit Nine ninth year, The shed board, Field log ninth year), **THE SKY** (Field report: Visitor wreck, Soil card, Field log fifth year, What Ili asked, Cold store log). Reaching 16 relics opens `Cookhouse tally, Exit Nine`. Reaching 24 relics also opens `North mast logbook, extracts` and `Midwife's book, Exit Nine`. Keep each brief enough to read on a phone.*
 
 ### The humans
 
@@ -700,6 +729,20 @@ The game opens this question through the archive's mast files (at 16 and 24 reli
 >
 > In pencil, the twenty crossed out: thirty. Then: forty. Then: as long as they will stand it.
 
+**School exercise book, Exit Nine** (a child's penciled margin note beside the printed school text)
+
+> Text: On the Night of Two Suns, the Visitors burned the cities and came down to take the hills. At Exit Four we drove them back.
+>
+> Pencil, in a child's hand: If there are thousands of them behind the east wall, why did the truck from Twelve say they only buy enough oil for four crawlers? Amos saw me write this and did not rub it out.
+
+**Cookhouse tally, Exit Nine (unsigned)** (opens in the archive at 16 relics; kept behind the cookhouse door)
+
+> Tuesday. Forty-two kilos dried beans, soaked in second-draw from Unit 2. Grit heavy again—soil crew says the new bed is cleaner, but the wash water isn't.
+>
+> Birth room took six liters boiled before dawn. Nell says the girl from the west wall came home a month too late and the council clerk already asked for her name. Nell told him to come ask in the birth room if he wanted it. He didn't.
+>
+> Seven's rows drew last at 1800. Three buckets short. We stretched the pot with rain.
+
 **Midwife's book, Exit Nine (Nell)** (opens in the archive at 24 relics; kept by the midwife, not by the council)
 
 > Year 2. Born living, 31. Still, 9. Three of the nine were carried on the wall. I have told the council to bring them home sooner.
@@ -764,6 +807,12 @@ The game opens this question through the archive's mast files (at 16 and 24 reli
 >
 > The small one has a name for the creek. We asked what it is. The small one said it is not for the count.
 
+**Cold store log, Deck Four** (knotted by a tender who has never held a link)
+
+> Compressor two draws hot again. We sealed Cabin Eleven to give it the amp-load. The row from Eleven moved to the corridor rails without argument.
+>
+> The human beans from the north crate fermented clean in Vat Three. Tavi says not to tie the source into the open count. I tied north crate anyway. The vat does not care what we call it, and neither does the cold store.
+
 ### The Seal
 
 **Maintenance notice** (stenciled inside every lift on the wall)
@@ -773,6 +822,12 @@ The game opens this question through the archive's mast files (at 16 and 24 reli
 **Schedule change** (opens in the archive at 16 relics; on a newer card beneath the notice, in one lift out of many, dated the eleventh year after the Night)
 
 > STAND-DOWN REDUCED TO THREE MINUTES. SECURITY UNITS TO PROTECT DEPOSIT VAULTS FIRST. AUTHORIZED: RELAY MAST, NORTH WALL.
+
+**Relay anomaly note, Post 19** (clipped to a maintenance log, Year 22)
+
+> Logged WARDEN-07 outside Bank 3 at 01:40 into stand-down. No alarm tripped. No rig in the block. It stood facing the north lift door for forty seconds, then walked back inside and shut the gate behind it.
+>
+> Checked the Exit Four autopilot wreck on the same feed. It was carrying a human boot. Just one. Do not put this on the channel.
 
 **North mast logbook, extracts** (opens in the archive at 24 relics; on the high shelf beside the board, in one steady hand)
 
@@ -977,6 +1032,8 @@ These lines are copied verbatim into `shared/lore.js`, like the logs.
     HALE: MARSH'S SCALE RUNS LIGHT AT THE NORTH BAY. WATCH YOUR WEIGHT.
     HALE: NELL NEEDS A PUMP SEAL FOR THE BIRTH ROOM. SHE ASKED ME TWICE.
     HALE: DOV SAYS PURIFIER 4 WANTS COPPER. DOV ALWAYS SAYS THAT. HE'S RIGHT.
+    HALE: COOKHOUSE IS STRETCHING BEANS WITH RAIN. BRING PUMP SEALS FIRST.
+    HALE: NELL NEEDS COPPER FOR THE BIRTH ROOM BOILER. SHE WON'T ASK THE COUNCIL.
 
 *Home*
 
@@ -988,6 +1045,7 @@ These lines are copied verbatim into `shared/lore.js`, like the logs.
     HALE: LOAD'S ON THE TRUCK. TELL BEA THE PUMP FITS.
     HALE: WYN WILL TEST THE WASH WATER HERSELF. SHE TRUSTS NOBODY. GOOD.
     HALE: AMOS HAS THE KIDS CHALKING YOUR LOAD. SPELLING'S GETTING BETTER.
+    HALE: COUNCIL ASKED WHY YOUR LOAD WENT TO SEVEN'S ROWS. I BLAMED MARSH'S SCALE.
 
 *Down*
 
@@ -1016,6 +1074,8 @@ These lines are copied verbatim into `shared/lore.js`, like the logs.
     IXIL: HESH'S RIG IS OUT TODAY. DO NOT WAIT FOR IT TO HOLD FIRE.
     IXIL: YETH SAYS DECK FOUR'S PLANT NEEDS CATALYST. YETH IS NOT OFTEN WRONG.
     IXIL: THE SMALL ONE ASKED WHAT A KEEPER KEEPS. I SAID I WOULD ASK.
+    IXIL: DECK FOUR SEALED ANOTHER CABIN TO KEEP THE COLD STORE COLD. BRING WIRE.
+    IXIL: THE VATS NEED WHAT COMES FROM THE NORTH CRATE. DO NOT ASK ON THE WIRE.
 
 *Home*
 
@@ -1026,6 +1086,7 @@ These lines are copied verbatim into `shared/lore.js`, like the logs.
     IXIL: COPPER GOES TO DECK FOUR'S SCRUBBER. WE WILL USE ALL OF IT.
     IXIL: THE COLD STORE HOLDS ANOTHER CYCLE. THE LOAD IS COUNTED.
     IXIL: THE FILTERS GO TO THE ROW THAT RAISES ILI. THEY WILL BE USED.
+    IXIL: TWO EAST POSTS REFUSED HESH'S BOUNTY. WE POSTED A CLEAN RUN INSTEAD.
 
 *Down*
 
@@ -1121,6 +1182,11 @@ One line each, shown on the launch screen: entries from the private logs pilots 
     LOG: SIX SAYS THE SHIP IS EMPTY AND SO IS THE EAST WALL. BEA DOESN'T ARGUE.
     LOG: WALKED THE WIRE WITH AN EAST POST CALLING THE FAULT. THEY FELT IT FIRST.
     LOG: WEST RUN VOTED NO ON THE AIR PLANT MONEY. WE PAID IN ANYWAY.
+    LOG: COUNCIL DOCKED OUR BEANS FOR FLYING EAST. WE ATE NINE'S FROM A CAMP CRATE.
+    LOG: MY SISTER CAME HOME TO KEEP THE BABY. THEY PUT HER ON DOUBLE WASH.
+    LOG: A KID ASKED AMOS WHY THE ROUTE 9 PILLAR IS BARE. AMOS DIDN'T ANSWER.
+    LOG: WARDEN-07 WAITED AT A CORNER NO ONE HAD TRIPPED. AS IF IT REMEMBERED.
+    LOG: SPLIT OUR LOAD BEFORE MARSH'S SCALE. HALF FOR HALE, HALF FOR SEVEN'S ROWS.
 
 **Visitors**
 
@@ -1165,6 +1231,11 @@ One line each, shown on the launch screen: entries from the private logs pilots 
     LOG: THE WEATHER VOICE AT POST 12 IS A JOKE. NINE YEARS, AND WE JUST LEARNED.
     LOG: LISE CLEARED OUR LIFT TODAY. SHE KEEPS ONE HAND ON THE WIRE NOW.
     LOG: HELD THE WIRE FOR A HUMAN WALKER. FURTHER. FURTHER. THERE.
+    LOG: HELD THE CASING ALL SHIFT. BEARING SOUNDS THIN. WE NEED COPPER, NOT FIGHTS.
+    LOG: THE VAT SMELLS OF HUMAN BEANS. TAVI SAYS SPEAK FEWER THINGS. ILI SMELLS IT.
+    LOG: AN AUTOPILOT STEPPED ASIDE FOR A YELLOW WATCHER TODAY. NEITHER ONE FIRED.
+    LOG: WEST WALL STOPPED TRADING FILTERS AFTER WE HIT FIRST CALL WITH IXIL.
+    LOG: ILI ASKED WHOSE EGG WAS WARMED LAST. THE ROW WENT QUIET.
 
 **Either side**
 
@@ -1491,7 +1562,7 @@ The game moves at the **player's own pace** through the 32-relic archive, with o
 
 1. **Stage 0 (0–7 relics):** Three public wall files open. Purifiers 61%, air-plant 58%.
 2. **Stage 1 (8–15 relics):** Purifiers 59%, air-plant 56%. Exit Four rigs appear in the south run with dead radios.
-3. **Stage 2 (16–23 relics):** Purifiers 57%, air-plant 54%. `Schedule change` opens in the archive, pointing toward the north mast.
+3. **Stage 2 (16–23 relics):** Purifiers 57%, air-plant 54%. `Schedule change` opens in the archive, pointing toward the north mast, and `Cookhouse tally, Exit Nine` opens beside it.
 4. **Stage 3 (24–32 relics):** Purifiers 54%, air-plant 51%. Deck Seven seals, east-valley soil turns, and `North mast logbook` opens in the archive.
 
 Future seasons each add one four-relic set (two paired twins), new bounties, logs, and lines, one tick down on both clocks, and one step along an open thread—never resolving a mystery in a single sentence. The story stays small: nothing else is coming out of the sky; what grows is how much each people knows, and how little clean ground remains.
@@ -1514,8 +1585,8 @@ Future seasons each add one four-relic set (two paired twins), new bounties, log
 
 - **Both clocks run out together**, beside a third: six years without a birth and a cold store of eggs the camp cannot afford to warm. Nine has a third clock too, and only Nell reads it: live births in the book, falling by the year.
 - **The Ember still holds spares** for the air-plants and sealed seed pods; reaching them requires rebuilding a lander out of Carrow salvage.
-- **Each people already lives upon the other.** Nine needs the east hills (and Visitor flower-craft, not fire) when its purifiers fail. The camp's ship crops will not set seed on Earth—its bio-vats have been fermenting Nine's beans for years via wall trade, while Nine's "clean soil" comes from east-valley craters the Visitors cut during the war. Neither side knows.
-- **Nine reaches the hills.** Expecting a fortified Visitor rig depot, Nine finds three hundred people in cut-up lander hulls, six hundred unlit lamps, and the only clean ground left—too small to carry both peoples whole. The Visitors' answer to scarcity is a lot with everyone in it; Nine's is getting its own people out first.
+- **Each people already lives upon the other.** Nine needs the east hills (and Visitor flower-craft, not fire) when its purifiers fail. The camp's ship crops will not set seed on Earth—its bio-vats have been fermenting Nine's beans for years via wall trade, while Nine's "clean soil" comes from east-valley craters the Visitors cut during the war. The people who handle the crates and test the soil half-know it; neither people will say it.
+- **Nine reaches the hills—and nothing resolves cleanly.** Expecting a fortified Visitor rig depot, Nine finds three hundred people in cut-up lander hulls, six hundred unlit lamps, and the only clean ground left—too small to carry both peoples whole, and already tangled in both peoples' survival. Nine's purifiers are failing; the camp's cold store is failing; neither can survive without what the other already knows how to grow or cut. Yet knowing that does not make them trust each other. What follows is not a treaty. It is an ugly, ongoing, season-by-season negotiation conducted by people who still have guns in their hands and graves in the ground.
 
 ### The acts
 
@@ -1524,8 +1595,8 @@ Future seasons each add one four-relic set (two paired twins), new bounties, log
 | I. The wall | Archive 0–15 | What happened on the Night? | Carrow, sector by sector | Layer one stands in the archive. Hale reads the launch records and broadcasts again; Ridgeline veterans march; Hale is exposed for hiring Visitor crews. Kade goes home, says what he knows in the bus, and is told it is wall talk. Tomas reaches his line. The split runs through families. |
 | II. The mast | Archive 16–32 | Who cut the windows? | Relay rooms, gallery, sealed gates | Ines is named; the logbook is read, and Oren says what is not in it; the keeper knows their origin and what the cut cost. Nell reads the book of births aloud to the council. Ixil's letter to the hill deed-holders reaches Nine unanswered. Pell dies without explaining herself, and her funeral gathers Nine around her story. |
 | III. The road | Expansion | Who else is out there? | A Union-built walled city | Nine meets the third story; Union towns use Hale's broadcast against Nine in trade. Someone burns a flower field and pays for it. The first formal exchange at the north mast fails. Sef tells both sides what he left out. Juno and Thessa meet knowing who they are, and make a crossing outside. Kade brings his one thread to the east wall. |
-| IV. The ship | Expansion | What did they leave behind? | The camp, the hills, the Ember | Tavi reads the count aloud and hands the cord to Hesh, who ties Seven; the camp votes not to send that knot over the wall. An egg is warmed with no lamp hung, and the camp draws the lot. Marit offers tenancy on her deed, is disowned, and goes up to her slope to live. A lander flies up. Ixil dies. |
-| V. The same hills | Finale | Whose ground is it? | The hills | Purifiers fail. Nine marches into the hills expecting a depot, finds the camp, and turns the Ember's vote into an alibi. Wyn and Thessa cut the first field together. Someone drafts joint terms. Whether anyone signs is the ending. |
+| IV. The ship | Expansion | What did they leave behind? | The camp, the hills, the Ember | Tavi reads the count aloud and hands the cord to Hesh, who ties Seven; the camp votes not to send that knot over the wall. An egg is warmed with no lamp hung, and the camp draws the lot. Marit offers tenancy on her deed, is disowned, and goes up to her slope to live. A lander flies up, strips what spares it can, and comes back damaged—buying months, not years. Ixil dies. |
+| V. The same hills | Finale | How do you live on ground no one will give up? | The hills | Purifiers fail. Nine marches into the hills expecting a depot, finds the camp, and splits over what to do: the east-wall veterans want to take the slope, Seven's people and Nell refuse to burn the only clean earth left. Wyn and Thessa cut the first field together while both sides watch with rigs powered up. Someone drafts joint terms at the north mast. Nobody signs the whole thing. Some clauses are kept in practice; others are ignored. The clocks slow down; they do not stop. |
 
 ### Three scenes the arc is built around
 
@@ -1571,43 +1642,15 @@ A young Visitor on Deck Four warms an egg with no lamp hung. The air count carri
 
 Write it without a villain and without consolation. The count is true: the air will not carry one more. The young one who warmed the egg is not punished, and stands in the corridor with everyone else, because by ship custom no one stays away from a lot. Thessa, who has said for years that the shore has no last cabin, is there, and cannot make it so. The elder says *I*. No one in the camp calls what happens a sacrifice, and the scene must not either. Yeth's row is one of three that hold the air-plants; the lot was fair, and it has cost the camp a third of that craft, and no one says so. Afterward the child is a child, held by a row, and everyone who looks at that child knows the count. Ili is no longer the youngest, and is the only person in the corridor who is glad.
 
-#### 3. The terms (Act V)
+#### 3. The unsigned draft (Act V)
 
-Written at the north mast in the twenty-fifth year after the Night. Kept in two forms, each binding, neither subordinate to the other: inked in the ledger of Exit Nine, and knotted in the open cord of the Camp.
+Written at the north mast in the twenty-fifth year after the Night, in pencil on the back of a salvage ledger, and in unbleached cord beside it. Neither document is signed by a whole people. Both are full of crossings-out, second knots, and clauses one side or the other refused to touch.
 
-> **THE LEDGER (Exit Nine)**
-> *Articles of Residence and Shared Work — East Hills & Carrow Wall*
->
-> **Title and Residence.** Ownership of the east-hill parcels remains with the registered deed-holders of Exit Nine and their heirs. The people of the Camp are granted renewable residence upon the south slope and creek flats, measured by household and lamp-line, not by acreage. No parcel is sold, and no resident may be removed without cause heard before the joint court.
->
-> **The Ground and the Flowers.** The Camp shall teach its flower-craft to Nine's soil crews: cutting, deep burial before leaf-drop, and testing of clean earth. Nine shall supply the Camp's vats with seed beans and hauled compost on a fixed seasonal count. Clean ground shall be rotated between both peoples on a twenty-year cycle.
->
-> **The Dead.** All graves in the east hills—those under stone and those under the pale flowers—are held inviolate. Neither people shall burn, plow, or build over the other's dead.
->
-> **Carrow and the Wall.** The maintenance stand-downs of Carrow's wall shall be set jointly from the north mast by one human keeper and one Visitor keeper. Salvage from the city shall be weighed on a shared scale; no buyer may pay a bounty for the downing of a live rig.
->
-> **The Joint Court.** Disputes between the settlements and the Camp shall be heard by six seats—three chosen by Nine's council, three drawn by lot from the Camp. Every judgment shall be entered both in Nine's ledger and in the Camp's open cord.
->
-> **The Sealed Records.** Before these Articles take effect, every sealed record held by Nine's council—including the Ridgeline launch logs, the Exit Four field notes, and the Ninth-Year minutes—shall be posted in the open market.
->
-> *Signed for the deed-holders and the Council of Exit Nine: Marit, Deed 414; Hale, for the Radio and the Council.*
+**What is kept in practice (without a signature).** Wyn's soil crews and Thessa's row cut the east-valley flowers together before leaf-drop and bury the stems deep, because if they do not, the autumn seed poisons both peoples. Nine's beans go up to the camp's vats in unmarked crates, and the camp stops pretending they come from nowhere. Nobody fires on the birth room's water truck or the cold store's copper run.
 
-> **THE CORD (The Camp)**
-> *Tied in unbleached fiber, hung in the open corridor of Deck One where any hand may draw it through.*
->
-> **First knot (The Ground):** The shore was not empty when we reached it. We did not ask before we set our hulls upon the slope. Now we ask, in the humans' sense of the word: may we stay? We do not own the earth; we hold residence upon it by lamp-line, renewed at the turning of each ten cycles, so long as we keep the terms.
->
-> **Second knot (The Green and the Beans):** We give the craft of the pioneer stock—when to cut, how deep to bury, how to read the clean soil. They give the beans that feed our vats and the hands to turn the earth. What one people knows, the other shall hold in three rows, so no craft is lost again.
->
-> **Third knot (The Dead):** Their dead lie beneath stone; ours lie beneath the green. Neither hand shall disturb the other's resting place.
->
-> **Fourth knot (The Wall):** One human and one of us shall sit at the north mast and set the gates together. We will not pay for the breaking of another crew's frame. What comes out of the dead city is counted in the open.
->
-> **Fifth knot (The Count):** When a quarrel rises, three of theirs and three of ours—drawn by lot—shall sit together. What is decided is inked in their book and tied in our cord, and no knot shall be left untied to spare the young.
->
-> **Sixth knot (What Was Left Untied):** Before the first cycle turns under this cord, the count of the short way and the truth of the seventh exit shall be read aloud in the corridor, and tied in plain knots that every child may read.
->
-> *Tied in the open corridor: Tavi, Keeper of Deck One; Thessa, Lamp of Vael, for the Row.*
+**What is refused.** Nine's council will not post the ninth-year minutes or give Seven a seat. The camp will not send the knot for Seven over the wall, and Hesh's row will not recognize Marit's deed. The hill families will not accept "renewable residence" on ground their grandparents cleared.
+
+**What remains open.** The north mast still sets the gates, now with Oren and Sef arguing over every stand-down. The cold store still runs on borrowed amps, and the camp has not decided what happens when the next egg is warmed. The purifiers are still failing. Neither people has won the hills, and neither has left them.
 
 ### Character arcs
 
@@ -1626,7 +1669,7 @@ An arc here is not a rise and a fall. It is what a person has to go on living wi
 - **Hesh:** refuses white-rag jobs *(in)* and tells a child Seven was a depot. Hesh has known what Seven was since the tenth year, and *if it was not a depot, it was owed* is what a person says who cannot afford for it to have been a mistake. In Act IV, when Tavi holds out the cord, Hesh ties the knot for Seven, in *I*, in front of the corridor, and changes no other opinion by it: the shore is still let go of, the hills are still owed to no one. Hesh's people hold the door at the lot. In Act V Hesh stands at the camp's edge with a rig when Nine comes, and what Hesh does is not decided here.
 - **Marit:** arrives in Act III as the deed-holders' envoy; in Act IV says the story's conviction aloud, offers the camp tenancy on her deed, and loses her family for it. Then she does the thing she has said for twenty-three years she would do. She rides a fuel truck as far as it goes and walks up to her own slope, and lives in what is left of the barn, a human alone at the edge of the camp, where no one on either side has any custom for her. Ili comes out to her, an hour at a time. She tells Ili the names of the creeks. Ili tells her the names Ili had already given them. Both sets are tied in the camp's cord, side by side, and neither is the correction. She is the only human Tavi ever asks a question.
 - **Nell:** in Act II, reads the book of births to the council from the first page, aloud, in the bus, and does not stop when asked. The second half of the carrying rule is struck, twenty years late for one child. In Act V hers is the one voice at Nine that argues the hills in terms of who will be born there.
-- **Wyn:** it is her test that finds east-valley soil clean *(in, as a log)*, and she tests it twice because she does not believe it. In Act II she is shown the ninth-year minutes, and then Dov's chalk. She believes the chalk. She does not forgive the years after it. She is the first person at Nine to learn the flower-craft, from Thessa, through a rig, and whether Seven is given a seat is in the terms or it is nowhere.
+- **Wyn:** it is her test that finds east-valley soil clean *(in, as a log)*, and she tests it twice because she does not believe it. In Act II she is shown the ninth-year minutes, and then Dov's chalk. She believes the chalk. She does not forgive the years after it. She is the first person at Nine to learn the flower-craft, from Thessa, through a rig, and whether Seven is given a seat is in the draft or it is nowhere.
 - **Dov:** shows Wyn the arithmetic himself, in Act II, before the minutes can reach her from anyone else. He is not sorry for the vote. He finds, saying it to her, that he is sorry for the silence, and that these are not the same size. He gives up first water. Nobody asked him to.
 - **Amos:** keeps staging the play. After Hale's broadcast the children know what the horn was, and they play it anyway, and in the long silence at the end one of them, unprompted, sounds it again.
 - **Yeth:** speaks more things, not fewer, through Acts II and III, in *I*, to any child who asks about the small knot. In Act IV the lot falls on her (see The lot).
@@ -1646,14 +1689,14 @@ Lines held back for Acts III–V:
 
 Writers do not decide these; cut any text that settles them:
 
-- whether anyone is piloting a named rig on any launch (Kade, the river rig, Exit Four, or living pilots);
+- who, if anyone, is still sitting in certain famous chairs—whether Kade's frame, Ixil's old shell, or the Exit Four rig are piloted by living people, by ghosts of war orders, or by someone who simply never turned their transponder back on (and the same for the river rig, on any launch);
 - what home's last message said and why it ceased;
 - how many people Carrow's gates shut in;
 - whether the long way truly would have cost three thousand lives;
 - who Ana was;
 - who fired first at the river (both sides claim the sheet; a third rig may have been present);
 - who sets the pairs of shoes in the plaza;
-- whether the Seal learns, or what it believes it is guarding;
+- whether the Seal learns, is degrading or deciding, or what it believes it is guarding—and why WARDEN-07 and the uncancelled autopilots have begun behaving as though they remember prior stand-downs;
 - what the pioneer flowers do once the poison runs out;
 - the keeper's dose, where Ines went, and who the keeper's father was;
 - whether Earth's orbital weapons still wake;
@@ -1661,7 +1704,8 @@ Writers do not decide these; cut any text that settles them:
 - what the shore-born have named things, beyond what Ili tells Marit;
 - whether Ines flew the rig that carried the sheet;
 - whether anything was left in the crate for Kade;
-- what Hesh does at the camp's edge.
+- what Hesh does at the camp's edge;
+- whether the unsigned draft holds past the next winter, or whether the next dry summer breaks it.
 
 ---
 

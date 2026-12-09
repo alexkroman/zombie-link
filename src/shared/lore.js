@@ -178,7 +178,12 @@ const LOGS = {
     "LOG: POST 12 READ THE CARROW FORECAST. STREETS DRY, SENTRIES CERTAIN.",
     "LOG: SIX SAYS THE SHIP IS EMPTY AND SO IS THE EAST WALL. BEA DOESN'T ARGUE.",
     "LOG: WALKED THE WIRE WITH AN EAST POST CALLING THE FAULT. THEY FELT IT FIRST.",
-    "LOG: WEST RUN VOTED NO ON THE AIR PLANT MONEY. WE PAID IN ANYWAY."
+    "LOG: WEST RUN VOTED NO ON THE AIR PLANT MONEY. WE PAID IN ANYWAY.",
+    "LOG: COUNCIL DOCKED OUR BEANS FOR FLYING EAST. WE ATE NINE'S FROM A CAMP CRATE.",
+    "LOG: MY SISTER CAME HOME TO KEEP THE BABY. THEY PUT HER ON DOUBLE WASH.",
+    "LOG: A KID ASKED AMOS WHY THE ROUTE 9 PILLAR IS BARE. AMOS DIDN'T ANSWER.",
+    "LOG: WARDEN-07 WAITED AT A CORNER NO ONE HAD TRIPPED. AS IF IT REMEMBERED.",
+    "LOG: SPLIT OUR LOAD BEFORE MARSH'S SCALE. HALF FOR HALE, HALF FOR SEVEN'S ROWS."
   ],
   "visitor": [
     "LOG: A HUMAN RIG AND I WANTED THE SAME PUMP. IT GOT THERE FIRST.",
@@ -221,7 +226,12 @@ const LOGS = {
     "LOG: I HELD THE COLD STORE CASING A WHILE. NO WAY TO KNOW WHICH ARE MINE.",
     "LOG: THE WEATHER VOICE AT POST 12 IS A JOKE. NINE YEARS, AND WE JUST LEARNED.",
     "LOG: LISE CLEARED OUR LIFT TODAY. SHE KEEPS ONE HAND ON THE WIRE NOW.",
-    "LOG: HELD THE WIRE FOR A HUMAN WALKER. FURTHER. FURTHER. THERE."
+    "LOG: HELD THE WIRE FOR A HUMAN WALKER. FURTHER. FURTHER. THERE.",
+    "LOG: HELD THE CASING ALL SHIFT. BEARING SOUNDS THIN. WE NEED COPPER, NOT FIGHTS.",
+    "LOG: THE VAT SMELLS OF HUMAN BEANS. TAVI SAYS SPEAK FEWER THINGS. ILI SMELLS IT.",
+    "LOG: AN AUTOPILOT STEPPED ASIDE FOR A YELLOW WATCHER TODAY. NEITHER ONE FIRED.",
+    "LOG: WEST WALL STOPPED TRADING FILTERS AFTER WE HIT FIRST CALL WITH IXIL.",
+    "LOG: ILI ASKED WHOSE EGG WAS WARMED LAST. THE ROW WENT QUIET."
   ],
   "either": [
     "LOG: FLOWERS GROW BEST IN THE CRATERS.",
@@ -259,7 +269,9 @@ const VOICES = {
       "HALE: CHECK THE VAULTS. FOLKS PUT HALF THEIR LIVES IN BOXES THAT YEAR.",
       "HALE: MARSH'S SCALE RUNS LIGHT AT THE NORTH BAY. WATCH YOUR WEIGHT.",
     "HALE: NELL NEEDS A PUMP SEAL FOR THE BIRTH ROOM. SHE ASKED ME TWICE.",
-    "HALE: DOV SAYS PURIFIER 4 WANTS COPPER. DOV ALWAYS SAYS THAT. HE'S RIGHT."
+    "HALE: DOV SAYS PURIFIER 4 WANTS COPPER. DOV ALWAYS SAYS THAT. HE'S RIGHT.",
+    "HALE: COOKHOUSE IS STRETCHING BEANS WITH RAIN. BRING PUMP SEALS FIRST.",
+    "HALE: NELL NEEDS COPPER FOR THE BIRTH ROOM BOILER. SHE WON'T ASK THE COUNCIL."
     ],
     "home": [
       "HALE: LOAD'S IN. THAT'S A WEEK OF CLEAN WATER.",
@@ -269,7 +281,8 @@ const VOICES = {
       "HALE: SEVEN'S ROWS GET FIRST DRAW OFF THIS ONE. GOOD WORK.",
       "HALE: LOAD'S ON THE TRUCK. TELL BEA THE PUMP FITS.",
     "HALE: WYN WILL TEST THE WASH WATER HERSELF. SHE TRUSTS NOBODY. GOOD.",
-    "HALE: AMOS HAS THE KIDS CHALKING YOUR LOAD. SPELLING'S GETTING BETTER."
+    "HALE: AMOS HAS THE KIDS CHALKING YOUR LOAD. SPELLING'S GETTING BETTER.",
+    "HALE: COUNCIL ASKED WHY YOUR LOAD WENT TO SEVEN'S ROWS. I BLAMED MARSH'S SCALE."
     ],
     "down": [
       "HALE: RIG'S DOWN. BEA ALREADY KNOWS.",
@@ -295,7 +308,9 @@ const VOICES = {
       "IXIL: I HEARD A COASTAL WEATHER VOICE FOR TEN YEARS. SHE NEVER KNEW.",
       "IXIL: HESH'S RIG IS OUT TODAY. DO NOT WAIT FOR IT TO HOLD FIRE.",
     "IXIL: YETH SAYS DECK FOUR'S PLANT NEEDS CATALYST. YETH IS NOT OFTEN WRONG.",
-    "IXIL: THE SMALL ONE ASKED WHAT A KEEPER KEEPS. I SAID I WOULD ASK."
+    "IXIL: THE SMALL ONE ASKED WHAT A KEEPER KEEPS. I SAID I WOULD ASK.",
+    "IXIL: DECK FOUR SEALED ANOTHER CABIN TO KEEP THE COLD STORE COLD. BRING WIRE.",
+    "IXIL: THE VATS NEED WHAT COMES FROM THE NORTH CRATE. DO NOT ASK ON THE WIRE."
     ],
     "home": [
       "IXIL: THE LOAD IS HERE. IT IS COUNTED.",
@@ -304,7 +319,8 @@ const VOICES = {
       "IXIL: IT IS ALL HERE. WE WILL USE ALL OF IT.",
       "IXIL: COPPER GOES TO DECK FOUR'S SCRUBBER. WE WILL USE ALL OF IT.",
       "IXIL: THE COLD STORE HOLDS ANOTHER CYCLE. THE LOAD IS COUNTED.",
-    "IXIL: THE FILTERS GO TO THE ROW THAT RAISES ILI. THEY WILL BE USED."
+    "IXIL: THE FILTERS GO TO THE ROW THAT RAISES ILI. THEY WILL BE USED.",
+    "IXIL: TWO EAST POSTS REFUSED HESH'S BOUNTY. WE POSTED A CLEAN RUN INSTEAD."
     ],
     "down": [
       "IXIL: THE LINK IS DOWN. WE WILL HAUL THE FRAME FURTHER ALONG.",
@@ -935,6 +951,52 @@ const DOCUMENTS = [
       "The small one asked why the light that crosses is called the Ember when it is not burning. We said it was our home. The small one said: then why is no one in it.",
       "The small one asked why we do not look up. We said the sky has no rail. The small one said: you do not need a rail to look.",
       "The small one has a name for the creek. We asked what it is. The small one said it is not for the count.",
+    ],
+  },
+  {
+    id: "school-exercise-book",
+    set: "THE ROAD",
+    side: "human",
+    title: "School exercise book, Exit Nine",
+    note: "a child's penciled margin note beside the printed school text",
+    body: [
+      "Text: On the Night of Two Suns, the Visitors burned the cities and came down to take the hills. At Exit Four we drove them back.",
+      "Pencil, in a child's hand: If there are thousands of them behind the east wall, why did the truck from Twelve say they only buy enough oil for four crawlers? Amos saw me write this and did not rub it out.",
+    ],
+  },
+  {
+    id: "cookhouse-tally",
+    set: null,
+    minRelics: 16,
+    side: "human",
+    title: "Cookhouse tally, Exit Nine (unsigned)",
+    note: "kept behind the cookhouse door",
+    body: [
+      "Tuesday. Forty-two kilos dried beans, soaked in second-draw from Unit 2. Grit heavy again—soil crew says the new bed is cleaner, but the wash water isn't.",
+      "Birth room took six liters boiled before dawn. Nell says the girl from the west wall came home a month too late and the council clerk already asked for her name. Nell told him to come ask in the birth room if he wanted it. He didn't.",
+      "Seven's rows drew last at 1800. Three buckets short. We stretched the pot with rain.",
+    ],
+  },
+  {
+    id: "cold-store-log",
+    set: "THE SKY",
+    side: "visitor",
+    title: "Cold store log, Deck Four",
+    note: "knotted by a tender who has never held a link",
+    body: [
+      "Compressor two draws hot again. We sealed Cabin Eleven to give it the amp-load. The row from Eleven moved to the corridor rails without argument.",
+      "The human beans from the north crate fermented clean in Vat Three. Tavi says not to tie the source into the open count. I tied north crate anyway. The vat does not care what we call it, and neither does the cold store.",
+    ],
+  },
+  {
+    id: "relay-anomaly-note",
+    set: "THE CITY",
+    side: "seal",
+    title: "Relay anomaly note, Post 19",
+    note: "clipped to a maintenance log, Year 22",
+    body: [
+      "Logged WARDEN-07 outside Bank 3 at 01:40 into stand-down. No alarm tripped. No rig in the block. It stood facing the north lift door for forty seconds, then walked back inside and shut the gate behind it.",
+      "Checked the Exit Four autopilot wreck on the same feed. It was carrying a human boot. Just one. Do not put this on the channel.",
     ],
   },
 ];
