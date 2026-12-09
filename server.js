@@ -465,10 +465,9 @@ async function loadScripts() {
 }
 
 async function main() {
-  await init();   // Recast and the behavior tree load WebAssembly / ES modules
+  await init();   // Recast loads WebAssembly / ES modules
   const scripts = await loadScripts();
   const indexHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8')
-    .replace('src="/phaser.min.js"', `src="/phaser.min.js?v=${scripts['/phaser.min.js'].hash}"`)
     .replace('src="/bundle.js"', `src="/bundle.js?v=${scripts['/bundle.js'].hash}"`);
   const gameServer = new Server({
     greet: false,

@@ -1,4 +1,4 @@
-// Pre-builds the phone bundle (client.js) and compresses both JS assets with Brotli + Gzip into dist/.
+// Pre-builds the phone bundle (client.js) and compresses it with Brotli + Gzip into dist/.
 // Run at deploy build time (npm run build) so server.js never needs to load esbuild or run level-9 compression at runtime.
 const path = require('path');
 const fs = require('fs');
@@ -24,7 +24,6 @@ async function buildBundle() {
     minify: true,
     sourcemap: false,
     logLevel: 'warning',
-    alias: { phaser: path.join(ROOT, 'shared/phaser-global.js') },
   });
   return Buffer.from(res.outputFiles[0].contents);
 }
@@ -44,10 +43,8 @@ function packTo(name, buf) {
 
 async function buildAll() {
   const bundleBuf = await buildBundle();
-  const phaserBuf = fs.readFileSync(path.join(ROOT, 'node_modules/phaser/dist/phaser.min.js'));
   const manifest = {
     '/bundle.js': packTo('bundle.js', bundleBuf),
-    '/phaser.min.js': packTo('phaser.min.js', phaserBuf),
   };
   fs.writeFileSync(path.join(DIST, 'manifest.json'), JSON.stringify(manifest, null, 2));
   return manifest;
