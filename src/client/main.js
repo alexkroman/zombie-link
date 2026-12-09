@@ -30,7 +30,7 @@ const rng = S.seeded;
 // the title on the join screen
 (function drawTitle() {
   const t = document.getElementById('title'), g = t.getContext('2d');
-  t.width = 96; t.height = 22; t.style.width = '288px'; t.style.height = '66px';
+  t.width = 96; t.height = 22; t.style.width = '192px'; t.style.height = '44px';
   g.drawImage(raiderSpr('#ff5c5c', 0, false), 2, 7); g.drawImage(raiderSpr('#3ddbd9', 0, true, false, false, true), 83, 7);   // a human drone and a Visitor's
   canvasText(g, 'BRAKING LIGHT', 48, 6, 1, '#e8b830', 'center', '#2a1004');
   g.fillStyle = '#c8641e'; g.fillRect(23, 14, 50, 1);
@@ -1784,7 +1784,7 @@ class Battle {
         </div>
         ${self.ext > 0 ? html`<div class="lift-box"><b>LIFT IN ${Math.ceil(EXTRACT * (1 - self.ext / 100))}</b><span>STAY ON THE PAD</span></div>` : nothing}
       ` : nothing}
-      ${feed.length ? html`<div class="plate feed ${live ? '' : 'spec'}" style=${self.s === 'spec' ? `top:${brandEl.offsetTop + brandEl.offsetHeight + 8}px` : ''}>${feed.map(f => html`<div style="color:${feedCol(f)}">${f}</div>`)}</div>` : nothing}
+      ${feed.length ? html`<div class="plate feed ${live ? '' : 'spec'}" style=${self.s === 'spec' ? `top:${Math.round(brandEl.getBoundingClientRect().bottom) + 8}px` : ''}>${feed.map(f => html`<div style="color:${feedCol(f)}">${f}</div>`)}</div>` : nothing}
       ${banner}
       ${linkDown ? html`<div class="center-msg" style="top:42%"><div style="font-size:22px;color:#f0ece0">SIGNAL LOST</div><div style="font-size:13px;color:${blink ? '#c8bca0' : '#8a8070'}">RECONNECTING</div></div>`
         : cutShow ? html`<div class="center-msg" style="top:62%;font-size:18px;color:#f0ece0">${cutShow}</div>` : nothing}
