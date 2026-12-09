@@ -617,7 +617,7 @@ function stepWeaponFor(self) {
   stepWKey = k;
   const W0 = S.weaponStats(S.gearStats(self.weapon, self.wt) || self.weapon, self.mods);
   const meFx = S.rigModEffects(activeRigMods), bFx = S.BUILDS[self.build];
-  stepWVal = W0 ? { ...W0, mag: W0.mag ? Math.max(1, Math.round(W0.mag * meFx.mag)) : W0.mag, reload: W0.reload ? +(W0.reload * ((bFx && bFx.reload) || 1) * meFx.reload).toFixed(2) : W0.reload } : null;
+  stepWVal = W0 ? { ...W0, range: bFx && bFx.rangeMult ? Math.min(S.REACH, Math.round(W0.range * bFx.rangeMult)) : W0.range, mag: W0.mag ? Math.max(1, Math.round(W0.mag * meFx.mag)) : W0.mag, reload: W0.reload ? +(W0.reload * ((bFx && bFx.reload) || 1) * meFx.reload).toFixed(2) : W0.reload } : null;
   return stepWVal;
 }
 function sendSteps(scene) {   // one input per fixed step that's due
@@ -803,15 +803,15 @@ function renderBuilds() {
         ${[0, 1].map(i => {
           const id = modPick[i], m = id && S.MODS[id], kept = id && cm.includes(id);
           return html`<button class="mslot ${kept ? 'kept' : ''}" @pointerdown=${tap(() => openModBench(i))}>
-            ${m ? html`<b style="color:${m.color}">MOD ${i + 1}: ${m.name}<i>${kept ? 'KEPT' : `${m.cost}S`}</i></b>${m.trait ? S.TRAITS[m.trait].name : m.desc.split(',')[0]}`
-              : html`<b>MOD SLOT ${i + 1}<i>EMPTY</i></b>TAP FOR BEA'S BENCH`}
+            ${m ? html`<b style="color:${m.color}">GUN MOD ${i + 1}: ${m.name}<i>${kept ? 'KEPT' : `${m.cost}S`}</i></b>${m.trait ? S.TRAITS[m.trait].name : m.desc.split(',')[0]}`
+              : html`<b>GUN MOD ${i + 1}<i>EMPTY</i></b>TAP FOR BEA'S BENCH`}
           </button>`;
         })}
       </div>
     </div>
     <button class="ws-btn" @pointerdown=${tap(() => openWorkshop('loadout'))}>
       <b>WORKSHOP (${cores}C · LOCKER ${locker.length}/${S.STASH_MAX})</b>
-      <span class="wanted">MODS ${activeRigMods.reduce((s, m) => s + (S.RIG_MODS[m] ? S.RIG_MODS[m].cost : 0), 0)}/${S.energyOf(bench)}E ›</span>
+      <span class="wanted">RIG MODS ${activeRigMods.reduce((s, m) => s + (S.RIG_MODS[m] ? S.RIG_MODS[m].cost : 0), 0)}/${S.energyOf(bench)}E ›</span>
     </button>
     <button class="arch-btn" @pointerdown=${tap(openArchive)}>
       <b>ARMOR &amp; ARCHIVE (${archive.length}/${S.RELICS.length})</b>
@@ -929,7 +929,7 @@ addEventListener('keydown', e => {   // on a keyboard: E takes it (or swaps mod 
   if (e.code === 'Escape') { e.preventDefault(); hush(false); }
 });
 // what's in reach, and the card for it (re-rendered only when something on it changes)
-let lootScanAt = { x: 1e9, y: 1e9, t: -1e9, n: -1, near: [], mods: '' };
+let lootScanAt = { x: 1e9, y: 1e9, t: -1e9, n: -1, near: [], sig: '' };
 function updateLoot(self, st, at) {
   const now = performance.now();
   if (aiming || autoFire) fightT = now;
@@ -938,22 +938,24 @@ function updateLoot(self, st, at) {
     if (card.style.display !== 'none') { card.style.display = 'none'; cardKey = ''; }
     return;
   }
-  const modsStr = self.mods || '';
+  const kit = [self.weapon, self.armor, self.gadget], tiers = [self.wt || 1, self.at || 1, self.gt || 1];
+  const modsStr = self.mods || '', sig = `${kit.join()}|${tiers.join()}|${modsStr}`;
   const moved = Math.hypot(at.x - lootScanAt.x, at.y - lootScanAt.y);
-  let near = lootScanAt.near, myMods;
-  if (moved > 4 || st.items.size !== lootScanAt.n || modsStr !== lootScanAt.mods || now - lootScanAt.t > 100) {
-    myMods = S.cleanMods(modsStr);
+  let near = lootScanAt.near;
+  const myMods = S.cleanMods(modsStr);
+  if (moved > 4 || st.items.size !== lootScanAt.n || sig !== lootScanAt.sig || now - lootScanAt.t > 100) {
     near = [];
     st.items.forEach((it, id) => {
-      const ok = (it.k === 'g' && GEAR[it.v]) || (it.k === 'd' && S.MODS[it.v] && !myMods.includes(it.v));
+      const g = it.k === 'g' ? GEAR[it.v] : null;
+      const slIdx = g ? SLOTS.indexOf(g.slot) : -1;
+      const betterOrDiff = g && (it.v !== kit[slIdx] || S.clampTier(it.t) > tiers[slIdx]);
+      const ok = betterOrDiff || (it.k === 'd' && S.MODS[it.v] && !myMods.includes(it.v));
       if (!ok) return;
       const d = Math.hypot(it.x - at.x, it.y - at.y);
       if (d < REACH && !(phys && S.lineBlocked(phys, at, it))) near.push({ id: +id, k: it.k, v: it.v, t: it.t || 1, d });
     });
     near.sort((a, b) => a.d - b.d);
-    lootScanAt = { x: at.x, y: at.y, t: now, n: st.items.size, near, mods: modsStr };
-  } else {
-    myMods = S.cleanMods(modsStr);
+    lootScanAt = { x: at.x, y: at.y, t: now, n: st.items.size, near, sig };
   }
   const ids = near.map(n => n.id);
   if (ids.join() !== lootIds.join()) {   // the pick stays while it's in reach; else the server's offer (never what you just put down), else the nearest
@@ -966,7 +968,7 @@ function updateLoot(self, st, at) {
     else if (ids.some(id => !hushed.ids.has(id))) hushed = null;   // something new in reach
   }
   if (!lootIds.length || hushed || now - fightT < 600) { if (card.style.display !== 'none') { card.style.display = 'none'; cardKey = ''; } return; }
-  const kit = [self.weapon, self.armor, self.gadget], tiers = [self.wt || 1, self.at || 1, self.gt || 1], it = near.find(n => n.id === lootPick);
+  const it = near.find(n => n.id === lootPick);
   const key = [lootIds.join(), lootPick, kit.join(), tiers.join(), self.mods || '', standing[side]].join('|');
   if (key === cardKey) return;
   cardKey = key;
@@ -1827,7 +1829,7 @@ class Battle extends Phaser.Scene {
     // (this.lock and autoFire were already computed before sendSteps() in updateLock())
     if (self.s === 'in' && aimA !== null && GEAR[self.weapon]) {
       const s = pos(self), X = Math.round(s.rx / U), Y = Math.round(s.ry / U) - 3;
-      const W = stepWeaponFor(self) || S.weaponStats(self.weapon, self.mods);
+      const W = stepWeaponFor(self) || S.weaponStats(S.gearStats(self.weapon, self.wt) || self.weapon, self.mods);
       const lock = this.lock;
       const crit = lock && S.isCritLock({ x: s.rx, y: s.ry }, aimA, W, lock);   // dead-center inside gun range: gold precision lock
       let a = aimA, rr = S.REACH / U;
@@ -1981,21 +1983,21 @@ class Battle extends Phaser.Scene {
     const rightSafeW = st.phase === 'live' ? Math.max(MINI + 16, feedMaxW + 22) : 0;
     const rightSafeH = st.phase === 'live' ? Math.max(MINI_Y + MINI + 8, shownFeed.length ? feedY0 + shownFeed.length * feedLineH + 10 : MINI_Y + MINI + 8) : 0;
 
-    // pre-compute top-left live HUD dimensions (cached by gear/mods/rigMods)
-    const hudGearKey = live ? `${self.weapon}|${self.armor}|${self.gadget}|${self.mods || ''}|${activeRigMods.join(',')}` : '';
+    // pre-compute top-left live HUD dimensions (cached by gear/tiers/mods/rigMods)
+    const hudGearKey = live ? `${self.weapon}:${self.wt || 1}|${self.armor}|${self.gadget}|${self.mods || ''}|${activeRigMods.join(',')}` : '';
     if (hudGearKey !== this._hudGearKey) {
       this._hudGearKey = hudGearKey;
       this._kitRows = live ? kitOf(self).filter(v => GEAR[v]) : [];
       this._myMods = live ? S.cleanMods(self.mods) : [];
-      this._curW = live ? S.weaponStats(self.weapon, this._myMods) : null;
+      this._curW = live ? S.weaponStats(S.gearStats(self.weapon, self.wt) || self.weapon, this._myMods) : null;
       this._activeTraits = live ? [...S.traitsOf(self.weapon, this._myMods), ...S.traitsOf(self.armor)] : [];
       this._meFx = S.rigModEffects(activeRigMods);
     }
     const kitRows = this._kitRows || [], myMods = this._myMods || [], curW = this._curW || null, activeTraits = this._activeTraits || [], meFx = this._meFx || S.rigModEffects(activeRigMods);
     const kitLH = hudSc === 2 ? 13 : 9, slotSz = hudSc === 2 ? 12 : 9, slotStep = slotSz + 2;
     const barW = hudSc === 2 ? 116 : 68, barH = hudSc === 2 ? 10 : 8, arH = self.ar ? (hudSc === 2 ? 4 : 3) : 0, dashH = 3;
-    const matsN = live ? (self.mats || 0) : 0;
-    const usedBag = live ? S.bagUsed(self.salvage, self.relics, matsN) : 0, bagFull = usedBag >= S.BAG;
+    const matsN = live ? (self.mats || 0) : 0, cap = S.bagCap(activeRigMods);
+    const usedBag = live ? S.bagUsed(self.salvage, self.relics, matsN) : 0, bagFull = usedBag >= cap;
     const bountyRaw = launchedJob ? (jobDone === 'half' ? 'MISSION DONE: EXTRACT' : jobDone ? 'MISSION DONE' : `MISSION: ${launchedJob.desc}`) : '';
     const maxLeft = Math.max(96, Math.floor(w / 2 - ctrW / 2 - 12));
     const bountyMaxW = Math.max(100, Math.min(maxLeft, hudSc === 2 ? 250 : 120));
@@ -2012,11 +2014,12 @@ class Battle extends Phaser.Scene {
     const bagTop = bagLblTop + (hudSc === 2 ? 12 : 8);
     const infoTop = bagTop + slotSz + 6;
     const leftHudH = live ? infoTop + (1 + bountyLines.length) * kitLH + 6 : 0;
+    const tierMap = live ? { [self.weapon]: self.wt || 1, [self.armor]: self.at || 1, [self.gadget]: self.gt || 1 } : {};
     const hpTextLen = String(self.hp).length + (self.ar ? String(self.ar).length + 2 : 0);
     const leftHudW = live ? Math.min(maxLeft, Math.max(
       barW + hpTextLen * 4 * hudSc + 20,
-      S.BAG * slotStep + 16,
-      ...kitRows.map(v => (clean(GEAR[v].name).length + (v === self.weapon && curW && curW.mag ? 8 : 0)) * 4 * hudSc + 20),
+      cap * slotStep + 16,
+      ...kitRows.map(v => (clean(GEAR[v].name + tierShort(tierMap[v] || 1)).length + (v === self.weapon && curW && curW.mag ? 8 : 0)) * 4 * hudSc + 20),
       ...bountyLines.map(ln => clean(ln).length * 4 * hudSc + 18),
       13 * 4 * hudSc + 18
     )) : 0;
@@ -2151,7 +2154,7 @@ class Battle extends Phaser.Scene {
         const ti = tierMap[v] || 1;
         const tw = this.text('h', GEAR[v].name + tierShort(ti), 12, ky, hudSc, ti === 3 ? '#ffd23f' : GEAR[v].color);
         if (v === self.weapon && curW && curW.mag) {   // rounds left, or RELOAD while it reloads
-          const maxMag = Math.max(1, Math.round((S.gearStats(v, ti)?.mag || curW.mag) * meFx.mag));
+          const maxMag = Math.max(1, Math.round(curW.mag * meFx.mag));
           const empty = !self.rl && self.ammo <= Math.ceil(maxMag / 4);
           this.text('h', self.rl ? 'RELOAD' : `${self.ammo}/${maxMag}`, 12 + tw + (hudSc === 2 ? 8 : 5), ky, hudSc, self.rl ? (blink ? '#ffd27a' : '#a89f8e') : empty ? '#ff9a5a' : '#e8dcc0');
         }
@@ -2166,8 +2169,7 @@ class Battle extends Phaser.Scene {
         ky += kitLH;
       }
       // the bag: clearly labeled, first green slot is safe pocket (relics, then named materials, then salvage)
-      const cap = S.bagCap(activeRigMods), isFull = usedBag >= cap;
-      this.text('h', `BAG ${usedBag}/${cap}`, 12, bagLblTop, hudSc, isFull ? '#ff9f1c' : '#a89f8e');
+      this.text('h', `BAG ${usedBag}/${cap}`, 12, bagLblTop, hudSc, bagFull ? '#ff9f1c' : '#a89f8e');
       for (let i = 0; i < cap; i++) {
         const x = 12 + i * slotStep;
         ui.fillStyle(i === 0 ? 0x8ce36a : 0x5a5248, 1); ui.fillRect(x, bagTop, slotSz, slotSz);
@@ -2177,7 +2179,7 @@ class Battle extends Phaser.Scene {
         else if (i < self.relics + matsN) { ui.fillStyle(0xff8c42, 1); ui.fillRect(x + 2, bagTop + 2, inn, inn); ui.fillStyle(0xfff3cf, 1); ui.fillRect(x + 3, bagTop + 3, Math.max(1, inn - 2), Math.max(1, inn - 2)); }
         else if (i < usedBag) { const left = self.salvage - (i - self.relics - matsN) * S.STACK, f = Math.min(1, left / S.STACK); ui.fillStyle(0xe8b830, 1); ui.fillRect(x + 2, bagTop + 2 + Math.round(inn * (1 - f)), inn, Math.max(1, Math.round(inn * f))); }
       }
-      const svW = this.text('h', isFull ? 'BAG FULL: EXTRACT!' : `SALVAGE ${self.salvage}`, 12, infoTop, hudSc, isFull ? (blink ? '#ff9f1c' : '#ffd27a') : '#e8b830');
+      const svW = this.text('h', bagFull ? 'BAG FULL: EXTRACT!' : `SALVAGE ${self.salvage}`, 12, infoTop, hudSc, bagFull ? (blink ? '#ff9f1c' : '#ffd27a') : '#e8b830');
       if (self.cores > 0) this.text('h', `CORES ${self.cores}`, 12 + svW + 10, infoTop, hudSc, '#7fe0ff');
       bountyLines.forEach((ln, i) => this.text('h', ln, 12, infoTop + (1 + i) * kitLH, hudSc, jobDone ? '#8ce36a' : '#ffd27a'));
       if (self.ext > 0) {   // on a called lift: the countdown, once, and what to do
@@ -2539,11 +2541,18 @@ let wsTab = 'loadout';
 const gearBrief = (id, tier) => {
   const g = S.gearStats(id, tier); if (!g) return '';
   if (g.slot === 'weapon') return `DMG ${g.dmg}${g.pellets ? `x${g.pellets}` : ''} · MAG ${g.mag} · RNG ${g.range} · ${g.desc}${tier === 3 ? ' · +15 HP/KILL' : ''}`;
-  if (g.slot === 'armor') return `+${g.ar} ARMOR${g.move ? ` · ${g.move > 0 ? '+' : ''}${Math.round(g.move * 100)}% SPD` : ''} · ${g.desc}${tier === 3 ? ' · -20% FLINCH' : ''}`;
+  if (g.slot === 'armor') {
+    const extra = g.desc.replace(/^\+\d+\s+ARMOR(?:[,\s]+(?:BUT\s+)?)?/i, '').trim();
+    const parts = [`+${g.ar} ARMOR`];
+    if (g.move) parts.push(`${g.move > 0 ? '+' : ''}${Math.round(g.move * 100)}% SPD`);
+    if (extra && !/^(?:SLOWER|MUCH FASTER|FASTEST)$/i.test(extra)) parts.push(extra);
+    if (tier === 3) parts.push('-20% FLINCH');
+    return parts.join(' · ');
+  }
   return `${g.desc}${tier > 1 ? ` (${S.GEAR_TIERS[tier].name} BOOST)` : ''}`;
 };
 function openWorkshop(tab = wsTab) {
-  const scroll = workshopEl.scrollTop;
+  const prevTab = wsTab, prevScroll = workshopEl.style.display === 'block' && tab === prevTab ? workshopEl.scrollTop : 0;
   wsTab = tab; cleanLoadout();
   const capE = S.energyOf(bench), usedE = activeRigMods.reduce((s, m) => s + (S.RIG_MODS[m] ? S.RIG_MODS[m].cost : 0), 0);
   const nextBench = S.ENERGY_LEVELS[bench + 1], nextPlate = S.PLATING[plate];
@@ -2604,14 +2613,14 @@ function openWorkshop(tab = wsTab) {
         <b>${useStash && ac.kit ? 'STASH LOADOUT ACTIVE (0 SALVAGE LAUNCH)' : 'FRAME BUILD KIT ACTIVE'}</b>
         <i>${useStash && ac.kit ? 'Bringing Locker gear in. Lost on death; returned to Locker on extraction. Your Frame Aspect still applies.' : 'Using your selected Frame starter kit. Equip items from your Stash to risk custom/upgraded gear.'}</i>
         <div class="row">
-          <button class="${!useStash || !ac.kit ? 'ok' : 'alt'}" @pointerdown=${tap(actMode(false))}>BUILD KIT</button>
-          <button class="${useStash && ac.kit ? 'ok' : 'alt'}" ?disabled=${!SLOTS.some(sl => loadout[sl])} @pointerdown=${tap(actMode(true))}>STASH LOADOUT</button>
+          <button class="${!useStash || !ac.kit ? 'ok' : 'alt'}" @click=${actMode(false)}>BUILD KIT</button>
+          <button class="${useStash && ac.kit ? 'ok' : 'alt'}" ?disabled=${!SLOTS.some(sl => loadout[sl])} @click=${actMode(true)}>STASH LOADOUT</button>
         </div>
         ${SLOTS.map(sl => {
           const it = lockerByUid(loadout[sl]), g = it && GEAR[it.id];
           return html`<div class="row" style="justify-content:space-between;border-top:1px solid #2a2018;padding-top:4px">
             <span><b style="display:inline;color:#a89f8e">${sl.toUpperCase()}:</b> ${g ? html`<span style="color:${it.tier === 3 ? '#ffd23f' : g.color}">${g.name}${tierShort(it.tier)}</span>` : html`<span style="color:#6a6052">FRAME DEFAULT</span>`}</span>
-            ${it ? html`<button class="alt" @pointerdown=${tap(actUnequip(sl))}>REMOVE</button>` : html`<button class="alt" @pointerdown=${tap(() => openWorkshop('stash'))}>PICK</button>`}
+            ${it ? html`<button class="alt" @click=${actUnequip(sl)}>REMOVE</button>` : html`<button class="alt" @click=${() => openWorkshop('stash')}>PICK</button>`}
           </div>`;
         })}
       </div>
@@ -2625,17 +2634,17 @@ function openWorkshop(tab = wsTab) {
           <b>${m.name}<span class="tag" style="color:#7fe0ff">${m.cost}E</span></b>
           <i>${m.desc}</i>
           <div class="row">${owned
-            ? html`<button class="${on ? 'ok' : 'alt'}" ?disabled=${!fits} @pointerdown=${tap(actMod(id))}>${on ? 'SOCKETED (TAP TO REMOVE)' : fits ? 'SOCKET MOD' : 'NEED ENERGY / SLOT'}</button>`
-            : html`<button ?disabled=${!canBuy} @pointerdown=${tap(actBuyMod(id))}>UNLOCK: ${m.unlock.salvage}S + ${m.unlock.cores}C</button>`}
+            ? html`<button class="${on ? 'ok' : 'alt'}" ?disabled=${!fits} @click=${actMod(id)}>${on ? 'SOCKETED (TAP TO REMOVE)' : fits ? 'SOCKET MOD' : 'NEED ENERGY / SLOT'}</button>`
+            : html`<button ?disabled=${!canBuy} @click=${actBuyMod(id)}>UNLOCK: ${m.unlock.salvage}S + ${m.unlock.cores}C</button>`}
           </div>
         </div>`;
       })}
       <div class="sec">PERMANENT RIG UPGRADES</div>
       <div class="card"><b>RIG ENERGY CORE (${capE} ENERGY)</b><i>PERMANENT MOD CAPACITY (NEVER LOST ON DEATH)</i>
-        <div class="row">${nextBench ? html`<button ?disabled=${stash < nextBench.salvage || cores < nextBench.cores} @pointerdown=${tap(actBench)}>UPGRADE TO ${nextBench.cap}E: ${nextBench.salvage}S + ${nextBench.cores}C</button>` : html`<span style="color:#8ce36a">MAX ENERGY (10E)</span>`}</div>
+        <div class="row">${nextBench ? html`<button ?disabled=${stash < nextBench.salvage || cores < nextBench.cores} @click=${actBench}>UPGRADE TO ${nextBench.cap}E: ${nextBench.salvage}S + ${nextBench.cores}C</button>` : html`<span style="color:#8ce36a">MAX ENERGY (10E)</span>`}</div>
       </div>
       <div class="card"><b>CHASSIS PLATING (${plate}/${S.PLATING.length})</b><i>PERMANENT STARTING ARMOR: +${S.platingAr(plate)}</i>
-        <div class="row">${nextPlate ? html`<button ?disabled=${stash < nextPlate.cost} @pointerdown=${tap(actPlate)}>+${nextPlate.ar - S.platingAr(plate)} ARMOR: ${nextPlate.cost}S</button>` : html`<span style="color:#8ce36a">MAX PLATING (+30)</span>`}</div>
+        <div class="row">${nextPlate ? html`<button ?disabled=${stash < nextPlate.cost} @click=${actPlate}>+${nextPlate.ar - S.platingAr(plate)} ARMOR: ${nextPlate.cost}S</button>` : html`<span style="color:#8ce36a">MAX PLATING (+30)</span>`}</div>
       </div>
     `;
   } else if (wsTab === 'stash') {
@@ -2649,9 +2658,9 @@ function openWorkshop(tab = wsTab) {
           <b style="color:${it.tier === 3 ? '#ffd23f' : g.color}">${g.name}<span class="tag" style="color:${tInfo.color}">${tInfo.name}${it.tier === 3 ? ' ★' : ''}</span><span class="tag" style="color:#a89f8e">${g.slot.toUpperCase()}</span></b>
           <i>${gearBrief(it.id, it.tier)}</i>
           <div class="row">
-            <button class="${eq ? 'ok' : 'alt'}" @pointerdown=${tap(actEquip(it.uid))}>${eq ? 'EQUIPPED' : 'EQUIP'}</button>
-            ${up ? html`<button ?disabled=${stash < up.salvage || cores < up.cores} @pointerdown=${tap(actUp(it.uid))}>UPGRADE ${S.GEAR_TIERS[it.tier + 1].name}: ${up.salvage}S+${up.cores}C</button>` : html`<span style="color:#ffd23f;font-size:11px">★ MASTERWORKED</span>`}
-            <button class="danger" @pointerdown=${tap(actDismantle(it.uid))}>DISMANTLE (+${rec.salvage}S${rec.cores ? `+${rec.cores}C` : ''})</button>
+            <button class="${eq ? 'ok' : 'alt'}" @click=${actEquip(it.uid)}>${eq ? 'EQUIPPED' : 'EQUIP'}</button>
+            ${up ? html`<button ?disabled=${stash < up.salvage || cores < up.cores} @click=${actUp(it.uid)}>UPGRADE ${S.GEAR_TIERS[it.tier + 1].name}: ${up.salvage}S+${up.cores}C</button>` : html`<span style="color:#ffd23f;font-size:11px">★ MASTERWORKED</span>`}
+            <button class="danger" @click=${actDismantle(it.uid)}>DISMANTLE (+${rec.salvage}S${rec.cores ? `+${rec.cores}C` : ''})</button>
           </div>
         </div>`;
       })}
@@ -2670,7 +2679,7 @@ function openWorkshop(tab = wsTab) {
               <b style="color:${g.color}">${g.name}${g.make === 'visitor' ? html`<span class="tag" style="color:#7ff0c8">VISITOR</span>` : nothing}</b>
               <i>${gearBrief(id, 1)}</i>
               <div class="row">${known
-                ? html`<button ?disabled=${!can} @pointerdown=${tap(actCraft(id))}>${full ? 'LOCKER FULL' : `CRAFT MK I: ${cost.salvage}S + ${cost.cores}C`}</button>`
+                ? html`<button ?disabled=${!can} @click=${actCraft(id)}>${full ? 'LOCKER FULL' : `CRAFT MK I: ${cost.salvage}S + ${cost.cores}C`}</button>`
                 : html`<span style="color:#8a8070;font-size:11px">EXTRACT ONCE TO LEARN BLUEPRINT</span>`}
               </div>
             </div>`;
@@ -2680,19 +2689,18 @@ function openWorkshop(tab = wsTab) {
     `;
   }
 
-  render(html`
-    <button class="x" @pointerdown=${tap(() => { workshopEl.style.display = 'none'; })}>✕</button>
-    <h2>WORKSHOP</h2>
+  render(html`<div class="ws-inner">
+    <div class="ws-head"><h2>WORKSHOP</h2><button class="x" aria-label="Close" @click=${() => { workshopEl.style.display = 'none'; }}>✕</button></div>
     <div class="res">SALVAGE <b>${stash}</b> · SEAL CORES <b class="c">${cores}</b> · LOCKER <b>${locker.length}/${S.STASH_MAX}</b> · ENERGY <b class="c">${usedE}/${capE}E</b></div>
     <div class="tabs">
-      <button class="${wsTab === 'loadout' ? 'on' : ''}" @pointerdown=${tap(() => openWorkshop('loadout'))}>LOADOUT &amp; MODS</button>
-      <button class="${wsTab === 'stash' ? 'on' : ''}" @pointerdown=${tap(() => openWorkshop('stash'))}>STASH (${locker.length})</button>
-      <button class="${wsTab === 'craft' ? 'on' : ''}" @pointerdown=${tap(() => openWorkshop('craft'))}>CRAFT</button>
+      <button class="${wsTab === 'loadout' ? 'on' : ''}" @click=${() => openWorkshop('loadout')}>LOADOUT &amp; MODS</button>
+      <button class="${wsTab === 'stash' ? 'on' : ''}" @click=${() => openWorkshop('stash')}>STASH (${locker.length})</button>
+      <button class="${wsTab === 'craft' ? 'on' : ''}" @click=${() => openWorkshop('craft')}>CRAFT</button>
     </div>
     ${body}
-  `, workshopEl);
+  </div>`, workshopEl);
   workshopEl.style.display = 'block';
-  workshopEl.scrollTop = scroll;
+  workshopEl.scrollTop = prevScroll;
 }
 document.getElementById('open-workshop').addEventListener('click', () => openWorkshop('loadout'));
 
@@ -2705,6 +2713,7 @@ leaveBtn.addEventListener('pointerdown', e => { e.preventDefault(); leave(); });
 addEventListener('keydown', e => {
   if (e.code !== 'Escape') return;
   if (benchEl.style.display === 'block') { e.preventDefault(); benchEl.style.display = 'none'; return; }
+  if (workshopEl.style.display === 'block') { e.preventDefault(); workshopEl.style.display = 'none'; return; }
   if (archiveEl.style.display === 'block') { e.preventDefault(); archiveEl.style.display = 'none'; return; }
   if (leaveBtn.style.display === 'block') leave();
 });
