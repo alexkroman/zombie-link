@@ -379,6 +379,18 @@ The sealed city's wall runs some sixty kilometers around, with forty crew posts 
 
 **Who lives there.** Nearly every post belongs to one side or the other: human crews from the highway settlements along the west and north runs, Visitor crews on the east wall nearest the hills, where they took the empty posts the season they came down. Mixed posts are rare, awkward exceptions—keeping a Visitor inside a human post demands a pressurized side-room, a spare air-plant, and a perilous crossing under the open sky, as with Sef at the north mast. Every crew still takes work from whoever pays best, because neither Nine nor the camp has the people to cover all four runs. Some posts stand empty, most of the south wall's among them; Exit Four's fell quiet, and certain posts still have rigs walking out of them with no one inside.
 
+**Apart, and together.** The two peoples on the wall do not live together and cannot. It is not a matter of feeling. A Visitor needs air twice as thick as a human room will hold, and a human in Visitor air gets a headache in an hour and a nosebleed in a day. So each lives behind their own door, and a few dozen crews have spent eight years as near neighbors who have never seen one another's faces. What they have of each other is a voice, a rig's way of moving, a hand's habits in an open crate. People on the wall know each other very well by these. A pilot can tell you which east post packs a crate tight and which leaves the heavy things on top, and has never wondered what the packer looks like.
+
+They are apart, and they are not separate. Nobody decided that they would depend on each other. It came of the work, a piece at a time, and most of it has never been said aloud, because saying it would be a kind of treaty and the wall has no one with the standing to make one.
+
+- **The wire needs both.** A Visitor feels a fault in the intercom cable through a limb, as a place where the hum goes thin, long before any meter shows it. But no Visitor can walk the gallery: there is no suit that will hold their air. So a break is found by a Visitor holding the wire in a sealed room and mended by a human in a suit a kilometer off, one talking the other along. *Further. Further. There. No, you have passed it.* It is slow, exact, tedious work, done between people who shot each other's rigs down that afternoon, and nobody on the wall thinks it remarkable.
+- **The east run's hands.** For the same reason the east wall has no runners. Its rigs walk themselves to the lifts, and for years what could not walk itself was not done. Now one human lives on the east run and does it: Lise, from Seven, in the plain air of an old crew room, with a Visitor post's sealed door at the end of it. It is Sef's arrangement turned about. She crossed outside once to get there and does not mean to cross back. The row pays her in water and battery charge, and in beans that come by open crate from the north. She has learned to keep one hand on the wire when they speak to her, so that they can tell she is listening.
+- **The seam.** The gallery is plugged at the gates, so where the north run ends and the east begins, the next post along is a few hundred meters off through solid concrete and belongs to the other people. The custom about a post gone quiet makes no exception for that. The seam posts check on each other the only way they can: a rig walks round the gate on the outside during a stand-down and stands at the other post's lift door with its transponder lit. It is the one time anyone on the wall lights a transponder on purpose. A rig cannot mend an air-plant or a filter. It can carry a part, and it can stand there so that the people inside know they were missed.
+- **The fund.** Each run pays into a fund for pilots who reach their dose line. Three years ago the east run asked whether a dead air-plant could count as a line, since for them it is the same thing: the point past which a person cannot go on working there. The north run's meeting said yes. The west run's said no, and went on paying in, and the fund has since bought two air-plant cores for east wall posts with west run salvage in it. Nobody on the west run has asked for the money back. Nobody has changed their vote either.
+- **What does not cross.** No one visits. No one from either people has been to the other's burial, or said the name of the other's dead on the wire. No one has knowingly eaten the other's food, the north mast's supper table excepted. No rig has gone down a lift beside a rig of the other shape as its partner and come up the same way; what happens in the city stays in the city, and that custom protects the fighting as much as it protects the peace. And no one has told Nine or the camp how much of this there is. The wall is not hiding it. The wall has simply noticed that neither home has asked.
+
+None of this is friendship, and it should not be written as friendship, or as the beginning of peace. It is something plainer and harder to undo. It is what two sets of people come to when they have to keep the same wire working.
+
 **The gallery.** Inside the wall, along its full length, runs the service gallery: a corridor built for the old crews, wide enough for a maintenance cart, with the intercom wire strung along its roof. Every post opens onto it, and so do the lifts. It is shielded, though less than a post, so no one enters without a suit, and time spent there counts against your dose. Its fire doors follow the guns' schedule: a stretch's doors open while that stretch stands down, and shut with it. Thus crews, rigs, and loads move along the wall one stretch at a time, waiting behind a door for the next.
 
 The gallery is plugged with concrete at each of the city's four gates, where the construction robots sealed them. That divides the wall into four runs—what people mean by the north, east, south, and west walls. Within a run, every crew can reach every other. Between runs, the only passage lies outside. Rigs walk around a gate that way alone during a stand-down, because a rig does not count its dose. People almost never do.
@@ -397,10 +409,10 @@ The gallery is plugged with concrete at each of the city's four gates, where the
 
 **Life on the wall.** Not every night on the channel is a good one.
 
-- **The run meeting.** Once a month each run's posts gather on the wire to set crate rates and quiet-post duty, and to pay into a fund for pilots who reach their dose line.
+- **The run meeting.** Once a month each run's posts gather on the wire to set crate rates and quiet-post duty, and to pay into the fund. The east run's meeting is held in the camp's speech and the others in the wall's, and each run sends the others its count afterward, read out slowly, twice.
 - **Passes.** The Ember crosses the wall's boards every hundred minutes, catching the sun at dusk and dawn. On a wall with few working clocks, crews measure shifts, gallery walks, and quiet-post checks by passes. The Visitors do not look up to check it.
 - **Marsh.** Marsh runs the wash at the north truck bays. His scale reads light, the wash "takes a twentieth," and he sells the copper sludge to the camp. Everyone knows. Everyone brings him their load anyway, because his is the one wash on the north run that has never sent a hot crate on to Nine.
-- **The wire-walkers.** Crews who splice the intercom cable when a storm or a stray shell severs it. No one pays them in salvage; posts pay them in water, batteries, or a pass on quiet-post duty.
+- **The wire-walkers.** Runners who splice the intercom cable when a storm or a stray shell severs it, with a Visitor post on the wire to say where. No one pays them in salvage; posts pay them in water, batteries, or a pass on quiet-post duty. It is the best-liked work on the wall and the worst for dose.
 - **The strip-bays.** One post on each run drags unclaimed or gun-shredded frames out of Carrow and breaks down what is too bent to rebuild for raw alloy. Most pilots on the wall are walking around inside pieces of rigs they used to know.
 - **Citations.** The lifts still print a looting fine against every rig's serial number, in a currency that no longer exists. Crews paper the latrine with them. Nine's council maintains an Acting Deputy Clerk for Containment, the third to inherit the title, who files them.
 - **Tips.** Post 12 sells tomorrow's windows, and is wrong one time in five. No one can tell whether that is Post 12 or the wall.
@@ -514,6 +526,7 @@ Every gun carries two standard mounts, and no two copies of the same attachment 
 - **Amos** (human). The teacher, once a mechanic on the Route 9 buses. He teaches reading from repair manuals and history from the school text, and every Landing Day he stages the play and sounds the horn himself on a truck horn behind the depot. A student of his came home from the wall and told him what the horn was. He has not changed a word of the play. Each year he lets the silence after the horn run a little longer before he sends the children home.
 - **Yeth** (Visitor). Oldest of the long-way families, and one of the three rows that hold the craft of the air-plants, so that the rooms that still have air have it partly by her hands. She took "she" long ago from a weather voice she liked. Yeth ties the small extra knot where anyone can see it. She voted for eleven more years, has been right for twenty-four, and has been asked by Tavi, more than once and gently, to speak fewer things.
 - **Ili** (Visitor). Six years old, the last egg warmed, the youngest person in the camp. Ili is raised by a row on Deck Four and has never had anyone smaller to look after. Ili looks up. Ili says "the ground." Ili has a name for the creek, and for the tall flower by the door, and for the hundred-minute light, and has told none of them to the old. Ili has taken neither "he" nor "she" and finds the question funny.
+- **Lise** (human). The one human on the east run (see The wall). From Seven. She went to the wall at nineteen sooner than draw water last at Nine, ran the north gallery for five years, and crossed to the east when a post there went four days without anyone to clear its lift. She is thirty-one and near her line, and counts it. She does not think of herself as brave or as a bridge. She thinks the east run's lifts were filthy and somebody had to.
 
 **Operators.** The other named people mentioned in the archive. All of them also turn up in matches as rigs in the city. You never know whether a named rig in a match is piloted live today or walking on autopilot.
 
@@ -1103,6 +1116,8 @@ One line each, shown on the launch screen: entries from the private logs pilots 
     LOG: WE PUT MY AUNT IN THE LONG BED. HILL FAMILY. SHE WANTED THE HILLS.
     LOG: POST 12 READ THE CARROW FORECAST. STREETS DRY, SENTRIES CERTAIN.
     LOG: SIX SAYS THE SHIP IS EMPTY AND SO IS THE EAST WALL. BEA DOESN'T ARGUE.
+    LOG: WALKED THE WIRE WITH AN EAST POST CALLING THE FAULT. THEY FELT IT FIRST.
+    LOG: WEST RUN VOTED NO ON THE AIR PLANT MONEY. WE PAID IN ANYWAY.
 
 **Visitors**
 
@@ -1145,6 +1160,8 @@ One line each, shown on the launch screen: entries from the private logs pilots 
     LOG: A SLIP-KNOT ON THE STORES CORD. IT READ COPPER, THEN BEANS. ILI'S WORK.
     LOG: I HELD THE COLD STORE CASING A WHILE. NO WAY TO KNOW WHICH ARE MINE.
     LOG: THE WEATHER VOICE AT POST 12 IS A JOKE. NINE YEARS, AND WE JUST LEARNED.
+    LOG: LISE CLEARED OUR LIFT TODAY. SHE KEEPS ONE HAND ON THE WIRE NOW.
+    LOG: HELD THE WIRE FOR A HUMAN WALKER. FURTHER. FURTHER. THERE.
 
 **Either side**
 
@@ -1165,6 +1182,7 @@ One line each, shown on the launch screen: entries from the private logs pilots 
     LOG: STRIP-BAY BENCH HAD A NAIL DRIVER RAIL TAPED TO A HULL STITCHER. IT RAN.
     LOG: TWELVE SOLD FUEL TO A SEALED CRAWLER AGAIN. WEIGHED IT. ASKED NOTHING.
     LOG: FOX IN THE YARD AGAIN. THE SENTRY WATCHED IT AND DID NOT FIRE.
+    LOG: A RIG STOOD AT THE SEAM POST'S LIFT DOOR WITH ITS TRANSPONDER LIT.
 
 **Archive milestone logs**
 
