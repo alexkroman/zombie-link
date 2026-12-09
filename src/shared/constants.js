@@ -46,11 +46,11 @@ export const KILL_BOUNTY = 100;
 // standing with each buyer (Hale for Nine, Ixil for the camp): independent per buyer ("nobody asks who you fly for").
 // Extracting, finishing bounties, and delivering buyer-wanted materials raise standing; higher ranks pay more and cut build costs
 export const STANDING_RANKS = [
-  { level: 1, name: 'NEW',        need: 0,   pay: 1,    discount: 0 },
-  { level: 2, name: 'KNOWN',      need: 40,  pay: 1.1,  discount: 0 },
-  { level: 3, name: 'TRUSTED',    need: 120, pay: 1.15, discount: 0.15 },
-  { level: 4, name: 'FAVORED',    need: 250, pay: 1.2,  discount: 0.25 },
-  { level: 5, name: 'FIRST CALL', need: 450, pay: 1.25, discount: 0.35 },
+  { level: 1, name: 'NEW',        need: 0,    pay: 1,    discount: 0 },
+  { level: 2, name: 'KNOWN',      need: 150,  pay: 1.05, discount: 0.05 },
+  { level: 3, name: 'TRUSTED',    need: 450,  pay: 1.1,  discount: 0.12 },
+  { level: 4, name: 'FAVORED',    need: 1000, pay: 1.18, discount: 0.22 },
+  { level: 5, name: 'FIRST CALL', need: 2000, pay: 1.25, discount: 0.35 },
 ];
 export const STANDING_REP = { extract: 10, bounty: [15, 25, 40] };
 export function standingRank(pts = 0) {
@@ -64,8 +64,8 @@ export function standingRank(pts = 0) {
 export const OFFER = 3;
 export const TIERS = [
   { name: 'EASY', pay: 100, cores: 0 },
-  { name: 'MEDIUM', pay: 200, cores: 1 },
-  { name: 'HARD', pay: 400, cores: 2, relic: true },
+  { name: 'MEDIUM', pay: 200, cores: 0 },
+  { name: 'HARD', pay: 400, cores: 1, relic: true },
 ];
 
 // relics: things from before the war, found only in vaults (a few per map, slow and loud to crack open). Each one you
@@ -99,15 +99,24 @@ export const wantedOn = day => {
 };
 
 // plating: bought with salvage, for good. Each level is armor your rig always starts with (on top of any armor gear)
-export const PLATING = [{ cost: 300, ar: 10 }, { cost: 700, ar: 20 }, { cost: 1500, ar: 30 }];
+export const PLATING = [
+  { cost: 500,  ar: 6 },
+  { cost: 1100, ar: 12 },
+  { cost: 2000, ar: 18 },
+  { cost: 3200, ar: 24 },
+  { cost: 5000, ar: 30 },
+];
 export const platingAr = lvl => lvl > 0 ? PLATING[Math.min(lvl, PLATING.length) - 1].ar : 0;
 
 export const STASH_MAX = 16;
-// Rig Energy Capacity (upgraded permanently in Workshop) & Combat Mods (Destiny 2 style)
+// Rig Energy Capacity (upgraded permanently in Workshop, 5E -> 10E step-by-step like Destiny 2 armor energy) & Combat Mods
 export const ENERGY_LEVELS = [
-  { cap: 6, salvage: 0, cores: 0 },
-  { cap: 8, salvage: 250, cores: 2 },
-  { cap: 10, salvage: 500, cores: 4 },
+  { cap: 5,  salvage: 0,    cores: 0 },
+  { cap: 6,  salvage: 400,  cores: 2 },
+  { cap: 7,  salvage: 800,  cores: 4 },
+  { cap: 8,  salvage: 1400, cores: 7 },
+  { cap: 9,  salvage: 2200, cores: 11 },
+  { cap: 10, salvage: 3500, cores: 16 },
 ];
 export const energyOf = lvl => ENERGY_LEVELS[Math.max(0, Math.min(ENERGY_LEVELS.length - 1, Math.floor(+lvl) || 0))].cap;
 export const MAX_RIG_MODS = 3;

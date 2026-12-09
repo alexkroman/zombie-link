@@ -35,14 +35,15 @@ const rng = S.seeded;
 })();
 // kept on the phone: your wins, salvage stash, Seal Cores, persistent gear Locker (Stash), Blueprints, Rig Energy Bench,
 // Rig Combat Mods, Relic Archive, Plating, Buyer Standing, and your run of days with an extraction
-let wins = 0, stash = 300, cores = 2, archive = [], plate = 0, bench = 0, streak = 0, lastDay = '', bonusDay = '', unlocked = new Set(['scavenger']);
+let wins = 0, stash = 100, cores = 0, archive = [], plate = 0, bench = 0, streak = 0, lastDay = '', bonusDay = '', unlocked = new Set(['scavenger']);
 // standing with each buyer (Hale for Nine, Ixil for the camp): independent per buyer
 let standing = { human: 0, visitor: 0 };
 // persistent gear stash & custom loadout (ARC Raiders style) + Rig Combat Mods (Destiny 2 style) + Bea's Bench gun mods
 let locker = [];   // [{ uid, id, tier }] persistent gear stash (max S.STASH_MAX)
 let loadout = { weapon: '', armor: '', gadget: '' };   // locker item UIDs equipped for a Stash Loadout run
 let useStash = false;   // true: bring Stash Loadout (0 salvage launch, lost on death); false: use Frame starter kit
-let blueprints = new Set(S.STARTER_BLUEPRINTS);   // craftable gear IDs (extracting with any gear learns its blueprint)
+let blueprints = new Set(S.STARTER_BLUEPRINTS);   // craftable gear IDs (unlocked by completing a gear's extraction pattern)
+let patterns = {};   // { [gearId]: extractions } Destiny 2-style weapon/armor pattern progress toward Blueprint unlock
 let ownedRigMods = new Set(S.STARTER_RIG_MODS);
 let activeRigMods = ['loader', 'unflinching'];
 let carry = null, modPick = [], keptGunMods = [];
@@ -105,6 +106,7 @@ try {
   }
   activeCarry();
   if (localStorage.rblueprints) { for (const id of JSON.parse(localStorage.rblueprints || '[]')) if (GEAR[id] && !S.SIDEARMS.includes(id)) blueprints.add(id); }
+  if (localStorage.rpatterns) { for (const [id, n] of Object.entries(JSON.parse(localStorage.rpatterns || '{}'))) if (GEAR[id] && !S.SIDEARMS.includes(id)) patterns[id] = Math.max(0, Math.floor(+n) || 0); }
   if (localStorage.rrigmods_own) { for (const id of JSON.parse(localStorage.rrigmods_own || '[]')) if (S.RIG_MODS[id]) ownedRigMods.add(id); }
   if (localStorage.rrigmods !== undefined) activeRigMods = S.validRigMods(JSON.parse(localStorage.rrigmods || '[]').filter(id => ownedRigMods.has(id)), bench);
   { const st = JSON.parse(localStorage.rstanding || '{}'); standing.human = Math.max(0, +st.human || 0); standing.visitor = Math.max(0, +st.visitor || 0); }
@@ -156,7 +158,7 @@ const saveStash = () => {
     Object.assign(localStorage, {
       rstash: stash, rcores: cores, rarchive: JSON.stringify(archive), rplate: plate, rbench: bench,
       rlocker: JSON.stringify(locker), rloadout: JSON.stringify(loadout), rusestash: useStash ? '1' : '0',
-      rblueprints: JSON.stringify([...blueprints]), rrigmods_own: JSON.stringify([...ownedRigMods]), rrigmods: JSON.stringify(activeRigMods),
+      rblueprints: JSON.stringify([...blueprints]), rpatterns: JSON.stringify(patterns), rrigmods_own: JSON.stringify([...ownedRigMods]), rrigmods: JSON.stringify(activeRigMods),
       rstreak: streak, rday: lastDay, rbonus: bonusDay, runlocked: JSON.stringify([...unlocked]),
       rcarry: JSON.stringify(ac.kit), rmods: JSON.stringify(modPick), rread: JSON.stringify([...read]), rstanding: JSON.stringify(standing),
     });
@@ -1010,7 +1012,7 @@ class Battle {
       } else if (k === 'L' && e[1] === me) { lastLife = e[2] || null; saveReactive(); }
       else if (k === 'e' && e[1] === me) {
         const extKit = keepable(e[4]), extMats = e[5] || [], extTiers = e[6] || {}, extCores = +e[7] || 0;
-        const storedNames = [], newBps = [];
+        const storedNames = [], newBps = [], patNotes = [];
         keptGunMods = extKit && extKit.mods ? [...extKit.mods] : [];
         modPick = [...keptGunMods];
         if (extKit) {
@@ -1018,7 +1020,12 @@ class Battle {
           for (const sl of SLOTS) {
             const id = extKit[sl]; if (!id) continue;
             const tier = S.clampTier(extTiers[sl]);
-            if (!hasBlueprint(id)) { blueprints.add(id); newBps.push(GEAR[id].name); }
+            if (!hasBlueprint(id)) {
+              const need = S.patternNeed(id);
+              patterns[id] = (patterns[id] || 0) + 1;
+              if (patterns[id] >= need) { blueprints.add(id); newBps.push(GEAR[id].name); }
+              else patNotes.push(`${GEAR[id].name} PATTERN ${patterns[id]}/${need}`);
+            }
             if (locker.length < S.STASH_MAX) {
               const item = { uid: mkUid(), id, tier }; locker.push(item); loadout[sl] = item.uid;
               storedNames.push(GEAR[id].name + tierShort(tier));
@@ -1031,7 +1038,8 @@ class Battle {
         }
         saveStash(); syncRigToRoom();
         if (storedNames.length) this.floater(`STASHED: ${storedNames.join(' · ')}`, '#8ce36a');
-        for (const bp of newBps) this.floater(`BLUEPRINT LEARNED: ${bp}`, '#7fe0ff');
+        for (const bp of newBps) this.floater(`BLUEPRINT UNLOCKED: ${bp}`, '#7fe0ff');
+        for (const pn of patNotes) this.floater(pn, '#bfe8ff');
         payout = bank(e[2], e[3] || [], extMats, (meState() || {}).side || side, false, extCores);
         for (const [t, c] of payout.notes) this.floater(t, c);
         this.cut(0.6, 'EXTRACTED', 0.6); sfx('pickup');
@@ -2029,7 +2037,7 @@ function openWorkshop(tab = wsTab) {
     `;
   } else {
     body = html`
-      <p>Craft Mk I gear into your Locker using Salvage &amp; Seal Cores (dropped by Seal sentries &amp; vaults). Extract with any piece of gear once to learn its Blueprint permanently.</p>
+      <p>Craft Mk I gear into your Locker using Salvage &amp; Seal Cores (dropped by Seal sentries, vaults &amp; hard bounties). Extract multiple copies of a piece to complete its Pattern and unlock its Blueprint.</p>
       ${SLOTS.map(sl => {
         const list = Object.keys(GEAR).filter(id => GEAR[id].slot === sl && !S.SIDEARMS.includes(id));
         return html`
@@ -2037,12 +2045,13 @@ function openWorkshop(tab = wsTab) {
           ${list.map(id => {
             const g = GEAR[id], known = hasBlueprint(id), cost = S.craftCost(id), full = locker.length >= S.STASH_MAX;
             const can = known && !full && stash >= cost.salvage && cores >= cost.cores;
+            const need = S.patternNeed(id), have = Math.min(need, patterns[id] || 0);
             return html`<div class="card" style="${known ? '' : 'opacity:0.5;border-style:dashed'}">
               <b style="color:${g.color}">${g.name}${g.make === 'visitor' ? html`<span class="tag" style="color:#7ff0c8">VISITOR</span>` : nothing}</b>
               <i>${gearBrief(id, 1)}</i>
               <div class="row">${known
                 ? html`<button ?disabled=${!can} @click=${actCraft(id)}>${full ? 'LOCKER FULL' : `CRAFT MK I: ${cost.salvage}S + ${cost.cores}C`}</button>`
-                : html`<span style="color:#8a8070;font-size:11px">EXTRACT ONCE TO LEARN BLUEPRINT</span>`}
+                : html`<span style="color:#8a8070;font-size:11px">PATTERN ${have}/${need} · EXTRACT ${need - have} MORE TO UNLOCK</span>`}
               </div>
             </div>`;
           })}
