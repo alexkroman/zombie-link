@@ -65,6 +65,11 @@ button:disabled { cursor: default; }
 #join input, #join .actions button { font: bold 15px ui-monospace, Menlo, Consolas, monospace; min-height: 42px; padding: 0 14px; width: 100%;
   border: 3px solid #0c0a08; border-radius: 0; box-shadow: 4px 4px 0 #000; }
 #join input { background: #ded0b2; color: #15110c; text-align: center; letter-spacing: 1px; min-height: 42px; font-size: 15px; }
+#join .name-row { display: flex; gap: 6px; }
+#join .name-row input { flex: 1; min-width: 0; }
+#join #name-roll { flex-shrink: 0; width: 46px; min-height: 42px; padding: 0; font: bold 20px ui-monospace, Menlo, Consolas, monospace;
+  background: #1a140e; color: #e8b830; border: 3px solid #0c0a08; box-shadow: 3px 3px 0 #000; border-radius: 0; }
+#join #name-roll:hover { color: #fff3cf; }
 #join input::placeholder { color: #6e6352; font-weight: normal; letter-spacing: 0; }
 #join .actions button { background: repeating-linear-gradient(-45deg, #e8b830 0 12px, #d6a520 12px 24px); color: #1a1205; text-transform: uppercase; letter-spacing: 1.5px; }
 #join button:hover { filter: brightness(1.08); }

@@ -80,7 +80,9 @@ const carryNames = () => {
 const dayOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => dayOf(new Date()), yesterday = () => dayOf(new Date(Date.now() - 864e5));
 try {
-  document.getElementById('name').value = localStorage.rname || ''; wins = +localStorage.rwins || 0;
+  // a new pilot gets a callsign from the list, kept from then on; they can type their own or roll another
+  if (!localStorage.rname) localStorage.rname = S.randomPilotName();
+  document.getElementById('name').value = localStorage.rname; wins = +localStorage.rwins || 0;
   if (localStorage.rstash !== undefined) stash = +localStorage.rstash || 0;
   if (localStorage.rcores !== undefined) cores = Math.max(0, +localStorage.rcores || 0);
   archive = JSON.parse(localStorage.rarchive || '[]').filter(r => S.RELICS.includes(r));
@@ -266,7 +268,13 @@ syncHints();
 addEventListener('resize', syncHints);
 {
   const nm = document.getElementById('name');
-  if (nm) nm.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('go').click(); } });
+  if (nm) {
+    nm.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('go').click(); } });
+    nm.addEventListener('focus', () => nm.select());   // one tap, then type: the suggested name is replaced, not appended to
+    nm.addEventListener('change', () => { const v = nm.value.trim(); if (v) try { localStorage.rname = v; } catch {} });
+  }
+  const roll = document.getElementById('name-roll');
+  if (roll && nm) roll.addEventListener('click', () => { nm.value = S.randomPilotName(nm.value); try { localStorage.rname = nm.value; } catch {} });
 }
 function bindInput(canvas) {
   // with a mouse: aim from your drone, wherever the pointer is; there's no button to fire, as there's none on a phone

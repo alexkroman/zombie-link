@@ -37,6 +37,17 @@ export const SALVAGE_NAMES = {
   sentry:   ['SENTRY SERVOS'],
   rig:      ['RIG SALVAGE'],
 };
+// callsigns a new pilot starts with (they can change it on the join screen). None is a bot's name (the server turns those
+// into 'Raider'), a crew or buyer name from LORE.md, or longer than the 12 a name may be.
+export const PILOT_NAMES = ['Cinder', 'Flint', 'Brindle', 'Sparrow', 'Tamsin', 'Corvo', 'Marlow', 'Briar', 'Dace', 'Lark',
+  'Nico', 'Rhett', 'Soren', 'Talon', 'Vesper', 'Yara', 'Zeke', 'Bram', 'Cass', 'Dune', 'Fenn', 'Holt', 'Iver', 'Jett',
+  'Kestrel', 'Mako', 'Nyx', 'Onyx', 'Pax', 'Rue', 'Tarn', 'Vale', 'Wolfe', 'Petra', 'Linus', 'Odile', 'Calder', 'Remy',
+  'Sasha', 'Tove', 'Bastian', 'Mira', 'Esko', 'Harlan', 'Juniper', 'Lio', 'Noor', 'Ossie', 'Rafe', 'Signe', 'Teo', 'Uma',
+  'Vito', 'Wynn'];
+export const randomPilotName = (not = '', rnd = Math.random) => {
+  const pool = PILOT_NAMES.filter(n => n.toUpperCase() !== String(not).trim().toUpperCase());
+  return pool[Math.floor(rnd() * pool.length)];
+};
 // named elite Seal targets (one per sector, guards a vault, drops WARDEN CORE + boss-only Seal gear)
 export const WARDEN_NAMES = ['WARDEN-04', 'WARDEN-07', 'WARDEN-11', 'WARDEN-14'];
 // a kill pays this much salvage at once, kept even if you go down later: a downed rig is the richest salvage in the

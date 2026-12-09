@@ -1068,3 +1068,14 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   ok(extEv && extEv[6] && extEv[6].weapon === 3 && extEv[7] === 2, 'extracting banks Seal Cores and preserves gear tiers for the Stash');
   g.dispose();
 }
+
+test('starting callsigns: none is reserved, all fit, and a reroll never repeats the current one', async () => {
+  const { BOT_NAMES } = await import('../src/server/match/tuning.js');
+  const reserved = new Set(['THE STORM', 'THE GATES', 'A SENTRY', 'WARDEN', 'THE WARDEN', 'RAIDER', ...S.WARDEN_NAMES, ...BOT_NAMES].map(n => n.toUpperCase()));
+  assert.equal(new Set(S.PILOT_NAMES.map(n => n.toUpperCase())).size, S.PILOT_NAMES.length, 'no duplicates');
+  for (const n of S.PILOT_NAMES) {
+    assert.ok(n.length <= 12, `${n} fits the 12-character limit`);
+    assert.ok(!reserved.has(n.toUpperCase()), `${n} is not a reserved/bot name`);
+  }
+  for (const n of S.PILOT_NAMES) for (let i = 0; i < 5; i++) assert.notEqual(S.randomPilotName(n).toUpperCase(), n.toUpperCase());
+});
