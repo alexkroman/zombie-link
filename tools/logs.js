@@ -10,22 +10,23 @@
 //
 // Render: the service id and owner below; the API key comes from RENDER_API_KEY (or a proxy that adds it).
 // Nothing in the log says who anyone is: a person is a random id their phone made up.
-const { execFileSync } = require('child_process');
+const { parseArgs } = require('util');
 const fs = require('fs');
 const S = require('../shared/sim');
 
 const SERVICE = process.env.RENDER_SERVICE || 'srv-dcbof7brjlhs73c6896g', OWNER = 'tea-cspv7jggph6c73d096tg';   // braking-light.onrender.com (RENDER_SERVICE=srv-dcahvi0jo6nc73bf0fa0 reads the old rustfall.onrender.com)
-const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
-const DAYS = Math.min(30, +arg('days', 7)), FILE = arg('file', '');
+const { values: cli } = parseArgs({ options: { days: { type: 'string', default: '7' }, file: { type: 'string', default: '' }, since: { type: 'string', default: '' } }, strict: false });
+const DAYS = Math.min(30, +cli.days || 7), FILE = cli.file || '';
 
-function fromRender() {
+async function fromRender() {
   const lines = [], start = new Date(Date.now() - DAYS * 864e5 + 60e3).toISOString();
   let end = new Date().toISOString();
+  const headers = process.env.RENDER_API_KEY ? { Authorization: `Bearer ${process.env.RENDER_API_KEY}` } : {};
   for (let page = 0; page < 500; page++) {
     const q = new URLSearchParams({ ownerId: OWNER, resource: SERVICE, text: 'stat {', limit: 100, direction: 'backward', startTime: start, endTime: end });
-    const args = ['-s', '--fail-with-body', `https://api.render.com/v1/logs?${q}`];
-    if (process.env.RENDER_API_KEY) args.push('-H', `Authorization: Bearer ${process.env.RENDER_API_KEY}`);
-    const r = JSON.parse(execFileSync('curl', args, { encoding: 'utf8', maxBuffer: 64e6 }));
+    const res = await fetch(`https://api.render.com/v1/logs?${q}`, { headers });
+    if (!res.ok) throw new Error(`Render API ${res.status}: ${await res.text()}`);
+    const r = await res.json();
     if (!r.logs) throw new Error(JSON.stringify(r));
     for (const l of r.logs) lines.push(l.message);
     if (!r.hasMore) break;
@@ -34,12 +35,13 @@ function fromRender() {
   return lines;
 }
 
-const raw = FILE ? fs.readFileSync(FILE, 'utf8').split('\n') : fromRender();
+(async () => {
+const raw = FILE ? fs.readFileSync(FILE, 'utf8').split('\n') : await fromRender();
 let ev = [];
 for (const l of raw) { const i = l.indexOf('stat {'); if (i < 0) continue; try { ev.push(JSON.parse(l.slice(i + 5))); } catch {} }
 ev = ev.filter(e => typeof e.at === 'string');   // (lift lines from before callT overwrote the time with theirs)
 ev.sort((a, b) => a.at.localeCompare(b.at));
-const SINCE = arg('since', '');
+const SINCE = cli.since || '';
 if (SINCE) { const i = ev.findIndex(e => (e.v || '').startsWith(SINCE)); ev = i < 0 ? [] : ev.slice(i); }
 const joins = ev.filter(e => e.t === 'join'), leaves = ev.filter(e => e.t === 'leave'), lives = ev.filter(e => e.t === 'life'), games = ev.filter(e => e.t === 'match'), liftsLog = ev.filter(e => e.t === 'lift'), perfs = ev.filter(e => e.t === 'perf');
 if (!lives.length && !joins.length) { console.log(`no play logged ${FILE ? 'in ' + FILE : `in the last ${DAYS} days`}`); process.exit(0); }
@@ -99,6 +101,14 @@ console.log(`  the gates       got out with median ${pct(has(lives.filter(got), 
 // was the loot found? the share of each match's crates opened (target 75-95%: most of it, but not every last box)
 const found = games.filter(g => g.crates).map(g => g.opened / g.crates);
 if (games.length) console.log(`  loot found      ${games.length} matches: median ${(100 * pct(found, 0.5)).toFixed(0)}% of crates opened (people ${(100 * pct(games.filter(g => g.crates).map(g => g.byPeople / g.crates), 0.5)).toFixed(0)}%), vaults ${(100 * sum(games, g => g.vaultsOpened) / Math.max(1, sum(games, g => g.vaults))).toFixed(0)}%; median ${pct(games.map(g => g.gearLeft), 0.5)} pieces of gear left lying`);
+// pacing: intensity curve across logged matches (lines from before this was logged have no 'curve')
+const curved = games.filter(g => Array.isArray(g.curve) && g.curve.length);
+if (curved.length) {
+  const n = Math.max(...curved.map(g => g.curve.length)), bars = ' ▁▂▃▄▅▆▇█', stepS = Math.round(180 / n);
+  const medBins = Array.from({ length: n }, (_, i) => { const a = curved.map(g => g.curve[i]).filter(v => v !== null && v !== undefined); return a.length ? pct(a, 0.5) : 0; });
+  const hi = Math.max(1, ...medBins), spark = medBins.map(v => bars[Math.min(8, Math.round(v / hi * 8))]).join('');
+  console.log(`  pacing curve    ${spark}   ` + medBins.map((v, i) => `${fmt(i * stepS)}:${Math.round(v)}`).join(' ') + `   waves median ${md(curved.map(g => g.peaks || 0))}, max attackers ${md(curved.map(g => g.maxAtk || 0))}`);
+}
 // the bag, the Seal, the lift and the safe pocket, per life (lines from before these were logged have no 'full')
 const bagged = lives.filter(l => 'full' in l);
 if (bagged.length) {
@@ -169,7 +179,7 @@ if (N < 20) console.log(`\nsuggestions: too few lives (${N}) to call anything ye
 else {
   const downsAll = lives.filter(l => l.outcome === 'down'), getOut = rate(lives, got);
   tip(rate(lives, l => l.outcome === 'down' && l.life < 30) > 0.15, `${(100 * rate(lives, l => l.outcome === 'down' && l.life < 30)).toFixed(0)}% are downed in their first 30 s (target under 15%): people get no time to loot`,
-    'longer bot calm (BOT_CALM, e.g. [110, 140]), or bots notice people later while calm (VS_HUMAN.calmSight lower)');
+    'longer bot calm (BOT_CALM or CALM_BREAK.min), or bots notice people later while calm (VS_HUMAN.calmSight lower)');
   tip(downsAll.length > 10 && rate(downsAll, l => l.by === 'bot') > 0.75, `bots do ${(100 * rate(downsAll, l => l.by === 'bot')).toFixed(0)}% of the downing (target under 75%): bots outgun people`,
     'bots aim worse at people (VS_HUMAN.spread up, e.g. 0.14) or react slower (VS_HUMAN.acquire up, e.g. 0.9)');
   tip(getOut < 0.2, `only ${(100 * getOut).toFixed(0)}% get out (target 25-50%): looting feels pointless`, 'pads earlier (PADS), more of them, or the gates later (GATES)');
@@ -204,3 +214,4 @@ else {
   console.log(`\nsuggestions (${N} lives)${tips.length ? '' : ': everything is in range'}`);
   if (tips.length) console.log(tips.join('\n'));
 }
+})().catch(e => { console.error(e); process.exit(1); });

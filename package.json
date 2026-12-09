@@ -7,6 +7,7 @@
     "start": "node server.js",
     "test": "node --test",
     "balance": "node tools/balance.js",
+    "duels": "node tools/duels.js",
     "playtest": "node tools/playtest.js",
     "logs": "node tools/logs.js"
   },
@@ -18,6 +19,7 @@
     "@dimforge/rapier2d-compat": "^0.21.0",
     "colyseus": "^0.18.12",
     "esbuild": "^0.28.2",
+    "lit-html": "^3.3.3",
     "phaser": "^4.2.1",
     "phaser4-rex-plugins": "^4.2.0",
     "recast-navigation": "^0.44.0",
