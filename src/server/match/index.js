@@ -16,7 +16,7 @@ const { TICK, STEP: DT, EXTRACT, PAD_R, BAG, STACK, SPEED, RAIDER_R, SLOTS, GEAR
 const {
   BETWEEN, LOBBY, DONE_GRACE, JOIN_WINDOW, LATE_JOIN, BOT_LEAD, BOT_ACQUIRE, BOT_SPREAD, BOT_CALM, CALM, HUNT,
   CALM_BREAK, PACE, CRESCENDO, SEAL_SURGE, VS_HUMAN, GATES, GATE_WARN, PADS, LAST_BONUS, CRATE_SALVAGE, DMG,
-  SEAL, WARDEN, MAT_CHANCE, MOD_CHANCE, VAULTS, VAULT_TIME, VAULT_SALVAGE, VAULT_BIAS, BOT_GREED, PEOPLE,
+  SEAL, WARDEN, GEAR_CHANCE, MAT_CHANCE, MOD_CHANCE, VAULTS, VAULT_TIME, VAULT_SALVAGE, VAULT_BIAS, BOT_GREED, PEOPLE,
   COVER, FILL, CRATE_AREA, STYLES, COVER_AT,
 } = T;
 
@@ -679,7 +679,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         events.push(['X', t.x | 0, t.y | 0, src ? src.id : 0, t.id, t.name]);
       } else {
         addItem(t.x, t.y, 's', Math.round(rand(...SEAL.salvage) * svMul), 'sentry');
-        addItem(t.x + rand(-14, 14), t.y + rand(-14, 14), 'c', 1);   // Seal Core: rare crafting & upgrade material
+        if (random() < (SEAL.coreChance ?? 0.4)) addItem(t.x + rand(-14, 14), t.y + rand(-14, 14), 'c', 1);   // Seal Core: rare crafting & upgrade material
         events.push(['X', t.x | 0, t.y | 0, src ? src.id : 0, t.id]);
       }
       for (const o of raiders()) if (dist(o, t) < 420) o.stress = clamp((o.stress || 0) + (t.elite ? 22 : 15), 0, 100);
@@ -1292,13 +1292,13 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         }
         const lbl = salvageLabel(c);
         events.push(['p', by.id, fit ? `+${fit} ${lbl}${fit < sv ? ' (BAG FULL)' : ''}` : 'BAG FULL', fit ? '#e8b830' : '#ff9f1c']);
-        const rollTier = () => c.vault ? (random() < 0.12 ? 3 : random() < 0.5 ? 2 : 1) : (random() < 0.15 ? 2 : 1);
-        const got = [['g', lootBag.next(), rollTier()]];
+        const rollTier = () => c.vault ? (random() < 0.18 ? 2 : 1) : 1;
+        const got = [];
+        if (c.vault || random() < GEAR_CHANCE) got.push(['g', lootBag.next(), rollTier()]);
         if (fit < sv) got.push(['s', sv - fit, 1]);   // what didn't fit stays in the crate's row
         if (c.vault) { got.push(['r', '?', 1]); got.push(['c', 1, 1]); }   // vault: relic (named when picked up) + 1 Seal Core
         if (c.vault || random() < MAT_CHANCE) got.push(['m', pick(S.CRATE_MATS), 1]);   // rare named material (buyer-preferred)
         if (c.vault || random() < MOD_CHANCE) got.push(['d', modBag.next(), 1]);   // weapon attachment (vaults always drop one)
-        if (random() < 0.35) got.push(['g', lootBag.next(), rollTier()]);
         // laid out in a row on the crate's open side (away from the nearest solid wall)
         const nearWall = S.projectWall(phys, c.x, c.y);
         let ux = 0, uy = 1;

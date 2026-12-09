@@ -47,7 +47,22 @@ ok(b.killerId === 0, 'a new match clears the previous killer ID');
 fresh(); park(a, 0, 0); park(b, 900, 900); park(c, -900, 900);
 g.crates = [{ x: 0, y: 0, open: false, t: 0 }];
 run(1.2, () => { park(a, 0, 0); park(b, 900, 900); park(c, -900, 900); });
-ok(g.crates[0].open && g.items.some(i => i.k === 'g'), 'searching a crate for 1s drops gear');
+ok(g.crates[0].open && a.salvage > 0, 'searching a crate for 1s opens it and pays salvage');
+// ordinary crates drop gear rarely (~GEAR_CHANCE, ARC Raiders style) instead of flooding every crate
+{
+  let gearCrates = 0, hiTier = 0;
+  for (let i = 0; i < 80; i++) {
+    g.items = []; g.crates = [{ x: 0, y: 0, open: false, t: 0 }];
+    run(1.2, () => { park(a, 0, 0); park(b, 900, 900); park(c, -900, 900); });
+    const gs = g.items.filter(it => it.k === 'g');
+    if (gs.length) gearCrates++;
+    if (gs.some(it => it.t > 1)) hiTier++;
+  }
+  ok(gearCrates > 0 && gearCrates < 22 && hiTier === 0, `ordinary crates rarely drop Mk I gear (${gearCrates}/80, hiTier ${hiTier})`);
+  g.items = []; g.crates = [{ x: 0, y: 0, open: false, t: 0, vault: true }];
+  run(G.TUNE.VAULT_TIME + 0.5, () => { park(a, 0, 0); park(b, 900, 900); park(c, -900, 900); });
+  ok(g.crates[0].open && g.items.some(it => it.k === 'g'), 'cracking a vault always drops gear');
+}
 g.items = [{ id: 9001, x: 0, y: 0, k: 'g', v: 'plate' }]; g.update();
 ok(a.offer && a.offer.id === 9001 && a.kit.armor === '', 'standing on gear offers it without equipping it');
 g.equip(a, g.items[0]);
@@ -786,12 +801,12 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
 
   // named buyers, standing ranks, build discounts, and fence prices
   ok(S.BUYERS.human.name === 'HALE' && S.BUYERS.visitor.name === 'IXIL', 'both buyers are named (Hale for Nine, Ixil for the camp)');
-  const r1 = S.standingRank(0), r3 = S.standingRank(120), r5 = S.standingRank(450);
+  const r1 = S.standingRank(0), r3 = S.standingRank(450), r5 = S.standingRank(2000);
   ok(r1.level === 1 && r1.name === 'NEW' && r3.level === 3 && r3.discount > 0 && r5.level === 5 && r5.pay > r3.pay,
     'standing ranks scale pay multiplier and build discounts');
-  ok(S.buildCost('assault', 450) < S.buildCost('assault', 0) && S.buildCost('scavenger', 0) === 0,
+  ok(S.buildCost('assault', 2000) < S.buildCost('assault', 0) && S.buildCost('scavenger', 0) === 0,
     'higher buyer standing discounts paid builds while free builds stay free');
-  ok(S.fencePrice('pistol') === 0 && S.fencePrice('thorn') === 0 && S.fencePrice('rifle') > 0 && S.fencePrice('seal_carbine') > S.fencePrice('rail') && S.fencePrice('rifle', 450) > S.fencePrice('rifle', 0),
+  ok(S.fencePrice('pistol') === 0 && S.fencePrice('thorn') === 0 && S.fencePrice('rifle') > 0 && S.fencePrice('seal_carbine') > S.fencePrice('rail') && S.fencePrice('rifle', 2000) > S.fencePrice('rifle', 0),
     'found gear carries a fence price (0 for sidearms, highest for Seal boss gear, scaled by standing)');
   gw.dispose();
 }
@@ -1002,23 +1017,24 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   const mk1 = S.gearStats('rifle', 1), mk2 = S.gearStats('rifle', 2), mk3 = S.gearStats('rifle', 3);
   ok(mk2.dmg > mk1.dmg && mk3.dmg > mk2.dmg && mk3.mag > mk1.mag && mk3.reload < mk1.reload && mk3.masterwork, 'gear tiers (Mk I / II / III Masterwork) scale weapon stats');
   ok(S.gearStats('vest', 3).ar === S.GEAR.vest.ar + 30 && S.gearStats('vest', 3).flinchResist === 0.2, 'Masterwork armor grants +30 armor and flinch resistance');
-  ok(S.craftCost('rail').cores === 2 && S.upgradeCost(1).cores === 1 && S.upgradeCost(2).cores === 3 && !S.upgradeCost(3), 'workshop craft and upgrade costs scale by tier');
-  ok(S.dismantleOf('rifle', 3).salvage === 200 && S.dismantleOf('rifle', 3).cores === 2, 'dismantling upgraded gear refunds salvage and Seal Cores');
+  ok(S.craftCost('rail').cores === 6 && S.upgradeCost(1).cores === 4 && S.upgradeCost(2).cores === 10 && !S.upgradeCost(3), 'workshop craft and upgrade costs scale steeply by tier');
+  ok(S.patternNeed('rifle') === 3 && S.patternNeed('rail') === 5 && S.patternNeed('seal_carbine') === 5, 'blueprint patterns require multiple extractions (3 normal, 5 exotic/boss)');
+  ok(S.dismantleOf('rifle', 3).salvage === 350 && S.dismantleOf('rifle', 3).cores === 3, 'dismantling upgraded gear refunds partial salvage and Seal Cores');
   ok(Object.values(S.BUILDS).every(b => !!b.trait), 'every rig frame build has a distinct passive Aspect trait');
 
-  // Mod Energy cap validation: 6E base, 8E bench lv1, 10E bench lv2, max 3 rig mods
-  ok(S.energyOf(0) === 6 && S.energyOf(1) === 8 && S.energyOf(2) === 10, 'rig energy scales 6 -> 8 -> 10');
-  const over6 = S.validRigMods(['siphon', 'heavy_plate', 'surge_mod'], 0);
-  ok(over6.length === 2 && over6.includes('siphon') && over6.includes('heavy_plate'), '6E cap rejects rig mods that exceed energy budget');
-  const fit10 = S.validRigMods(['siphon', 'heavy_plate', 'surge_mod'], 2);
-  ok(fit10.length === 3, '10E cap fits three high-cost rig mods (3+3+4)');
-  ok(S.validRigMods(['loader', 'unflinching', 'scav_mod', 'sprint_mod'], 2).length === 3, 'at most 3 rig combat mods can be socketed at once');
+  // Mod Energy cap validation: 6-step Destiny 2-style ladder (5E -> 10E), max 3 rig mods
+  ok(S.energyOf(0) === 5 && S.energyOf(1) === 6 && S.energyOf(3) === 8 && S.energyOf(5) === 10, 'rig energy scales step-by-step from 5 -> 10');
+  const over5 = S.validRigMods(['siphon', 'heavy_plate', 'surge_mod'], 0);
+  ok(over5.length === 1 && over5.includes('siphon'), '5E base cap rejects rig mods that exceed energy budget');
+  const fit10 = S.validRigMods(['siphon', 'heavy_plate', 'surge_mod'], 5);
+  ok(fit10.length === 3, '10E max cap fits three high-cost rig mods (3+3+4)');
+  ok(S.validRigMods(['loader', 'unflinching', 'scav_mod', 'sprint_mod'], 5).length === 3, 'at most 3 rig combat mods can be socketed at once');
 
-  // In-field mechanics: tiered carry-in, Seal Cores from sentries, Siphon + Vanguard + Masterwork kill perks, Smuggler Rig bag cap
+  // In-field mechanics: tiered carry-in, Seal Cores from Warden/sentries, Siphon + Vanguard + Masterwork kill perks, Smuggler Rig bag cap
   const g = G.createMatch({ seed: 11, withSeal: true });
   const A = g.addPlayer('A', false, [
     ['build', { id: 'brawler' }],
-    ['bench', { lvl: 2 }],
+    ['bench', { lvl: 5 }],
     ['rigmods', { mods: ['heavy_plate', 'siphon', 'deep_pocket'] }],
     ['carry', { kit: { weapon: 'rifle', armor: 'vest' }, tiers: { weapon: 3, armor: 2 } }],
   ]);
@@ -1028,25 +1044,25 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   ok(G.armorOf(A) === S.GEAR.vest.ar + 15 + 20, `Mk II armor (+15) + Reinforced Chassis mod (+20) combine (${G.armorOf(A)})`);
   ok(S.bagCap(A.rigMods) === S.BAG + 2, 'Smuggler Rig mod expands bag capacity to 10 slots');
 
-  // Killing a sentry drops a Seal Core and triggers on-kill perks (Vanguard + Masterwork + Siphon)
-  const [t] = g.sentries; g.sentries = [t];
+  // Killing the Warden drops Seal Cores and triggers on-kill perks (Vanguard + Masterwork + Siphon)
+  const t = g.warden || g.sentries[0]; t.elite = true; g.sentries = [t];
   Object.assign(A, { x: 0, y: 0, dx: 0, dy: 0, lx: 0, ly: 0, hp: 40, ar: 10, hurtT: g.time });
   Object.assign(t, { x: 80, y: 0, hp: 5 });
   A.aimA = 0; A.trig = true; A.cool = 0;
   for (let i = 0; i < 10 && t.state === 'in'; i++) { Object.assign(A, { x: 0, y: 0, lx: 0, ly: 0 }); g.update(); }
-  ok(t.state === 'dead' && g.items.some(it => it.k === 'c'), 'a downed Seal sentry drops a Seal Core');
+  ok(t.state === 'dead' && g.items.some(it => it.k === 'c'), 'a downed Warden drops Seal Cores');
   ok(A.hp > 40 && A.ar > 10 && A.hurtT < 0, `kill perks (Vanguard + Masterwork + Siphon) restore HP (${A.hp}), armor (${A.ar}), and kickstart regen`);
 
   // Walk over Seal Core to pick it up, then extract to bank cores and preserve gear tiers
   const coreIt = g.items.find(it => it.k === 'c');
   Object.assign(A, { x: coreIt.x, y: coreIt.y, lx: coreIt.x, ly: coreIt.y, trig: false });
   g.update();
-  ok(A.cores === 1 && !g.items.includes(coreIt), 'walking over a Seal Core picks it up');
+  ok(A.cores === 2 && !g.items.includes(coreIt), 'walking over a Warden Seal Core drop picks up 2 cores');
   A.kit.mods = ['drum_mag']; A.rigMods = ['loader', 'bandolier']; A.rigModFx = S.rigModEffects(A.rigMods); A._wKey = '';
   const effW = G.weaponOf(A), mk3W = S.weaponStats(S.gearStats('rifle', 3), ['drum_mag']);
   ok(effW.mag === Math.round(mk3W.mag * 1.25) && effW.reload < mk3W.reload, 'weaponOf combines tier, gun mods, and rig mods for effective mag and reload');
   g.extract(A);
   const extEv = g.events.find(e => e[0] === 'e' && e[1] === A.id);
-  ok(extEv && extEv[6] && extEv[6].weapon === 3 && extEv[7] === 1, 'extracting banks Seal Cores and preserves gear tiers for the Stash');
+  ok(extEv && extEv[6] && extEv[6].weapon === 3 && extEv[7] === 2, 'extracting banks Seal Cores and preserves gear tiers for the Stash');
   g.dispose();
 }
