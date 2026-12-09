@@ -5,9 +5,12 @@ import { Client } from '@colyseus/sdk';
 import { Predict } from '@colyseus/sdk/predict';
 import { html, render, nothing } from 'lit-html';
 import nipplejs from 'nipplejs';
-import { zzfx, ZZFX } from 'zzfx';
-import * as S from './shared/sim.js';
-import * as L from './shared/lore.js';   // the world's words, from LORE.md
+import * as S from '../shared/sim.js';
+import * as L from '../shared/lore.js';   // the world's words, from LORE.md
+import { clean, compact, canvasText, fade } from './render/font.js';
+import { SHAKE, SND, raiderSpr, sentrySpr, wardenSpr, crateSpr, vaultSpr, ITEMS } from './render/sprites.js';
+import { wallCanvas, groundCanvas } from './render/ruins.js';
+import { ZZFX, sfx } from './audio.js';
 const PX = 3;                                    // screen px per art pixel
 const MINI = 84, MINI_Y = 28;                     // the minimap: its side and top, in screen px (top right, under KILLS)
 const { GEAR, SLOTS, PAD_R, EXTRACT } = S;   // the gear table and extraction sizes are shared with the server
@@ -21,256 +24,7 @@ const RES = (() => { try { return +localStorage.rres || 1; } catch { return 1; }
 const resOf = () => Math.min(window.devicePixelRatio || 1, RES);
 let dpr = resOf();
 
-// ---------- a tiny 3x5 pixel font (5 rows of 3) ----------
-const GLYPHS = {
-  A: '.#. #.# ### #.# #.#', B: '##. #.# ##. #.# ##.', C: '.## #.. #.. #.. .##', D: '##. #.# #.# #.# ##.', E: '### #.. ##. #.. ###',
-  F: '### #.. ##. #.. #..', G: '.## #.. #.# #.# .##', H: '#.# #.# ### #.# #.#', I: '### .#. .#. .#. ###', J: '..# ..# ..# #.# .#.',
-  K: '#.# #.# ##. #.# #.#', L: '#.. #.. #.. #.. ###', M: '#.# ### ### #.# #.#', N: '##. #.# #.# #.# #.#', O: '.#. #.# #.# #.# .#.',
-  P: '##. #.# ##. #.. #..', Q: '.#. #.# #.# ##. .##', R: '##. #.# ##. #.# #.#', S: '.## #.. .#. ..# ##.', T: '### .#. .#. .#. .#.',
-  U: '#.# #.# #.# #.# ###', V: '#.# #.# #.# #.# .#.', W: '#.# #.# ### ### #.#', X: '#.# #.# .#. #.# #.#', Y: '#.# #.# .#. .#. .#.',
-  Z: '### ..# .#. #.. ###', 0: '### #.# #.# #.# ###', 1: '.#. ##. .#. .#. ###', 2: '##. ..# .#. #.. ###', 3: '##. ..# .#. ..# ##.',
-  4: '#.# #.# ### ..# ..#', 5: '### #.. ##. ..# ##.', 6: '.## #.. ### #.# ###', 7: '### ..# .#. .#. .#.', 8: '### #.# ### #.# ###',
-  9: '### #.# ### ..# ##.', '/': '..# ..# .#. #.. #..', '.': '... ... ... ... .#.', ',': '... ... ... .#. #..', '!': '.#. .#. .#. ... .#.',
-  '?': '##. ..# .#. ... .#.', ':': '... .#. ... .#. ...', '+': '... .#. ### .#. ...', '-': '... ... ### ... ...', "'": '.#. .#. ... ... ...',
-  '#': '#.# ### #.# ### #.#', '(': '.#. #.. #.. #.. .#.', ')': '.#. ..# ..# ..# .#.', ' ': '... ... ... ... ...',
-};
-for (const k in GLYPHS) GLYPHS[k] = GLYPHS[k].split(' ').join('');
-const FONT_CHARS = Object.keys(GLYPHS).join('');
-const cleanCache = new Map();
-function clean(s) {
-  const k = String(s);
-  let v = cleanCache.get(k);
-  if (v !== undefined) return v;
-  v = k.replace(/[^\x20-\x7e]/g, '').trim().toUpperCase().split('').filter(c => GLYPHS[c]).join('');
-  if (cleanCache.size > 512) cleanCache.clear();
-  cleanCache.set(k, v);
-  return v;
-}
-// in-place array compaction (avoids per-frame filter() allocations)
-function compact(arr, keep) {
-  let w = 0;
-  for (let i = 0; i < arr.length; i++) if (keep(arr[i])) arr[w++] = arr[i];
-  arr.length = w;
-}
-// the canvas version, for the title on the join screen
-function canvasText(c, s, x, y, sc, col, align = 'left', shadow = '#000') {
-  s = clean(s);
-  const w = s.length * 4 * sc - sc, x0 = Math.round(align === 'center' ? x - w / 2 : align === 'right' ? x - w : x);
-  for (const [color, off] of shadow ? [[shadow, sc], [col, 0]] : [[col, 0]]) {
-    c.fillStyle = color;
-    for (let i = 0; i < s.length; i++) for (let k = 0; k < 15; k++) if (GLYPHS[s[i]][k] === '#') c.fillRect(x0 + i * 4 * sc + (k % 3) * sc + off, y + ((k / 3) | 0) * sc + off, sc, sc);
-  }
-}
-const hexCache = Object.create(null);
-const hex = c => (hexCache[c] ??= parseInt(c.slice(1), 16));
-
-// ---------- sprites: strings of palette letters, baked once into little canvases ----------
-const cache = {};
-// 1 when an effect starts at t0, easing to 0 over len ms
-const fade = (now, t0, len) => Math.max(0, 1 - (now - t0) / len);
-function sprite(key, rows, pal, flip) {
-  const id = key + (flip ? '<' : '>');
-  if (cache[id]) return cache[id];
-  if (typeof pal === 'function') pal = pal();   // a palette can be built lazily, only when the sprite isn't cached yet
-  const c = document.createElement('canvas'); c.width = rows[0].length; c.height = rows.length;
-  const g = c.getContext('2d');
-  rows.forEach((r, y) => [...(flip ? [...r].reverse().join('') : r)].forEach((ch, x) => {
-    if (pal[ch]) { g.fillStyle = pal[ch]; g.fillRect(x, y, 1, 1); }
-  }));
-  c.key = id;
-  return (cache[id] = c);
-}
-const mix = (h1, h2, t) => { const a = hex(h1), b = hex(h2), f = s => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t);
-  return '#' + ((f(16) << 16) | (f(8) << 8) | f(0)).toString(16).padStart(6, '0'); };
-const white = rows => Object.fromEntries([...new Set(rows.join(''))].filter(c => c !== '.').map(c => [c, '#fff']));
-
-// a raider drone (11x14): a humanoid frame in pale plating, a faceless helmet with a visor slit that
-// glows in the operator's colour (bots too: nothing marks a rig as a bot), shoulder plates and a chest core.
-// Drawn three-quarter, facing right (flipped for left); seen from behind (no visor, no core) when walking up.
-const RAIDER = ['....kkk....', '...kaaak...', '..kaAeeek..', '...kAAAk...', '..kkkakkk..', 'kssaaaaassk', 'ksAaacaaAsk', '.kkAaaaAkk.', '...kAsAk...'];
-// the legs: standing, then a four-step walk (stride, right foot lifted, stride, left foot lifted)
-const RLEGS = [
-  ['..kaakaak..', '..kAk.kAk..', '..kak.kak..', '..kAk.kAk..', '..kkk.kkk..'],
-  ['..kaakaak..', '..kAk.kAk..', '.kak...kak.', '.kAk...kAk.', 'kkk.....kkk'],
-  ['..kaakaak..', '..kAk.kAk..', '..kak.kkk..', '..kAk......', '..kkk......'],
-  ['..kaakaak..', '..kAk.kAk..', '.kak...kak.', '.kAk...kAk.', 'kkk.....kkk'],
-  ['..kaakaak..', '..kAk.kAk..', '..kkk.kak..', '......kAk..', '......kkk..'],
-];
-// the Visitors' drones: a hovering shell with one eye, trailing feelers that sway as it moves
-const VISITOR = ['...kkkkk...', '..kAaaaAk..', '.kAaeeeaAk.', '.kaeEEEeak.', '.kAaeeeaAk.', '..kAaaaAk..', '.kskkkkksk.', 'ksAk.c.kAsk', 'k.sk...ks.k'];
-const VTAIL = ['...kAsAk...', '....kak....', '....kAk....', '.....k.....', '....k.k....'];
-const shift = (r, n) => (n > 0 ? '.'.repeat(n) + r.slice(0, r.length - n) : n < 0 ? r.slice(-n) + '.'.repeat(-n) : r);
-const VSWAY = [[0, 0, 0, 0, 0], [0, 0, 1, 1, 2], [0, 0, 0, 0, 0], [0, 0, -1, -1, -2], [0, 0, 0, 0, 0]];   // per walk step, how far each tail row trails
-const backOf = rows => rows.map(r => r.replace(/[eE]/g, 'A').replace(/c/g, 'a'));   // from behind: no visor or eye, no core
-// the rows for each look (raider/visitor × front/back × walk frame), built once
-const RROWS = {};
-for (const visitor of [false, true]) for (const back of [false, true]) for (let f = 0; f < 5; f++) {
-  const rows = visitor ? [...VISITOR, ...VTAIL.map((r, i) => shift(r, VSWAY[f][i]))] : [...RAIDER, ...RLEGS[f]];
-  RROWS[(visitor ? 'v' : '') + (back ? 'b' : '') + f] = back ? backOf(rows) : rows;
-}
-// how hard your own shot jolts your view (art px), by gun: heavier guns harder
-const SHAKE = { pistol: 2, rifle: 1.5, scatter: 4, rail: 5, smg: 1, bouncer: 2, frag: 6, nailer: 3, seal_carbine: 3 };
-const SND = { seal_carbine: 'seal' };   // Visitor guns map to their sung twin ('v' + like)
-for (const [k, g] of Object.entries(GEAR)) if (g.like && g.slot === 'weapon') { SHAKE[k] ??= SHAKE[g.like]; SND[k] = 'v' + g.like; }   // Visitor guns: their human twin's kick, a sung version of its sound
-function raiderSpr(color, frame, flip, hurt, auto, visitor, back) {
-  const v = (visitor ? 'v' : '') + (back ? 'b' : ''), rows = RROWS[v + frame];
-  if (hurt) return sprite('rh' + v + frame, rows, () => white(rows), flip);
-  return sprite('r' + v + color + frame + (auto ? 'a' : ''), rows, () => { const glow = auto ? '#ff3a2a' : mix(color, '#ffffff', 0.3); return visitor ? { k: '#0d0b09', a: '#3e5058', A: '#25323a', s: color, e: glow, E: '#ffffff', c: glow } : { k: '#0d0b09', a: '#c4c7cd', A: '#767b84', s: color, e: glow, c: glow }; }, flip);
-}
-// a Seal sentry: the city's old quarantine drone, hazard-yellow, one lens (amber on patrol, red with a rig in its sights)
-const SENTRY_ROWS = ['..kkkkk..', '.kyykyyk.', 'kyyLELyyk', 'kkkLELkkk', 'kbbbbbbbk', '.kbkbkbk.', '..k...k..'];
-const sentrySpr = (on, hurt) => sprite('sentry' + (hurt ? 'h' : on ? 'o' : 'i'), SENTRY_ROWS, hurt ? { k: '#ffffff', y: '#ffffff', b: '#ffffff', L: '#ffffff', E: '#ffffff' }
-  : { k: '#0d0b09', y: '#e8b830', b: '#3a3530', L: '#5a1a10', E: on ? '#ff3a2a' : '#ff9f1c' });
-// the Warden: heavy elite Seal enforcer (wider armored chassis, twin-bar hazard striping, crimson core)
-const WARDEN_ROWS = ['...kkkkkkk...', '.kkyykkkyykk.', 'kyybbLLLbbbyk', 'kykLLEEELkykk', 'kkybbLLLbbkyk', 'kkbbbbbbbbbkk', '.kbykbbbkbyk.', '.kk.kbbbk.kk.', '....k...k....'];
-const wardenSpr = (on, hurt) => sprite('warden' + (hurt ? 'h' : on ? 'o' : 'i'), WARDEN_ROWS, hurt ? { k: '#ffffff', y: '#ffffff', b: '#ffffff', L: '#ffffff', E: '#ffffff' }
-  : { k: '#0d0b09', y: '#ffbf3f', b: '#2c2824', L: '#6a120a', E: on ? '#ff2a1a' : '#ff7a2a' });
-const CRATE = ['kkkkkkkkk', 'kGGGGGGGk', 'kggyyyggk', 'kGGGGGGGk', 'kgggggggk', 'kgggggggk', 'kkkkkkkkk'];
-const CRATE_OPEN = ['kkkkkkkkk', 'kdddddddk', 'kdddddddk', 'kgggggggk', 'kgggggggk', 'kgggggggk', 'kkkkkkkkk'];
-const crateSpr = open => sprite('crate' + open, open ? CRATE_OPEN : CRATE, { k: '#141008', G: '#6e7a44', g: '#56603a', y: '#e8b830', d: '#1e1a12' });
-const vaultSpr = open => sprite('vault' + open, open ? CRATE_OPEN : CRATE, { k: '#0a0e14', G: '#6a86a8', g: '#46607e', y: '#bfe8ff', d: '#121a24' });   // a vault: steel blue, a relic inside
-const ITEMS = {
-  r: () => sprite('relic', ['..w..', '.wbw.', 'wbBbw', '.wbw.', '..w..'], { w: '#f0f4ff', b: '#7fc8ff', B: '#ffffff' }),   // a relic: something from before
-  s: () => sprite('salv', ['.kkk.', 'kyoyk', 'koyok', 'kyoyk', '.kkk.'], { k: '#141008', y: '#e8b830', o: '#a8641e' }),   // salvage
-  c: () => sprite('core', ['.kkk.', 'kcyck', 'kyWyk', 'kcyck', '.kkk.'], { k: '#0a141c', c: '#3ddbd9', y: '#ffd23f', W: '#ffffff' }),   // Seal Core: rare crafting/upgrade component
-  m: key => {   // rare named material (buyer-preferred hardware or Warden Core)
-    const m = S.MATERIALS[key] || { color: '#ffae42' }, c = m.color, d = mix(c, '#000000', 0.45);
-    return sprite('mat' + key, ['.kkkkk.', 'kdcCcdk', 'kcCCCck', 'kdcCcdk', '.kkkkk.'], { k: '#0d0b09', c, d, C: '#fff3cf' });
-  },
-  d: key => {   // weapon attachment (mod): clamped rail module with bright trait/tuning core
-    const m = S.MODS[key] || { color: '#7ff0c8' }, c = m.color, d = mix(c, '#000000', 0.45);
-    return sprite('mod' + key, ['.kkkkk.', 'kssCssk', 'kdcCcdk', 'kssCssk', '.kkkkk.'], { k: '#0d0b09', s: '#767b84', d, c, C: '#ffffff' });
-  },
-  g: key => {   // gear: an icon for its slot, in its colour
-    const g = GEAR[key] || { slot: 'weapon', color: '#cccccc' }, c = g.color, d = mix(c, '#000000', 0.45);
-    if (g.make === 'seal') {   // Seal boss gear: heavy hazard-gold silhouette
-      if (g.slot === 'weapon') return sprite('gw' + key, ['kkkkkkkk', 'kykccckk', 'kkcCCck.', '..kkk...'], { k: '#0d0b09', y: '#e8b830', c, C: '#fff3cf' });
-      if (g.slot === 'armor') return sprite('ga' + key, ['kkkkkkk', 'kycCcyk', 'kccCcck', '.kycyk.', '..kkk..'], { k: '#0d0b09', y: '#e8b830', c, C: '#fff3cf' });
-      return sprite('gg' + key, ['.kkkkk.', 'kycCcyk', 'kcCCCck', '.kdddk.', '..kkk..'], { k: '#0d0b09', y: '#e8b830', c, C: '#fff3cf', d });
-    }
-    if (g.make === 'visitor') {   // Visitor make: grown, not machined (rounded, a bright core)
-      if (g.slot === 'weapon') return sprite('gw' + key, ['.kkkkk..', 'kddcCck.', '.kkdckkk', '...kk...'], { k: '#0d0b09', d, c, C: '#ffffff' });
-      if (g.slot === 'armor') return sprite('ga' + key, ['.kkkkk.', 'kdcCcdk', 'kcdcdck', '.kcdck.', '..kkk..'], { k: '#0d0b09', c, C: '#ffffff', d });
-      return sprite('gg' + key, ['.kkk.', 'kcCck', 'kcdck', '.kdk.', '..k..'], { k: '#0d0b09', c, C: '#ffffff', d });
-    }
-    if (g.slot === 'weapon') return sprite('gw' + key, ['kkkkkkk.', 'kggggggk', 'kkcgkkk.', '..kk....'], { k: '#0d0b09', g: '#4a4744', c });
-    if (g.slot === 'armor') return sprite('ga' + key, ['kkkkkkk', 'kdcccdk', 'kdcccdk', '.kdcdk.', '..kdk..'], { k: '#0d0b09', c, d });
-    return sprite('gg' + key, ['..k..', '.kkk.', 'kcCck', 'kdddk', '.kkk.'], { k: '#0d0b09', c, C: '#ffffff', d });
-  },
-};
-
-// ---------- the ruins, each pre-rendered once per zoom level ----------
 const rng = S.seeded;
-// ivy hanging down a ruin's face and moss along its top: the city is slowly going green
-function vines(g, r, W, H) {
-  for (let x = 1; x < W - 1; x++) {
-    if (r() < 0.25) { g.fillStyle = r() < 0.5 ? '#4e6a30' : '#5e7a38'; g.fillRect(x, 0, 1, 1); }
-    if (r() < 0.06) { const len = 2 + Math.floor(r() * Math.min(10, H - 2)); for (let y = 0; y < len; y++) { g.fillStyle = y % 3 ? '#4a6430' : '#6a8a40'; g.fillRect(x + (y % 4 === 3 ? 1 : 0), y, 1, 1); } }
-  }
-}
-function wallCanvas(w, U) {
-  const W = Math.max(3, Math.round(w.w / U)), H = Math.max(3, Math.round(w.h / U)), F = { b: 6, w: 4, t: 3, s: 2, f: 3 }[w.k] || 2;
-  const c = document.createElement('canvas'); c.width = W; c.height = H + F; c.F = F;
-  const g = c.getContext('2d'), r = rng(w.x * 7919 + w.y * 31), ri = (a, b) => Math.floor(a + r() * (b - a));
-  const px = (x, y, col, ww = 1, hh = 1) => { g.fillStyle = col; g.fillRect(x, y, ww, hh); };
-  const d = districtOf(w.x + w.w / 2, w.y + w.h / 2);
-  if (w.k === 'b') {   // a gutted block: concrete, sandstone or slate (downtown is mostly concrete and slate, the ruins sandstone)
-    const pals = [['#77716a', '#68625b', '#6a645d', '#837d74', '#4c4741'], ['#8a7a62', '#7a6b55', '#7c6d58', '#9a8a70', '#5a4e3e'], ['#62646a', '#55575d', '#585a60', '#6e7076', '#3e4046']];
-    const pick = r(), [base, seam, dk, lt, face] = pals[d === 'ruins' ? (pick < 0.6 ? 1 : 0) : d === 'downtown' ? (pick < 0.55 ? 0 : 2) : pick < 0.5 ? 0 : pick < 0.75 ? 1 : 2];
-    px(0, 0, '#1c1916', W, H); px(1, 1, base, W - 2, H - 2);
-    for (let x = ri(4, 9); x < W - 2; x += ri(8, 14)) px(x, 1, seam, 1, H - 2);
-    for (let i = 0; i < (W * H) / 60; i++) px(ri(1, W - 4), ri(1, H - 4), r() < 0.5 ? dk : lt, ri(1, 4), ri(1, 3));
-    // the roof: vents and boxes, a puddle, a patch of moss
-    for (let i = 0; i < (W * H) / 260; i++) { const x = ri(2, W - 6), y = ri(2, H - 6); if (r() < 0.6) { px(x, y, '#1c1916', 4, 3); px(x, y, lt, 3, 2); px(x + 1, y, '#9a948a', 1, 1); } else { px(x, y, '#2a3440', ri(3, 6), 2); px(x + 1, y, '#5a6a78'); } }
-    for (let i = 0; i < 2; i++) if (r() < 0.6) { const x = ri(2, W - 6), y = ri(2, H - 5); for (let k = 0; k < 8; k++) px(x + ri(0, 5), y + ri(0, 3), r() < 0.5 ? '#4e6a30' : '#5e7a38'); }
-    const holes = 1 + (W * H > 700 ? ri(1, 3) : 0);
-    for (let i = 0; i < holes; i++) {
-      const hw = ri(4, Math.max(5, W / 3)), hh = ri(3, Math.max(4, H / 3)), hx = ri(2, Math.max(3, W - hw - 2)), hy = ri(2, Math.max(3, H - hh - 2));
-      px(hx - 1, hy - 1, '#4e4943', hw + 2, hh + 2); px(hx, hy, '#120f0d', hw, hh);
-      for (let k = 0; k < 2; k++) px(hx - 1, hy + ri(0, hh), '#8a5434', hw + 2, 1);
-    }
-    for (let i = 0; i < 3; i++) { const cx = r() < 0.5 ? 0 : W - 3, cy = r() < 0.5 ? 0 : H - 3; g.clearRect(cx, cy, ri(2, 4), ri(1, 3)); }
-    px(0, H, '#1c1916', W, F); px(1, H, face, W - 2, F - 1);
-    vines(g, r, W, H + F);
-    for (let x = 3; x < W - 4; x += 5) if (r() < 0.8) px(x, H + 1, r() < 0.15 ? '#6a4a30' : '#15120f', 2, 3);
-    for (let i = 0; i < 2; i++) px(ri(1, W - 2), H, '#38342f', 1, ri(2, F));
-  } else if (w.k === 'w') {   // a crumbling wall: red brick, or downtown's grey cinder block
-    const cinder = d === 'downtown' ? r() < 0.5 : r() < 0.15, [base, mortar, face, line] = cinder ? ['#6e6a62', '#58544d', '#4a4640', '#3a3631'] : ['#7d5c46', '#5e4433', '#553e2f', '#43301f'];
-    px(0, 0, '#1c1410', W, H); px(1, 1, base, W - 2, H - 2);
-    if (cinder) { for (let y = 3; y < H - 1; y += 3) px(1, y, mortar, W - 2, 1); for (let y = 1; y < H - 1; y += 3) for (let x = 1 + ((y / 3) % 2) * 3; x < W - 1; x += 6) px(x, y, mortar, 1, 2); }
-    else for (let y = 2; y < H - 1; y += 2) for (let x = 1 + ((y / 2) % 2) * 2; x < W - 1; x += 4) px(x, y, mortar);
-    for (let i = 0; i < Math.max(W, H) / 24; i++) px(ri(1, W - 3), ri(1, H - 2), r() < 0.5 ? '#2e2420' : '#8a6a50', ri(1, 3), 1);   // scorch and chipped bricks
-    for (let i = 0; i < Math.max(W, H) / 8; i++) g.clearRect(r() < 0.5 ? 0 : W - 2, ri(0, H), 2, ri(1, 3));
-    px(0, H, '#1c1410', W, F); px(1, H, face, W - 2, F - 1);
-    vines(g, r, W, H + F);
-    for (let x = 2; x < W - 2; x += 4) px(x, H + 1, line, 2, 1);
-  } else if (w.k === 's') {   // sandbags, stacked and sagging
-    px(0, 0, '#1c160e', W, H); px(1, 1, '#a89060', W - 2, H - 2);
-    const horiz = W >= H, L = horiz ? W : H, T = horiz ? H : W;
-    for (let i = 1; i < L - 1; i += 4) for (let j = 1; j < T - 1; j += 3) { const o = (j / 3) % 2 ? 2 : 0;
-      horiz ? px(i + o, j, '#7a6440', 1, 2) : px(j, i + o, '#7a6440', 2, 1); horiz ? px(i + o + 1, j, '#c4ac78') : px(j, i + o + 1, '#c4ac78'); }
-    px(0, H, '#1c160e', W, F); px(1, H, '#6a5434', W - 2, F - 1);
-  } else if (w.k === 't' && r() < 0.45) {   // a dead Visitor walker: a dark shell plated like a beetle, its eye gone dark, legs folded under
-    const horiz = W > H, L = horiz ? W : H, T = horiz ? H : W, at = (i, j, col, a = 1, b = 1) => (horiz ? px(i, j, col, a, b) : px(j, i, col, b, a));
-    px(0, 0, '#0b0f10', W, H); px(1, 1, '#34444a', W - 2, H - 2);
-    for (let i = 3; i < L - 3; i += 6) at(i, 1, '#24303a', 1, T - 2);   // the plates
-    for (let i = 2; i < L - 2; i += 5) { at(i, 0, '#161c1e', 2, 2); at(i + 1, T - 2, '#161c1e', 2, 2); }   // folded legs
-    const ex = Math.floor(L * 0.7), ey = Math.floor(T / 2) - 2;
-    at(ex - 1, ey - 1, '#161c1e', 6, 6); at(ex, ey, '#3a5a5e', 4, 4); at(ex + 1, ey + 1, '#0b0f10', 2, 2);   // the eye
-    for (let i = 0; i < (W * H) / 40; i++) px(ri(1, W - 2), ri(1, H - 2), r() < 0.5 ? '#4a5a60' : '#1a2224', ri(1, 3), 1);
-    px(0, H, '#0b0f10', W, F); px(1, H, '#24303a', W - 2, F - 1);
-    vines(g, r, W, H + F);
-  } else if (w.k === 't') {   // a dead tank: hull, tracks, the turret slewed off to one side
-    const horiz = W > H;
-    px(0, 0, '#10140c', W, H); px(1, 1, '#4a5a34', W - 2, H - 2);
-    if (horiz) { px(1, 1, '#2a2e22', W - 2, 3); px(1, H - 4, '#2a2e22', W - 2, 3); for (let x = 2; x < W - 2; x += 3) { px(x, 2, '#5a5e50'); px(x, H - 3, '#5a5e50'); } }
-    else { px(1, 1, '#2a2e22', 3, H - 2); px(W - 4, 1, '#2a2e22', 3, H - 2); for (let y = 2; y < H - 2; y += 3) { px(2, y, '#5a5e50'); px(W - 3, y, '#5a5e50'); } }
-    const cx = Math.floor(W / 2), cy = Math.floor(H / 2), tr = Math.max(3, Math.floor(Math.min(W, H) / 4));
-    px(cx - tr, cy - tr, '#1a2012', tr * 2, tr * 2); px(cx - tr + 1, cy - tr + 1, '#5e6e44', tr * 2 - 2, tr * 2 - 2);
-    const len = Math.floor(Math.max(W, H) * 0.45), ang = r() * Math.PI * 2;
-    for (let i = tr - 1; i < len; i++) { const x = Math.round(cx + Math.cos(ang) * i), y = Math.round(cy + Math.sin(ang) * i); if (x > 0 && y > 0 && x < W - 1 && y < H - 1) px(x, y, '#2e3826'); }
-    for (let i = 0; i < (W * H) / 30; i++) px(ri(1, W - 2), ri(1, H - 2), r() < 0.5 ? '#8a4a24' : '#3a4628', ri(1, 3), 1);   // rust and scorch
-    px(0, H, '#10140c', W, F); px(1, H, '#2e3826', W - 2, F - 1);
-    vines(g, r, W, H + F);
-  } else if (w.k === 'f') {   // chain-link: posts and a see-through mesh (you can see, and shoot, through it)
-    const horiz = W >= H, L = horiz ? W : H;
-    for (let i = 0; i < L; i++) for (let j = 0; j < (horiz ? H : W); j++) if ((i + j) % 3 === 0 || (i - j + 99) % 3 === 0) { if (r() < 0.75) horiz ? px(i, j, '#8a96a0') : px(j, i, '#8a96a0'); }
-    for (let i = 0; i < L; i += 7) horiz ? px(i, 0, '#3a4048', 1, H + F) : px(0, i, '#3a4048', W, 1);
-    horiz ? px(0, 0, '#a8b4bc', W, 1) : px(0, 0, '#a8b4bc', 1, H);
-    c.see = true;
-  } else {   // a burnt-out car, seen from above: a painted body with a tyre at each corner, a pale windscreen across
-    // it, a dark back window, headlights at the front. Rust, red, white or grey, never a crate's olive or a vault's
-    // steel blue, so it can't pass for loot
-    const horiz = W > H, L = horiz ? W : H, T = horiz ? H : W, at = (i, j, col, a = 1, b = 1) => (horiz ? px(i, j, col, a, b) : px(j, i, col, b, a));
-    const flip = r() < 0.5, x = i => (flip ? L - 1 - i : i), run = (i, n, j, m, col) => { for (let k = 0; k < n; k++) at(x(i + k), j, col, 1, m); };   // (facing either way)
-    const [base, light, dark] = [['#9a5a30', '#b06e40', '#6a3a1e'], ['#9a5a30', '#b06e40', '#6a3a1e'], ['#963a2e', '#b04e3e', '#62241c'], ['#b8b4a6', '#d4d0c2', '#7e7a6e'], ['#74787e', '#8e9298', '#4c5056']][Math.floor(r() * 5)];
-    const tl = Math.max(2, Math.round(L * 0.2));   // tyres, poking out at the corners
-    for (const i of [Math.round(L * 0.1), L - Math.round(L * 0.1) - tl]) { run(i, tl, 0, 1, '#0c0a08'); run(i, tl, T - 1, 1, '#0c0a08'); }
-    run(0, L, 1, T - 2, base); run(0, L, 1, 1, light); if (T > 5) run(0, L, T - 2, 1, dark);   // the body, lit from above
-    for (let i = 0; i < (W * H) / 30; i++) at(ri(0, L), ri(1, T - 1), r() < 0.6 ? '#5c3018' : dark);   // rust and scorch (under the glass)
-    const rw = Math.round(L * 0.22), ws = Math.round(L * 0.56), wsw = Math.max(1, Math.round(L * 0.12));
-    run(rw, Math.max(1, Math.round(L * 0.1)), 1, T - 2, '#232a32');                 // back window
-    run(rw + Math.max(1, Math.round(L * 0.1)), ws - rw - Math.max(1, Math.round(L * 0.1)), 1, T - 2, light);   // the roof
-    run(ws, wsw, 1, T - 2, '#9cc0d0'); if (T > 4) run(ws, 1, 1, 1, '#e4f2f8');      // windscreen, catching the light
-    run(L - 1, 1, 1, 1, '#f0e6b0'); run(L - 1, 1, T - 2, 1, '#f0e6b0');             // headlights
-    px(0, H, '#0c0a08', W, F); px(1, H, '#2a1e16', W - 2, F - 1);
-  }
-  return c;
-}
-// dusty, cracked asphalt with weeds, tiled
-function groundCanvas() {
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  const g = c.getContext('2d'), r = rng(1234), ri = (a, b) => Math.floor(a + r() * (b - a));
-  const px = (x, y, col, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(x & 63, y & 63, w, h); };
-  px(0, 0, '#3f3a34', 64, 64);
-  for (let i = 0; i < 300; i++) px(ri(0, 64), ri(0, 64), r() < 0.5 ? '#46403a' : '#37322d');
-  for (let i = 0; i < 7; i++) { const x = ri(0, 60), y = ri(0, 60); for (let k = 0; k < 14; k++) px(x + ri(-4, 5), y + ri(-3, 4), r() < 0.5 ? '#5a4a38' : '#6a5640', ri(1, 3), 1); }
-  for (let i = 0; i < 5; i++) { let x = ri(0, 64), y = ri(0, 64); for (let k = 0; k < ri(5, 14); k++) { px(x, y, '#25211d'); x += ri(-1, 2); y += r() < 0.5 ? 1 : 0; } }
-  for (let i = 0; i < 6; i++) { const x = ri(0, 64), y = ri(0, 64); px(x, y, '#5a6630'); px(x + 1, y - 1, '#6e7a38'); if (r() < 0.5) px(x - 1, y, '#4a5428'); }
-  for (let i = 0; i < 10; i++) px(ri(0, 64), ri(0, 64), '#6e665c');
-  for (let x = 4; x < 60; x += 12) px(x, 31, '#7a6c48', 6, 1);   // faded road paint
-  return c;
-}
 // the title on the join screen
 (function drawTitle() {
   const t = document.getElementById('title'), g = t.getContext('2d');
@@ -467,38 +221,6 @@ const voiceFor = (n, sd, k) => {
 };
 
 const NUM_LIFE = 700;   // ms a damage number stays up
-
-// ---------- sound: ZzFX, tiny synthesized effects, no audio files ----------
-const SFX = {   // ZzFX parameter lists: volume, randomness, frequency, attack, sustain, release, shape, curve, slide, ...
-  pistol: [0.5, 0.05, 900, 0, 0.01, 0.07, 2, 1, -9, 0, 0, 0, 0, 0, 0, 0.1],
-  rifle: [0.42, 0.04, 1250, 0, 0.005, 0.055, 2, 1.2, -14, 0, 0, 0, 0, 0, 0, 0.1],
-  smg: [0.34, 0.08, 1650, 0, 0, 0.032, 3, 1.4, -22, 0, 0, 0, 0, 0.2],   // crisp high-cadence rivet chatter
-  scatter: [0.7, 0.1, 380, 0, 0.02, 0.15, 4, 1, -3, 0, 0, 0, 0, 0.6],
-  bouncer: [0.48, 0.04, 720, 0, 0.015, 0.09, 1, 1.3, 12, -25, 0, 0, 0, 0, 4],   // elastic metallic twang
-  frag: [0.75, 0.06, 210, 0.005, 0.03, 0.14, 0, 1.8, -6, 0, 0, 0, 0, 0.3],   // hollow grenade-launcher thump
-  nailer: [0.52, 0.03, 1550, 0, 0.008, 0.065, 3, 2, -28, 0, 0, 0, 0, 0.4, 0, 0.05],   // pneumatic nail drive
-  rail: [0.6, 0, 2200, 0.01, 0.05, 0.25, 1, 2, -40, 0, 0, 0, 0, 0, 2],
-  hit: [0.4, 0, 1800, 0, 0, 0.05, 0],
-  hitAr: [0.42, 0.02, 2400, 0, 0.005, 0.055, 2, 1.5, 4],   // metallic clink on armor
-  reloadDone: [0.38, 0, 950, 0, 0.005, 0.04, 2, 1.2, 8, 0, 500, 0.025],   // mechanical click on reload finish
-  hurt: [0.7, 0, 170, 0, 0.03, 0.12, 2, 1, -5],
-  wreck: [1, 0.1, 90, 0, 0.1, 0.45, 4, 1, 0, 0, 0, 0, 0, 1.2],
-  pickup: [0.5, 0, 660, 0, 0.05, 0.12, 1, 1, 0, 0, 440, 0.05],
-  lost: [0.9, 0, 120, 0, 0.25, 0.6, 4, 1, -2, 0, 0, 0, 0, 0.8],
-  seal: [0.35, 0.02, 700, 0, 0.01, 0.07, 2, 2, -30],   // a sentry's shot: a dry electric snap
-  lift: [0.5, 0, 330, 0.02, 0.2, 0.3, 1, 1, 0, 0, 220, 0.12, 0.25],   // a lift called: a rising two-tone
-  dash: [0.55, 0.05, 280, 0.01, 0.04, 0.14, 4, 1.5, -12, 0, 0, 0, 0, 0.4],   // a crisp thruster burst
-  vdash: [0.45, 0.03, 520, 0.01, 0.05, 0.14, 0, 1.2, -16, 0, 0, 0, 0, 0, 8],   // Visitor dash: a soft descending hum
-  crit: [0.45, 0, 2600, 0, 0.01, 0.08, 1, 1, 0, 0, 900, 0.02],   // your shot hit a core: a bright ping a step up
-  crack: [0.8, 0.1, 1500, 0, 0.02, 0.22, 4, 2, 0, 0, -600, 0.03, 0, 0.9],   // armor broken: a glassy shatter
-  kill: [1, 0.05, 70, 0, 0.06, 0.3, 2, 2, -2, 0, 0, 0, 0, 0.4],   // you downed it: a low thunk
-};
-// Visitor tools hum: the same shot as a soft sine, higher, with a little warble (cutters and riveters, not guns)
-for (const k of ['pistol', 'rifle', 'smg', 'scatter', 'bouncer', 'frag', 'nailer', 'rail']) { const p = [...SFX[k]]; p[0] *= 0.8; p[2] *= 1.5; p[6] = 0; p[13] = 0; p[10] = 0; p[11] = 0; p[14] = 6; SFX['v' + k] = p; }
-function sfx(name, vol = 1, pitch = 1) {
-  if (ZZFX.audioContext.state !== 'running' || !SFX[name]) return;
-  const p = [...SFX[name]]; p[0] *= vol; if (pitch !== 1 && p[2]) p[2] *= pitch; zzfx(...p);
-}
 
 // ---------- input: left thumb moves, right thumb aims and shoots (mouse aims, WASD moves; the gun fires on a lock) ----------
 // On touch screens the sticks are Rex virtual joysticks in the bottom corners (the Sticks scene below).
@@ -1339,7 +1061,7 @@ class Battle {
   buildWalls(U) {
     if (this.wallU === U && this.wallCanvases.length === walls.length) return;
     this.wallCanvases = walls.map(wl => {
-      const c = wallCanvas(wl, U);
+      const c = wallCanvas(wl, U, districtOf);
       return { wl, c, x: Math.round(wl.x / U), y: Math.round(wl.y / U) - c.F, depth: (wl.y + wl.h) / U };
     });
     this.wallU = U;

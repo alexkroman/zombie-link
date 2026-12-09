@@ -2,9 +2,10 @@
   "name": "braking-light",
   "version": "1.0.0",
   "description": "Tiny multiplayer 8-bit battle royale for phones",
-  "main": "server.js",
+  "type": "module",
+  "main": "src/server/index.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "node src/server/index.js",
     "build": "node tools/build.js",
     "test": "node --test",
     "balance": "node tools/balance.js",

@@ -10,9 +10,10 @@
 //
 // Render: the service id and owner below; the API key comes from RENDER_API_KEY (or a proxy that adds it).
 // Nothing in the log says who anyone is: a person is a random id their phone made up.
-const { parseArgs } = require('util');
-const fs = require('fs');
-const S = require('../shared/sim');
+import { parseArgs } from 'node:util';
+import fs from 'node:fs';
+import * as S from '../src/shared/sim.js';
+import { liftReport } from './lift.js';
 
 const SERVICE = process.env.RENDER_SERVICE || 'srv-dcbof7brjlhs73c6896g', OWNER = 'tea-cspv7jggph6c73d096tg';   // braking-light.onrender.com (RENDER_SERVICE=srv-dcahvi0jo6nc73bf0fa0 reads the old rustfall.onrender.com)
 const { values: cli } = parseArgs({ options: { days: { type: 'string', default: '7' }, file: { type: 'string', default: '' }, since: { type: 'string', default: '' } }, strict: false });
@@ -125,7 +126,7 @@ if (ticked.length) console.log(`  server step     median ${pct(ticked.map(g => g
 { const drops = ev.filter(e => e.t === 'drop'), backs = ev.filter(e => e.t === 'back');   // a phone's connection lost (put away, a tunnel), and got back within the 30 s
   if (drops.length) console.log(`  dropped         ${drops.length} times (${share(drops, d => d.phase === 'live')} mid-match); came back to their rig ${share(drops, (d, i) => backs.some(b => b.anon === d.anon && b.at >= d.at && Date.parse(b.at) - Date.parse(d.at) < 31e3))}`); }
 if (perfs.length) console.log(`  phones          ${perfs.length} lives: frame rate median ${pct(perfs.map(p => p.fps), 0.5)} fps, slowest 5% of frames median ${pct(perfs.map(p => p.low), 0.5)} fps; under 45 fps ${share(perfs, p => p.fps < 45)}; frames over 50 ms median ${(100 * pct(perfs.map(p => p.long), 0.5)).toFixed(1)}%; ping median ${pct(perfs.map(p => p.ping), 0.5)} ms (90% ${pct(perfs.map(p => p.ping), 0.9)})`);
-if (liftsLog.length) { console.log('  the lift (lifts a person held)'); for (const l of require('./lift').liftReport(liftsLog, '    ')) console.log(l); }
+if (liftsLog.length) { console.log('  the lift (lifts a person held)'); for (const l of liftReport(liftsLog, '    ')) console.log(l); }
 { const quits = liftsLog.flatMap(c => c.quits || []);   // the people who stepped off a called pad and lived: why?
   if (quits.length) console.log(`  stepped off     ${quits.length} times: had held it median ${md(quits.map(q => q.waited))} s of ${S.EXTRACT}; had been shot on the pad ${share(quits, q => q.hurt)}; carrying median ${md(quits.map(q => q.salvage))} salvage`); }
 // the gun loop: magazines, long shots, flinch, and who opened the fight (lines from before these were logged have no 'reloads')

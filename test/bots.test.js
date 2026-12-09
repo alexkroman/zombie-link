@@ -2,7 +2,7 @@
 // is trying to walk somewhere (not fighting) but has barely moved. Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert';
-import G from '../game.js';
+import * as G from '../src/server/match/index.js';
 
 await G.init();
 

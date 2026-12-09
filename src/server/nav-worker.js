@@ -1,11 +1,12 @@
-// building a city's navigation mesh off the game's thread: Recast takes about 100 ms for a city, and on the
+// Building a city's navigation mesh off the game's thread: Recast takes about 100 ms for a city, and on the
 // game's thread that stalls every room on the server for three or four steps. A few workers (shared by every
-// room) build it and send it back exported; game.js imports it in under a millisecond.
-const { Worker, isMainThread, parentPort } = require('worker_threads');
+// room) build it and send it back exported; the match engine imports it in under a millisecond.
+import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 
 if (!isMainThread) {
   const ready = (async () => {
-    const rn = await import('recast-navigation'); await rn.init();
+    const rn = await import('recast-navigation');
+    await rn.init();
     return { rn, gen: await import('@recast-navigation/generators') };
   })();
   parentPort.on('message', async ({ id, pos, idx, cfg }) => {
@@ -13,16 +14,20 @@ if (!isMainThread) {
       const { rn, gen } = await ready;
       const r = gen.generateSoloNavMesh(pos, idx, cfg);
       if (!r.success) return parentPort.postMessage({ id, error: String(r.error) });
-      const bytes = rn.exportNavMesh(r.navMesh); r.navMesh.destroy();
+      const bytes = rn.exportNavMesh(r.navMesh);
+      r.navMesh.destroy();
       parentPort.postMessage({ id, bytes }, [bytes.buffer]);
-    } catch (e) { parentPort.postMessage({ id, error: String(e && e.message || e) }); }
+    } catch (e) {
+      parentPort.postMessage({ id, error: String((e && e.message) || e) });
+    }
   });
 }
 
 // a pool of n workers (made the first time one is asked for); returns the buildNav that createMatch takes.
 // Idle workers terminate after idleMs (default 15 s) to reclaim their ~100 MB V8/WASM heap between bursts.
-function navPool(n, idleMs = 15000) {
-  const workers = [], busy = [], timers = [], waiting = new Map(); let next = 0, ids = 0;
+export function navPool(n, idleMs = 15000) {
+  const workers = [], busy = [], timers = [], waiting = new Map();
+  let next = 0, ids = 0;
   const armIdle = i => {
     if (timers[i]) { clearTimeout(timers[i]); timers[i] = null; }
     if (idleMs > 0 && busy[i] === 0 && workers[i]) {
@@ -34,7 +39,7 @@ function navPool(n, idleMs = 15000) {
     }
   };
   const spawn = i => {
-    const w = new Worker(__filename);
+    const w = new Worker(new URL(import.meta.url));
     busy[i] = 0;
     w.on('message', ({ id, bytes, error }) => {
       const k = waiting.get(id); if (!k) return;
@@ -61,5 +66,3 @@ function navPool(n, idleMs = 15000) {
     w.postMessage({ id, pos: new Float32Array(pos), idx: new Uint32Array(idx), cfg });
   });
 }
-
-module.exports = { navPool };

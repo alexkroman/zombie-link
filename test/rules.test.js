@@ -2,11 +2,14 @@
 // Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert';
-import G from '../game.js';
-import L from '../shared/lore.js';
+import fs from 'node:fs';
+import * as GMod from '../src/server/match/index.js';
+import * as L from '../src/shared/lore.js';
+import * as S from '../src/shared/sim.js';
 
-await G.init();
-const makeMatch = G.createMatch; G.createMatch = (o = {}) => makeMatch({ withSeal: false, ...o });   // the rules, without the Seal's sentries (they have their own tests)
+await GMod.init();
+const makeMatch = GMod.createMatch;
+const G = { ...GMod, createMatch: (o = {}) => makeMatch({ withSeal: false, ...o }) };   // the rules, without the Seal's sentries (they have their own tests)
 const g = G.createMatch();
 const ok = (c, m) => test(m, () => assert.ok(c, m));   // checked now, reported in order
 const a = g.addPlayer('A', false), b = g.addPlayer('B', false), c = g.addPlayer('C', false);
@@ -27,7 +30,7 @@ a.aimA = 0; run(0.5, () => { park(a, 0, 0); park(b, 150, 0); park(c, -900, 900);
 ok(b.hp < 100, `holding the trigger while aiming at someone hits them (B hp ${b.hp | 0})`);
 a.trig = false; a.aimA = null; b.hp = 100; run(1, () => { park(a, 0, 0); park(b, 150, 0); park(c, -900, 900); });
 const hp0 = b.hp; a.aim = 0; a.pull = true; run(0.5, () => { park(a, 0, 0); park(b, 150, 0); park(c, -900, 900); });
-ok([1, (await import('../shared/sim.js')).default.CRIT.mult].some(m => Math.abs(b.hp - (hp0 - G.GEAR.pistol.dmg * G.TUNE.DMG * m)) < 1e-6), `a tap fires one shot the way you face (${hp0} -> ${b.hp | 0})`);
+ok([1, S.CRIT.mult].some(m => Math.abs(b.hp - (hp0 - G.GEAR.pistol.dmg * G.TUNE.DMG * m)) < 1e-6), `a tap fires one shot the way you face (${hp0} -> ${b.hp | 0})`);
 // Killer identity must survive duplicate display names, and reserved names cannot impersonate game actors.
 fresh();
 g.input(a, 'name', { name: 'same' }); g.input(c, 'name', { name: 'same' });
@@ -84,7 +87,6 @@ const solo = g.addPlayer('E', false);
 ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bots are in drops you straight in');
 
 // aim assist (always on): a shot aimed close to a drone bends onto it; it never fires for you
-const S = (await import('../shared/sim.js')).default;
 {
   const g2 = G.createMatch(), A = g2.addPlayer('A', false), B = g2.addPlayer('B', false);
   const setup = () => { g2.newMatch(); g2.walls = []; g2.crates = []; g2.items = []; };
@@ -458,10 +460,7 @@ const S = (await import('../shared/sim.js')).default;
   g.dispose();
 }
 
-{ // the lore (LORE.md, through shared/lore.js): every relic has one story and one owner side, each set two human things and their Visitor twins, documents and lines stay in sync with LORE.md, and the named operators fly for their own side
-  const { createRequire } = await import('node:module'); const req = createRequire(import.meta.url);
-  const fs = await import('node:fs');
-  const L = req('../shared/lore.js'), S = req('../shared/sim.js');
+{ // the lore (LORE.md, through src/shared/lore.js): every relic has one story and one owner side, each set two human things and their Visitor twins, documents and lines stay in sync with LORE.md, and the named operators fly for their own side
   const md = fs.readFileSync(new URL('../LORE.md', import.meta.url), 'utf8');
   ok(S.RELICS.every(r => L.RELIC_NOTES[r] && L.RELIC_NOTES[r].story && ['human', 'visitor'].includes(L.RELIC_NOTES[r].side)), 'every relic has one story and belongs to one side');
   ok(S.ARCHIVE.every(a => a.relics.filter(r => L.RELIC_NOTES[r].side === 'visitor').length === 2) && Object.keys(L.RELIC_NOTES).length === S.RELICS.length, 'each set holds two human relics and two Visitor relics');
@@ -714,7 +713,6 @@ const S = (await import('../shared/sim.js')).default;
 // crits, the armor crack and falloff (Destiny's duel feel): a shot through a rig's core hits for CRIT.mult; a hit says
 // how much it did and whether it broke armor; each archetype falls off to its own floor past its range
 {
-  const S = (await import('../shared/sim.js')).default;
   const gm = G.createMatch({ seed: 6 }), x = gm.addPlayer('X', false), y = gm.addPlayer('Y', false);
   for (const p of [x, y]) p.build = '';
   gm.newMatch(); gm.walls = []; gm.crates = []; gm.items = [];
@@ -800,8 +798,6 @@ const S = (await import('../shared/sim.js')).default;
 
 // gun build layer: visible trait system, 2 mod slots, stat/trait stacking, field fitting, carry-in & bench mods, and gun/mod lore
 {
-  const S = (await import('../shared/sim.js')).default;
-  const L = (await import('../shared/lore.js')).default;
   const weapons = Object.keys(S.GEAR).filter(k => S.GEAR[k].slot === 'weapon');
 
   // 1. Visible traits promote existing gear twists and stack cleanly with mods
@@ -909,7 +905,6 @@ const S = (await import('../shared/sim.js')).default;
 
 // reactive lore: endLife summary event, priority-ordered per-launch reactive logs, anti-repetition, and set-unlocked LORE.md documents
 {
-  const fs = await import('node:fs');
   const loreMd = fs.readFileSync(new URL('../LORE.md', import.meta.url), 'utf8');
   const setNames = new Set(S.ARCHIVE.map(a => a.name));
 

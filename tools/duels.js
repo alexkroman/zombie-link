@@ -3,8 +3,10 @@
 // across close, mid, and long range (open ground and with flanking walls).
 // Run standalone: node tools/duels.js [rounds] [seed]
 // Also called by tools/balance.js so every balance run checks 1v1 combat alongside full matches.
-const G = require('../game');
-const S = require('../shared/sim');
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as G from '../src/server/match/index.js';
+import * as S from '../src/shared/sim.js';
 
 const WEAPONS = Object.keys(G.GEAR).filter(k => G.GEAR[k].slot === 'weapon');
 const LOOT_WEAPONS = WEAPONS.filter(k => !S.SIDEARMS.includes(k) && !G.GEAR[k].boss);
@@ -381,9 +383,9 @@ function duelReport(res, indent = '  ') {
   return lines;
 }
 
-module.exports = { runDuels, duelReport, fightDuel, makeArena, COVER_WALLS };
+export { runDuels, duelReport, fightDuel, makeArena, COVER_WALLS };
 
-if (require.main === module) {
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const rounds = +process.argv[2] || 4, seed = +process.argv[3] || 101;
   G.init().then(() => {
     const t0 = performance.now();

@@ -2,8 +2,8 @@
 // Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert';
-import G from '../game.js';
-import N from '../navworker.js';
+import * as G from '../src/server/match/index.js';
+import * as N from '../src/server/nav-worker.js';
 
 await G.init();
 test('a city built with the navmesh worker plays the same as one built in place', async () => {
