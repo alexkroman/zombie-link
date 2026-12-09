@@ -124,29 +124,11 @@ try {
   modPick = S.cleanMods(JSON.parse(localStorage.rmods || 'null') || carriedMods());
   streak = +localStorage.rstreak || 0; lastDay = localStorage.rday || ''; bonusDay = localStorage.rbonus || '';
   for (const id of JSON.parse(localStorage.runlocked || '[]')) if (S.BUILDS[id]) unlocked.add(id);   // unlocked with relics before the archive: kept
-  if (+localStorage.rrelics > 0) stash += +localStorage.rrelics * S.DUPE_PAY;   // unnamed relics from before the archive: paid out as salvage, once
-  delete localStorage.rrelics;
 } catch {}
 const rewards = () => S.rewardsOf(archive);
 // each relic belongs to one side, and only they know its story (LORE.md): getting it out for them opens it
 const read = new Set(); try { for (const r of JSON.parse(localStorage.rread || '[]')) if (S.RELICS.includes(r)) read.add(r); } catch {}
 const ownerOf = r => L.RELIC_NOTES[r].side;
-// archives from before relics had owners (sets of other relics): each set keeps as many relics as it had, with their stories open
-const OLD_SETS = { scout: ['A FAMILY PHOTO', 'A WEDDING RING', "A CHILD'S DRAWING", 'A MUSIC BOX'], mechanic: ['A POCKET RADIO', 'A LIBRARY CARD', 'A PAPER CRANE', 'A SEED PACKET'],
-  brawler: ['A SINGING SHELL', 'A GLASS FEATHER', 'A MESSAGE BOTTLE', 'A TIDE CLOCK'], assault: ['A DOG TAG', 'A CEASEFIRE FLAG', 'A BENT MEDAL', 'A FIELD RATION'],
-  demolisher: ['A BUS PASS', 'A DOOR KEY', 'A NEON LETTER', 'A SUBWAY MAP'], trickshot: ['A ROAD ATLAS', 'A LICENSE PLATE', 'A CASSETTE TAPE', 'A MOTEL KEY'],
-  quick: ['A VISITOR LETTER', 'A COLD STAR-LAMP', 'A WOVEN NAME', 'A WORN AIR FILTER', 'A SLEEPING EGG'], pockets: ['A STAR CHART', 'A MOON ROCK', 'A RED KITE', 'A WEATHER VANE'] };
-try { if (localStorage.rrelicv !== '2') {
-  const old = JSON.parse(localStorage.rarchive || '[]'); archive = [];
-  const migrated = new Set();   // OLD_SETS is keyed by reward; a later set reusing a reward (THE SHIFT) had no old relics
-  for (const set of S.ARCHIVE) {
-    if (migrated.has(set.reward)) continue; migrated.add(set.reward);
-    const n = Math.min(4, new Set(old.filter(r => OLD_SETS[set.reward].includes(r))).size);
-    archive.push(...[...set.relics].sort((a, b) => old.includes(b) - old.includes(a)).slice(0, n));
-  }
-  read.clear(); for (const r of archive) read.add(r);
-  localStorage.rrelicv = '2'; localStorage.rarchive = JSON.stringify(archive); localStorage.rread = JSON.stringify([...read]);
-} } catch {}
 const isOpen = id => { const b = S.BUILDS[id], ids = b && b.twin ? [id, b.twin] : [id]; return (b && !b.cost) || ids.some(i => unlocked.has(i) || rewards().has(i)); };   // a build and its twin open together
 const hasBlueprint = id => {
   if (blueprints.has(id)) return true;

@@ -100,12 +100,13 @@ export const ARCHIVE = [   // each set: two human relics and their Visitor twins
   { name: 'THE ROAD', reward: 'trickshot', relics: ['A ROAD ATLAS', 'A VOYAGE MAP', 'A FIELD NOTE', 'A LANDING LAMP'] },
   { name: 'THE WAR', reward: 'quick', relics: ['A CEASEFIRE FLAG', 'A WHITE RAG', 'A HEADSET', 'A COLD STAR-LAMP'] },
   { name: 'THE SKY', reward: 'pockets', relics: ['A RED KITE', 'A SIGNAL MIRROR', 'A WEATHER VANE', 'A SEED CASE'] },
-  { name: 'THE SHIFT', reward: 'quick', relics: ['A BIRTH SCALE', 'A COLD COUNT', 'A PATROL CARD', 'A WATCHER TALLY'] },   // reuses QUICK HANDS (THE WAR's perk)
+  { name: 'THE SHIFT', reward: 'steady', relics: ['A BIRTH SCALE', 'A COLD COUNT', 'A PATROL CARD', 'A WATCHER TALLY'] },
 ];
 export const RELICS = ARCHIVE.flatMap(s => s.relics);
-// rewards that aren't builds: QUICK HANDS (crates and vaults open faster), DEEP POCKETS (extracting pays more)
+// rewards that aren't builds: QUICK HANDS and STEADY HANDS (crates and vaults open faster; the two stack), DEEP POCKETS (extracting pays more)
 export const PERKS = {
   quick: { name: 'QUICK HANDS', desc: 'CRATES OPEN 30% FASTER', search: 0.7 },
+  steady: { name: 'STEADY HANDS', desc: 'CRATES OPEN 20% FASTER, STACKS WITH QUICK HANDS', search: 0.8 },
   pockets: { name: 'DEEP POCKETS', desc: '+25% SALVAGE WHEN YOU GET OUT', pay: 1.25 },
 };
 export const DUPE_PAY = 75;
