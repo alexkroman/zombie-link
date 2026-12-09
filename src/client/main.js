@@ -354,13 +354,16 @@ function sendSteps(scene) {   // one input per fixed step that's due
   const W = stepWeaponFor(self);
   const mk = self ? `${self.weapon}:${self.wt || 1}|${self.mods || ''}` : '';
   if (!self || self.s !== 'in') { dashQueued = false; dashN = 0; dashCd = 0; }
+  // a shot's or dash's effects draw from where your drone is shown, so they wait until the frame's inputs are sent:
+  // a shown position read between predict.tick() and the sends is one step stale (Colyseus warns about it)
+  const fx = [];
   for (let i = 0; i < n; i++) {
     const f = autoFire || mouseFire, slowed = recoilN > 0; recoilN--;
     const wantDash = dashQueued; dashQueued = false;
     if (self && self.s === 'in' && wantDash && dashN <= 0 && dashCd <= 0) {
       const dir = S.dashDir(mv.dx, mv.dy, facing());
       dashDx = dir.x; dashDy = dir.y; dashN = S.DASH.steps; dashCd = S.DASH.cd;
-      if (scene && scene.U) scene.onLocalDash(self, dashDx, dashDy);
+      if (scene && scene.U) { const dx = dashDx, dy = dashDy; fx.push(() => scene.onLocalDash(self, dx, dy)); }
     }
     const dashing = dashN > 0;
     if (W) {   // as the server's playerFire (and loaded)
@@ -371,7 +374,7 @@ function sendSteps(scene) {   // one input per fixed step that's due
       else if (mag.ammo < W.mag && mag.idle > S.RELOAD_IDLE) { mag.rl = W.reload; ready = false; }
       if (pull && cool <= 0 && ready && mag.ammo > 0) {
         cool = 1 / W.rate; recoilN = S.RECOIL; pull = false; mag.ammo--; mag.idle = 0; if (mag.ammo <= 0) mag.rl = W.reload;
-        if (scene && scene.U) scene.onLocalShot(self, W, mag.ammo);
+        if (scene && scene.U) { const left = mag.ammo; fx.push(() => scene.onLocalShot(self, W, left)); }
       }
     }
     Object.assign(moveInput.data, { dx: mv.dx, dy: mv.dy, a: aimA ?? 0, aiming: aimA !== null, f, s: slowed, dash: wantDash, dashing, ddx: dashDx, ddy: dashDy });
@@ -379,6 +382,7 @@ function sendSteps(scene) {   // one input per fixed step that's due
     if (dashN > 0) dashN--;
     if (dashCd > 0) dashCd--;
   }
+  for (const f of fx) f();
 }
 // the screen's size in CSS pixels: the layout viewport, which a pinch zoom doesn't change (innerWidth does, on iPhone)
 const screenW = () => document.documentElement.clientWidth, screenH = () => document.documentElement.clientHeight;
