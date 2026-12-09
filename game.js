@@ -108,17 +108,38 @@ const keepable = kit => {
   if (ms.length) k.mods = ms;
   return Object.keys(k).length ? k : null;
 };
+const keepableTiers = (kit, tiers) => { const k = {}; for (const sl of SLOTS) { const v = kit && kit[sl]; if (GEAR[v] && GEAR[v].slot === sl && !sidearm(v)) k[sl] = S.clampTier(tiers && tiers[sl]); } return Object.keys(k).length ? k : null; };
 const LOOT = Object.keys(GEAR).filter(k => !sidearm(k) && !GEAR[k].boss);   // both makes, human and Visitor, in the one bag (boss Seal gear drops only from a Warden)
 const PAID = Object.keys(BUILDS).filter(k => BUILDS[k].cost);   // bots pick from these, free (their side's twin at launch)
 const weaponOf = p => {
   if (p.W) return p.W;
-  const k = `${p.kit.weapon}|${S.modKey(p.kit.mods)}`;
-  if (p._wKey !== k) { p._wKey = k; p._w = S.weaponStats(p.kit.weapon, p.kit.mods); }
+  const wt = (p.tiers && p.tiers.weapon) || 1;
+  const rm = (p.rigMods || []).join(',');
+  const k = `${p.kit.weapon}:${wt}|${S.modKey(p.kit.mods)}|${p.build || ''}|${rm}`;
+  if (p._wKey !== k) {
+    p._wKey = k;
+    const tiered = S.gearStats(p.kit.weapon, wt) || GEAR[p.kit.weapon];
+    const base = S.weaponStats(tiered, p.kit.mods);
+    const b = BUILDS[p.build], me = p.rigModFx;
+    if (!base || ((!b || (!b.rangeMult && !b.speedMult && !b.blastMult && !b.shredBonus && !b.reload)) && (!me || (me.mag === 1 && me.reload === 1 && !me.shred)))) {
+      p._w = base;
+    } else {
+      p._w = {
+        ...base,
+        range: b && b.rangeMult ? Math.min(S.REACH, Math.round(base.range * b.rangeMult)) : base.range,
+        speed: b && b.speedMult ? Math.round(base.speed * b.speedMult) : base.speed,
+        blast: base.blast && b && b.blastMult ? Math.round(base.blast * b.blastMult) : base.blast,
+        shred: (base.shred || 1) + ((b && b.shredBonus) || 0) + ((me && me.shred) || 0),
+        mag: base.mag && me && me.mag !== 1 ? Math.max(1, Math.round(base.mag * me.mag)) : base.mag,
+        reload: base.reload && ((b && b.reload) || (me && me.reload !== 1)) ? +(base.reload * ((b && b.reload) || 1) * ((me && me.reload) || 1)).toFixed(2) : base.reload,
+      };
+    }
+  }
   return p._w;
 };
-const armorOf = p => ((GEAR[p.kit.armor] || {}).ar || 0) + S.platingAr(p.plate || 0);   // armor gear plus the rig's own plating
-const worth = (p, key) => (key ? GEAR[key].score + ((p.likes && p.likes[key]) || 0) : 0);   // bots each have their own taste in gear
-const better = (p, key) => worth(p, key) > worth(p, p.kit[GEAR[key].slot]);
+const armorOf = p => ((S.gearStats(p.kit.armor, p.tiers && p.tiers.armor) || {}).ar || 0) + S.platingAr(p.plate || 0) + ((p.rigModFx && p.rigModFx.ar) || 0);   // armor gear + plating + Reinforced Chassis mod
+const worth = (p, key, tier = 1) => (key ? GEAR[key].score + (S.clampTier(tier) - 1) * 1.5 + ((p.likes && p.likes[key]) || 0) : 0);   // bots each have their own taste in gear (and value higher tiers)
+const better = (p, key, tier = 1) => worth(p, key, tier) > worth(p, p.kit[GEAR[key].slot], p.tiers && p.tiers[GEAR[key].slot]);
 const modWorth = (p, id) => (S.MODS[id] ? S.MODS[id].score + ((p.modLikes && p.modLikes[id]) || 0) : 0);
 function betterMod(p, id) {
   if (!S.MODS[id]) return { ok: false, slot: 0 };
@@ -129,7 +150,8 @@ function betterMod(p, id) {
   for (let i = 1; i < cur.length; i++) { const v = modWorth(p, cur[i]); if (v < wv) { wv = v; wi = i; } }
   return { ok: modWorth(p, id) > wv, slot: wi };
 }
-const bagUsed = p => S.bagUsed(p.salvage, p.relics.length, (p.mats || []).length), bagRoom = p => S.bagRoom(p.salvage, p.relics.length, (p.mats || []).length);
+const bagCapOf = p => S.bagCap(p.rigMods);
+const bagUsed = p => S.bagUsed(p.salvage, p.relics.length, (p.mats || []).length), bagRoom = p => S.bagRoom(p.salvage, p.relics.length, (p.mats || []).length, bagCapOf(p));
 const sizeFor = n => Math.min(4100, 1900 + 250 * Math.max(RAIDERS, n));   // 3900 across for 8 rigs
 const COLORS = ['#4da6ff', '#ff5c5c', '#ffd23f', '#c77dff', '#3ddbd9', '#ff9f1c', '#ff6fb5', '#8ce36a', '#e8e0c8'];
 
@@ -168,7 +190,12 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   const deal = Math.imul(seed, 0x85ebca6b) >>> 16;   // where this room starts in the bounty draw (and the voices' lines): rooms differ, so a new room doesn't offer the same jobs as the last
   let nextItem = 1;
   // loot lands on open ground: anything that would fall inside a wall is moved just clear of it
-  const addItem = (x, y, k, v, src = '') => { const s = inWall(x, y, 12) ? freeSpot(x, y, 12, size / 2) : { x, y }; items.push({ id: nextItem++, x: s.x, y: s.y, k, v, ...(src ? { src } : {}) }); };
+  const addItem = (x, y, k, v, srcOrTier = '', tierArg = 1) => {
+    const s = inWall(x, y, 12) ? freeSpot(x, y, 12, size / 2) : { x, y };
+    const src = typeof srcOrTier === 'string' ? srcOrTier : '';
+    const t = k === 'g' ? S.clampTier(typeof srcOrTier === 'number' ? srcOrTier : tierArg) : 1;
+    items.push({ id: nextItem++, x: s.x, y: s.y, k, v, t, ...(src ? { src } : {}) });
+  };
   const salvageLabel = (pt, src) => pick(S.SALVAGE_NAMES[src] || S.SALVAGE_NAMES[districtAt(pt)] || S.SALVAGE_NAMES.downtown);
   let players = {}, bullets = [], items = [], crates = [], walls = [], pads = [], sentries = [];
   let noise = [];   // recent gunshots ({x, y, t, who}): bots hear them
@@ -458,12 +485,20 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const kit = { ...(BUILDS[bid] ? BUILDS[bid].kit : starterOf(p)), mods: [] }, carried = p.bot ? null : keepable(p.carry);
     const carriedGear = !!(carried && SLOTS.some(sl => carried[sl]));
     const carriedMods = carried && carried.mods ? carried.mods : [];
-    if (carried) for (const sl of SLOTS) if (carried[sl]) kit[sl] = carried[sl];
+    const tiers = { weapon: 1, armor: 1, gadget: 1 };
+    if (carried) {
+      for (const sl of SLOTS) if (carried[sl]) {
+        kit[sl] = carried[sl];
+        if (p.carryTiers && p.carryTiers[sl]) tiers[sl] = S.clampTier(p.carryTiers[sl]);
+      }
+    }
     kit.mods = p.bot ? [] : S.cleanMods(p.modPick !== null && p.modPick !== undefined ? p.modPick : carriedMods);
     const paidMods = p.bot ? [] : kit.mods.filter(id => !carriedMods.includes(id));
-    p.carry = null; p._wKey = '';
+    p.carry = null; p.carryTiers = null; p._wKey = '';
+    p.rigMods = p.bot ? [] : S.validRigMods(p.rigMods || [], p.bench || 0);
+    p.rigModFx = S.rigModEffects(p.rigMods);
     if (!p.bot) events.push(['l', p.id, p.build, carriedGear ? 1 : 0, S.bountyFor(p.jobPick, p.side, deal + matchNo).id, paidMods]);   // launched with this build: the phone pays for it (nothing when carrying gear in) and any bench-fitted mods; and the bounty it got
-    Object.assign(p, best, { kit, lx: best.x, ly: best.y, hp: 100, ar: 0, stress: 0, lastHurtBy: null, stimT: 0, stimCd: 0, offer: null, state: 'in', place: 0, kills: 0, salvage: 0, relics: [], mats: [], ext: 0, banked: 0, bankedRelics: 0, bankedMats: 0, bounty: 0, sentriesDowned: 0, wardensDowned: 0, alone: false,
+    Object.assign(p, best, { kit, tiers, lx: best.x, ly: best.y, hp: 100, ar: 0, stress: 0, lastHurtBy: null, stimT: 0, stimCd: 0, offer: null, state: 'in', place: 0, kills: 0, salvage: 0, cores: 0, relics: [], mats: [], ext: 0, banked: 0, bankedCores: 0, bankedRelics: 0, bankedMats: 0, bounty: 0, sentriesDowned: 0, wardensDowned: 0, alone: false,
       cool: 0, acq: 0, tgt: null, foe: null, goal: null, path: null, hurtT: -9, hitT: -9, aimA: null, trig: false, pull: false, killer: '', killerId: 0, magOf: null, reloadT: 0, shotT: -9,
       dashN: 0, dashCd: 0, dashDx: 0, dashDy: 0, dashReq: false });   // (magOf: launching, the gun comes loaded)
     p.ar = armorOf(p);
@@ -486,12 +521,25 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (p.holding) { p.holding.hits++; p.holding.firstHit ??= +(time - p.holding.t).toFixed(1); p.holding.hurt.add(p); }   // shot while holding a called pad
     if (src && src !== p) { const e = (p.hitBy ||= {})[src.id]; if (!e || time - e.last > 5) p.hitBy[src.id] = { t0: time, last: time }; else e.last = time; }   // an exchange: when src started hitting p (5 s quiet ends it)
     p.hurtT = p.hitT = time;   // (hitT: the white flash; a hit doesn't stop a called lift: hold the pad)
-    if (S.does(p.kit.gadget) === 'stim' && p.stimCd <= 0) { p.stimT = 2.5; p.stimCd = 12; }
+    if (S.does(p.kit.gadget) === 'stim' && p.stimCd <= 0) { const st = S.stimOf(p.tiers && p.tiers.gadget); p.stimT = st.dur; p.stimCd = st.cd; }
     if (p.bot && src && src.state === 'in') { p.tgt = p.tgt || src; p.foe = p.foe || src; }   // shoot back
     if (p.hp <= 0) killRaider(p, src);
     return d;
   }
-  const filled = p => { if (p.log && p.log.full === null && bagUsed(p) >= BAG) p.log.full = +(time - p.log.t0).toFixed(1); };   // when the bag first filled
+  const filled = p => { if (p.log && p.log.full === null && bagUsed(p) >= bagCapOf(p)) p.log.full = +(time - p.log.t0).toFixed(1); };   // when the bag first filled
+  // on-kill combat loops (Destiny 2 style): Vanguard aspect, Masterwork weapon heal, Siphon mod, Adrenaline Surge mod
+  function onKillPerks(src) {
+    if (!src || src.sentry || src.state !== 'in') return;
+    const b = BUILDS[src.build], me = src.rigModFx, W = weaponOf(src);
+    let heal = (b && b.killHeal ? b.killHeal : 0) + (W && W.mwHeal ? W.mwHeal : 0) + (me && me.siphon ? me.siphon : 0);
+    if (heal > 0) src.hp = Math.min(100, src.hp + heal);
+    if (b && b.killAr) src.ar = Math.min(armorOf(src), src.ar + b.killAr);
+    if (me && me.siphon) src.hurtT = -9;   // Siphon: kickstarts health regeneration immediately
+    if (me && me.surge) {
+      src.stimT = Math.max(src.stimT || 0, 2.5);
+      if (W && W.mag) { src.ammo = Math.min(W.mag, (src.ammo || 0) + Math.ceil(W.mag * 0.35)); src.reloadT = 0; }
+    }
+  }
   // a shot or blast landing on r: a rig, or one of the Seal's sentries
   const hurt = (r, d, src, shred) => (r.sentry ? damageSentry(r, d, src) : damageRaider(r, d, src, shred));
   // drain: the shooter heals a share of the damage its shot did (some Visitor guns)
@@ -534,7 +582,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const l = p.log || {}, out = when === 'out', got = n => p.banked >= (n || 0);
     const met = {
       kills: () => p.kills >= j.n, sentries: () => (p.sentriesDowned || 0) >= j.n, warden: () => (p.wardensDowned || 0) >= j.n, vaults: () => (l.vaults || 0) >= j.n, crates: () => (l.crates || 0) >= j.n,
-      banked: () => out && got(j.n), relics: () => out && p.bankedRelics >= j.n, full: () => out && bagUsed(p) >= BAG,
+      banked: () => out && got(j.n), relics: () => out && p.bankedRelics >= j.n, full: () => out && bagUsed(p) >= bagCapOf(p),
       clean: () => out && !p.kills && got(j.n), unhurt: () => out && !l.taken && got(j.n),
       fast: () => out && time - (l.t0 ?? 0) <= j.n && got(j.min), late: () => out && gatesLeft() <= j.n && got(j.min), last: () => out && p.place === 1,
     }[j.goal];
@@ -585,17 +633,18 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const keptS = keptR.length || keptM.length ? 0 : Math.min(STACK, p.salvage);
     p.relics = p.relics.slice(keptR.length); p.salvage -= keptS;
     if (keptR.length || keptM.length || keptS) events.push(['k', p.id, keptS, keptR, keptM]);
-    for (const sl of SLOTS) if (p.kit[sl] && !sidearm(p.kit[sl])) addItem(p.x + rand(-34, 34), p.y + rand(-34, 34), 'g', p.kit[sl]);   // your gear spills out
+    for (const sl of SLOTS) if (p.kit[sl] && !sidearm(p.kit[sl])) addItem(p.x + rand(-34, 34), p.y + rand(-34, 34), 'g', p.kit[sl], p.tiers && p.tiers[sl]);   // your gear spills out (with its tier)
     for (const m of p.kit.mods || []) addItem(p.x + rand(-34, 34), p.y + rand(-34, 34), 'd', m);   // and your fitted weapon mods
     if (p.salvage > 0) addItem(p.x + rand(-20, 20), p.y + rand(-20, 20), 's', p.salvage, 'rig');   // and the salvage it carried
+    if (p.cores > 0) addItem(p.x + rand(-22, 22), p.y + rand(-22, 22), 'c', p.cores);   // and any Seal Cores it carried
     for (const r of p.relics) addItem(p.x + rand(-24, 24), p.y + rand(-24, 24), 'r', r);   // and its relics
     for (const m of mats) addItem(p.x + rand(-24, 24), p.y + rand(-24, 24), 'm', m);   // and its named materials
-    p.salvage = 0; p.relics = []; p.mats = [];
+    p.salvage = 0; p.cores = 0; p.relics = []; p.mats = [];
     events.push(['x', p.x | 0, p.y | 0, src ? src.id : 0, p.id]);
     { const b = pace.bins[Math.min(pace.bins.length - 1, Math.floor(time / PACE_BIN))]; if (b && src) b.downs++; }
     for (const o of raiders()) if (o !== p && dist(o, p) < 420) o.stress = clamp((o.stress || 0) + 22, 0, 100);
     say(`${by} DOWNED ${p.name}`);
-    if (src && !src.sentry) { src.kills++; src.bounty += S.KILL_BOUNTY; events.push(['p', src.id, `+${S.KILL_BOUNTY} BOUNTY`, '#e8b830']); bountyCheck(src, 'kill'); shaveCalm(src, 0, true); }
+    if (src && !src.sentry) { src.kills++; src.bounty += S.KILL_BOUNTY; events.push(['p', src.id, `+${S.KILL_BOUNTY} BOUNTY`, '#e8b830']); bountyCheck(src, 'kill'); shaveCalm(src, 0, true); onKillPerks(src); }
     Object.assign(p, { state: 'dead', killer: by, killerId: src && !src.sentry ? src.id : 0, ar: 0, hp: 0, trig: false, pull: false, dashN: 0, dashReq: false });
     dropDrone(p);
   }
@@ -713,18 +762,19 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   // a drone leaves the city with what it carries
   function extract(p, bonus = 0) {
     const mats = p.mats || [], matVal = mats.reduce((sum, id) => sum + S.matPay(id, p.side), 0);
-    p.salvage += bonus; const rawSalvage = p.salvage; p.banked = rawSalvage + matVal; p.bankedRelics = p.relics.length; p.bankedMats = mats.length;
+    p.salvage += bonus; const rawSalvage = p.salvage; p.banked = rawSalvage + matVal; p.bankedRelics = p.relics.length; p.bankedMats = mats.length; p.bankedCores = p.cores || 0;
     if (!p.place) p.place = raiders().length;
     if (p.place === 1) p.wins++;
-    p.carry = keepable(p.kit); p.modPick = null;   // the gear and mods you got out with are yours for the next launch
+    p.carry = keepable(p.kit); p.carryTiers = keepableTiers(p.kit, p.tiers); p.modPick = null;   // the gear, tiers and mods you got out with are yours for the Stash / next launch
     bountyCheck(p, 'out');
     const j = p.job;
     if (j && p.jobDone && p.jobPaid < j.pay) { const rest = j.pay - p.jobPaid; p.jobPaid = j.pay; p.bounty += rest; events.push(['J', p.id, rest, j.name, 'rest', j.tier]); }   // the other half, now it's out
+    if (j && p.jobDone && S.TIERS[j.tier]?.cores) { p.bankedCores += S.TIERS[j.tier].cores; }   // medium/hard bounties also pay Seal Cores
     if (j && p.jobDone && S.TIERS[j.tier]?.relic) {   // a hard job brings home a relic you're missing (it rides out with the rest, past the bag)
       const r = relicFor(p, true); p.relics.push(r); p.bankedRelics = p.relics.length;
       events.push(['p', p.id, `BOUNTY RELIC: ${r}`, '#bfe8ff']);
     }
-    events.push(['e', p.id, rawSalvage, p.relics, p.carry, mats]);
+    events.push(['e', p.id, rawSalvage, p.relics, p.carry, mats, p.carryTiers, p.bankedCores]);
     endLife(p, p.place === 1 ? 'won' : 'out');   // the relics by name, for the phone's archive
     say(`${p.name} EXTRACTED${p.banked ? ' WITH ' + p.banked + ' SALVAGE' : ''}`);
     leaveField(p);
@@ -852,6 +902,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   }
   function damageSentry(t, d, src) {
     if (t.state !== 'in') return 0;
+    if (src && src.rigModFx && src.rigModFx.sealDmg > 1) d *= src.rigModFx.sealDmg;
     t.hp -= d; t.hurtT = t.hitT = time;
     if (src && src.log) { src.log.dealt += d; src.log.hits++; }
     if (src && src.state === 'in' && !src.sentry) { if (!t.tgt) t.acq = 0; t.tgt = src; t.lastHurtBy = src; t.alert = { x: src.x, y: src.y, t: time }; }   // it turns on whoever shot it
@@ -860,16 +911,19 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       if (src && !src.sentry) {
         src.sentriesDowned = (src.sentriesDowned || 0) + 1;
         if (t.elite) src.wardensDowned = (src.wardensDowned || 0) + 1;
-        bountyCheck(src, 'sentry'); shaveCalm(src, 0, true);
+        bountyCheck(src, 'sentry'); shaveCalm(src, 0, true); onKillPerks(src);
       }
-      if (t.elite) {   // named elite target: unique WARDEN CORE + boss-only Seal gear + heavy salvage, announced to the city
+      const svMul = (src && src.rigModFx && src.rigModFx.salvage) || 1;
+      if (t.elite) {   // named elite target: unique WARDEN CORE + boss-only Seal gear + heavy salvage + 2 Seal Cores, announced to the city
         say(`${src ? src.name : 'THE CITY'} DOWNED ${t.name}`);
         addItem(t.x - 16, t.y, 'm', 'warden_core');
-        addItem(t.x + 16, t.y, 'g', pick(S.BOSS_GEAR));
-        addItem(t.x, t.y + 16, 's', Math.round(rand(...WARDEN.salvage)), 'sentry');
+        addItem(t.x + 16, t.y, 'g', pick(S.BOSS_GEAR), '', 2);
+        addItem(t.x, t.y + 16, 's', Math.round(rand(...WARDEN.salvage) * svMul), 'sentry');
+        addItem(t.x, t.y - 16, 'c', 2);
         events.push(['X', t.x | 0, t.y | 0, src ? src.id : 0, t.id, t.name]);
       } else {
-        addItem(t.x, t.y, 's', Math.round(rand(...SEAL.salvage)), 'sentry');
+        addItem(t.x, t.y, 's', Math.round(rand(...SEAL.salvage) * svMul), 'sentry');
+        addItem(t.x + rand(-14, 14), t.y + rand(-14, 14), 'c', 1);   // Seal Core: rare crafting & upgrade material
         events.push(['X', t.x | 0, t.y | 0, src ? src.id : 0, t.id]);
       }
       for (const o of raiders()) if (dist(o, t) < 420) o.stress = clamp((o.stress || 0) + (t.elite ? 22 : 15), 0, 100);
@@ -1144,7 +1198,12 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   // who hit first in the exchange that downed p: 'killer', 'me' (p hit first and lost) or null (only one side landed hits)
   const firstStrike = (p, src) => { const theirs = p.hitBy && p.hitBy[src.id], mine = src.hitBy && src.hitBy[p.id], live = e => e && time - e.last <= 5;
     return live(theirs) && live(mine) ? (theirs.t0 <= mine.t0 ? 'killer' : 'me') : null; };
-  const flinch = p => S.FLINCH.spread * Math.max(0, 1 - (time - (p.hurtT ?? -9)) / S.FLINCH.time);   // just hit: the aim's thrown off
+  const flinch = p => {
+    const base = S.FLINCH.spread * Math.max(0, 1 - (time - (p.hurtT ?? -9)) / S.FLINCH.time);
+    if (base <= 0 || p.sentry) return base;
+    const b = BUILDS[p.build], me = p.rigModFx, A = S.gearStats(p.kit.armor, p.tiers && p.tiers.armor);
+    return base * ((b && b.flinch) || 1) * ((me && me.flinch) || 1) * (1 - ((A && A.flinchResist) || 0));
+  };   // just hit: the aim's thrown off
   function fire(p, W, a, d = 0, crit = false) {   // d: how far off the target is (past the gun's range, the shot goes wide: S.farSpread)
     if (W.mag) { p.ammo--; p.shotT = time; if (p.ammo <= 0) { p.reloadT = W.reload; if (p.log) p.log.reloads++; } }
     if (p.log) { if (d > W.range + RAIDER_R) p.log.farShots++; if (flinch(p) > 0) p.log.flinchShots++; }   // a long shot; a shot thrown off by a hit
@@ -1220,14 +1279,16 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       if (p.bot) shaveCalm(p, CALM_BREAK.equip);
       return;
     }
-    const g = GEAR[it.v], old = p.kit[g.slot];
-    p.kit[g.slot] = it.v; p._wKey = ''; if (p.log) { p.log.equips++; p.log.firstEquip ??= +(time - p.log.t0).toFixed(1); }
+    const g = GEAR[it.v], old = p.kit[g.slot], oldT = (p.tiers && p.tiers[g.slot]) || 1, newT = S.clampTier(it.t);
+    p.kit[g.slot] = it.v; (p.tiers ||= { weapon: 1, armor: 1, gadget: 1 })[g.slot] = newT; p._wKey = '';
+    if (p.log) { p.log.equips++; p.log.firstEquip ??= +(time - p.log.t0).toFixed(1); }
     items.splice(items.indexOf(it), 1);
-    if (old) { addItem(it.x, it.y, 'g', old); p.ignore = items[items.length - 1]; }   // don't offer back what you just put down
+    if (old) { addItem(it.x, it.y, 'g', old, oldT); p.ignore = items[items.length - 1]; }   // don't offer back what you just put down
     if (g.slot === 'armor') p.ar = armorOf(p);
-    if (g.slot === 'weapon') { p.tgt = null; p.cool = 0.3; }
+    if (g.slot === 'weapon') { p.tgt = null; p.cool = 0.3; p.magOf = null; }
     if (g.slot === 'gadget') p.stimCd = 0;
-    events.push(['p', p.id, g.name, g.color]);
+    const tag = newT > 1 ? ` ${S.GEAR_TIERS[newT].name}` : '';
+    events.push(['p', p.id, g.name + tag, newT === 3 ? '#ffd23f' : g.color]);
     if (p.bot) {
       shaveCalm(p, CALM_BREAK.equip);
       if (!sidearm(p.kit.weapon) && p.kit.armor && p.salvage >= calmSalvage(p)) shaveCalm(p, 0, true);
@@ -1358,7 +1419,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       const dashing = p.dashN > 0;
       Object.assign(p, dashing
         ? S.moveDrone(phys, p.col, p.x, p.y, p.dashDx, p.dashDy, S.DASH.speed, DT, half)
-        : S.moveDrone(phys, p.col, p.x, p.y, p.dx, p.dy, S.speedOf(p.kit, p.stimT > 0, p.recoilN > 0), DT, half));
+        : S.moveDrone(phys, p.col, p.x, p.y, p.dx, p.dy, S.speedOf(p.kit, p.stimT > 0, p.recoilN > 0, { tiers: p.tiers, rigMods: p.rigMods, build: p.build }), DT, half));
       if (p.dashN > 0) p.dashN--;
       if (p.dashCd > 0) p.dashCd--;
       p.stimT -= DT; p.stimCd -= DT; p.recoilN--;
@@ -1366,7 +1427,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         p.log.walked += Math.hypot(p.x - x0, p.y - y0);
         if (p.log.seen === null && tick % 6 === 0 && rs.some(o => o !== p && Math.abs(o.x - p.x) < S.VIEW.short / 2 && Math.abs(o.y - p.y) < S.VIEW.short / 2)) p.log.seen = time - p.log.t0;   // first rig surely on screen
       }
-      { const R = S.regenOf(p.kit), dt = time - p.hurtT, arMax = armorOf(p);
+      { const R = S.regenOf(p.kit, p.tiers && p.tiers.gadget, p.build, p.tiers && p.tiers.armor), dt = time - p.hurtT, arMax = armorOf(p);
         if (p.hp < 100) { if (dt > R.delay) p.hp = Math.min(100, p.hp + R.rate * DT); }   // stage 1: health comes back out of the fight
         else if (p.ar < arMax && dt > R.delay + R.arStagger) p.ar = Math.min(arMax, p.ar + R.arRate * DT); }   // stage 2: once health is full and the shield stagger has passed, armor trickles back (husk: sooner and faster)
     }
@@ -1430,25 +1491,27 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     for (const c of crates) {
       if (c.open) continue;
       const by = rs.find(p => searching.get(p) === c), base = c.vault ? VAULT_TIME : SEARCH_TIME;
-      c.t = by ? c.t + DT / (base * (by.perks && by.perks.has('quick') ? PERKS.quick.search : 1)) : Math.max(0, c.t - DT / base);
+      const searchMult = by ? (by.perks && by.perks.has('quick') ? PERKS.quick.search : 1) * ((BUILDS[by.build] && BUILDS[by.build].search) || 1) * ((by.rigModFx && by.rigModFx.search) || 1) : 1;
+      c.t = by ? c.t + DT / (base * searchMult) : Math.max(0, c.t - DT / base);
       if (by && c.vault && !c.loud) { c.loud = true; if (time - (c.saidT ?? -99) > 10) { c.saidT = time; say(`${by.name} IS CRACKING A VAULT`); } }   // everyone hears it (and sees it on the map); the feed says so once, not each time it steps back in
       if (by && c.vault && tick % 15 === 0) noise.push({ x: c.x, y: c.y, t: time, who: by, loud: SEAL.vault });   // and so does the Seal
       if (!by) c.loud = false;
       if (by && c.t >= 1) {
         c.open = true; c.by = by;
-        const sv = Math.round(rand(...(c.vault ? VAULT_SALVAGE : CRATE_SALVAGE)) * ((BUILDS[by.build] || {}).scrounge || 1)), fit = Math.min(sv, bagRoom(by)); by.salvage += fit; if (by.log) { by.log.crates++; by.log.firstCrate ??= +(time - by.log.t0).toFixed(1); if (c.vault) by.log.vaults++; by.log.spilled += sv - fit; filled(by); } bountyCheck(by, 'loot');   // (SCROUNGER)
+        const sv = Math.round(rand(...(c.vault ? VAULT_SALVAGE : CRATE_SALVAGE)) * ((BUILDS[by.build] || {}).scrounge || 1) * ((by.rigModFx && by.rigModFx.salvage) || 1)), fit = Math.min(sv, bagRoom(by)); by.salvage += fit; if (by.log) { by.log.crates++; by.log.firstCrate ??= +(time - by.log.t0).toFixed(1); if (c.vault) by.log.vaults++; by.log.spilled += sv - fit; filled(by); } bountyCheck(by, 'loot');   // (SCROUNGER + SALVAGE FINDER)
         if (by.bot) {
           if (by.salvage >= calmSalvage(by) && !sidearm(by.kit.weapon) && by.kit.armor) shaveCalm(by, 0, true);
           else shaveCalm(by, c.vault ? CALM_BREAK.vault : CALM_BREAK.crate);
         }
         const lbl = salvageLabel(c);
         events.push(['p', by.id, fit ? `+${fit} ${lbl}${fit < sv ? ' (BAG FULL)' : ''}` : 'BAG FULL', fit ? '#e8b830' : '#ff9f1c']);
-        const got = [['g', lootBag.next()]];
-        if (fit < sv) got.push(['s', sv - fit]);   // what didn't fit stays in the crate's row
-        if (c.vault) got.push(['r', '?']);   // named when it's picked up
-        if (c.vault || random() < MAT_CHANCE) got.push(['m', pick(S.CRATE_MATS)]);   // rare named material (buyer-preferred)
-        if (c.vault || random() < MOD_CHANCE) got.push(['d', modBag.next()]);   // weapon attachment (vaults always drop one)
-        if (random() < 0.35) got.push(['g', lootBag.next()]);
+        const rollTier = () => c.vault ? (random() < 0.12 ? 3 : random() < 0.5 ? 2 : 1) : (random() < 0.15 ? 2 : 1);
+        const got = [['g', lootBag.next(), rollTier()]];
+        if (fit < sv) got.push(['s', sv - fit, 1]);   // what didn't fit stays in the crate's row
+        if (c.vault) { got.push(['r', '?', 1]); got.push(['c', 1, 1]); }   // vault: relic (named when picked up) + 1 Seal Core
+        if (c.vault || random() < MAT_CHANCE) got.push(['m', pick(S.CRATE_MATS), 1]);   // rare named material (buyer-preferred)
+        if (c.vault || random() < MOD_CHANCE) got.push(['d', modBag.next(), 1]);   // weapon attachment (vaults always drop one)
+        if (random() < 0.35) got.push(['g', lootBag.next(), rollTier()]);
         // laid out in a row on the crate's open side (away from the nearest solid wall via Rapier's QBVH)
         const nearWall = S.projectWall(phys, c.x, c.y);
         let ux = 0, uy = 1;
@@ -1456,7 +1519,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
           const nx = c.x - nearWall.x, ny = c.y - nearWall.y, l = Math.hypot(nx, ny);
           if (l > 1e-3 && l < 40) { ux = nx / l; uy = ny / l; }
         }
-        got.forEach(([k, val], i) => { const o = (i - (got.length - 1) / 2) * 18; addItem(c.x + ux * 22 - uy * o, c.y + uy * 22 + ux * o, k, val); });
+        got.forEach(([k, val, t], i) => { const o = (i - (got.length - 1) / 2) * 18; addItem(c.x + ux * 22 - uy * o, c.y + uy * 22 + ux * o, k, val, '', t); });
       }
     }
     // walk over salvage, relics and named materials to take them. Gear is a choice: players get an offer to equip it,
@@ -1465,7 +1528,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     for (const it of [...items]) {
       for (const p of rs) {
         if (!items.includes(it) || dist(p, it) > (it.k === 'g' || it.k === 'd' ? GRAB : PICKUP_R) || blocked(p, it)) continue;   // (not through a wall)
-        if (((it.k === 'r' || it.k === 'm') && bagUsed(p) >= BAG) || (it.k === 's' && !bagRoom(p))) {   // no room in the bag: it stays where it is
+        if (((it.k === 'r' || it.k === 'm') && bagUsed(p) >= bagCapOf(p)) || (it.k === 's' && !bagRoom(p))) {   // no room in the bag: it stays where it is
           if (!p.bot && time - (p.fullT || -9) > 2) { p.fullT = time; events.push(['p', p.id, 'BAG FULL', '#ff9f1c']); }
           continue;
         }
@@ -1479,14 +1542,20 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
           const bonus = mat && mat.buyer === p.side ? ` (+${mat.bonus} ${S.BUYERS[p.side].name})` : '';
           events.push(['p', p.id, `${mat ? mat.name : it.v}${bonus}`, mat ? mat.color : '#ffae42']); items.splice(items.indexOf(it), 1);
         }
+        else if (it.k === 'c') {
+          const n = Math.max(1, +it.v || 1);
+          p.cores = (p.cores || 0) + n;
+          events.push(['p', p.id, `+${n} SEAL CORE${n > 1 ? 'S' : ''}`, '#7fe0ff']);
+          items.splice(items.indexOf(it), 1);
+        }
         else if (it.k === 's') {   // as much as fits; the rest stays on the ground
           const take = Math.min(it.v, bagRoom(p)); p.salvage += take; if (p.log) p.log.looted += take; filled(p);
           events.push(['p', p.id, `+${take} ${salvageLabel(it, it.src)}${take < it.v ? ' (BAG FULL)' : ''}`, '#e8b830']);
           if (take < it.v) { it.v -= take; it.id = nextItem++; } else items.splice(items.indexOf(it), 1);   // (a new id: the phones redraw it with its new amount)
         }
-        else if (it.k === 'g' && it.v !== p.kit[GEAR[it.v].slot]) {
+        else if (it.k === 'g' && (it.v !== p.kit[GEAR[it.v].slot] || S.clampTier(it.t) > ((p.tiers && p.tiers[GEAR[it.v].slot]) || 1))) {
           if (!p.bot) { if (it !== p.ignore) p.offer = p.offer || it; }
-          else if (better(p, it.v)) equip(p, it);
+          else if (better(p, it.v, it.t)) equip(p, it);
         }
         else if (it.k === 'd' && S.MODS[it.v] && !(p.kit.mods || []).includes(it.v)) {
           if (!p.bot) { if (it !== p.ignore) p.offer = p.offer || it; }
@@ -1543,8 +1612,10 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (type === 'side' && (d.id === 'human' || d.id === 'visitor')) p.side = d.id;   // the look of your drone
     if (type === 'job' && S.BOUNTY_IDS.includes(d.id)) p.jobPick = d.id;   // the bounty for your next launch (your side's, or its first)
     if (type === 'have') { p.have = d.relics.filter(r => RELICS.includes(r)); p.perks = S.rewardsOf(p.have); }   // the phone's archive: which relics it has
-    if (type === 'carry') p.carry = keepable(d.kit);   // the phone's kept gear (from extracting, maybe in another room)
+    if (type === 'carry') { p.carry = keepable(d.kit); p.carryTiers = keepableTiers(d.kit, d.tiers); }   // the phone's kept/stash gear (from extracting or Workshop)
     if (type === 'plate') p.plate = d.lvl;   // plating bought with salvage: armor from the next launch
+    if (type === 'bench') { p.bench = Math.max(0, Math.min(S.ENERGY_LEVELS.length - 1, +d.lvl || 0)); p.rigMods = S.validRigMods(p.rigMods || [], p.bench); }
+    if (type === 'rigmods') p.rigMods = S.validRigMods(d.mods, p.bench || 0);
     if (type === 'name') { const name = String(d.name).trim().slice(0, 12); const reserved = ['THE STORM', 'THE GATES', 'A SENTRY', 'WARDEN', 'THE WARDEN', ...S.WARDEN_NAMES, ...BOT_NAMES].some(n => n.slice(0, 12).toUpperCase() === name.toUpperCase()); p.name = name && !reserved ? name : 'Raider'; }
   }
   // free the WebAssembly memory (Rapier's world, Recast's mesh) when the room closes: the garbage collector can't

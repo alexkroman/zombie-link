@@ -155,6 +155,11 @@
   #builds button.arch-btn:hover { border-color: #7fe0ff; background: #1b2430f7; }
   #builds button.arch-btn b { color: #bfe8ff; font-size: 11px; white-space: nowrap; }
   #builds button.arch-btn .wanted { color: #ffd27a; font-size: 10px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #builds button.ws-btn { grid-column: 1 / -1; min-height: 42px; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px;
+    background: #121c22f5; border-color: #2f6070; padding: 7px 10px; }
+  #builds button.ws-btn:hover { border-color: #7fe0ff; background: #182830f7; }
+  #builds button.ws-btn b { color: #7fe0ff; font-size: 11px; white-space: nowrap; }
+  #builds button.ws-btn .wanted { color: #d8c8a8; font-size: 10px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #builds .jobs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   #builds button.job { grid-column: auto; min-height: 58px; border-color: #46371e; padding: 6px 6px; }
   #builds button.job.on { border-color: #ffd27a; background: #261d0ff7; padding: 5px 5px; }
@@ -215,6 +220,41 @@
   #modbench .mcard .ml { color: #8a8070; font-size: 9px; margin-top: 3px; }
   #modbench .clear { max-width: 440px; width: 100%; min-height: 36px; margin: 4px 0 8px; font: bold 11px ui-monospace, Menlo, Consolas, monospace;
     background: #1c1410; color: #d8c8a8; border: 2px solid #5a3a28; border-radius: 0; }
+
+  /* ---------- Workshop overlay (Stash, Blueprints, Gear Tiers & Rig Mods) ---------- */
+  #workshop { z-index: 5; position: fixed; inset: 0; display: none; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+    background: #110e0bfc; color: #d8c8a8;
+    padding: max(14px, env(safe-area-inset-top)) 14px max(24px, env(safe-area-inset-bottom)); box-sizing: border-box; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; }
+  #workshop * { touch-action: pan-y; }
+  #workshop h2 { margin: 0 0 6px; font-size: 16px; letter-spacing: 1.6px; color: #7fe0ff; }
+  #workshop p { margin: 0 0 6px; max-width: 460px; color: #c4b89e; font-size: 11px; }
+  #workshop .x { position: sticky; top: 0; float: right; min-width: 44px; min-height: 40px; padding: 0 12px; font: bold 13px ui-monospace, Menlo, Consolas, monospace;
+    border: 2px solid #4a3822; box-shadow: 2px 2px 0 #000; border-radius: 0; background: #1a140e; color: #e8b830; }
+  #workshop .card { margin: 8px 0; padding: 8px; max-width: 440px; border: 2px solid #3a2c1c; background: #16110c; }
+  #workshop .card.on { border-color: #8ce36a; }
+  #workshop .card.mw { border-color: #ffd23f; }
+  #workshop .card.mk2 { border-color: #4da6ff; }
+  #workshop .card b { display: block; color: #e8b830; letter-spacing: 0.8px; }
+  #workshop .card.on b { color: #8ce36a; }
+  #workshop .card i { display: block; font-style: normal; color: #a89f8e; font-size: 11px; margin-bottom: 4px; }
+  #workshop button { font: bold 12px ui-monospace, Menlo, Consolas, monospace; border: 2px solid #0c0a08; box-shadow: 2px 2px 0 #000; border-radius: 0;
+    background: repeating-linear-gradient(-45deg, #e8b830 0 12px, #d6a520 12px 24px); color: #1a1205; min-height: 36px; padding: 0 10px; cursor: pointer; }
+  #workshop button:disabled { opacity: 0.35; cursor: default; }
+  #workshop .tabs { display: flex; gap: 6px; margin: 10px 0; max-width: 440px; flex-wrap: wrap; }
+  #workshop .tabs button { flex: 1; background: #16110c; color: #a89f8e; border: 2px solid #3a2c1c; min-height: 36px; }
+  #workshop .tabs button.on { background: #2a1f10; color: #fff3cf; border-color: #e8b830; }
+  #workshop .res { color: #bfe8ff; font-size: 12px; margin-bottom: 8px; }
+  #workshop .res b { color: #e8b830; } #workshop .res .c { color: #7fe0ff; }
+  #workshop .row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; align-items: center; }
+  #workshop button.alt { background: #1c1610; color: #d8c8a8; border-color: #4a3a28; }
+  #workshop button.danger { background: #2a1210; color: #ff8a7a; border-color: #6a2a22; }
+  #workshop button.ok { background: #142614; color: #8ce36a; border-color: #4a8a4a; }
+  #workshop .tag { display: inline-block; font-size: 10px; padding: 1px 5px; margin-left: 6px; border: 1px solid currentColor; vertical-align: middle; }
+  #workshop .ebar { display: flex; gap: 3px; margin: 6px 0 8px; max-width: 440px; }
+  #workshop .ebar span { flex: 1; height: 8px; background: #221c16; border: 1px solid #3a2c1c; }
+  #workshop .ebar span.on { background: #7fe0ff; border-color: #bfe8ff; }
+  #workshop .sec { color: #a89f8e; font-size: 11px; letter-spacing: 1px; margin: 12px 0 4px; text-transform: uppercase; }
+  #join #open-workshop { background: #141c22; color: #7fe0ff; border: 2px solid #2f6070; }
 
   /* ---------- armor & archive overlay (mobile-first) ---------- */
   #archive { z-index: 5; position: fixed; inset: 0; display: none; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; -webkit-overflow-scrolling: touch;
@@ -297,11 +337,12 @@
 <div id="builds"></div>
 <div id="modbench"></div>
 <div id="archive"></div>
+<div id="workshop"></div>
 <button id="leave">✕ EXIT</button>
 <div id="join">
   <div class="join-panel">
     <canvas id="title"></canvas>
-    <p class="tagline">Drop a remote rig into the ruined city. Loot parts, survive rival rigs, and extract before the gates shut.</p>
+    <p class="tagline">Drop a remote rig into the ruined city. Loot parts &amp; Seal Cores, craft your build in the Workshop, and extract before the gates shut.</p>
     <div class="steps">
       <div class="steps-hd">HOW TO PLAY</div>
       <div class="step s1"><span class="step-num">1</span><span><b>MOVE &amp; SHOOT:</b> <span id="ctrl-hint">Left thumb moves. Right thumb aims &amp; dashes — auto-fires when locked on.</span></span></div>
@@ -320,6 +361,7 @@
     </div>
     <div class="actions">
       <button id="go">Launch rig</button>
+      <button id="open-workshop">Workshop</button>
       <button id="open-archive">Armor &amp; Archive</button>
     </div>
   </div>

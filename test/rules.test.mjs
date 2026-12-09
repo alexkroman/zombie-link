@@ -1001,3 +1001,54 @@ const S = (await import('../shared/sim.js')).default;
   ok(ks.some(e => e[6] & S.HIT.KILL) && B.state === 'dead', 'a killing shot emits HIT.KILL');
   gm.dispose();
 }
+
+// Destiny 2 + ARC Raiders build crafting & economy: gear tiers, Seal Cores, Rig Mods, Energy cap, Frame Aspects, Workshop costs
+{
+  const mk1 = S.gearStats('rifle', 1), mk2 = S.gearStats('rifle', 2), mk3 = S.gearStats('rifle', 3);
+  ok(mk2.dmg > mk1.dmg && mk3.dmg > mk2.dmg && mk3.mag > mk1.mag && mk3.reload < mk1.reload && mk3.masterwork, 'gear tiers (Mk I / II / III Masterwork) scale weapon stats');
+  ok(S.gearStats('vest', 3).ar === S.GEAR.vest.ar + 30 && S.gearStats('vest', 3).flinchResist === 0.2, 'Masterwork armor grants +30 armor and flinch resistance');
+  ok(S.craftCost('rail').cores === 2 && S.upgradeCost(1).cores === 1 && S.upgradeCost(2).cores === 3 && !S.upgradeCost(3), 'workshop craft and upgrade costs scale by tier');
+  ok(S.dismantleOf('rifle', 3).salvage === 200 && S.dismantleOf('rifle', 3).cores === 2, 'dismantling upgraded gear refunds salvage and Seal Cores');
+  ok(Object.values(S.BUILDS).every(b => !!b.trait), 'every rig frame build has a distinct passive Aspect trait');
+
+  // Mod Energy cap validation: 6E base, 8E bench lv1, 10E bench lv2, max 3 rig mods
+  ok(S.energyOf(0) === 6 && S.energyOf(1) === 8 && S.energyOf(2) === 10, 'rig energy scales 6 -> 8 -> 10');
+  const over6 = S.validRigMods(['siphon', 'heavy_plate', 'surge_mod'], 0);
+  ok(over6.length === 2 && over6.includes('siphon') && over6.includes('heavy_plate'), '6E cap rejects rig mods that exceed energy budget');
+  const fit10 = S.validRigMods(['siphon', 'heavy_plate', 'surge_mod'], 2);
+  ok(fit10.length === 3, '10E cap fits three high-cost rig mods (3+3+4)');
+  ok(S.validRigMods(['loader', 'unflinching', 'scav_mod', 'sprint_mod'], 2).length === 3, 'at most 3 rig combat mods can be socketed at once');
+
+  // In-field mechanics: tiered carry-in, Seal Cores from sentries, Siphon + Vanguard + Masterwork kill perks, Smuggler Rig bag cap
+  const g = G.createMatch({ seed: 11, withSeal: true });
+  const A = g.addPlayer('A', false, [
+    ['build', { id: 'brawler' }],
+    ['bench', { lvl: 2 }],
+    ['rigmods', { mods: ['heavy_plate', 'siphon', 'deep_pocket'] }],
+    ['carry', { kit: { weapon: 'rifle', armor: 'vest' }, tiers: { weapon: 3, armor: 2 } }],
+  ]);
+  const B = g.addPlayer('B', false);
+  g.newMatch(); g.walls = []; g.crates = []; g.items = [];
+  ok(A.kit.weapon === 'rifle' && A.tiers.weapon === 3 && A.kit.armor === 'vest' && A.tiers.armor === 2, 'custom stash loadout carries gear and tiers into the match');
+  ok(G.armorOf(A) === S.GEAR.vest.ar + 15 + 20, `Mk II armor (+15) + Reinforced Chassis mod (+20) combine (${G.armorOf(A)})`);
+  ok(S.bagCap(A.rigMods) === S.BAG + 2, 'Smuggler Rig mod expands bag capacity to 10 slots');
+
+  // Killing a sentry drops a Seal Core and triggers on-kill perks (Vanguard + Masterwork + Siphon)
+  const [t] = g.sentries; g.sentries = [t];
+  Object.assign(A, { x: 0, y: 0, dx: 0, dy: 0, lx: 0, ly: 0, hp: 40, ar: 10, hurtT: g.time });
+  Object.assign(t, { x: 80, y: 0, hp: 5 });
+  A.aimA = 0; A.trig = true; A.cool = 0;
+  for (let i = 0; i < 10 && t.state === 'in'; i++) { Object.assign(A, { x: 0, y: 0, lx: 0, ly: 0 }); g.update(); }
+  ok(t.state === 'dead' && g.items.some(it => it.k === 'c'), 'a downed Seal sentry drops a Seal Core');
+  ok(A.hp > 40 && A.ar > 10 && A.hurtT < 0, `kill perks (Vanguard + Masterwork + Siphon) restore HP (${A.hp}), armor (${A.ar}), and kickstart regen`);
+
+  // Walk over Seal Core to pick it up, then extract to bank cores and preserve gear tiers
+  const coreIt = g.items.find(it => it.k === 'c');
+  Object.assign(A, { x: coreIt.x, y: coreIt.y, lx: coreIt.x, ly: coreIt.y, trig: false });
+  g.update();
+  ok(A.cores === 1 && !g.items.includes(coreIt), 'walking over a Seal Core picks it up');
+  g.extract(A);
+  const extEv = g.events.find(e => e[0] === 'e' && e[1] === A.id);
+  ok(extEv && extEv[6] && extEv[6].weapon === 3 && extEv[7] === 1, 'extracting banks Seal Cores and preserves gear tiers for the Stash');
+  g.dispose();
+}

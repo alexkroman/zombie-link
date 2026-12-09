@@ -200,8 +200,9 @@ const PAD_R = 50, EXTRACT = 12;
 // the bag: BAG slots, each a stack of up to STACK salvage, one relic, or one rare named material. Full is full: time
 // to get out. Going down, you keep one slot (the safe pocket): a relic first, else your best named material, else a stack of salvage
 const BAG = 8, STACK = 50;
+const bagCap = rigMods => BAG + (Array.isArray(rigMods) && rigMods.includes('deep_pocket') ? 2 : 0);
 const bagUsed = (salvage, relics, mats = 0) => Math.ceil(Math.max(0, salvage) / STACK) + relics + mats;
-const bagRoom = (salvage, relics, mats = 0) => Math.max(0, (BAG - relics - mats) * STACK - salvage);   // salvage that still fits
+const bagRoom = (salvage, relics, mats = 0, cap = BAG) => Math.max(0, (cap - relics - mats) * STACK - salvage);   // salvage that still fits
 // rare named materials: each takes 1 bag slot and pays salvage (plus a bonus and standing when delivered to the buyer who needs it)
 const MATERIALS = {
   purifier_pump: { id: 'purifier_pump', name: 'PURIFIER PUMP',     value: 75,  buyer: 'human',   bonus: 45, rep: 10, color: '#ffae42', desc: 'HALE PAYS EXTRA' },
@@ -273,11 +274,15 @@ const OFFER = 3;
 // at `arRate` a second. Repair nanites and mending moss (does 'medic') start sooner and heal faster; a seed husk
 // (`regrow`) is the fast version of the armor stage.
 const REGEN = { delay: 4, rate: 25, arStagger: 2.25, arRate: 9 }, REGEN_MEDIC = { delay: 2, rate: 40, arStagger: 2.25, arRate: 9 };
-function regenOf(kit) {
-  const base = does(kit.gadget) === 'medic' ? REGEN_MEDIC : REGEN, r = (GEAR[kit.armor] || {}).regrow;
-  return r ? { delay: base.delay, rate: base.rate, arStagger: r.stagger ?? base.arStagger, arRate: r.rate ?? base.arRate } : base;
+const REGEN_MEDIC_TIER = [REGEN_MEDIC, REGEN_MEDIC, { delay: 1.6, rate: 48, arStagger: 2.0, arRate: 11 }, { delay: 1.2, rate: 55, arStagger: 1.75, arRate: 13 }];
+function regenOf(kit, gadgetTier = 1, buildId = '', armorTier = 1) {
+  const base = does(kit.gadget) === 'medic' ? (REGEN_MEDIC_TIER[clampTier(gadgetTier)] || REGEN_MEDIC) : REGEN;
+  const r = (gearStats(kit.armor, armorTier) || {}).regrow;
+  const b = BUILDS[buildId];
+  const delay = b && b.regenDelay ? Math.max(0.6, base.delay + b.regenDelay) : base.delay;
+  return r ? { delay, rate: base.rate, arStagger: r.stagger ?? base.arStagger, arRate: r.rate ?? base.arRate } : { delay, rate: base.rate, arStagger: base.arStagger, arRate: base.arRate };
 }
-const TIERS = [{ name: 'EASY', pay: 100 }, { name: 'MEDIUM', pay: 200 }, { name: 'HARD', pay: 400, relic: true }];
+const TIERS = [{ name: 'EASY', pay: 100, cores: 0 }, { name: 'MEDIUM', pay: 200, cores: 1 }, { name: 'HARD', pay: 400, cores: 2, relic: true }];
 for (const b of Object.values(BOUNTIES).flat()) b.tier = Math.max(0, TIERS.findIndex(t => t.pay === b.pay));
 // the bounties offered in match n (the room's match number): one of each tier from the side's pool, easy first, the
 // same on the server and every phone, different from match to match
@@ -315,32 +320,134 @@ const wantedOn = day => { let h = 2166136261; for (const c of day) h = Math.imul
 // plating: bought with salvage, for good. Each level is armor your rig always starts with (on top of any armor gear)
 const PLATING = [{ cost: 300, ar: 10 }, { cost: 700, ar: 20 }, { cost: 1500, ar: 30 }];
 const platingAr = lvl => lvl > 0 ? PLATING[Math.min(lvl, PLATING.length) - 1].ar : 0;
-// starter builds: unlocked for good by a set in the archive (set), then paid for in salvage from your stash each
-// launch (cost). Bots don't pay. Scavenger, the plain arm pistol, is free, so a bad run never locks you out.
+// starter builds (Rig Frames): unlocked for good by a set in the archive (set), then paid for in salvage from your stash
+// each launch (cost) when using its starter kit. Every frame has a passive Aspect (trait) that applies even when carrying
+// a custom Stash loadout. Bots don't pay. Scavenger / Gleaner is free, so a bad run never locks you out.
 const BUILDS = {
-  scavenger: { name: 'SCAVENGER', cost: 0, trait: 'SCROUNGER: +50% CRATE SALVAGE', kit: { weapon: 'pistol', armor: '', gadget: '' } },
-  scout:   { name: 'SCOUT', cost: 100, kit: { weapon: 'smg', armor: 'rig', gadget: '' } },
-  mechanic: { name: 'MECHANIC', cost: 150, kit: { weapon: 'pistol', armor: '', gadget: 'medic' } },   // repairs itself between fights
-  brawler: { name: 'BRAWLER', cost: 150, kit: { weapon: 'scatter', armor: 'vest', gadget: '' } },
-  assault: { name: 'ASSAULT', cost: 150, kit: { weapon: 'rifle', armor: '', gadget: '' } },
-  demolisher: { name: 'DEMOLISHER', cost: 150, kit: { weapon: 'frag', armor: '', gadget: '' } },
-  trickshot: { name: 'TRICKSHOT', cost: 125, kit: { weapon: 'bouncer', armor: '', gadget: 'stim' } },
-  // the Visitor fleet's builds: each the twin of a human one (same set unlocks both, same price), with Visitor kit
-  gleaner: { side: 'visitor', twin: 'scavenger', name: 'GLEANER', cost: 0, trait: 'SCROUNGER: +50% CRATE SALVAGE', kit: { weapon: 'thorn', armor: '', gadget: '' } },
-  drifter: { side: 'visitor', twin: 'scout', name: 'DRIFTER', cost: 100, kit: { weapon: 'swarm', armor: 'veil', gadget: '' } },
-  tender:  { side: 'visitor', twin: 'mechanic', name: 'TENDER', cost: 100, kit: { weapon: 'thorn', armor: '', gadget: 'choir' } },
-  sower:   { side: 'visitor', twin: 'brawler', name: 'SOWER', cost: 100, kit: { weapon: 'bloom', armor: 'husk', gadget: '' } },
-  chorister: { side: 'visitor', twin: 'assault', name: 'STITCHER', cost: 100, kit: { weapon: 'chorus', armor: '', gadget: '' } },
-  planter: { side: 'visitor', twin: 'demolisher', name: 'PLANTER', cost: 125, kit: { weapon: 'pod', armor: '', gadget: '' } },
-  herald:  { side: 'visitor', twin: 'trickshot', name: 'GRAFTER', cost: 125, kit: { weapon: 'echo', armor: '', gadget: 'surge' } },
+  scavenger: { name: 'SCAVENGER', cost: 0, trait: 'SCROUNGER: +50% CRATE SALVAGE', scrounge: 1.5, kit: { weapon: 'pistol', armor: '', gadget: '' } },
+  scout:     { name: 'SCOUT', cost: 100, trait: 'STRIDER: +8% SPEED, -15% RELOAD', move: 0.08, reload: 0.85, kit: { weapon: 'smg', armor: 'rig', gadget: '' } },
+  mechanic:  { name: 'MECHANIC', cost: 150, trait: 'FIELD TECH: REGEN -0.8S, +15% SEARCH', regenDelay: -0.8, search: 0.85, kit: { weapon: 'pistol', armor: '', gadget: 'medic' } },
+  brawler:   { name: 'BRAWLER', cost: 150, trait: 'VANGUARD: KILLS RESTORE 25 HP + 15 AR', killHeal: 25, killAr: 15, kit: { weapon: 'scatter', armor: 'vest', gadget: '' } },
+  assault:   { name: 'ASSAULT', cost: 150, trait: 'DEADEYE: -30% FLINCH, +10% RANGE', flinch: 0.7, rangeMult: 1.1, kit: { weapon: 'rifle', armor: '', gadget: '' } },
+  demolisher:{ name: 'DEMOLISHER', cost: 150, trait: 'ORDNANCE: +20% BLAST, +25% SHRED', blastMult: 1.2, shredBonus: 0.25, kit: { weapon: 'frag', armor: '', gadget: '' } },
+  trickshot: { name: 'TRICKSHOT', cost: 125, trait: 'KINETIC: -35% KICK, +15% SHOT SPEED', kickBonus: 0.35, speedMult: 1.15, kit: { weapon: 'bouncer', armor: '', gadget: 'stim' } },
+  // the Visitor fleet's builds: each the twin of a human one (same set unlocks both, same aspect), with Visitor kit
+  gleaner:   { side: 'visitor', twin: 'scavenger', name: 'GLEANER', cost: 0, trait: 'SCROUNGER: +50% CRATE SALVAGE', scrounge: 1.5, kit: { weapon: 'thorn', armor: '', gadget: '' } },
+  drifter:   { side: 'visitor', twin: 'scout', name: 'DRIFTER', cost: 100, trait: 'STRIDER: +8% SPEED, -15% RELOAD', move: 0.08, reload: 0.85, kit: { weapon: 'swarm', armor: 'veil', gadget: '' } },
+  tender:    { side: 'visitor', twin: 'mechanic', name: 'TENDER', cost: 100, trait: 'FIELD TECH: REGEN -0.8S, +15% SEARCH', regenDelay: -0.8, search: 0.85, kit: { weapon: 'thorn', armor: '', gadget: 'choir' } },
+  sower:     { side: 'visitor', twin: 'brawler', name: 'SOWER', cost: 100, trait: 'VANGUARD: KILLS RESTORE 25 HP + 15 AR', killHeal: 25, killAr: 15, kit: { weapon: 'bloom', armor: 'husk', gadget: '' } },
+  chorister: { side: 'visitor', twin: 'assault', name: 'STITCHER', cost: 100, trait: 'DEADEYE: -30% FLINCH, +10% RANGE', flinch: 0.7, rangeMult: 1.1, kit: { weapon: 'chorus', armor: '', gadget: '' } },
+  planter:   { side: 'visitor', twin: 'demolisher', name: 'PLANTER', cost: 125, trait: 'ORDNANCE: +20% BLAST, +25% SHRED', blastMult: 1.2, shredBonus: 0.25, kit: { weapon: 'pod', armor: '', gadget: '' } },
+  herald:    { side: 'visitor', twin: 'trickshot', name: 'GRAFTER', cost: 125, trait: 'KINETIC: -35% KICK, +15% SHOT SPEED', kickBonus: 0.35, speedMult: 1.15, kit: { weapon: 'echo', armor: '', gadget: 'surge' } },
 };
 for (const b of Object.values(BUILDS)) b.side ||= 'human';
 for (const [id, b] of Object.entries(BUILDS)) if (b.twin) BUILDS[b.twin].twin = id;
 for (const s of ARCHIVE) for (const id of [s.reward, BUILDS[s.reward] && BUILDS[s.reward].twin]) if (BUILDS[id]) BUILDS[id].set = s.name;
-// SCROUNGER (the free builds): more salvage from crates
-for (const id of ['scavenger', 'gleaner']) BUILDS[id].scrounge = 1.5;
 // the build a side flies: a build picked on the other side swaps for its twin
 const buildFor = (id, side) => { const b = BUILDS[id]; if (!b) return side === 'visitor' ? 'gleaner' : 'scavenger'; return b.side === side ? id : b.twin; };
+
+// ---------- gear tiers (Mk I / Mk II / Mk III Masterwork), Workshop crafting & Destiny-style Rig Mods ----------
+const GEAR_TIERS = [
+  null,
+  { tier: 1, name: 'MK I', short: 'I', color: '#c8c0b0' },
+  { tier: 2, name: 'MK II', short: 'II', color: '#4da6ff', up: { salvage: 120, cores: 1 } },
+  { tier: 3, name: 'MK III', short: 'III', color: '#ffd23f', masterwork: true, up: { salvage: 250, cores: 3 } },
+];
+const clampTier = t => Math.max(1, Math.min(3, Math.floor(+t) || 1));
+const TIER_CACHE = new Map();
+function gearStats(id, tier = 1) {
+  const g = GEAR[id]; if (!g) return null;
+  const t = clampTier(tier);
+  if (t === 1) return g;
+  const key = id + ':' + t;
+  if (TIER_CACHE.has(key)) return TIER_CACHE.get(key);
+  let out = { ...g, tier: t, masterwork: t === 3 };
+  if (g.slot === 'weapon') {
+    if (t === 2) out = { ...out, dmg: +(g.dmg * 1.12).toFixed(2), mag: g.mag ? Math.max(g.mag + 1, Math.ceil(g.mag * 1.15)) : g.mag, reload: g.reload ? +(g.reload * 0.85).toFixed(2) : g.reload, range: Math.min(REACH, Math.round(g.range * 1.1)) };
+    else out = { ...out, dmg: +(g.dmg * 1.22).toFixed(2), mag: g.mag ? Math.max(g.mag + 2, Math.ceil(g.mag * 1.3)) : g.mag, reload: g.reload ? +(g.reload * 0.75).toFixed(2) : g.reload, range: Math.min(REACH, Math.round(g.range * 1.18)), spread: +(g.spread * 0.8).toFixed(4), mwHeal: 15 };
+  } else if (g.slot === 'armor') {
+    const bumpRegrow = (rg, add) => !rg ? rg : (typeof rg === 'object' ? { ...rg, rate: (rg.rate || 9) + add } : rg + add);
+    if (t === 2) out = { ...out, ar: g.ar + 15, regrow: bumpRegrow(g.regrow, 2) };
+    else out = { ...out, ar: g.ar + 30, move: +((g.move || 0) + 0.05).toFixed(3), flinchResist: 0.2, regrow: bumpRegrow(g.regrow, 4) };
+  }
+  TIER_CACHE.set(key, out);
+  return out;
+}
+const STIM_TIER = [null, { dur: 2.5, cd: 12 }, { dur: 3.2, cd: 10 }, { dur: 4.0, cd: 8 }];
+const stimOf = tier => STIM_TIER[clampTier(tier)];
+const SENSOR_MULT = [1, 1, 1.25, 1.5];
+const sensorMult = tier => SENSOR_MULT[clampTier(tier)];
+
+// Workshop crafting & dismantling (ARC Raiders style): extract a piece of gear once to learn its blueprint, or craft starter blueprints
+const STASH_MAX = 16;
+const STARTER_BLUEPRINTS = ['rifle', 'vest', 'medic', 'chorus', 'husk', 'choir'];
+const EXOTIC_GEAR = new Set(['rail', 'frag', 'nailer', 'bouncer', 'greeting', 'pod', 'spear', 'echo']);
+const craftCost = id => {
+  const g = GEAR[id]; if (!g || SIDEARMS.includes(id)) return null;
+  if (g.slot === 'weapon') return EXOTIC_GEAR.has(id) ? { salvage: 180, cores: 2 } : { salvage: 140, cores: 1 };
+  if (g.slot === 'armor') return { salvage: 120, cores: 1 };
+  return { salvage: 110, cores: 1 };
+};
+const upgradeCost = tier => { const next = GEAR_TIERS[clampTier(tier) + 1]; return next ? next.up : null; };
+const dismantleOf = (id, tier = 1) => {
+  if (!GEAR[id] || SIDEARMS.includes(id)) return { salvage: 0, cores: 0 };
+  const t = clampTier(tier);
+  return t === 3 ? { salvage: 200, cores: 2 } : t === 2 ? { salvage: 110, cores: 1 } : { salvage: 50, cores: 0 };
+};
+
+// Rig Energy Capacity (upgraded permanently in Workshop) & Combat Mods (Destiny 2 style)
+const ENERGY_LEVELS = [
+  { cap: 6, salvage: 0, cores: 0 },
+  { cap: 8, salvage: 250, cores: 2 },
+  { cap: 10, salvage: 500, cores: 4 },
+];
+const energyOf = lvl => ENERGY_LEVELS[Math.max(0, Math.min(ENERGY_LEVELS.length - 1, Math.floor(+lvl) || 0))].cap;
+const MAX_RIG_MODS = 3;
+const RIG_MODS = {
+  loader:      { name: 'FAST LOADER', cost: 2, desc: '-20% RELOAD TIME', reload: 0.8 },
+  unflinching: { name: 'UNFLINCHING', cost: 2, desc: '-40% FLINCH WHEN HIT', flinch: 0.6 },
+  scav_mod:    { name: 'SALVAGE FINDER', cost: 2, desc: '+25% CRATE & SENTRY SALVAGE', salvage: 1.25 },
+  sprint_mod:  { name: 'SERVOMOTORS', cost: 2, desc: '+7% MOVE SPEED', move: 0.07 },
+  siphon:      { name: 'SIPHON', cost: 3, unlock: { salvage: 200, cores: 1 }, desc: 'KILLS HEAL +20 HP & START REGEN', siphon: 20 },
+  heavy_plate: { name: 'REINFORCED CHASSIS', cost: 3, unlock: { salvage: 200, cores: 1 }, desc: '+20 MAX ARMOR', ar: 20 },
+  bandolier:   { name: 'EXTENDED MAG', cost: 3, unlock: { salvage: 220, cores: 1 }, desc: '+25% MAGAZINE SIZE', mag: 1.25 },
+  demolition:  { name: 'SHRAPNEL CORE', cost: 3, unlock: { salvage: 250, cores: 2 }, desc: '+25% VS SENTRIES & +20% SHRED', sealDmg: 1.25, shred: 0.2 },
+  deep_pocket: { name: 'SMUGGLER RIG', cost: 3, unlock: { salvage: 300, cores: 2 }, desc: '+2 BAG SLOTS & +20% SEARCH SPEED', bag: 2, search: 0.8 },
+  surge_mod:   { name: 'ADRENALINE SURGE', cost: 4, unlock: { salvage: 350, cores: 3 }, desc: 'KILLS GIVE SPEED BURST & +35% MAG', surge: true },
+};
+const RIG_MOD_IDS = Object.keys(RIG_MODS);
+const STARTER_RIG_MODS = RIG_MOD_IDS.filter(k => !RIG_MODS[k].unlock);
+function validRigMods(list, benchLvl = 0) {
+  if (!Array.isArray(list)) return [];
+  const cap = energyOf(benchLvl), out = []; let used = 0;
+  for (const id of list) {
+    if (!RIG_MODS[id] || out.includes(id)) continue;
+    if (out.length >= MAX_RIG_MODS || used + RIG_MODS[id].cost > cap) continue;
+    out.push(id); used += RIG_MODS[id].cost;
+  }
+  return out;
+}
+function rigModEffects(mods) {
+  const e = { reload: 1, flinch: 1, salvage: 1, move: 0, siphon: 0, ar: 0, mag: 1, sealDmg: 1, shred: 0, bag: 0, search: 1, surge: false };
+  if (!Array.isArray(mods)) return e;
+  for (const id of mods) {
+    const m = RIG_MODS[id]; if (!m) continue;
+    if (m.reload) e.reload *= m.reload;
+    if (m.flinch) e.flinch *= m.flinch;
+    if (m.salvage) e.salvage *= m.salvage;
+    if (m.move) e.move += m.move;
+    if (m.siphon) e.siphon += m.siphon;
+    if (m.ar) e.ar += m.ar;
+    if (m.mag) e.mag *= m.mag;
+    if (m.sealDmg) e.sealDmg *= m.sealDmg;
+    if (m.shred) e.shred += m.shred;
+    if (m.bag) e.bag += m.bag;
+    if (m.search) e.search *= m.search;
+    if (m.surge) e.surge = true;
+  }
+  return e;
+}
+
 // how fast a drone with this gear moves (kit: { weapon, armor, gadget })
 // firing slows you for RECOIL steps after each shot, by the gun's kick (heavier guns more), so standing
 // your ground and running away are different choices
@@ -353,10 +460,14 @@ const dashDir = (dx, dy, face) => {
   const l = Math.hypot(dx, dy);
   return l > 0.01 ? { x: dx / l, y: dy / l } : { x: Math.cos(face || 0), y: Math.sin(face || 0) };
 };
-const speedOf = (kit, stim, recoil) => {
-  const W = weaponStats(kit.weapon, kit.mods);
-  const move = ((W || {}).move || 0) + ((GEAR[kit.armor] || {}).move || 0) + ((GEAR[kit.gadget] || {}).move || 0);
-  return SPEED * (1 + move) * (stim ? 1.5 : 1) * (recoil ? (W || {}).kick || 1 : 1);
+const speedOf = (kit, stim, recoil, extra = null) => {
+  const tiers = extra && extra.tiers, b = extra && BUILDS[extra.build], me = extra && extra.rigMods ? rigModEffects(extra.rigMods) : null;
+  const W = weaponStats(gearStats(kit.weapon, tiers && tiers.weapon) || kit.weapon, kit.mods);
+  const move = ((W || {}).move || 0) + ((gearStats(kit.armor, tiers && tiers.armor) || {}).move || 0) + ((GEAR[kit.gadget] || {}).move || 0)
+    + (b && b.move ? b.move : 0) + (me ? me.move : 0);
+  let kick = (W || {}).kick || 1;
+  if (b && b.kickBonus) kick = Math.min(1, kick + (1 - kick) * b.kickBonus);
+  return SPEED * (1 + move) * (stim ? 1.5 : 1) * (recoil ? kick : 1);
 };
 
 // a small seeded PRNG (mulberry32), shared by the server, client, and balance tool
@@ -493,4 +604,4 @@ function assistTarget(me, a, range, others, blocked, { prev = null, tap = false 
 // move the server's drone colliders to where the drones now are, for the shot and sight queries
 function syncQueries(phys) { phys.world.step(); }
 
-module.exports = { seeded, CRIT, PRECISION, HIT, isCritLock, FALLOFF, REGEN, REGEN_MEDIC, regenOf, TIERS, RELOAD_IDLE, FLINCH, REACH, FAR, farSpread, farDmg, BAG, STACK, bagUsed, bagRoom, MATERIALS, CRATE_MATS, MAT_IDS, matPay, matRep, SALVAGE_NAMES, WARDEN_NAMES, BUYERS, STANDING_RANKS, STANDING_REP, standingRank, buildCost, fencePrice, BOSS_GEAR, TRAITS, MOD_SLOTS, MODS, MOD_IDS, cleanMods, modKey, weaponStats, traitsOf, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, DASH, dashDir, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, castWallRay, projectWall, syncQueries };
+module.exports = { seeded, CRIT, PRECISION, HIT, isCritLock, FALLOFF, REGEN, REGEN_MEDIC, regenOf, TIERS, RELOAD_IDLE, FLINCH, REACH, FAR, farSpread, farDmg, BAG, STACK, bagCap, bagUsed, bagRoom, MATERIALS, CRATE_MATS, MAT_IDS, matPay, matRep, SALVAGE_NAMES, WARDEN_NAMES, BUYERS, STANDING_RANKS, STANDING_REP, standingRank, buildCost, fencePrice, BOSS_GEAR, TRAITS, MOD_SLOTS, MODS, MOD_IDS, cleanMods, modKey, weaponStats, traitsOf, does, STARTERS, SIDEARMS, buildFor, ASSIST, seeThrough, VIEW, TICK, STEP, PAD_R, EXTRACT, KILL_BOUNTY, BOUNTIES, OFFER, bountiesOn, bountyFor, bountyById, BOUNTY_IDS, BUILDS, RELICS, ARCHIVE, PERKS, DUPE_PAY, WANTED_PAY, PLATING, platingAr, setsDone, rewardsOf, wantedOn, RECOIL, DASH, dashDir, AIM_HOLD, faceOf, assistTarget, RAPIER, SPEED, RAIDER_R, SLOTS, GEAR, GEAR_TIERS, clampTier, gearStats, stimOf, sensorMult, STASH_MAX, STARTER_BLUEPRINTS, craftCost, upgradeCost, dismantleOf, ENERGY_LEVELS, energyOf, MAX_RIG_MODS, RIG_MODS, RIG_MOD_IDS, STARTER_RIG_MODS, validRigMods, rigModEffects, speedOf, initPhysics, makeWorld, addDrone, removeDrone, moveDrone, pushApart, lineBlocked, walkBlocked, castShot, castWallRay, projectWall, syncQueries };

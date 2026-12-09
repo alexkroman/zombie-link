@@ -14,7 +14,7 @@ const { Server, Room, validate, ServerError } = require('colyseus');
 const { WebSocketTransport } = require('@colyseus/ws-transport');
 const { schema, t, StateView } = require('@colyseus/schema');
 const { init, createMatch, TICK, EXTRACT, armorOf, GEAR } = require('./game');
-const { BUILDS, PLATING, BOUNTY_IDS, MOD_IDS, MOD_SLOTS, modKey, weaponStats, DASH } = require('./shared/sim');
+const { BUILDS, PLATING, BOUNTY_IDS, MOD_IDS, MOD_SLOTS, modKey, weaponStats, DASH, ENERGY_LEVELS, RIG_MOD_IDS, MAX_RIG_MODS } = require('./shared/sim');
 const { navPool } = require('./navworker');
 // every room's new cities get their navigation mesh from these workers, so building one doesn't stall the others
 // (NAV_WORKERS=0 builds on the game's thread, as the tools and tests do). One by default: a build takes about 100 ms, so one
@@ -36,11 +36,12 @@ const Player = schema({
   dash: t.boolean().default(false), dashCd: t.uint8().default(0),   // currently dashing; dash cooldown progress (0 when ready, 1-100 while recharging)
   hp: t.uint8().default(100), ar: t.uint8().default(0), arMax: t.uint8().default(0),
   weapon: t.string().default(''), armor: t.string().default(''), gadget: t.string().default(''), mods: t.string().default(''), offer: t.uint32().default(0),
+  wt: t.uint8().default(1), at: t.uint8().default(1), gt: t.uint8().default(1),
   kills: t.uint8().default(0), score: t.uint16().default(0), place: t.uint8().default(0), killer: t.string().default(''), killerId: t.uint16().default(0), build: t.string().default(''), side: t.string().default('human'), bot: t.boolean().default(false),
   ammo: t.uint8().default(0), rl: t.uint8().default(0),   // rounds left; reloading (0-100, 0 when not)
-  salvage: t.uint16().default(0), relics: t.uint8().default(0), mats: t.uint8().default(0), ext: t.uint8().default(0),   // what it carries; how far through extracting (0-100)
+  salvage: t.uint16().default(0), cores: t.uint8().default(0), relics: t.uint8().default(0), mats: t.uint8().default(0), ext: t.uint8().default(0),   // what it carries; how far through extracting (0-100)
 }, 'Player');
-const Item = schema({ x: t.int16().default(0), y: t.int16().default(0), k: t.string().default('s'), v: t.string().default('') }, 'Item');
+const Item = schema({ x: t.int16().default(0), y: t.int16().default(0), k: t.string().default('s'), v: t.string().default(''), t: t.uint8().default(1) }, 'Item');
 const Pad = schema({ x: t.int16().default(0), y: t.int16().default(0), open: t.boolean().default(false), in: t.uint8().default(0),
   call: t.uint8().default(0), shut: t.boolean().default(false) }, 'Pad');   // in: seconds until it opens; call: seconds until a called lift comes (0: none); shut: too late for a lift
 // one of the Seal's sentries (or the sector's named Warden when e is true): a = aim, on = it has a rig in its sights
@@ -81,13 +82,20 @@ const Anon = z.object({ anon: z.string().regex(/^[a-z0-9]{8,16}$/), first: z.str
 const Perf = z.object({ fps: z.number().min(0).max(1000), low: z.number().min(0).max(1000), long: z.number().min(0).max(1), ping: z.number().min(0).max(60000), w: z.number().int().min(0).max(10000), h: z.number().int().min(0).max(10000), secs: z.number().min(0).max(36000) });   // how a phone ran one life
 const Away = z.object({}).strict();   // (nothing: the message is the news)
 const Plate = z.object({ lvl: z.number().int().min(0).max(PLATING.length) });   // the plating it has bought
+const Bench = z.object({ lvl: z.number().int().min(0).max(ENERGY_LEVELS.length - 1) });   // the rig energy bench level
+const RigMods = z.object({ mods: z.array(z.enum(RIG_MOD_IDS)).max(MAX_RIG_MODS) });   // socketed rig combat mods
 const Slot = z.string().max(20).optional();
-const Carry = z.object({ kit: z.object({ weapon: Slot, armor: Slot, gadget: Slot, mods: z.array(z.string().max(24)).max(MOD_SLOTS).optional() }).nullable() });   // gear & mods it got out with, for its next launch (the game checks it's real)
+const Tier = z.number().int().min(1).max(3).optional();
+const Carry = z.object({
+  kit: z.object({ weapon: Slot, armor: Slot, gadget: Slot, mods: z.array(z.string().max(24)).max(MOD_SLOTS).optional() }).nullable(),
+  tiers: z.object({ weapon: Tier, armor: Tier, gadget: Tier }).nullable().optional(),
+});   // gear, tiers & mods it got out with or equipped from Stash (the game checks it's real)
 // join options: checked by the same schemas as the messages they stand for (one bad field never blocks a join)
 const opt = s => s.optional().catch(undefined);
 const JoinOptions = z.object({
   name: opt(Name.shape.name), build: opt(Build.shape.id), side: opt(Side.shape.id), job: opt(Job.shape.id),
-  have: opt(Have.shape.relics), plate: opt(Plate.shape.lvl), carry: opt(Carry.shape.kit), mods: opt(Mods.shape.mods),
+  have: opt(Have.shape.relics), plate: opt(Plate.shape.lvl), bench: opt(Bench.shape.lvl),
+  carry: opt(Carry.shape.kit), carryTiers: opt(Carry.shape.tiers), mods: opt(Mods.shape.mods), rigMods: opt(RigMods.shape.mods),
   anon: opt(Anon.shape.anon), first: opt(Anon.shape.first), touch: opt(Anon.shape.touch),
 }).catch({});
 
@@ -102,12 +110,13 @@ const PLAYER = {
   dash: p => (p.dashN || 0) > 0, dashCd: p => (p.dashCd || 0) > 0 ? Math.max(1, Math.round(100 * (1 - p.dashCd / DASH.cd))) : 0,
   hp: p => Math.max(0, Math.ceil(p.hp)), ar: p => Math.ceil(p.ar), arMax: p => armorOf(p),
   weapon: p => p.kit.weapon, armor: p => p.kit.armor, gadget: p => p.kit.gadget, mods: p => modKey(p.kit.mods), offer: p => (p.offer ? p.offer.id : 0),
+  wt: p => (p.tiers && p.tiers.weapon) || 1, at: p => (p.tiers && p.tiers.armor) || 1, gt: p => (p.tiers && p.tiers.gadget) || 1,
   kills: p => p.kills, score: p => (p.bounty || 0) + (p.banked || 0), place: p => p.place,   // score: bounties plus what you got out
    killer: p => p.killer || '', killerId: p => p.killerId || 0, build: p => p.build, side: p => p.side, bot: p => !!p.bot,
-  ammo: p => Math.max(0, p.ammo ?? 0), rl: p => { const W = weaponStats(p.kit.weapon, p.kit.mods); return p.reloadT > 0 && W && W.reload ? Math.max(1, Math.round(100 * (1 - p.reloadT / W.reload))) : 0; },
-  salvage: p => Math.min(65535, p.salvage || 0), relics: p => Math.min(255, (p.relics || []).length), mats: p => Math.min(255, (p.mats || []).length), ext: p => Math.min(100, Math.round(100 * (p.ext || 0) / EXTRACT)),
+  ammo: p => Math.max(0, p.ammo ?? 0), rl: p => { const W = weaponStats(p.kit.weapon, p.kit.mods); return p.reloadT > 0 && W && W.reload ? Math.max(1, Math.min(100, Math.round(100 * (1 - p.reloadT / W.reload)))) : 0; },
+  salvage: p => Math.min(65535, p.salvage || 0), cores: p => Math.min(255, p.cores || 0), relics: p => Math.min(255, (p.relics || []).length), mats: p => Math.min(255, (p.mats || []).length), ext: p => Math.min(100, Math.round(100 * (p.ext || 0) / EXTRACT)),
 };
-const ITEM = { x: it => it.x | 0, y: it => it.y | 0, k: it => it.k, v: it => String(it.v) };   // loot never moves: set once
+const ITEM = { x: it => it.x | 0, y: it => it.y | 0, k: it => it.k, v: it => String(it.v), t: it => it.t || 1 };   // loot never moves: set once
 const CRATE = { x: c => c.x | 0, y: c => c.y | 0, open: c => c.open, t: c => Math.round(c.t * 20) / 20, v: c => !!c.vault };
 const VAULT = { x: c => c.x | 0, y: c => c.y | 0, open: c => c.open, t: c => Math.min(100, Math.round(c.t * 100)) };
 const PAD = { x: d => d.x | 0, y: d => d.y | 0, open: d => d.open, in: (d, m) => Math.max(0, Math.ceil(d.at - m.time)),
@@ -206,8 +215,10 @@ class BattleRoom extends Room {
     mods: validate(Mods, (client, d) => this.match.input(client.userData.p, 'mods', d)),       // bench-fitted weapon mods for your next launch
     have: validate(Have, (client, d) => this.match.input(client.userData.p, 'have', d)),      // the archive, after it changes
     plate: validate(Plate, (client, d) => this.match.input(client.userData.p, 'plate', d)),   // plating, after buying more
+    bench: validate(Bench, (client, d) => this.match.input(client.userData.p, 'bench', d)),   // rig energy capacity upgrade
+    rigmods: validate(RigMods, (client, d) => this.match.input(client.userData.p, 'rigmods', d)),   // socketed rig combat mods
     perf: validate(Perf, (client, d) => stat('perf', { room: this.roomId, anon: client.userData.p.anon || '', ...d })),   // frame rate and ping over a life
-    carry: validate(Carry, (client, d) => this.match.input(client.userData.p, 'carry', d)),   // the gear kept from extracting
+    carry: validate(Carry, (client, d) => this.match.input(client.userData.p, 'carry', d)),   // the gear kept from extracting or equipped from Stash
     away: validate(Away, client => halt(this.match, client.userData && client.userData.p)),
     bye: validate(Away, client => { if (client.userData) client.userData.bye = true; }),   // the LEAVE button, just before the phone goes: the log tells it from a closed tab or a lost line   // the phone was put away: no stick or trigger left held
   };
@@ -294,8 +305,10 @@ class BattleRoom extends Room {
       o.job !== undefined && ['job', { id: o.job }],
       o.have !== undefined && ['have', { relics: o.have }],
       o.plate !== undefined && ['plate', { lvl: o.plate }],
-      ['carry', { kit: o.carry ?? null }],
+      o.bench !== undefined && ['bench', { lvl: o.bench }],
+      ['carry', { kit: o.carry ?? null, tiers: o.carryTiers ?? null }],
       o.mods !== undefined && ['mods', { mods: o.mods }],
+      o.rigMods !== undefined && ['rigmods', { mods: o.rigMods }],
     ].filter(Boolean);
     const p = this.match.addPlayer('Raider', false, join);
     if (o.anon !== undefined) p.anon = o.anon;
