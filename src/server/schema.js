@@ -37,7 +37,7 @@ export const Vault = schema({ x: t.int16().default(0), y: t.int16().default(0), 
 
 export const State = schema({
   t: t.uint32().default(0), size: t.uint16().default(0), city: t.uint16().default(0), deal: t.uint16().default(0), shift: t.uint16().default(0),
-  alive: t.uint16().default(0), people: t.uint16().default(0),
+  alive: t.uint16().default(0), people: t.uint16().default(0), evac: t.uint16().default(0), closed: t.boolean().default(false),
   wx: t.int16().default(0), wy: t.int16().default(0), wup: t.boolean().default(false), wname: t.string().default(''), whot: t.boolean().default(false),
   pads: t.array(Pad), vaults: t.array(Vault), feed: t.array('string'),
   walls: t.array(Wall), districts: t.array(District),
@@ -105,7 +105,7 @@ const SENTRY = { x: q => q.x, y: q => q.y, a: q => Math.round(q.aim * 50) / 50, 
 export const WALL = { x: w => w.x, y: w => w.y, w: w => w.w, h: w => w.h, k: w => w.k };
 const STATE = {
   deal: ({ m }) => m.deal, shift: ({ m }) => m.shift & 0xffff, t: ({ m }) => m.time | 0, size: ({ m }) => m.size,
-  alive: ({ info }) => info.alive, people: ({ info }) => info.people,
+  alive: ({ info }) => info.alive, people: ({ info }) => info.people, evac: ({ m }) => m.evac, closed: ({ m }) => m.closed,
   wx: ({ warden }) => warden ? (warden.x | 0) : 0, wy: ({ warden }) => warden ? (warden.y | 0) : 0,
   wup: ({ warden }) => !!warden, wname: ({ warden }) => warden ? warden.name : '',
   whot: ({ m, warden }) => !!(warden && (warden.tgt || m.time - warden.hitT < 3)),

@@ -61,6 +61,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   let lives = [], calls = [], events = [], feed = [];
   let districtsOf = [], districtAt = () => '';
   let time = 0, tick = 0, wardens = 0, wardenT = null;
+  let evac = null;   // a deploy is coming: { closeAt, shut } — every pad open until closeAt, then the city closes
   const ids = idPool(1, 59999), sentryIds = idPool(60000, 65535);
   // each sentry kind's numbers: SEAL's, with the kind's own on top (its gun's too)
   const KINDS = Object.fromEntries(S.SENTRY_KINDS.map(k => { const o = T.SENTRIES[k] || {}; return [k, { ...SEAL, ...o, W: { ...SEAL.W, ...(o.W || {}) } }]; }));
@@ -233,7 +234,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       addPlayer(pool.length ? pick(pool) : `${pick(BOT_NAMES)}-${1 + Math.floor(random() * 99)}`.slice(0, 12), true);
     }
     if (!phys) return;
-    for (const b of Object.values(players)) if (b.bot && b.state !== 'in' && time >= b.backAt) deploy(b);
+    for (const b of Object.values(players)) if (b.bot && b.state !== 'in' && time >= b.backAt && !evac) deploy(b);
   }
   // drop in somewhere in the city, away from everyone else and out of the Seal's sight
   function deploy(p) {
@@ -555,8 +556,30 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         d.open = true; ver.pads++; say('EXTRACTION PAD OPEN', d);
         near(d.x, d.y, T.FEED_R, b => { if (b.bot && !b.sentry && !sidearm(b.kit.weapon)) shaveCalm(b, CALM_BREAK.padOpen); });
       }
-      if (time >= d.closeAt && !d.call) { endCall(d, []); placePad(i, false); }   // (a lift on its way still comes)
+      if (time >= d.closeAt && !d.call) {   // (a lift on its way still comes)
+        endCall(d, []);
+        if (evac) { if (d.open) { d.open = false; ver.pads++; } } else placePad(i, false);
+      }
     }
+    if (evac && !evac.shut && time >= evac.closeAt && !pads.some(d => d.call)) {
+      // the last lift has gone: whoever is still in the city is left there
+      evac.shut = true; say('THE CITY IS CLOSED');
+      for (const p of raiders()) killRaider(p, null);
+    }
+  }
+  // a deploy: the city evacuates. Every pad opens now (at most `secs` from now they all shut, together) and no
+  // pad moves again; no new drones go in. A rig still in the field when the pads shut is lost to the city.
+  function evacuate(secs) {
+    if (evac) return evac.closeAt - time;
+    evac = { closeAt: time + Math.max(EXTRACT + 5, secs), shut: false };
+    for (const d of pads) {
+      if (d.call) continue;   // a lift already called keeps its own clock
+      d.at = Math.min(d.at, time); d.closeAt = evac.closeAt; d.cool = 0;
+      if (!d.open) { d.open = true; ver.pads++; }
+    }
+    ver.pads++;
+    say(`EVACUATION: EVERY PAD CLOSES IN ${Math.round(evac.closeAt - time)}S`);
+    return evac.closeAt - time;
   }
   // the lift: a rig on an open pad calls it (rigs and the Seal nearby hear it), and every rig still on the pad
   // EXTRACT seconds later leaves with what it carries
@@ -1247,7 +1270,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (tick % HZ === 0) { population(); refillCrates(); expireItems(); sealUpkeep(); }
     rs = raiders(); indexUnits();   // (before launches: deploy keeps away from the sentries in the grid)
     let dropped = false;
-    for (const k in players) { const p = players[k]; if (p.launch && time - p.endT >= T.RELAUNCH) { p.launch = false; if (p.state !== 'in') { deploy(p); dropped = true; } } }
+    for (const k in players) { const p = players[k]; if (p.launch && evac) p.launch = false; if (p.launch && time - p.endT >= T.RELAUNCH) { p.launch = false; if (p.state !== 'in') { deploy(p); dropped = true; } } }
     if (dropped) { rs = raiders(); indexUnits(); }
     pruneAttackers();
     for (const b of rs) if (b.bot && ((tick + b.id) % 2 === 0 || !b.act)) botThink(b);
@@ -1387,13 +1410,13 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   return {
     get players() { return players; }, get items() { return items; }, set items(v) { for (const it of v) it.born ??= time; items = v; ver.items++; }, get crates() { return crates; },
     set crates(v) { crates = v; crateGrid.clear(); v.forEach((c, i) => { c.id ??= i; c.openT ??= 0; c.back ??= 0; crateGrid.add(c); }); ver.crates++; },
-    get pads() { return pads; }, set pads(v) { pads = v; ver.pads++; }, get ver() { return ver; }, get sentries() { return sentries; },
+    get pads() { return pads; }, get evac() { return evac ? Math.max(0, Math.ceil(evac.closeAt - time)) : 0; }, get closed() { return !!(evac && evac.shut); }, set pads(v) { pads = v; ver.pads++; }, get ver() { return ver; }, get sentries() { return sentries; },
     set sentries(v) { for (const t of sentries) if (!v.includes(t)) dropDrone(t); sentries = v; },
     get warden() { return sentries.find(t => t.elite && t.state === 'in') || null; }, get walls() { return walls; }, set walls(w) { walls = w; buildWorld(); },
     districtAt: pt => districtAt(pt), get bullets() { return bullets; },
     get seed() { return seed; }, get deal() { return deal; }, get shift() { return shift(); }, get time() { return time; }, set time(t) { time = t; }, get feed() { return feed; }, get size() { return size; },
     get events() { return events; }, takeLives() { const l = lives; lives = []; return l; }, takeCalls() { const c = calls; calls = []; return c; }, get phys() { return phys; }, humans,
-    near, nearestRig, population, addPlayer, removePlayer, dispose, start, startOffThread, update, deploy, damageRaider, equip, input, info, extract,
+    near, nearestRig, population, evacuate, addPlayer, removePlayer, dispose, start, startOffThread, update, deploy, damageRaider, equip, input, info, extract,
   };
 }
 

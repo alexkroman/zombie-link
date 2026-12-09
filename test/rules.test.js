@@ -1083,3 +1083,23 @@ test('starting callsigns: none is reserved, all fit, and a reroll never repeats 
   }
   for (const n of S.PILOT_NAMES) for (let i = 0; i < 5; i++) assert.notEqual(S.randomPilotName(n).toUpperCase(), n.toUpperCase());
 });
+
+test('a deploy evacuates the city: every pad opens and shuts together, no one new goes in, and whoever is still out is lost', () => {
+  const g = world({ seed: 21 }), A = g.addPlayer('A', false), B = g.addPlayer('B', false), C = g.addPlayer('C', false);
+  g.deploy(A); g.deploy(B);
+  const left = g.evacuate(60);
+  assert.ok(Math.abs(left - 60) < 0.01 && g.evac === 60, 'the pads close in the time given');
+  assert.ok(g.pads.length > 0 && g.pads.every(d => d.open && Math.abs(d.closeAt - g.time - 60) < 0.01), 'every pad opens now, closing at the same moment');
+  assert.equal(g.evacuate(200), left, 'a second evacuation keeps the first clock');
+  g.input(C, 'launch', {});
+  for (let i = 0; i < 30 * 2; i++) g.update();
+  assert.equal(C.state, 'spec', 'nobody launches into an evacuating city');
+  const pad = g.pads[0], spot = [...g.pads.map(d => [d.x, d.y])];
+  Object.assign(A, { x: pad.x, y: pad.y, lx: pad.x, ly: pad.y, dx: 0, dy: 0 });
+  for (let i = 0; i < 30 * 61; i++) { A.x = pad.x; A.y = pad.y; g.update(); }
+  assert.equal(A.state, 'out', 'a rig that reaches a pad in time extracts');
+  assert.ok(B.state !== 'in' && g.closed && g.evac === 0, 'a rig still in the field when the pads shut is lost to the city');
+  assert.deepEqual(g.pads.map(d => [d.x, d.y]), spot, "the pads don't move while the city evacuates");
+  assert.ok(g.pads.every(d => !d.open), 'every pad is shut once the city is closed');
+  g.dispose();
+});

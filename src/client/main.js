@@ -85,6 +85,7 @@ const carryNames = () => {
   return [...SLOTS.map(sl => ac.kit[sl] && (GEAR[ac.kit[sl]].name + tierShort(ac.tiers && ac.tiers[sl]))), ...(ac.kit.mods || []).map(id => S.MODS[id] && S.MODS[id].name)].filter(Boolean).join(' · ');
 };
 const dayOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const clockOf = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const today = () => dayOf(new Date()), yesterday = () => dayOf(new Date(Date.now() - 864e5));
 try {
   // a new pilot gets a callsign from the list, kept from then on; they can type their own or roll another
@@ -1691,7 +1692,7 @@ class Battle {
     const pad = live ? nearestPad(st, self) : null;
     const key = [st.alive, st.people, self.s, self.hp, self.ar, self.ammo, self.rl, self.kills, self.score,
       self.salvage, self.cores, self.relics, self.mats, self.ext, self.weapon, self.armor, self.gadget, self.mods, self.wt, self.at, self.gt,
-      dashBucket, crack, blink, feed.join('|'), linkDown, updating, cutShow, jobDone, stash, archive.length,
+      dashBucket, crack, blink, feed.join('|'), linkDown, updating, st.evac, st.closed, cutShow, jobDone, stash, archive.length,
       pad ? `${pad.open}${pad.call}${pad.in}${Math.round(Math.hypot(pad.x - self.x, pad.y - self.y) / 100)}` : '', this.pocket].join(';');
     if (key === this.hudKey) return;
     this.hudKey = key;
@@ -1772,7 +1773,7 @@ class Battle {
       ${banner}
       ${linkDown ? html`<div class="center-msg" style="top:42%"><div style="font-size:22px;color:#f0ece0">SIGNAL LOST</div><div style="font-size:13px;color:${blink ? '#c8bca0' : '#8a8070'}">RECONNECTING</div></div>`
         : cutShow ? html`<div class="center-msg" style="top:62%;font-size:18px;color:#f0ece0">${cutShow}</div>` : nothing}
-      ${updating && !linkDown ? html`<div class="upd">${live ? 'UPDATE READY: AFTER THIS RUN' : 'UPDATING...'}</div>` : nothing}
+      ${updating && !linkDown ? html`<div class="upd">${st.closed ? 'THE CITY IS CLOSED: UPDATING...' : st.evac && live ? `EVACUATE: EVERY PAD CLOSES IN ${clockOf(st.evac)}` : st.evac ? `CITY EVACUATING (${clockOf(st.evac)}): UPDATING AFTER` : 'UPDATING...'}</div>` : nothing}
     `, hudEl);
   }
 }

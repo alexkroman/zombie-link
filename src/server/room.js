@@ -22,6 +22,7 @@ let worlds = 0;
 const VIEW = 1100, VIEW_OUT = 1250, VIEW_OUT2 = VIEW_OUT * VIEW_OUT, FEED2 = TUNE.FEED_R * TUNE.FEED_R;
 const DRAIN = +process.env.DRAIN_SECS || 280;
 const RECONNECT = 30;
+const EVAC_SPARE = 25;   // seconds between the pads shutting and the server going: a called lift lands, the phones move
 const PLACED = new Set(['b', 'h', 'w', 'x', 'B', 'X', 'D', 'm']);
 const halt = (m, p) => { if (p) { m.input(p, 'input', { dx: 0, dy: 0, a: 0, aiming: false, f: false, dash: false }); p.pull = false; } };
 // the rigs an event is about (they get it wherever they are): a shot's shooter, a hit's or a downing's two sides
@@ -228,7 +229,10 @@ export class WorldRoom extends Room {
   // a deploy: people in the field get DRAIN seconds to get out; anyone on the launch screen moves now
   onBeforeShutdown() {
     this.drainAt = Date.now() + DRAIN * 1000;
-    stat('drain', { room: this.roomId, people: this.clients.length });
+    // the city evacuates like it would in play: every pad opens and they all shut together, with time left
+    // for the last lift to come before the server stops (a pad's countdown tops out at 255s)
+    const evac = this.world ? this.world.evacuate(Math.min(255, DRAIN - EVAC_SPARE)) : 0;
+    stat('drain', { room: this.roomId, people: this.clients.length, evac: Math.round(evac) });
     this.broadcast('update', {});
     this.drain();
   }
