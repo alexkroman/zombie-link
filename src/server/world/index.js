@@ -1315,7 +1315,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       const base = c.vault ? VAULT_TIME : SEARCH_TIME;
       if (!by && c.t === 0) { c.loud = false; continue; }
       const prevT = c.t;
-      const searchMult = by ? (by.perks && by.perks.has('quick') ? PERKS.quick.search : 1) * ((BUILDS[by.build] && BUILDS[by.build].search) || 1) * ((by.rigModFx && by.rigModFx.search) || 1) : 1;
+      const searchMult = by ? (by.perks && by.perks.has('quick') ? PERKS.quick.search : 1) * (by.perks && by.perks.has('steady') ? PERKS.steady.search : 1) * ((BUILDS[by.build] && BUILDS[by.build].search) || 1) * ((by.rigModFx && by.rigModFx.search) || 1) : 1;
       c.t = by ? c.t + DT / (base * searchMult) : Math.max(0, c.t - DT / base);
       if (c.t > 0) searching.add(c);
       if (c.t !== prevT) { c.dirty = true; ver.crates++; }

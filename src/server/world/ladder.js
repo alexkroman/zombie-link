@@ -34,7 +34,7 @@ export function profileFor(row, rand) {
   // build: one of those the player's finished sets unlock; a paid build costs salvage each launch, so not every launch
   const builds = shuffle(HUMAN_PAID).slice(0, row.builds || 0);
   const build = builds.length && rand() < 0.65 ? pick(builds) : 'scavenger';
-  const perks = new Set((row.sets || 0) >= 7 ? ['quick'] : []); if ((row.sets || 0) >= 8) perks.add('pockets');
+  const perks = new Set((row.sets || 0) >= 7 ? ['quick'] : []); if ((row.sets || 0) >= 8) perks.add('pockets'); if ((row.sets || 0) >= 9) perks.add('steady');
   // the stash loadout: gear got out with before (upgraded at the Workshop), carried in at the risk of losing it
   let carry = null, carryTiers = null;
   if (rand() < (row.carry || 0)) {

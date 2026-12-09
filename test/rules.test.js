@@ -211,6 +211,7 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   ok(S.rewardsOf(S.RELICS.slice(0, 4)).has('scout') && !S.rewardsOf(S.RELICS.slice(0, 3)).size, 'a full set of four unlocks its reward');
   g7.input(A, 'have', { relics: S.ARCHIVE.find(a => a.reward === 'quick').relics });
   ok(A.perks.has('quick'), 'the VISITORS set gives QUICK HANDS');
+  ok(S.rewardsOf(S.ARCHIVE.find(a => a.name === 'THE SHIFT').relics).has('steady') && S.PERKS.steady.search < 1, 'THE SHIFT gives STEADY HANDS, which stacks with QUICK HANDS');
   g7.input(A, 'plate', { lvl: 2 }); g7.deploy(A);
   ok(A.ar === S.PLATING[1].ar && G.armorOf(A) === S.PLATING[1].ar, `plating: the rig starts with armor (${A.ar})`);
   ok(S.wantedOn('2026-12-07') === S.wantedOn('2026-12-07') && S.RELICS.includes(S.wantedOn('2027-01-01')), 'each day has one wanted relic');
@@ -835,8 +836,8 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   const setNames = new Set(S.ARCHIVE.map(a => a.name));
 
   // every long document in shared/lore.js maps to a valid set (or relic milestone), every set unlocks >= 2 files, and every paragraph matches LORE.md verbatim
-  ok(L.DOCUMENTS.length === 25 && L.DOCUMENTS.every(d => d.id && (d.minRelics ? d.set === null : setNames.has(d.set)) && ['human', 'visitor', 'seal'].includes(d.side) && d.title && d.body.length > 0),
-    `all 25 long documents map to valid archive sets or milestones (${L.DOCUMENTS.length})`);
+  ok(L.DOCUMENTS.length === 29 && L.DOCUMENTS.every(d => d.id && (d.minRelics ? d.set === null : setNames.has(d.set)) && ['human', 'visitor', 'seal'].includes(d.side) && d.title && d.body.length > 0),
+    `all 29 long documents map to valid archive sets or milestones (${L.DOCUMENTS.length})`);
   ok(S.ARCHIVE.every(a => L.docsForSet(a.name).length >= 2), 'every relic set unlocks at least two long archive documents');
   ok(L.DOCUMENTS.every(d => loreMd.includes(`**${d.title}**`) && d.body.every(p => loreMd.includes(p))),
     'every archive document title and paragraph matches LORE.md verbatim');
