@@ -37,7 +37,22 @@ const GLYPHS = {
 };
 for (const k in GLYPHS) GLYPHS[k] = GLYPHS[k].split(' ').join('');
 const FONT_CHARS = Object.keys(GLYPHS).join('');
-const clean = s => String(s).replace(/[^\x20-\x7e]/g, '').trim().toUpperCase().split('').filter(c => GLYPHS[c]).join('');
+const cleanCache = new Map();
+function clean(s) {
+  const k = String(s);
+  let v = cleanCache.get(k);
+  if (v !== undefined) return v;
+  v = k.replace(/[^\x20-\x7e]/g, '').trim().toUpperCase().split('').filter(c => GLYPHS[c]).join('');
+  if (cleanCache.size > 512) cleanCache.clear();
+  cleanCache.set(k, v);
+  return v;
+}
+// in-place array compaction (avoids per-frame filter() allocations)
+function compact(arr, keep) {
+  let w = 0;
+  for (let i = 0; i < arr.length; i++) if (keep(arr[i])) arr[w++] = arr[i];
+  arr.length = w;
+}
 // the canvas version, for the title on the join screen
 function canvasText(c, s, x, y, sc, col, align = 'left', shadow = '#000') {
   s = clean(s);
@@ -47,7 +62,8 @@ function canvasText(c, s, x, y, sc, col, align = 'left', shadow = '#000') {
     for (let i = 0; i < s.length; i++) for (let k = 0; k < 15; k++) if (GLYPHS[s[i]][k] === '#') c.fillRect(x0 + i * 4 * sc + (k % 3) * sc + off, y + ((k / 3) | 0) * sc + off, sc, sc);
   }
 }
-const hex = c => parseInt(c.slice(1), 16);
+const hexCache = Object.create(null);
+const hex = c => (hexCache[c] ??= parseInt(c.slice(1), 16));
 
 // ---------- sprites: strings of palette letters, baked once into little canvases ----------
 const cache = {};
@@ -370,6 +386,16 @@ const hasBlueprint = id => {
   return Object.entries(S.BUILDS).some(([bid, b]) => isOpen(bid) && SLOTS.some(sl => b.kit[sl] === id));
 };
 const streakNow = () => (lastDay === today() || lastDay === yesterday() ? streak : 0);
+let stashDirty = false;
+const markStashDirty = () => {
+  if (meState()?.s === 'in') stashDirty = true;
+  else { stashDirty = false; saveStash(); pickBuild(build); }
+};
+const flushStash = () => {
+  if (!stashDirty) return;
+  stashDirty = false; saveStash(); pickBuild(build);
+};
+addEventListener('pagehide', flushStash);
 const saveStash = () => {
   cleanLoadout();
   const ac = activeCarry();
@@ -478,6 +504,7 @@ function sfx(name, vol = 1, pitch = 1) {
 // ---------- input: left thumb moves, right thumb aims and shoots (mouse aims, WASD moves; the gun fires on a lock) ----------
 // On touch screens the sticks are Rex virtual joysticks in the bottom corners (the Sticks scene below).
 let aimA = null, aiming = false, mouseAim = false;
+const mousePos = { x: 0, y: 0, has: false };
 const selfAt = { x: 0, y: 0 };   // where your rig is on screen (CSS px): the camera leans ahead of it, so the mouse aims from here
 // past DEAD (of its reach) the aim stick aims and shows the line
 const DEAD = 0.15;
@@ -524,7 +551,11 @@ function bindInput(canvas) {
   if (!TOUCH) {
     canvas.style.cursor = 'crosshair';
     canvas.addEventListener('contextmenu', e => e.preventDefault());
-    addEventListener('pointermove', e => { if (!room) return; mouseAim = true; aimA = Math.atan2(e.clientY - selfAt.y, e.clientX - selfAt.x); });
+    addEventListener('pointermove', e => {
+      if (!room) return;
+      mouseAim = true; mousePos.x = e.clientX; mousePos.y = e.clientY; mousePos.has = true;
+      aimA = Math.atan2(e.clientY - selfAt.y, e.clientX - selfAt.x);
+    });
   }
   // keys by where they are on the keyboard (e.code), so a modifier (shift, option) or another layout never leaves one
   // stuck down: WASD or the arrows walk, Space / Shift dashes
@@ -578,12 +609,21 @@ function predictSelf() {   // once your drone is in the state, its movement runs
     },
   });
 }
-function sendSteps() {   // one input per fixed step that's due
+let stepWKey = '', stepWVal = null;
+function stepWeaponFor(self) {
+  if (!self || self.s !== 'in') return null;
+  const k = `${self.weapon}:${self.wt || 1}|${self.mods || ''}|${self.build || ''}|${activeRigMods.join(',')}`;
+  if (k === stepWKey) return stepWVal;
+  stepWKey = k;
+  const W0 = S.weaponStats(S.gearStats(self.weapon, self.wt) || self.weapon, self.mods);
+  const meFx = S.rigModEffects(activeRigMods), bFx = S.BUILDS[self.build];
+  stepWVal = W0 ? { ...W0, mag: W0.mag ? Math.max(1, Math.round(W0.mag * meFx.mag)) : W0.mag, reload: W0.reload ? +(W0.reload * ((bFx && bFx.reload) || 1) * meFx.reload).toFixed(2) : W0.reload } : null;
+  return stepWVal;
+}
+function sendSteps(scene) {   // one input per fixed step that's due
   predictSelf();
   const n = predict.tick(performance.now()), self = meState();
-  const W0 = self && self.s === 'in' && S.weaponStats(S.gearStats(self.weapon, self.wt) || self.weapon, self.mods);
-  const meFx = S.rigModEffects(activeRigMods), bFx = self && S.BUILDS[self.build];
-  const W = W0 ? { ...W0, mag: W0.mag ? Math.max(1, Math.round(W0.mag * meFx.mag)) : W0.mag, reload: W0.reload ? +(W0.reload * ((bFx && bFx.reload) || 1) * meFx.reload).toFixed(2) : W0.reload } : null;
+  const W = stepWeaponFor(self);
   const mk = self ? `${self.weapon}:${self.wt || 1}|${self.mods || ''}` : '';
   if (!self || self.s !== 'in') { dashQueued = false; dashN = 0; dashCd = 0; }
   for (let i = 0; i < n; i++) {
@@ -592,6 +632,7 @@ function sendSteps() {   // one input per fixed step that's due
     if (self && self.s === 'in' && wantDash && dashN <= 0 && dashCd <= 0) {
       const dir = S.dashDir(mv.dx, mv.dy, facing());
       dashDx = dir.x; dashDy = dir.y; dashN = S.DASH.steps; dashCd = S.DASH.cd;
+      if (scene && scene.U) scene.onLocalDash(self, dashDx, dashDy);
     }
     const dashing = dashN > 0;
     if (W) {   // as the server's playerFire (and loaded)
@@ -600,7 +641,10 @@ function sendSteps() {   // one input per fixed step that's due
       let ready = true;
       if (mag.rl > 0) { mag.rl -= S.STEP; if (mag.rl <= 0) { mag.rl = 0; mag.ammo = W.mag; } ready = false; }
       else if (mag.ammo < W.mag && mag.idle > S.RELOAD_IDLE) { mag.rl = W.reload; ready = false; }
-      if (pull && cool <= 0 && ready && mag.ammo > 0) { cool = 1 / W.rate; recoilN = S.RECOIL; pull = false; mag.ammo--; mag.idle = 0; if (mag.ammo <= 0) mag.rl = W.reload; }
+      if (pull && cool <= 0 && ready && mag.ammo > 0) {
+        cool = 1 / W.rate; recoilN = S.RECOIL; pull = false; mag.ammo--; mag.idle = 0; if (mag.ammo <= 0) mag.rl = W.reload;
+        if (scene && scene.U) scene.onLocalShot(self, W, mag.ammo);
+      }
     }
     Object.assign(moveInput.data, { dx: mv.dx, dy: mv.dy, a: aimA ?? 0, aiming: aimA !== null, f, s: slowed, dash: wantDash, dashing, ddx: dashDx, ddy: dashDy });
     moveInput.send();
@@ -780,20 +824,20 @@ function renderBuilds() {
 function pickSide(id) {
   side = id; try { localStorage.rside = id; } catch {}
   if (room) room.send('side', { id });
-  pickBuild(S.buildFor(build, id));   // each side has its own builds: the twin of your pick
-  pickJob(jobs[id]);   // and its own bounties
+  pickBuild(S.buildFor(build, id), true);   // each side has its own builds: the twin of your pick
+  pickJob(jobs[id]);   // and its own bounties (renders once for both)
 }
 function pickJob(id) {
   const b = S.bountyFor(id, side, deal + jobsOf); jobs[side] = b.id; try { localStorage.rjobs = JSON.stringify(jobs); } catch {}
   renderBuilds();
   if (room) room.send('job', { id: b.id });
 }
-function pickBuild(id) {
+function pickBuild(id, silent = false) {
   id = S.buildFor(id, side); const mine = S.buildFor(build, side);
   if (!canLaunch(id)) id = canLaunch(mine) ? mine : S.buildFor('scavenger', side);
   build = id; try { localStorage.rbuild = id; } catch {}
   trimMods(); saveStash();
-  renderBuilds();
+  if (!silent) renderBuilds();
   if (room) { room.send('build', { id }); sendMods(); }
 }
 pickSide(side);
@@ -885,13 +929,32 @@ addEventListener('keydown', e => {   // on a keyboard: E takes it (or swaps mod 
   if (e.code === 'Escape') { e.preventDefault(); hush(false); }
 });
 // what's in reach, and the card for it (re-rendered only when something on it changes)
+let lootScanAt = { x: 1e9, y: 1e9, t: -1e9, n: -1, near: [], mods: '' };
 function updateLoot(self, st, at) {
-  const myMods = S.cleanMods(self.mods), near = [];
-  if (self.s === 'in') st.items.forEach((it, id) => {
-    const ok = (it.k === 'g' && GEAR[it.v]) || (it.k === 'd' && S.MODS[it.v] && !myMods.includes(it.v));
-    if (ok && Math.hypot(it.x - at.x, it.y - at.y) < REACH && !(phys && S.lineBlocked(phys, at, it))) near.push({ id: +id, k: it.k, v: it.v, t: it.t || 1, d: Math.hypot(it.x - at.x, it.y - at.y) });
-  });
-  near.sort((a, b) => a.d - b.d);
+  const now = performance.now();
+  if (aiming || autoFire) fightT = now;
+  if (self.s !== 'in') {
+    if (lootIds.length) { lootIds = []; lootPick = 0; }
+    if (card.style.display !== 'none') { card.style.display = 'none'; cardKey = ''; }
+    return;
+  }
+  const modsStr = self.mods || '';
+  const moved = Math.hypot(at.x - lootScanAt.x, at.y - lootScanAt.y);
+  let near = lootScanAt.near, myMods;
+  if (moved > 4 || st.items.size !== lootScanAt.n || modsStr !== lootScanAt.mods || now - lootScanAt.t > 100) {
+    myMods = S.cleanMods(modsStr);
+    near = [];
+    st.items.forEach((it, id) => {
+      const ok = (it.k === 'g' && GEAR[it.v]) || (it.k === 'd' && S.MODS[it.v] && !myMods.includes(it.v));
+      if (!ok) return;
+      const d = Math.hypot(it.x - at.x, it.y - at.y);
+      if (d < REACH && !(phys && S.lineBlocked(phys, at, it))) near.push({ id: +id, k: it.k, v: it.v, t: it.t || 1, d });
+    });
+    near.sort((a, b) => a.d - b.d);
+    lootScanAt = { x: at.x, y: at.y, t: now, n: st.items.size, near, mods: modsStr };
+  } else {
+    myMods = S.cleanMods(modsStr);
+  }
   const ids = near.map(n => n.id);
   if (ids.join() !== lootIds.join()) {   // the pick stays while it's in reach; else the server's offer (never what you just put down), else the nearest
     lootIds = ids;
@@ -899,11 +962,10 @@ function updateLoot(self, st, at) {
   }
   if (hushed) {
     if (!ids.length) hushed = null;   // walked off: next time, the card's back
-    else if (performance.now() < hushed.until) ids.forEach(id => hushed.ids.add(id));   // what the swap just put down
+    else if (now < hushed.until) ids.forEach(id => hushed.ids.add(id));   // what the swap just put down
     else if (ids.some(id => !hushed.ids.has(id))) hushed = null;   // something new in reach
   }
-  if (aiming || autoFire) fightT = performance.now();
-  if (!lootIds.length || hushed || performance.now() - fightT < 600) { if (card.style.display !== 'none') { card.style.display = 'none'; cardKey = ''; } return; }
+  if (!lootIds.length || hushed || now - fightT < 600) { if (card.style.display !== 'none') { card.style.display = 'none'; cardKey = ''; } return; }
   const kit = [self.weapon, self.armor, self.gadget], tiers = [self.wt || 1, self.at || 1, self.gt || 1], it = near.find(n => n.id === lootPick);
   const key = [lootIds.join(), lootPick, kit.join(), tiers.join(), self.mods || '', standing[side]].join('|');
   if (key === cardKey) return;
@@ -999,9 +1061,10 @@ function openModBench(slotIdx = 0) {
 const ATLAS = 2048, ATLAS_PAD = 2;   // (transparent pixels around each sprite, so a neighbour never bleeds in)
 let atlasPages = 0;   // texture keys stay unique if the scene starts again
 class Atlas {
-  constructor(scene) { this.scene = scene; this.pages = []; this.frames = new Map(); }
+  constructor(scene) { this.scene = scene; this.pages = []; this.frames = new Map(); this.pendingTmp = []; this.tmpN = 0; }
   // the texture key and frame for a canvas, packed the first time its key is asked for
-  get(key, canvas) {
+  // pass defer=true when packing a batch (like buildWalls) and call flush() once at the end to avoid a GPU flush per sprite
+  get(key, canvas, defer = false) {
     let f = this.frames.get(key); if (f) return f;
     const w = canvas.width + 2 * ATLAS_PAD, h = canvas.height + 2 * ATLAS_PAD;
     if (w > ATLAS || h > ATLAS || !canvas.width || !canvas.height) {   // too big to pack (or empty): a texture of its own
@@ -1012,23 +1075,38 @@ class Atlas {
     if (pg && pg.x + w > ATLAS) { pg.x = 0; pg.y += pg.row; pg.row = 0; }   // the next shelf
     if (!pg || pg.y + h > ATLAS) pg = this.page();
     const x = pg.x + ATLAS_PAD, y = pg.y + ATLAS_PAD;
-    const tmp = '__atlas_stamp';
-    if (this.scene.textures.exists(tmp)) this.scene.textures.remove(tmp);
-    this.scene.textures.addCanvas(tmp, canvas);
-    pg.dt.stamp(tmp, undefined, x, y, { originX: 0, originY: 0 }).render();
-    this.scene.textures.remove(tmp);
+    if (defer) {
+      const tmp = `__atlas_stamp_${++this.tmpN}`;
+      this.scene.textures.addCanvas(tmp, canvas);
+      pg.dt.stamp(tmp, undefined, x, y, { originX: 0, originY: 0 });
+      pg.dirty = true;
+      this.pendingTmp.push(tmp);
+    } else {
+      const tmp = '__atlas_stamp';
+      if (this.scene.textures.exists(tmp)) this.scene.textures.remove(tmp);
+      this.scene.textures.addCanvas(tmp, canvas);
+      pg.dt.stamp(tmp, undefined, x, y, { originX: 0, originY: 0 }).render();
+      this.scene.textures.remove(tmp);
+    }
     pg.dt.add(key, 0, x, y, canvas.width, canvas.height);
     pg.x += w; pg.row = Math.max(pg.row, h); pg.used += w * h;
     f = { tex: pg.key, frame: key }; this.frames.set(key, f); return f;
   }
+  flush() {
+    for (const pg of this.pages) if (pg.dirty) { pg.dt.render(); pg.dirty = false; }
+    for (const k of this.pendingTmp) if (this.scene.textures.exists(k)) this.scene.textures.remove(k);
+    this.pendingTmp.length = 0;
+  }
   page() {
     const key = `atlas${++atlasPages}`, dt = this.scene.textures.addDynamicTexture(key, ATLAS, ATLAS);
     dt.clear().render();
-    const pg = { key, dt, x: 0, y: 0, row: 0, used: 0 }; this.pages.push(pg); return pg;
+    const pg = { key, dt, x: 0, y: 0, row: 0, used: 0, dirty: false }; this.pages.push(pg); return pg;
   }
   // how full the pages are (0..n): a new city starts the atlas again once it's past a page or so of old walls
   get fill() { return this.pages.reduce((a, pg) => a + pg.used / (ATLAS * ATLAS), 0); }
   reset() {
+    for (const k of this.pendingTmp) if (this.scene.textures.exists(k)) this.scene.textures.remove(k);
+    this.pendingTmp.length = 0;
     for (const pg of this.pages) this.scene.textures.remove(pg.key);
     for (const [k, f] of this.frames) if (f.frame === undefined) this.scene.textures.remove(k);
     this.pages = []; this.frames.clear();
@@ -1049,6 +1127,15 @@ class Battle extends Phaser.Scene {
     const dot = document.createElement('canvas'); dot.width = dot.height = 1; const dg = dot.getContext('2d'); dg.fillStyle = '#fff'; dg.fillRect(0, 0, 1, 1);
     this.textures.addCanvas('dot', dot);
     this.textures.addCanvas('ground', groundCanvas());
+    // pre-baked static noise tile (replaces hundreds of per-frame fillRect calls during feed cuts)
+    const nc = document.createElement('canvas'); nc.width = nc.height = 128;
+    const ng = nc.getContext('2d'), nr = rng(9001);
+    for (let i = 0; i < 420; i++) {
+      const v = 60 + ((nr() * 170) | 0);
+      ng.fillStyle = `rgba(${v},${v},${v},${0.35 + nr() * 0.55})`;
+      ng.fillRect((nr() * 124) | 0, (nr() * 128) | 0, 1 + ((nr() * 5) | 0), 1);
+    }
+    this.textures.addCanvas('noise', nc);
 
     // two layers: the world (art pixels, zoomed by the main camera) and the HUD (screen pixels)
     this.world = this.add.layer(); this.hud = this.add.layer();
@@ -1060,7 +1147,9 @@ class Battle extends Phaser.Scene {
     this.decor = null;   // grass, flowers and old wrecks: an image, painted once per city (buildDecor)
     this.low = this.add.graphics().setDepth(-5e6); this.world.add(this.low);     // shadows on the ground
     this.top = this.add.graphics().setDepth(1e6); this.world.add(this.top);      // tracers, bars
-    this.screen = this.add.graphics().setDepth(-1); this.hud.add(this.screen);    // screen-space dust, haze, markers (art px)
+    this.screenStatic = this.add.graphics().setDepth(-1.5); this.hud.add(this.screenStatic);   // cached crop bars + dusk haze
+    this.screen = this.add.graphics().setDepth(-1); this.hud.add(this.screen);    // screen-space dust, markers (art px)
+    this.noiseSprite = this.add.tileSprite(0, 0, 128, 128, 'noise').setOrigin(0, 0).setScale(PX).setDepth(-0.5).setVisible(false); this.hud.add(this.noiseSprite);
     this.ui = this.add.graphics().setDepth(1); this.hud.add(this.ui);             // HUD bars, panels and sticks
     this.feedTxt = this.add.bitmapText(0, 0, 'px', '').setOrigin(1, 0).setRightAlign().setLineSpacing(4).setTint(hex('#d8c8a8')).setDropShadow(1, 1, 0x000000, 1).setDepth(1e6 + 1).setVisible(false);
     this.hud.add(this.feedTxt);
@@ -1071,7 +1160,7 @@ class Battle extends Phaser.Scene {
     this.wallImgs = []; this.wallU = 0; this.mapKey = '';
     this.atlas = new Atlas(this);
     this.camX = 0; this.camY = 0; this.camSet = false;
-    this.seen = {}; this.shots = []; this.rings = []; this.decals = []; this.casings = []; this.ghosts = []; this.lastGhost = {}; this.flashT = {}; this.leadX = 0; this.leadY = 0; this.lastShot = {}; this.marks = []; this.wasRl = false; this.rlWep = ''; this.cutT = -1e9; this.cutLen = 1; this.cutLabel = ''; this.cutPow = 0; this.prevS = ''; this.kickT = -1e9; this.kickX = 0; this.kickY = 0; this.kickLen = 1; this.hurtT = -1e9; this.nums = []; this.stopT = -1e9; this.crackT = -1e9;
+    this.seen = {}; this.shots = []; this.rings = []; this.decals = []; this.casings = []; this.ghosts = []; this.lastGhost = {}; this.flashT = {}; this.leadX = 0; this.leadY = 0; this.lastShot = {}; this.lastShotEv = {}; this.predShots = []; this.localDashT = -1e9; this.marks = []; this.wasRl = false; this.rlWep = ''; this.cutT = -1e9; this.cutLen = 1; this.cutLabel = ''; this.cutPow = 0; this.prevS = ''; this.kickT = -1e9; this.kickX = 0; this.kickY = 0; this.kickLen = 1; this.hurtT = -1e9; this.nums = []; this.stopT = -1e9; this.crackT = -1e9;
 
     // sparks, dust and blood: Phaser particle emitters, fired in bursts
     const em = (tints, speed, life, scale = 1) => { const e = this.add.particles(0, 0, 'dot', { speed: { min: speed * 0.3, max: speed }, angle: { min: 0, max: 360 },
@@ -1088,6 +1177,11 @@ class Battle extends Phaser.Scene {
     const g = this.sys.game;
     bindInput(g.canvas);
     addEventListener('resize', () => this.resize());
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(() => {
+        this.barTop = buildBar.style.display === 'grid' ? buildBar.getBoundingClientRect().top : screenH();
+      }).observe(buildBar);
+    }
     this.resize();
   }
 
@@ -1110,6 +1204,15 @@ class Battle extends Phaser.Scene {
     if (this.vignette) { this.vignette.destroy(); this.textures.remove('vignette'); }
     this.textures.addCanvas('vignette', vc);
     this.vignette = this.add.image(0, 0, 'vignette').setOrigin(0, 0).setScale(PX).setDepth(-2); this.hud.add(this.vignette);
+    // bake static screen crop bars + dusk haze once per resize instead of redrawing every frame
+    const bx = Math.max(0, Math.floor((LW - S.VIEW.long / this.U) / 2)), by = Math.max(0, Math.floor((LH - S.VIEW.long / this.U) / 2));
+    this.cropBx = bx; this.cropBy = by;
+    const ss = this.screenStatic.clear();
+    const srect = (x, y, ww, hh, col, a = 1) => { ss.fillStyle(col, a); ss.fillRect(x * PX, y * PX, ww * PX, hh * PX); };
+    if (bx) { srect(0, 0, bx, LH, 0x0b0a08); srect(LW - bx, 0, bx, LH, 0x0b0a08); srect(bx, 0, 1, LH, 0x3a342a); srect(LW - bx - 1, 0, 1, LH, 0x3a342a); }
+    if (by) { srect(0, 0, LW, by, 0x0b0a08); srect(0, LH - by, LW, by, 0x0b0a08); srect(0, by, LW, 1, 0x3a342a); srect(0, LH - by - 1, LW, 1, 0x3a342a); }
+    srect(0, 0, LW, LH, 0xff8c3c, 0.07);
+    if (this.noiseSprite) this.noiseSprite.setSize(LW, LH);
   }
 
   // ---- pooled drawing helpers ----
@@ -1139,6 +1242,56 @@ class Battle extends Phaser.Scene {
     return o.clear().setDepth(depth).setVisible(true);
   }
 
+  // immediate local feedback for predicted shots and dashes (deduplicated when the server echo arrives)
+  onLocalShot(self, W, ammoLeft) {
+    const now = this.time.now, a = facing(), sp = shown(self);
+    this.lastShot[me] = now;
+    this.predShots.push(now);
+    let pitch = 1;
+    if (W && W.mag >= 4) {
+      const lowN = Math.max(1, Math.ceil(W.mag * 0.25));
+      if (ammoLeft <= lowN) pitch = 1.08 + 0.22 * (1 - Math.max(0, ammoLeft - 1) / lowN);
+    }
+    sfx(SFX[self.weapon] ? self.weapon : SND[self.weapon] || 'pistol', 1, pitch);
+    this.kick(-Math.cos(a), -Math.sin(a), SHAKE[self.weapon] || 1, 110);
+    if (W && W.make !== 'visitor') {
+      const sideDir = Math.random() < 0.5 ? -1 : 1, v = 40 + Math.random() * 40;
+      this.casings.push({ x: sp.x, y: sp.y, vx: -Math.sin(a) * sideDir * v - Math.cos(a) * 15, vy: Math.cos(a) * sideDir * v - Math.sin(a) * 15, z: 6, vz: 50 + Math.random() * 30, t: 0 });
+    }
+  }
+  onLocalDash(self, dx, dy) {
+    const sp = shown(self);
+    this.localDashT = this.time.now;
+    this.fx.dash.explode(8, sp.x / this.U, sp.y / this.U - 2);
+    sfx(self.side === 'visitor' ? 'vdash' : 'dash', 0.7);
+    this.kick(-dx, -dy, 1.5, 110);
+  }
+  // evaluate aim angle (from live mouse pos) and target lock BEFORE sendSteps() so autoFire never lags a frame
+  updateLock() {
+    if (!room || !room.state || !room.state.players || !me || !predict) { autoFire = false; this.lock = null; return; }
+    const st = room.state, self = st.players.get(String(me));
+    if (!self || self.s !== 'in' || !GEAR[self.weapon]) { autoFire = false; this.lock = null; return; }
+    const sp = shown(self);
+    if (this.camSet && this.U) {
+      selfAt.x = screenW() / 2 + (sp.x - this.camX) / this.U * PX;
+      selfAt.y = screenH() / 2 + (sp.y - this.camY) / this.U * PX;
+    }
+    if (!TOUCH && mouseAim && mousePos.has) aimA = Math.atan2(mousePos.y - selfAt.y, mousePos.x - selfAt.x);
+    if (aimA === null) { autoFire = false; this.lock = null; return; }
+    const others = this.lockTargets || (this.lockTargets = []);
+    others.length = 0;
+    st.players.forEach(p => { if (p.s === 'in' && p.id !== me) others.push(p); });
+    const sobj = this.sobj || (this.sobj = {});
+    st.sentries.forEach((q, id) => {
+      const k = 's' + id, o = sobj[k] || (sobj[k] = { id: k, x: 0, y: 0, s: 'in' });
+      o.x = q.x; o.y = q.y; o.s = 'in';
+      others.push(o);
+    });
+    const prev = this.lock && this.lock.s === 'in' ? this.lock : null;
+    this.lock = phys ? S.assistTarget(sp, aimA, S.REACH + S.RAIDER_R, others, (a, b) => S.lineBlocked(phys, a, b), { prev }) : null;
+    autoFire = !!this.lock;
+  }
+
   // ---- messages from the room ----
   onWalls(ws) {
     walls = ws || [];
@@ -1154,11 +1307,18 @@ class Battle extends Phaser.Scene {
         const W = sh && S.weaponStats(sh.weapon, sh.mods);
         const pc = W ? (typeof W.pierce === 'number' ? W.pierce : (W.pierce ? 1 : 0)) : 0;
         this.shots.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: range / speed, beam: !!W && W.make === 'visitor', k: seal ? 'seal' : sh && sh.weapon, bounce: (W && W.bounce) || 0, pierce: pc, blast: (W && W.blast) || 0, crit: !!crit });
-        if (this.lastShot[who] !== this.time.now) {   // once a shot (a scatter blast is several pellets)
-          this.lastShot[who] = this.time.now;
+        if (this.lastShotEv[who] !== this.time.now) {   // once a shot (a scatter blast is several pellets)
+          this.lastShotEv[who] = this.time.now;
+          let already = false;
+          if (who === me && this.predShots.length) {
+            const cut = this.time.now - 500;
+            while (this.predShots.length && this.predShots[0] < cut) this.predShots.shift();
+            if (this.predShots.length) { this.predShots.shift(); already = true; }
+          }
+          if (!already) this.lastShot[who] = this.time.now;
           if (seal && near(x, y)) sfx('seal', 0.5);
           if (seal && !near(x, y) && Math.hypot(x - this.camX, y - this.camY) < 1000) (this.heard ||= []).push({ x, y, t: this.time.now, seal: true });
-          if (sh && near(x, y)) {
+          if (sh && !already && near(x, y)) {
             let pitch = 1;
             // low-ammo pitch ramp (Destiny/ARC cue): hear the last 25% of your magazine running dry
             if (who === me && W && W.mag >= 4) {
@@ -1170,9 +1330,9 @@ class Battle extends Phaser.Scene {
           // what you can hear you can see: a shot out of view flashes at the screen edge, toward it (the bots hear them too)
           if (sh && who !== me && (near(x, y) || (meState()?.gadget && S.does(meState().gadget) === 'ear' && Math.hypot(x - this.camX, y - this.camY) < 1400))) (this.heard ||= []).push({ x, y, t: this.time.now });   // a hull mic hears twice as far
           // your own shot jolts your view back, harder for heavier guns (only your screen: nobody else's view moves)
-          if (who === me && sh) this.kick(-Math.cos(a), -Math.sin(a), SHAKE[sh.weapon] || 1, 110);
+          if (who === me && sh && !already) this.kick(-Math.cos(a), -Math.sin(a), SHAKE[sh.weapon] || 1, 110);
           // a spent shell flips out of the side of the gun and stays where it lands (Visitor guns fire beams: no shells)
-          if (W && W.make !== 'visitor' && near(x, y)) {
+          if (W && W.make !== 'visitor' && !already && near(x, y)) {
             const side = Math.random() < 0.5 ? -1 : 1, v = 40 + Math.random() * 40;
             this.casings.push({ x, y, vx: -Math.sin(a) * side * v - Math.cos(a) * 15, vy: Math.cos(a) * side * v - Math.sin(a) * 15, z: 6, vz: 50 + Math.random() * 30, t: 0 });
           }
@@ -1219,6 +1379,7 @@ class Battle extends Phaser.Scene {
       } else if (k === 'w') this.fx.w.explode(2, x / U, y / U - 4);
       else if (k === 'D') {   // a dash: [D, x, y, who]
         const who = e[3], p = room.state.players.get(String(who));
+        if (who === me && this.time.now - this.localDashT < 400) continue;   // already played locally on predicted step
         this.fx.dash.explode(8, x / U, y / U - 2);
         if (near(x, y)) sfx(p && p.side === 'visitor' ? 'vdash' : 'dash', who === me ? 0.7 : 0.35);
         if (who === me) this.kick(-dashDx, -dashDy, 1.5, 110);
@@ -1239,13 +1400,13 @@ class Battle extends Phaser.Scene {
         this.splat(x, y, 10, 22); this.decals.push({ x, y, k: 'w' });   // a pool of oil and the wreck stay till the match ends
         if (e[3] === me) this.kick(Math.random() - 0.5, Math.random() - 0.5, 3, 200);   // you got it: a thump
         if (near(x, y)) { sfx('wreck', 0.8); this.shockwave(x, y); }
-        if (e[3] === me) { this.floater('RIG DOWN', '#ff5a3a'); stash += S.KILL_BOUNTY; saveStash(); pickBuild(build); }   // the bounty is yours at once
+        if (e[3] === me) { this.floater('RIG DOWN', '#ff5a3a'); stash += S.KILL_BOUNTY; markStashDirty(); }   // the bounty is yours at once
         if (e[4] === me) this.kickFrom(e[3], 4, 320);
       } else if (k === 'J' && e[1] === me) {   // your bounty: [J, who, pay, its name, half | rest | paid, tier]: half when it's done, the rest when you get out
         const flew = (meState() || {}).side || side, pay = Math.round(e[2] * S.standingRank(standing[flew]).pay);
         jobDone = e[4] === 'half' ? 'half' : true; stash += pay;
         const rep = e[4] !== 'rest' ? addStanding(flew, S.STANDING_REP.bounty[e[5] ?? 0] || 15) : null;
-        saveStash(); pickBuild(build);
+        markStashDirty();
         this.floater(e[4] === 'half' ? `BOUNTY DONE +${pay}: GET OUT FOR MORE` : e[4] === 'rest' ? `BOUNTY PAID IN FULL: +${pay}` : `BOUNTY DONE: ${e[3]} +${pay}`, '#ffd27a'); sfx('pickup');
         if (rep && rep.rankedUp) this.floater(`STANDING UP: ${rep.buyer.name} R${rep.rank.level} ${rep.rank.name}`, '#ffbf3f');
       } else if (k === 'p' && e[1] === me) { this.floater(e[2], e[3]); sfx('pickup'); }
@@ -1350,10 +1511,11 @@ class Battle extends Phaser.Scene {
     }
     this.wallN = (this.wallN || 0) + 1;   // (each build's walls are packed afresh: their colours follow the city's districts)
     this.wallImgs = walls.map((wl, i) => {
-      const c = wallCanvas(wl, U), f = this.atlas.get(`wall${this.wallN}:${i}`, c);
+      const c = wallCanvas(wl, U), f = this.atlas.get(`wall${this.wallN}:${i}`, c, true);
       const o = this.add.image(Math.round(wl.x / U), Math.round(wl.y / U) - c.F, f.tex, f.frame).setOrigin(0, 0).setDepth((wl.y + wl.h) / U);
       this.world.add(o); return o;
     });
+    this.atlas.flush();
     this.wallU = U;
     this.buildDecor(U);
     this.buildMini();
@@ -1453,7 +1615,7 @@ class Battle extends Phaser.Scene {
 
   update(now, delta) {
     if (now < this.stopT) {   // hitstop: a kill freezes the picture a beat (the thumbs still go to the room)
-      if (room && predict) sendSteps();
+      if (room && predict) { this.updateLock(); sendSteps(this); }
       this.tweens.timeScale = 0; for (const e of Object.values(this.fx)) e.timeScale = 0;
       return;
     }
@@ -1461,13 +1623,14 @@ class Battle extends Phaser.Scene {
     const dt = Math.min(0.05, delta / 1000);
     this.ni = this.nw = this.nh = this.ng = 0;
     this.low.clear(); this.top.clear(); this.screen.clear(); this.ui.clear();
-    if (room && predict) sendSteps();
+    if (room && predict) { this.updateLock(); sendSteps(this); }
     if (room && room.state && room.state.pads && me) this.draw(now, dt);
     this.perf(delta);
-    for (const o of this.pools.wimg.slice(this.ni)) o.setVisible(false);
-    for (const o of this.pools.wtxt.slice(this.nw)) o.setVisible(false);
-    for (const o of this.pools.htxt.slice(this.nh)) o.setVisible(false);
-    for (const o of this.pools.wgfx.slice(this.ng)) o.setVisible(false);
+    const { wimg, wtxt, htxt, wgfx } = this.pools;
+    for (let i = this.ni; i < wimg.length; i++) if (wimg[i].visible) wimg[i].setVisible(false);
+    for (let i = this.nw; i < wtxt.length; i++) if (wtxt[i].visible) wtxt[i].setVisible(false);
+    for (let i = this.nh; i < htxt.length; i++) if (htxt[i].visible) htxt[i].setVisible(false);
+    for (let i = this.ng; i < wgfx.length; i++) if (wgfx[i].visible) wgfx[i].setVisible(false);
   }
 
   // how the phone ran over one life in the field: frame rate (median and the slowest 5%), long frames, ping.
@@ -1523,7 +1686,7 @@ class Battle extends Phaser.Scene {
       }
       if (f) { this.camX += (pos(f).rx - this.camX) * Math.min(1, dt * 8); this.camY += (pos(f).ry - this.camY) * Math.min(1, dt * 8); }
     }
-    if (this.prevS === 'in' && self.s !== 'in') this.leftT = now;   // downed or extracted: the big message shows a moment, then gets out of the way
+    if (this.prevS === 'in' && self.s !== 'in') { this.leftT = now; flushStash(); }   // downed or extracted: the big message shows a moment, then gets out of the way
     if (this.prevS === 'in' && self.s === 'dead') { this.cut(0.9, '', 1); sfx('lost'); }
     if (this.prevS && this.prevS !== 'in' && self.s === 'in') { this.cut(0.45, 'FEED ONLINE', 0.8); watchId = 0; mag.of = ''; dashN = 0; dashCd = 0; dashQueued = false; payout = null; this.pocket = ''; this.wasRl = false; this.rlWep = self.weapon; }
     this.prevS = self.s;
@@ -1546,7 +1709,7 @@ class Battle extends Phaser.Scene {
       else if (d.k === 'c') { lo.fillStyle(0xc8a040, 1); lo.fillRect(X, Y, 1, 1); }
       else { lo.fillStyle(0x1a1714, 1); lo.fillRect(X - 4, Y - 1, 9, 4); lo.fillStyle(0x4a4440, 1); lo.fillRect(X - 3, Y - 2, 3, 2); lo.fillRect(X + 1, Y, 3, 2); lo.fillStyle(0x7a2a1a, 1); lo.fillRect(X, Y - 1, 1, 1); }
     }
-    this.casings = this.casings.filter(c => {   // in the air: a little arc, then it lands and stays
+    compact(this.casings, c => {   // in the air: a little arc, then it lands and stays
       c.t += dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vz -= 320 * dt; c.z += c.vz * dt;
       if (c.z > 0) { top.fillStyle(0xe8c060, 1); top.fillRect(P(c.x), P(c.y) - Math.round(c.z / U) - 3, 1, 1); return true; }
       if (this.decals.length < 600) this.decals.push({ x: c.x, y: c.y, k: 'c' }); return false;   // (shells stop piling up past the cap; oil and wrecks still trim the oldest)
@@ -1603,7 +1766,7 @@ class Battle extends Phaser.Scene {
       else if (close) this.text('w', 'STAND CLOSE TO SEARCH', P(c.x), P(c.y) + 6, 1, '#e8b830', 'center');
     });
     // dash afterimages: fading cyan silhouettes behind a dashing rig
-    this.ghosts = this.ghosts.filter(g => now - g.t0 < 160);
+    compact(this.ghosts, g => now - g.t0 < 160);
     for (const g of this.ghosts) {
       this.img(g.key, g.spr, g.X, g.Y, g.depth - 0.05).setAlpha(0.45 * (1 - (now - g.t0) / 160)).setTint(0x7fe0ff);
     }
@@ -1628,7 +1791,10 @@ class Battle extends Phaser.Scene {
       const gg = this.gfx(s.ry / U + (gunBehind ? -0.01 : 0.01));   // the gun, pointing where they aim
       const shotAgo = now - (this.lastShot[p.id] ?? -1e9), rk = shotAgo < 50 ? 2 : shotAgo < 100 ? 1 : 0;   // the gun kicks back after a shot
       const ca = Math.cos(aim), sa = Math.sin(aim), gx = X + (ca < 0 ? -2 : 2) - Math.round(ca * rk), gy = Y - 3 - bob - Math.round(sa * rk);
-      for (let i = 2; i < 8; i++) { gg.fillStyle(i === 7 ? hex((GEAR[p.weapon] || {}).color || '#cccccc') : 0x1e1c1a, 1); gg.fillRect(Math.round(gx + ca * i), Math.round(gy + sa * i), 1, 1); }
+      gg.fillStyle(0x1e1c1a, 1);
+      for (let i = 2; i < 7; i++) gg.fillRect(Math.round(gx + ca * i), Math.round(gy + sa * i), 1, 1);
+      gg.fillStyle(hex((GEAR[p.weapon] || {}).color || '#cccccc'), 1);
+      gg.fillRect(Math.round(gx + ca * 7), Math.round(gy + sa * 7), 1, 1);
       if (shotAgo < 60) {   // muzzle flash: a hot core and a burst ahead of the barrel
         const fx = Math.round(gx + ca * 10), fy = Math.round(gy + sa * 10), big = p.weapon === 'scatter' || p.weapon === 'rail';
         gg.fillStyle(0xffb030, 1); for (const j of [-1, 0, 1]) gg.fillRect(Math.round(fx + Math.cos(aim + j * 0.6) * (big ? 4 : 3)), Math.round(fy + Math.sin(aim + j * 0.6) * (big ? 4 : 3)), 1, 1);
@@ -1637,11 +1803,9 @@ class Battle extends Phaser.Scene {
     }
 
     // the Seal's sentries (and the sector's named Warden): hovering, smoothed by Colyseus Predict, a lens sweeping the way it looks
-    const sents = [];
     st.sentries.forEach((q, id) => {
       const k = 's' + id, r = shown(q), s = this.seen[k] || (this.seen[k] = { rx: r.x, ry: r.y });
       s.rx = r.x; s.ry = r.y;
-      const o = (this.sobj ||= {})[k] || (this.sobj[k] = { id: k }); Object.assign(o, { x: q.x, y: q.y, s: 'in' }); sents.push(o);
       const X = Math.round(r.x / U), Y = Math.round(r.y / U), bob = Math.round(Math.sin(now / 300 + X) * 1), boss = !!q.e;
       lo.fillStyle(0, 0.45); lo.fillRect(X - (boss ? 6 : 4), Y + 3, boss ? 13 : 9, 2);
       const hurt = q.hurt || now - (this.flashT[+id] ?? -1e9) < 90;
@@ -1660,14 +1824,12 @@ class Battle extends Phaser.Scene {
     // your aim line while you aim: a dotted line out to S.REACH, as far as any shot flies; past your gun's range it thins
     // out (shots there go wide and hit for less)
     // with aim assist, the line bends onto the drone your shots will lock to, and brackets mark it
-    if (aimA === null) this.lock = null;
-    if (!(self.s === 'in' && aimA !== null && GEAR[self.weapon])) autoFire = false;
+    // (this.lock and autoFire were already computed before sendSteps() in updateLock())
     if (self.s === 'in' && aimA !== null && GEAR[self.weapon]) {
-      const W = S.weaponStats(self.weapon, self.mods), s = pos(self), X = Math.round(s.rx / U), Y = Math.round(s.ry / U) - 3;
-      const lock = phys && S.assistTarget(self, aimA, S.REACH + S.RAIDER_R, [...players.filter(p => p.s === 'in' && p.id !== me), ...sents], (a, b) => S.lineBlocked(phys, a, b), { prev: this.lock && this.lock.s === 'in' ? this.lock : null });
-      this.lock = lock;   // the same sticky lock the server keeps, so the brackets match where your shots go
-      autoFire = !!lock;
-      const crit = lock && S.isCritLock(self, aimA, W, lock);   // dead-center inside gun range: gold precision lock
+      const s = pos(self), X = Math.round(s.rx / U), Y = Math.round(s.ry / U) - 3;
+      const W = stepWeaponFor(self) || S.weaponStats(self.weapon, self.mods);
+      const lock = this.lock;
+      const crit = lock && S.isCritLock({ x: s.rx, y: s.ry }, aimA, W, lock);   // dead-center inside gun range: gold precision lock
       let a = aimA, rr = S.REACH / U;
       const rg = W.range / U;   // where it stops shooting true
       if (lock) {
@@ -1688,14 +1850,14 @@ class Battle extends Phaser.Scene {
       }
     }
     // blast & armor-break rings: a pixel ring that grows and fades
-    this.rings = this.rings.filter(r => now - r.t0 < (r.col ? 300 : 450));
+    compact(this.rings, r => now - r.t0 < (r.col ? 300 : 450));
     for (const r of this.rings) {
       const dur = r.col ? 300 : 450, k = (now - r.t0) / dur, rad = 4 + (r.maxR || 36) * (1 - (1 - k) * (1 - k)), cx = P(r.x), cy = P(r.y) - 4, n = Math.ceil(rad * 2);
       top.fillStyle(r.col ? (k < 0.35 ? 0xffffff : r.col) : (k < 0.4 ? 0xfff0c0 : 0xff8a3a), 0.9 * (1 - k));
       for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; top.fillRect(Math.round(cx + Math.cos(a) * rad), Math.round(cy + Math.sin(a) * rad), 1, 1); }
     }
     // target-anchored hitmarkers in world space: colored by hit type (kill, armor break, crit, armor, hull)
-    this.marks = this.marks.filter(m => now - m.t < ((m.hf & (S.HIT.KILL | S.HIT.BREAK)) ? 280 : 190));
+    compact(this.marks, m => now - m.t < ((m.hf & (S.HIT.KILL | S.HIT.BREAK)) ? 280 : 190));
     for (const m of this.marks) {
       const dur = (m.hf & (S.HIT.KILL | S.HIT.BREAK)) ? 280 : 190, k = (now - m.t) / dur;
       const mx = P(m.x), my = P(m.y) - 4, big = !!(m.hf & (S.HIT.KILL | S.HIT.BREAK));
@@ -1705,7 +1867,7 @@ class Battle extends Phaser.Scene {
       for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let j = r0; j <= r1; j++) top.fillRect(mx + dx * j, my + dy * j, 1, 1);
     }
     // shots: tracers moved along from the shot events, stopped or bounced by solid walls (Rapier ignores chain-link fences)
-    this.shots = this.shots.filter(b => {
+    compact(this.shots, b => {
       b.life -= dt;
       if (b.life <= 0) return false;
       const hit = phys && S.castWallRay(phys, b.x, b.y, b.vx, b.vy, dt);
@@ -1733,7 +1895,7 @@ class Battle extends Phaser.Scene {
       top.fillStyle(b.crit ? 0xfff4a0 : tc[2], 1); top.fillRect(X, Y, 2, 2);   // a chunky bright head (gold-white on precision crit)
     }
     // damage numbers: pop up off the hit, drift up and fade (crits bigger and yellow, white on armor, red on health)
-    this.nums = this.nums.filter(n => now - n.t0 < NUM_LIFE);
+    compact(this.nums, n => now - n.t0 < NUM_LIFE);
     for (const n of this.nums) {
       const k = (now - n.t0) / NUM_LIFE, rise = 12 * (1 - (1 - k) ** 3);
       this.text('w', String(n.v), P(n.x), P(n.y) - rise, n.big ? 2 : 1, n.crit ? '#ffd23f' : n.red ? '#ff6a4a' : '#f4f0e6', 'center', 1e6 + 3 + k, k < 0.6 ? 1 : (1 - k) / 0.4);
@@ -1756,11 +1918,8 @@ class Battle extends Phaser.Scene {
     }
     // ---------- screen space, in art pixels (drawn PX times bigger on the HUD camera) ----------
     const sc = this.screen, rect = (x, y, ww, hh, col, a = 1) => { sc.fillStyle(col, a); sc.fillRect(x * PX, y * PX, ww * PX, hh * PX); };
-    // the crop: past S.VIEW.long world units the long side is dark, the same for everyone (art px)
-    const bx = Math.max(0, Math.floor((LW - S.VIEW.long / U) / 2)), by = Math.max(0, Math.floor((LH - S.VIEW.long / U) / 2));
-    if (bx) { rect(0, 0, bx, LH, 0x0b0a08); rect(LW - bx, 0, bx, LH, 0x0b0a08); rect(bx, 0, 1, LH, 0x3a342a); rect(LW - bx - 1, 0, 1, LH, 0x3a342a); }
-    if (by) { rect(0, 0, LW, by, 0x0b0a08); rect(0, LH - by, LW, by, 0x0b0a08); rect(0, by, LW, 1, 0x3a342a); rect(0, LH - by - 1, LW, 1, 0x3a342a); }
-    rect(0, 0, LW, LH, 0xff8c3c, 0.07);   // dusk haze and drifting dust
+    // crop bars and dusk haze are baked once per resize into this.screenStatic
+    const bx = this.cropBx || 0, by = this.cropBy || 0;
     for (let i = 0; i < 24; i++) { const sx = ((i * 97 + now / (40 + i)) % (LW + 20)) - 10, sy = (i * 53 + Math.sin(now / 900 + i) * 6 + now / 300) % LH; rect(Math.round(sx), Math.round(sy), 1, 1, 0xe8c896, 0.35); }
     // the last seconds before the gates close: the feed starts to break up
     const closing = st.phase === 'live' && self.s === 'in' && st.gates <= 10;
@@ -1770,12 +1929,18 @@ class Battle extends Phaser.Scene {
       if (hk > 0) for (let i = 0; i < 4; i++) { const t = 2 + i * 2, a = 0.22 * hk * (1 - i / 4);
         rect(0, 0, LW, t, 0xd8232e, a); rect(0, LH - t, LW, t, 0xd8232e, a); rect(0, t, t, LH - 2 * t, 0xd8232e, a); rect(LW - t, t, t, LH - 2 * t, 0xd8232e, a); }
     }
-    // static: a little as the gates close, a lot when the feed cuts
+    // static: a little as the gates close, a lot when the feed cuts (drawn with pre-baked noise tileSprite)
     const cutK = fade(now, this.cutT, this.cutLen), amt = Math.max(closing ? 0.22 : 0, cutK * this.cutPow, linkDown ? 0.75 : 0);   // the signal lost: mostly static
     if (amt > 0) {
       if (amt > 0.5) rect(0, 0, LW, LH, 0x0b0a08, (amt - 0.5) * 1.4);
-      for (let i = 0; i < amt * 380; i++) { const v = 60 + ((Math.random() * 170) | 0); rect((Math.random() * LW) | 0, (Math.random() * LH) | 0, 1 + ((Math.random() * 5) | 0), 1, (v << 16) | (v << 8) | v, 0.3 + 0.5 * amt); }
+      if (this.noiseSprite) {
+        this.noiseSprite.setVisible(true).setAlpha(Math.min(1, 0.25 + 0.65 * amt));
+        this.noiseSprite.tilePositionX = (Math.random() * 128) | 0;
+        this.noiseSprite.tilePositionY = (Math.random() * 128) | 0;
+      }
       for (let i = 0; i < 3; i++) rect(0, (Math.random() * LH) | 0, LW, 1 + ((Math.random() * 2) | 0), 0xd8d0c0, 0.2 * amt);
+    } else if (this.noiseSprite && this.noiseSprite.visible) {
+      this.noiseSprite.setVisible(false);
     }
     const X0 = bx, X1 = LW - bx, Y1 = LH - by;   // what's in view
     const ox = LW / 2 - this.camX / U, oy = LH / 2 - this.camY / U;   // world (art px) to screen (art px)
@@ -1794,26 +1959,39 @@ class Battle extends Phaser.Scene {
       return out;
     };
     const feedCol = s => /EXTRACTED/i.test(s) ? '#8ce36a' : /LIFT|PAD/i.test(s) ? '#bff8ff' : /VAULT/i.test(s) ? '#7fe0ff' : /DOWNED/i.test(s) ? '#ff8a6a' : /GATES/i.test(s) ? '#ff9a5a' : '#d8c8a8';
-    // pre-compute feed & corner HUD safe bounds so off-screen edge markers never collide with HUD panels
-    const feedLines = [];
-    if (st.phase !== 'over') {
-      const fit = Math.max(14, Math.floor((w / 2 - ctrW / 2 - 14) / (4 * feedSc)));
-      for (const f of st.feed.toArray().slice(-4)) {
-        const col = feedCol(f);
-        for (const ln of wrapPx(f, fit)) feedLines.push([ln, col]);
+    // pre-compute feed & corner HUD safe bounds so off-screen edge markers never collide with HUD panels (cached until feed/width changes)
+    const feedFit = Math.max(14, Math.floor((w / 2 - ctrW / 2 - 14) / (4 * feedSc)));
+    const feedArr = st.phase !== 'over' ? st.feed.toArray() : [];
+    const feedKey = st.phase === 'over' ? '' : `${feedFit}|${feedSc}|${feedArr.slice(-4).join('\n')}`;
+    if (feedKey !== this._feedKey) {
+      this._feedKey = feedKey;
+      const lines = [];
+      if (st.phase !== 'over') {
+        for (const f of feedArr.slice(-4)) {
+          const col = feedCol(f);
+          for (const ln of wrapPx(f, feedFit)) lines.push([ln, col]);
+        }
       }
+      this._shownFeed = lines.slice(-5);
+      this._feedMaxW = this._shownFeed.reduce((m, [t]) => Math.max(m, clean(t).length * 4 * feedSc), 0);
     }
-    const shownFeed = feedLines.slice(-5), feedLineH = feedSc === 2 ? 14 : 9;
+    const shownFeed = this._shownFeed || [], feedLineH = feedSc === 2 ? 14 : 9;
     const feedY0 = st.phase === 'live' && self.s !== 'in' ? STRIP_Y + STRIP_H + 8 : st.phase === 'live' ? MINI_Y + MINI + 8 : 28;
-    const feedMaxW = shownFeed.reduce((m, [t]) => Math.max(m, clean(t).length * 4 * feedSc), 0);
+    const feedMaxW = this._feedMaxW || 0;
     const rightSafeW = st.phase === 'live' ? Math.max(MINI + 16, feedMaxW + 22) : 0;
     const rightSafeH = st.phase === 'live' ? Math.max(MINI_Y + MINI + 8, shownFeed.length ? feedY0 + shownFeed.length * feedLineH + 10 : MINI_Y + MINI + 8) : 0;
 
-    // pre-compute top-left live HUD dimensions
-    const kitRows = live ? kitOf(self).filter(v => GEAR[v]) : [];
-    const myMods = live ? S.cleanMods(self.mods) : [];
-    const curW = live ? S.weaponStats(self.weapon, myMods) : null;
-    const activeTraits = live ? [...S.traitsOf(self.weapon, myMods), ...S.traitsOf(self.armor)] : [];
+    // pre-compute top-left live HUD dimensions (cached by gear/mods/rigMods)
+    const hudGearKey = live ? `${self.weapon}|${self.armor}|${self.gadget}|${self.mods || ''}|${activeRigMods.join(',')}` : '';
+    if (hudGearKey !== this._hudGearKey) {
+      this._hudGearKey = hudGearKey;
+      this._kitRows = live ? kitOf(self).filter(v => GEAR[v]) : [];
+      this._myMods = live ? S.cleanMods(self.mods) : [];
+      this._curW = live ? S.weaponStats(self.weapon, this._myMods) : null;
+      this._activeTraits = live ? [...S.traitsOf(self.weapon, this._myMods), ...S.traitsOf(self.armor)] : [];
+      this._meFx = S.rigModEffects(activeRigMods);
+    }
+    const kitRows = this._kitRows || [], myMods = this._myMods || [], curW = this._curW || null, activeTraits = this._activeTraits || [], meFx = this._meFx || S.rigModEffects(activeRigMods);
     const kitLH = hudSc === 2 ? 13 : 9, slotSz = hudSc === 2 ? 12 : 9, slotStep = slotSz + 2;
     const barW = hudSc === 2 ? 116 : 68, barH = hudSc === 2 ? 10 : 8, arH = self.ar ? (hudSc === 2 ? 4 : 3) : 0, dashH = 3;
     const matsN = live ? (self.mats || 0) : 0;
@@ -1821,7 +1999,12 @@ class Battle extends Phaser.Scene {
     const bountyRaw = launchedJob ? (jobDone === 'half' ? 'MISSION DONE: EXTRACT' : jobDone ? 'MISSION DONE' : `MISSION: ${launchedJob.desc}`) : '';
     const maxLeft = Math.max(96, Math.floor(w / 2 - ctrW / 2 - 12));
     const bountyMaxW = Math.max(100, Math.min(maxLeft, hudSc === 2 ? 250 : 120));
-    const bountyLines = bountyRaw ? wrapPx(bountyRaw, Math.max(14, Math.floor((bountyMaxW - 12) / (4 * hudSc)))).slice(0, hudSc === 1 ? 3 : 2) : [];
+    const bountyKey = `${bountyRaw}|${bountyMaxW}|${hudSc}`;
+    if (bountyKey !== this._bountyKey) {
+      this._bountyKey = bountyKey;
+      this._bountyLines = bountyRaw ? wrapPx(bountyRaw, Math.max(14, Math.floor((bountyMaxW - 12) / (4 * hudSc)))).slice(0, hudSc === 1 ? 3 : 2) : [];
+    }
+    const bountyLines = this._bountyLines || [];
     const hpRowH = barH + 4 + (arH ? arH + 2 : 0) + dashH + 2;
     const kitTop = 11 + hpRowH + 5;
     const extraKitRows = (myMods.length ? 1 : 0) + (activeTraits.length ? 1 : 0);
@@ -1900,7 +2083,7 @@ class Battle extends Phaser.Scene {
     }
 
     if (self.s === 'in' && this.heard?.length) {   // gunshots heard out of view: a flash at the edge, fading
-      this.heard = this.heard.filter(n => now - n.t < 900);
+      compact(this.heard, n => now - n.t < 900);
       for (const n of this.heard) {
         const at = edge(P(n.x) + ox, P(n.y) + oy, 4, 5); if (!at) continue;
         const [mx, my] = at, k = 1 - (now - n.t) / 900, a = Math.atan2(P(n.y) + oy - my, P(n.x) + ox - mx);
@@ -1964,7 +2147,6 @@ class Battle extends Phaser.Scene {
       }
       let ky = kitTop;
       const tierMap = { [self.weapon]: self.wt || 1, [self.armor]: self.at || 1, [self.gadget]: self.gt || 1 };
-      const meFx = S.rigModEffects(activeRigMods);
       kitRows.forEach(v => {
         const ti = tierMap[v] || 1;
         const tw = this.text('h', GEAR[v].name + tierShort(ti), 12, ky, hudSc, ti === 3 ? '#ffd23f' : GEAR[v].color);
@@ -2040,8 +2222,7 @@ class Battle extends Phaser.Scene {
       shownFeed.forEach(([t, col], i) => this.text('h', t, w - 15, feedY0 + i * feedLineH + 1, feedSc, col, 'right'));
     }
 
-    // big messages on a dark band
-    if (buildBar.style.display === 'grid') this.barTop = buildBar.getBoundingClientRect().top;
+    // big messages on a dark band (this.barTop is kept fresh by resize + ResizeObserver + display toggle)
     const bandY = st.phase === 'over' ? 48 : Math.max(48, Math.min(h / 2 - 170, (this.barTop ?? h) - 18 - (26 + 3 * 24)));
     const msg = (lines, hiIdx = -1) => {
       const flat = [];
@@ -2162,33 +2343,37 @@ class Sticks extends Phaser.Scene {
     const hr = this.dash.width / 2;
     this.dash.setInteractive(new Phaser.Geom.Circle(hr, hr, DASH_R + 6), Phaser.Geom.Circle.Contains);
     this.dash.on('pointerdown', () => { const self = meState(); if (self && self.s === 'in') dashQueued = true; });
-    this.dashGfx = this.add.graphics();
+    this.dashGfx = this.add.graphics(); this.dashKey = '';
     this.rlGfx = this.add.graphics().setDepth(10); this.rlKey = '';
     this.place(); this.scale.on('resize', () => this.place());
   }
   place() {   // after the game's own resize: the camera shows CSS pixels, the sticks sit in the corners
     const w = screenW(), h = screenH(), dpr = resOf();
     this.cameras.main.setSize(this.scale.width, this.scale.height).setOrigin(0, 0).setZoom(dpr).setScroll(0, 0);
-    const at = stickAt(w, h); this.move.setPosition(at.lx, at.y); this.aim.setPosition(at.rx, at.y); this.dash.setPosition(at.dx, at.dy); this.at = at; this.rlKey = '';
+    const at = stickAt(w, h); this.move.setPosition(at.lx, at.y); this.aim.setPosition(at.rx, at.y); this.dash.setPosition(at.dx, at.dy); this.at = at; this.rlKey = ''; this.dashKey = '';
   }
   update() {   // only while your drone is in the field (the build picker and results need the screen)
     if (!this.move) return;
     const self = meState(), on = !!(self && self.s === 'in');
     if (this.move.visible !== on) {
       this.move.visible = on; this.aim.visible = on; this.dash.visible = on; this.dashGfx.setVisible(on);
-      if (!on) { mv.dx = mv.dy = 0; aimA = null; aiming = false; autoFire = false; dashQueued = false; this.rlGfx.clear(); this.rlKey = ''; }
+      if (!on) { mv.dx = mv.dy = 0; aimA = null; aiming = false; autoFire = false; dashQueued = false; this.rlGfx.clear(); this.rlKey = ''; this.dashGfx.clear(); this.dashKey = ''; }
     }
     if (!on) return;
     const f = dashCd > 0 ? 1 - dashCd / S.DASH.cd : (self.dashCd ? self.dashCd / 100 : 1), ready = f >= 1;
-    this.dash.setAlpha(ready ? 1 : 0.35);
-    const g = this.dashGfx.clear(), cx = this.dash.x, cy = this.dash.y;
-    // crisp double-chevron (>>) icon inside the button
-    g.fillStyle(ready ? 0xe8ffff : 0x7fe0ff, ready ? 0.95 : 0.45);
-    for (const ox of [-6, 2]) for (let i = -5; i <= 5; i++) g.fillRect(Math.round(cx + ox + (5 - Math.abs(i))), Math.round(cy + i), 2, 1);
-    // cooldown arc sweeping clockwise from 12 o'clock while recharging
-    if (!ready) {
-      g.lineStyle(3, 0x7fe0ff, 0.9);
-      g.beginPath(); g.arc(cx, cy, DASH_R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f, false); g.strokePath();
+    const dKey = ready ? 'ok' : String(Math.round(f * 36));
+    if (dKey !== this.dashKey) {
+      this.dashKey = dKey;
+      this.dash.setAlpha(ready ? 1 : 0.35);
+      const g = this.dashGfx.clear(), cx = this.dash.x, cy = this.dash.y;
+      // crisp double-chevron (>>) icon inside the button
+      g.fillStyle(ready ? 0xe8ffff : 0x7fe0ff, ready ? 0.95 : 0.45);
+      for (const ox of [-6, 2]) for (let i = -5; i <= 5; i++) g.fillRect(Math.round(cx + ox + (5 - Math.abs(i))), Math.round(cy + i), 2, 1);
+      // cooldown arc sweeping clockwise from 12 o'clock while recharging
+      if (!ready) {
+        g.lineStyle(3, 0x7fe0ff, 0.9);
+        g.beginPath(); g.arc(cx, cy, DASH_R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f, false); g.strokePath();
+      }
     }
     if (!this.at) return;
     const rl = self.rl || 0, W = GEAR[self.weapon], low = !rl && W && W.mag && self.ammo <= Math.max(1, Math.ceil(W.mag / 4));
@@ -2358,146 +2543,156 @@ const gearBrief = (id, tier) => {
   return `${g.desc}${tier > 1 ? ` (${S.GEAR_TIERS[tier].name} BOOST)` : ''}`;
 };
 function openWorkshop(tab = wsTab) {
+  const scroll = workshopEl.scrollTop;
   wsTab = tab; cleanLoadout();
   const capE = S.energyOf(bench), usedE = activeRigMods.reduce((s, m) => s + (S.RIG_MODS[m] ? S.RIG_MODS[m].cost : 0), 0);
   const nextBench = S.ENERGY_LEVELS[bench + 1], nextPlate = S.PLATING[plate];
-  let body = '';
+  const commit = () => { saveStash(); syncRigToRoom(); pickBuild(build); openWorkshop(wsTab); };
+  const actMode = on => () => { useStash = on; commit(); };
+  const actUnequip = sl => () => { loadout[sl] = ''; if (!SLOTS.some(s => loadout[s])) useStash = false; commit(); };
+  const actEquip = uid => () => {
+    const it = lockerByUid(uid); if (!it) return;
+    const sl = GEAR[it.id].slot;
+    if (loadout[sl] === it.uid) { loadout[sl] = ''; if (!SLOTS.some(s => loadout[s])) useStash = false; }
+    else { loadout[sl] = it.uid; useStash = true; }
+    commit();
+  };
+  const actUp = uid => () => {
+    const it = lockerByUid(uid), up = it && S.upgradeCost(it.tier);
+    if (!up || stash < up.salvage || cores < up.cores) return;
+    stash -= up.salvage; cores -= up.cores; it.tier++; sfx('pickup'); commit();
+  };
+  const actDismantle = uid => () => {
+    const idx = locker.findIndex(x => x.uid === uid); if (idx < 0) return;
+    const it = locker[idx], rec = S.dismantleOf(it.id, it.tier);
+    locker.splice(idx, 1); stash += rec.salvage; cores += rec.cores;
+    for (const sl of SLOTS) if (loadout[sl] === it.uid) loadout[sl] = '';
+    if (!SLOTS.some(sl => loadout[sl])) useStash = false;
+    sfx('pickup', 0.7); commit();
+  };
+  const actCraft = id => () => {
+    const cost = S.craftCost(id);
+    if (!cost || !hasBlueprint(id) || locker.length >= S.STASH_MAX || stash < cost.salvage || cores < cost.cores) return;
+    stash -= cost.salvage; cores -= cost.cores;
+    locker.push({ uid: mkUid(), id, tier: 1 }); sfx('pickup'); commit();
+  };
+  const actMod = id => () => {
+    if (!ownedRigMods.has(id)) return;
+    if (activeRigMods.includes(id)) activeRigMods = activeRigMods.filter(m => m !== id);
+    else activeRigMods = S.validRigMods([...activeRigMods, id], bench);
+    commit();
+  };
+  const actBuyMod = id => () => {
+    const m = S.RIG_MODS[id]; if (!m || !m.unlock || ownedRigMods.has(id) || stash < m.unlock.salvage || cores < m.unlock.cores) return;
+    stash -= m.unlock.salvage; cores -= m.unlock.cores; ownedRigMods.add(id); sfx('pickup'); commit();
+  };
+  const actBench = () => {
+    const nb = S.ENERGY_LEVELS[bench + 1]; if (!nb || stash < nb.salvage || cores < nb.cores) return;
+    stash -= nb.salvage; cores -= nb.cores; bench++; sfx('pickup'); commit();
+  };
+  const actPlate = () => {
+    const np = S.PLATING[plate]; if (!np || stash < np.cost) return;
+    stash -= np.cost; plate++; if (room) room.send('plate', { lvl: plate }); sfx('pickup'); commit();
+  };
+
+  let body;
   if (wsTab === 'loadout') {
     const ac = activeCarry();
-    body += `<div class="sec">LAUNCH LOADOUT</div>
+    body = html`
+      <div class="sec">LAUNCH LOADOUT</div>
       <div class="card${useStash && ac.kit ? ' on' : ''}">
         <b>${useStash && ac.kit ? 'STASH LOADOUT ACTIVE (0 SALVAGE LAUNCH)' : 'FRAME BUILD KIT ACTIVE'}</b>
         <i>${useStash && ac.kit ? 'Bringing Locker gear in. Lost on death; returned to Locker on extraction. Your Frame Aspect still applies.' : 'Using your selected Frame starter kit. Equip items from your Stash to risk custom/upgraded gear.'}</i>
         <div class="row">
-          <button data-act="mode" data-v="0" class="${!useStash || !ac.kit ? 'ok' : 'alt'}">BUILD KIT</button>
-          <button data-act="mode" data-v="1" class="${useStash && ac.kit ? 'ok' : 'alt'}"${!SLOTS.some(sl => loadout[sl]) ? ' disabled' : ''}>STASH LOADOUT</button>
+          <button class="${!useStash || !ac.kit ? 'ok' : 'alt'}" @pointerdown=${tap(actMode(false))}>BUILD KIT</button>
+          <button class="${useStash && ac.kit ? 'ok' : 'alt'}" ?disabled=${!SLOTS.some(sl => loadout[sl])} @pointerdown=${tap(actMode(true))}>STASH LOADOUT</button>
         </div>
         ${SLOTS.map(sl => {
           const it = lockerByUid(loadout[sl]), g = it && GEAR[it.id];
-          return `<div class="row" style="justify-content:space-between;border-top:1px solid #2a2018;padding-top:4px">
-            <span><b style="display:inline;color:#a89f8e">${sl.toUpperCase()}:</b> ${g ? `<span style="color:${it.tier === 3 ? '#ffd23f' : g.color}">${g.name}${tierShort(it.tier)}</span>` : '<span style="color:#6a6052">FRAME DEFAULT</span>'}</span>
-            ${it ? `<button class="alt" data-act="unequip" data-sl="${sl}">REMOVE</button>` : `<button class="alt" data-act="tab" data-v="stash">PICK</button>`}
+          return html`<div class="row" style="justify-content:space-between;border-top:1px solid #2a2018;padding-top:4px">
+            <span><b style="display:inline;color:#a89f8e">${sl.toUpperCase()}:</b> ${g ? html`<span style="color:${it.tier === 3 ? '#ffd23f' : g.color}">${g.name}${tierShort(it.tier)}</span>` : html`<span style="color:#6a6052">FRAME DEFAULT</span>`}</span>
+            ${it ? html`<button class="alt" @pointerdown=${tap(actUnequip(sl))}>REMOVE</button>` : html`<button class="alt" @pointerdown=${tap(() => openWorkshop('stash'))}>PICK</button>`}
           </div>`;
-        }).join('')}
+        })}
       </div>
       <div class="sec">RIG COMBAT MODS (${activeRigMods.length}/${S.MAX_RIG_MODS} SLOTS · ${usedE}/${capE} ENERGY)</div>
-      <div class="ebar">${Array.from({ length: capE }, (_, i) => `<span class="${i < usedE ? 'on' : ''}"></span>`).join('')}</div>
+      <div class="ebar">${Array.from({ length: capE }, (_, i) => html`<span class="${i < usedE ? 'on' : ''}"></span>`)}</div>
       ${S.RIG_MOD_IDS.map(id => {
         const m = S.RIG_MODS[id], owned = ownedRigMods.has(id), on = activeRigMods.includes(id);
         const fits = on || (activeRigMods.length < S.MAX_RIG_MODS && usedE + m.cost <= capE);
         const canBuy = m.unlock && stash >= m.unlock.salvage && cores >= m.unlock.cores;
-        return `<div class="card${on ? ' on' : ''}">
+        return html`<div class="card${on ? ' on' : ''}">
           <b>${m.name}<span class="tag" style="color:#7fe0ff">${m.cost}E</span></b>
           <i>${m.desc}</i>
           <div class="row">${owned
-            ? `<button data-act="mod" data-id="${id}" class="${on ? 'ok' : 'alt'}"${!fits ? ' disabled' : ''}>${on ? 'SOCKETED (TAP TO REMOVE)' : fits ? 'SOCKET MOD' : 'NEED ENERGY / SLOT'}</button>`
-            : `<button data-act="buyMod" data-id="${id}"${!canBuy ? ' disabled' : ''}>UNLOCK: ${m.unlock.salvage}S + ${m.unlock.cores}C</button>`}
+            ? html`<button class="${on ? 'ok' : 'alt'}" ?disabled=${!fits} @pointerdown=${tap(actMod(id))}>${on ? 'SOCKETED (TAP TO REMOVE)' : fits ? 'SOCKET MOD' : 'NEED ENERGY / SLOT'}</button>`
+            : html`<button ?disabled=${!canBuy} @pointerdown=${tap(actBuyMod(id))}>UNLOCK: ${m.unlock.salvage}S + ${m.unlock.cores}C</button>`}
           </div>
         </div>`;
-      }).join('')}
+      })}
       <div class="sec">PERMANENT RIG UPGRADES</div>
       <div class="card"><b>RIG ENERGY CORE (${capE} ENERGY)</b><i>PERMANENT MOD CAPACITY (NEVER LOST ON DEATH)</i>
-        <div class="row">${nextBench ? `<button data-act="bench"${stash < nextBench.salvage || cores < nextBench.cores ? ' disabled' : ''}>UPGRADE TO ${nextBench.cap}E: ${nextBench.salvage}S + ${nextBench.cores}C</button>` : '<span style="color:#8ce36a">MAX ENERGY (10E)</span>'}</div>
+        <div class="row">${nextBench ? html`<button ?disabled=${stash < nextBench.salvage || cores < nextBench.cores} @pointerdown=${tap(actBench)}>UPGRADE TO ${nextBench.cap}E: ${nextBench.salvage}S + ${nextBench.cores}C</button>` : html`<span style="color:#8ce36a">MAX ENERGY (10E)</span>`}</div>
       </div>
       <div class="card"><b>CHASSIS PLATING (${plate}/${S.PLATING.length})</b><i>PERMANENT STARTING ARMOR: +${S.platingAr(plate)}</i>
-        <div class="row">${nextPlate ? `<button data-act="plate"${stash < nextPlate.cost ? ' disabled' : ''}>+${nextPlate.ar - S.platingAr(plate)} ARMOR: ${nextPlate.cost}S</button>` : '<span style="color:#8ce36a">MAX PLATING (+30)</span>'}</div>
-      </div>`;
+        <div class="row">${nextPlate ? html`<button ?disabled=${stash < nextPlate.cost} @pointerdown=${tap(actPlate)}>+${nextPlate.ar - S.platingAr(plate)} ARMOR: ${nextPlate.cost}S</button>` : html`<span style="color:#8ce36a">MAX PLATING (+30)</span>`}</div>
+      </div>
+    `;
   } else if (wsTab === 'stash') {
     const sorted = [...locker].sort((a, b) => SLOTS.indexOf(GEAR[a.id].slot) - SLOTS.indexOf(GEAR[b.id].slot) || b.tier - a.tier || a.id.localeCompare(b.id));
-    body += `<p>Extracted &amp; crafted gear lives here (${locker.length}/${S.STASH_MAX}). Upgrade favorites to Mk II or Mk III Masterwork, or dismantle spares for Salvage &amp; Seal Cores.</p>`;
-    if (!sorted.length) body += `<div class="card"><b>LOCKER EMPTY</b><i>Extract with gear from the city, or craft Mk I gear in the CRAFT tab.</i></div>`;
-    for (const it of sorted) {
-      const g = GEAR[it.id], eq = loadout[g.slot] === it.uid, up = S.upgradeCost(it.tier), rec = S.dismantleOf(it.id, it.tier);
-      const tInfo = S.GEAR_TIERS[it.tier], cls = it.tier === 3 ? ' mw' : it.tier === 2 ? ' mk2' : '';
-      body += `<div class="card${cls}${eq ? ' on' : ''}">
-        <b style="color:${it.tier === 3 ? '#ffd23f' : g.color}">${g.name}<span class="tag" style="color:${tInfo.color}">${tInfo.name}${it.tier === 3 ? ' ★' : ''}</span><span class="tag" style="color:#a89f8e">${g.slot.toUpperCase()}</span></b>
-        <i>${gearBrief(it.id, it.tier)}</i>
-        <div class="row">
-          <button data-act="equip" data-uid="${it.uid}" class="${eq ? 'ok' : 'alt'}">${eq ? 'EQUIPPED' : 'EQUIP'}</button>
-          ${up ? `<button data-act="up" data-uid="${it.uid}"${stash < up.salvage || cores < up.cores ? ' disabled' : ''}>UPGRADE ${S.GEAR_TIERS[it.tier + 1].name}: ${up.salvage}S+${up.cores}C</button>` : '<span style="color:#ffd23f;font-size:11px">★ MASTERWORKED</span>'}
-          <button data-act="dismantle" data-uid="${it.uid}" class="danger">DISMANTLE (+${rec.salvage}S${rec.cores ? `+${rec.cores}C` : ''})</button>
-        </div>
-      </div>`;
-    }
-  } else {
-    body += `<p>Craft Mk I gear into your Locker using Salvage &amp; Seal Cores (dropped by Seal sentries &amp; vaults). Extract with any piece of gear once to learn its Blueprint permanently.</p>`;
-    for (const sl of SLOTS) {
-      const list = Object.keys(GEAR).filter(id => GEAR[id].slot === sl && !S.SIDEARMS.includes(id));
-      body += `<div class="sec">${sl.toUpperCase()} BLUEPRINTS</div>`;
-      for (const id of list) {
-        const g = GEAR[id], known = hasBlueprint(id), cost = S.craftCost(id), full = locker.length >= S.STASH_MAX;
-        const can = known && !full && stash >= cost.salvage && cores >= cost.cores;
-        body += `<div class="card" style="${known ? '' : 'opacity:0.5;border-style:dashed'}">
-          <b style="color:${g.color}">${g.name}${g.make === 'visitor' ? '<span class="tag" style="color:#7ff0c8">VISITOR</span>' : ''}</b>
-          <i>${gearBrief(id, 1)}</i>
-          <div class="row">${known
-            ? `<button data-act="craft" data-id="${id}"${!can ? ' disabled' : ''}>${full ? 'LOCKER FULL' : `CRAFT MK I: ${cost.salvage}S + ${cost.cores}C`}</button>`
-            : '<span style="color:#8a8070;font-size:11px">EXTRACT ONCE TO LEARN BLUEPRINT</span>'}
+    body = html`
+      <p>Extracted &amp; crafted gear lives here (${locker.length}/${S.STASH_MAX}). Upgrade favorites to Mk II or Mk III Masterwork, or dismantle spares for Salvage &amp; Seal Cores.</p>
+      ${!sorted.length ? html`<div class="card"><b>LOCKER EMPTY</b><i>Extract with gear from the city, or craft Mk I gear in the CRAFT tab.</i></div>` : sorted.map(it => {
+        const g = GEAR[it.id], eq = loadout[g.slot] === it.uid, up = S.upgradeCost(it.tier), rec = S.dismantleOf(it.id, it.tier);
+        const tInfo = S.GEAR_TIERS[it.tier], cls = it.tier === 3 ? ' mw' : it.tier === 2 ? ' mk2' : '';
+        return html`<div class="card${cls}${eq ? ' on' : ''}">
+          <b style="color:${it.tier === 3 ? '#ffd23f' : g.color}">${g.name}<span class="tag" style="color:${tInfo.color}">${tInfo.name}${it.tier === 3 ? ' ★' : ''}</span><span class="tag" style="color:#a89f8e">${g.slot.toUpperCase()}</span></b>
+          <i>${gearBrief(it.id, it.tier)}</i>
+          <div class="row">
+            <button class="${eq ? 'ok' : 'alt'}" @pointerdown=${tap(actEquip(it.uid))}>${eq ? 'EQUIPPED' : 'EQUIP'}</button>
+            ${up ? html`<button ?disabled=${stash < up.salvage || cores < up.cores} @pointerdown=${tap(actUp(it.uid))}>UPGRADE ${S.GEAR_TIERS[it.tier + 1].name}: ${up.salvage}S+${up.cores}C</button>` : html`<span style="color:#ffd23f;font-size:11px">★ MASTERWORKED</span>`}
+            <button class="danger" @pointerdown=${tap(actDismantle(it.uid))}>DISMANTLE (+${rec.salvage}S${rec.cores ? `+${rec.cores}C` : ''})</button>
           </div>
         </div>`;
-      }
-    }
+      })}
+    `;
+  } else {
+    body = html`
+      <p>Craft Mk I gear into your Locker using Salvage &amp; Seal Cores (dropped by Seal sentries &amp; vaults). Extract with any piece of gear once to learn its Blueprint permanently.</p>
+      ${SLOTS.map(sl => {
+        const list = Object.keys(GEAR).filter(id => GEAR[id].slot === sl && !S.SIDEARMS.includes(id));
+        return html`
+          <div class="sec">${sl.toUpperCase()} BLUEPRINTS</div>
+          ${list.map(id => {
+            const g = GEAR[id], known = hasBlueprint(id), cost = S.craftCost(id), full = locker.length >= S.STASH_MAX;
+            const can = known && !full && stash >= cost.salvage && cores >= cost.cores;
+            return html`<div class="card" style="${known ? '' : 'opacity:0.5;border-style:dashed'}">
+              <b style="color:${g.color}">${g.name}${g.make === 'visitor' ? html`<span class="tag" style="color:#7ff0c8">VISITOR</span>` : nothing}</b>
+              <i>${gearBrief(id, 1)}</i>
+              <div class="row">${known
+                ? html`<button ?disabled=${!can} @pointerdown=${tap(actCraft(id))}>${full ? 'LOCKER FULL' : `CRAFT MK I: ${cost.salvage}S + ${cost.cores}C`}</button>`
+                : html`<span style="color:#8a8070;font-size:11px">EXTRACT ONCE TO LEARN BLUEPRINT</span>`}
+              </div>
+            </div>`;
+          })}
+        `;
+      })}
+    `;
   }
-  workshopEl.innerHTML = `<button class="x">✕</button><h2>WORKSHOP</h2>
+
+  render(html`
+    <button class="x" @pointerdown=${tap(() => { workshopEl.style.display = 'none'; })}>✕</button>
+    <h2>WORKSHOP</h2>
     <div class="res">SALVAGE <b>${stash}</b> · SEAL CORES <b class="c">${cores}</b> · LOCKER <b>${locker.length}/${S.STASH_MAX}</b> · ENERGY <b class="c">${usedE}/${capE}E</b></div>
     <div class="tabs">
-      <button data-act="tab" data-v="loadout" class="${wsTab === 'loadout' ? 'on' : ''}">LOADOUT &amp; MODS</button>
-      <button data-act="tab" data-v="stash" class="${wsTab === 'stash' ? 'on' : ''}">STASH (${locker.length})</button>
-      <button data-act="tab" data-v="craft" class="${wsTab === 'craft' ? 'on' : ''}">CRAFT</button>
-    </div>${body}`;
+      <button class="${wsTab === 'loadout' ? 'on' : ''}" @pointerdown=${tap(() => openWorkshop('loadout'))}>LOADOUT &amp; MODS</button>
+      <button class="${wsTab === 'stash' ? 'on' : ''}" @pointerdown=${tap(() => openWorkshop('stash'))}>STASH (${locker.length})</button>
+      <button class="${wsTab === 'craft' ? 'on' : ''}" @pointerdown=${tap(() => openWorkshop('craft'))}>CRAFT</button>
+    </div>
+    ${body}
+  `, workshopEl);
   workshopEl.style.display = 'block';
-  workshopEl.querySelector('.x').addEventListener('pointerdown', e => { e.preventDefault(); workshopEl.style.display = 'none'; });
-  workshopEl.querySelectorAll('button[data-act]').forEach(btn => btn.addEventListener('pointerdown', e => {
-    e.preventDefault();
-    const act = btn.dataset.act;
-    if (act === 'tab') { openWorkshop(btn.dataset.v); return; }
-    if (act === 'mode') { useStash = btn.dataset.v === '1'; }
-    else if (act === 'unequip') { loadout[btn.dataset.sl] = ''; if (!SLOTS.some(sl => loadout[sl])) useStash = false; }
-    else if (act === 'equip') {
-      const it = lockerByUid(btn.dataset.uid); if (!it) return;
-      const sl = GEAR[it.id].slot;
-      if (loadout[sl] === it.uid) { loadout[sl] = ''; if (!SLOTS.some(s => loadout[s])) useStash = false; }
-      else { loadout[sl] = it.uid; useStash = true; }
-    }
-    else if (act === 'up') {
-      const it = lockerByUid(btn.dataset.uid), up = it && S.upgradeCost(it.tier);
-      if (!up || stash < up.salvage || cores < up.cores) return;
-      stash -= up.salvage; cores -= up.cores; it.tier++; sfx('pickup');
-    }
-    else if (act === 'dismantle') {
-      const idx = locker.findIndex(x => x.uid === btn.dataset.uid); if (idx < 0) return;
-      const it = locker[idx], rec = S.dismantleOf(it.id, it.tier);
-      locker.splice(idx, 1); stash += rec.salvage; cores += rec.cores;
-      for (const sl of SLOTS) if (loadout[sl] === it.uid) loadout[sl] = '';
-      if (!SLOTS.some(sl => loadout[sl])) useStash = false;
-      sfx('pickup', 0.7);
-    }
-    else if (act === 'craft') {
-      const id = btn.dataset.id, cost = S.craftCost(id);
-      if (!cost || !hasBlueprint(id) || locker.length >= S.STASH_MAX || stash < cost.salvage || cores < cost.cores) return;
-      stash -= cost.salvage; cores -= cost.cores;
-      const item = { uid: mkUid(), id, tier: 1 };
-      locker.push(item); sfx('pickup');
-    }
-    else if (act === 'mod') {
-      const id = btn.dataset.id; if (!ownedRigMods.has(id)) return;
-      if (activeRigMods.includes(id)) activeRigMods = activeRigMods.filter(m => m !== id);
-      else activeRigMods = S.validRigMods([...activeRigMods, id], bench);
-    }
-    else if (act === 'buyMod') {
-      const m = S.RIG_MODS[btn.dataset.id]; if (!m || !m.unlock || ownedRigMods.has(btn.dataset.id) || stash < m.unlock.salvage || cores < m.unlock.cores) return;
-      stash -= m.unlock.salvage; cores -= m.unlock.cores; ownedRigMods.add(btn.dataset.id); sfx('pickup');
-    }
-    else if (act === 'bench') {
-      const nb = S.ENERGY_LEVELS[bench + 1]; if (!nb || stash < nb.salvage || cores < nb.cores) return;
-      stash -= nb.salvage; cores -= nb.cores; bench++; sfx('pickup');
-    }
-    else if (act === 'plate') {
-      const np = S.PLATING[plate]; if (!np || stash < np.cost) return;
-      stash -= np.cost; plate++; if (room) room.send('plate', { lvl: plate }); sfx('pickup');
-    }
-    saveStash(); syncRigToRoom(); pickBuild(build); openWorkshop(wsTab);
-  }));
+  workshopEl.scrollTop = scroll;
 }
 document.getElementById('open-workshop').addEventListener('click', () => openWorkshop('loadout'));
 
@@ -2514,6 +2709,9 @@ addEventListener('keydown', e => {
   if (leaveBtn.style.display === 'block') leave();
 });
 
+// preload Rapier WASM while the user is on the join screen so clicking Play joins immediately
+const physicsReady = S.initPhysics();
+
 // ---------- joining: Colyseus finds (or makes) a room with space and keeps its state in sync ----------
 document.getElementById('go').onclick = async () => {
   const name = document.getElementById('name').value.trim() || 'Raider';
@@ -2527,12 +2725,15 @@ document.getElementById('go').onclick = async () => {
   });
   try {
     ZZFX.audioContext.resume();   // sound can start now: this is a tap
-    await S.initPhysics();
     const client = new Client(location.origin);
     let anon = '', first = '';   // for the play log: a random id made up on this phone and the day it first played, nothing else
     try { anon = localStorage.ranon || (localStorage.ranon = Math.random().toString(36).slice(2, 14).padEnd(10, '0')); first = localStorage.rfirst || (localStorage.rfirst = today()); } catch {}
     const ac = activeCarry();
-    room = await client.joinOrCreate('battle', { name, build, side, job: job().id, have: archive, plate, bench, carry: ac.kit, carryTiers: ac.tiers, mods: modPick, rigMods: activeRigMods, anon, first, touch: TOUCH });   // your picks come with you, in case you drop straight in
+    const [, joined] = await Promise.all([
+      physicsReady,
+      client.joinOrCreate('battle', { name, build, side, job: job().id, have: archive, plate, bench, carry: ac.kit, carryTiers: ac.tiers, mods: modPick, rigMods: activeRigMods, anon, first, touch: TOUCH }),   // your picks come with you, in case you drop straight in
+    ]);
+    room = joined;
     startPrediction();
   } catch (e) {
     console.error(e);
@@ -2586,6 +2787,7 @@ document.addEventListener('visibilitychange', () => {
   // put away: let go of the sticks here, and tell the room, or your rig would keep walking (and firing) the last way you pushed
   mv.dx = mv.dy = 0; aimA = null; aiming = false; autoFire = false;
   if (room && !linkDown) try { room.send('away', {}); } catch {}
+  flushStash();
 });
 setInterval(() => {
   if (!room || document.hidden || linkDown || leaving || !room.connection) return;
@@ -2595,6 +2797,6 @@ setInterval(() => {
 
 // for tests and the console: the room, which drone is yours, and where you're aiming
 let phaserGame = null;
-window.brakinglight = { get scene() { return phaserGame && phaserGame.scene.getScene('battle'); }, get room() { return room; }, get me() { return me; }, get aim() { return aimA; }, setAim(a) { aimA = a; },   // play tests hold the aim stick this way (the gun fires on a lock, as for anyone)
+window.brakinglight = { get scene() { return phaserGame && phaserGame.scene.getScene('battle'); }, get room() { return room; }, get me() { return me; }, get aim() { return aimA; }, setAim(a) { mouseAim = false; mousePos.has = false; aimA = a; },   // play tests hold the aim stick this way (the gun fires on a lock, as for anyone)
    get predict() { return predict; }, corrections,
   get sticks() { const s = phaserGame && phaserGame.scene.getScene('sticks'); return s && s.move ? { r: STICK_R, move: { x: s.move.x, y: s.move.y }, aim: { x: s.aim.x, y: s.aim.y } } : null; } };
