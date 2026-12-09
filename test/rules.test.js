@@ -141,9 +141,9 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   const step = (s, f = hold) => { for (let i = 0; i < 30 * s; i++) { f(); g3.update(); } };
   g3.crates = [{ x: 0, y: 0, open: false, t: 0 }]; step(1.2);
   ok(A.salvage >= G.TUNE.CRATE_SALVAGE[0], `searching a crate gives salvage (A carries ${A.salvage})`);
-  B.salvage = S.STACK + 70; g3.damageRaider(B, 999, C); const kept = g3.events.find(e => e[0] === 'k' && e[1] === B.id); g3.update();
+  B.salvage = S.POCKET + 70; g3.damageRaider(B, 999, C); const kept = g3.events.find(e => e[0] === 'k' && e[1] === B.id); g3.update();
   ok(B.salvage === 0 && g3.items.some(i => i.k === 's' && i.v === 70), 'a downed drone drops the salvage it carried');
-  ok(kept && kept[2] === S.STACK, `but its safe pocket keeps one stack (${S.STACK}), sent to the phone for the stash`);
+  ok(kept && kept[2] === S.POCKET, `but its safe pocket keeps ${S.POCKET} salvage, sent to the phone for the stash`);
   const s0 = C.salvage, drop = g3.items.find(i => i.k === 's'), dv = drop.v; step(0.2, () => { at(A, 0, 0); at(C, drop.x, drop.y); });
   ok(C.salvage === s0 + dv, 'walking over salvage picks it up');
   g3.pads.push(openPad(0, 0));

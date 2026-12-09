@@ -13,7 +13,7 @@ import {
 import { init, getRecast, generateCityWalls, navGeometry } from './city.js';
 import { botProfile } from './ladder.js';
 
-const { TICK, STEP: DT, EXTRACT, PAD_R, BAG, STACK, SPEED, RAIDER_R, SLOTS, GEAR, BUILDS, RELICS, PERKS, seeded } = S;
+const { TICK, STEP: DT, EXTRACT, PAD_R, BAG, STACK, POCKET, SPEED, RAIDER_R, SLOTS, GEAR, BUILDS, RELICS, PERKS, seeded } = S;
 const {
   BOT_LEAD, BOT_ACQUIRE, BOT_SPREAD, BOT_CALM, CALM, HUNT, CALM_BREAK, VS_HUMAN, CRATE_SALVAGE, DMG,
   SEAL, WARDEN, GEAR_CHANCE, MAT_CHANCE, MOD_CHANCE, VAULT_SHARE, VAULT_TIME, VAULT_SALVAGE, VAULT_BIAS, BOT_GREED,
@@ -258,7 +258,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       p.style = ws.find(([, st]) => (r -= st.w) < 0)?.[0] || ws[0][0];
       const st = STYLES[p.style];
       p.born = time;
-      p.calm = time + rand(...BOT_CALM) * st.calm; p.calmAt = null; p.calmBy = null; p.calmProg = false; p.greed = rand(...BOT_GREED) * (st.greed || 1);
+      p.calm = time + rand(...BOT_CALM) * st.calm; p.calmAt = null; p.calmBy = null; p.calmProg = false; p.greed = rand(...BOT_GREED) * (st.greed || 1) * (0.6 + 0.4 * Math.min(1, (pr.day - 1) / 29));   // a new player leaves with less; a veteran trusts its kit to carry a full bag
       p.life = rand(...T.BOT_LIFE);   // after this long in the city it heads for a pad, whatever it carries
       Object.assign(p, { seen: null, hold: null, cover: null, camp: null, roam: null });
     }
@@ -340,7 +340,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       seen: l.seen === null ? null : +l.seen.toFixed(1),
       firstCrate: l.firstCrate ?? null, firstEquip: l.firstEquip ?? null, vaults: l.vaults, full: l.full, spilled: l.spilled, looted: l.looted,
       sealTaken: Math.round(l.sealTaken), sentries: l.sentries, called: l.called, held: +l.held.toFixed(1),
-      pocket: outcome === 'down' ? (p.relics.length ? 'relic' : (p.mats && p.mats.length ? 'mat' : Math.min(STACK, p.salvage))) : null,
+      pocket: outcome === 'down' ? (p.relics.length ? 'relic' : (p.mats && p.mats.length ? 'mat' : Math.min(POCKET, p.salvage))) : null,
       where: districtAt(p),
       sealKind: src && src.sentry ? (src.elite ? 'warden' : src.kind) : '',
       foeGun: src ? (src.sentry ? 'seal' : src.kit.weapon) : '', range: src ? Math.round(dist(src, p)) : null, foeHp: src ? Math.round(src.hp + src.ar) : null,
@@ -415,7 +415,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       let bi = 0; for (let i = 1; i < mats.length; i++) if (S.matPay(mats[i], p.side) > S.matPay(mats[bi], p.side)) bi = i;
       keptM = [mats.splice(bi, 1)[0]];
     }
-    const keptS = keptR.length || keptM.length ? 0 : Math.min(STACK, p.salvage);
+    const keptS = keptR.length || keptM.length ? 0 : Math.min(POCKET, p.salvage);
     p.relics = p.relics.slice(keptR.length); p.salvage -= keptS;
     if (keptR.length || keptM.length || keptS) events.push(['k', p.id, keptS, keptR, keptM]);
     for (const sl of SLOTS) if (p.kit[sl] && !sidearm(p.kit[sl])) addItem(p.x + rand(-34, 34), p.y + rand(-34, 34), 'g', p.kit[sl], p.tiers && p.tiers[sl]);

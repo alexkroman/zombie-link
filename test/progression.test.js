@@ -12,9 +12,9 @@ import * as E from '../tools/economy.js';
 import * as P from '../tools/progression.js';
 import * as D from '../tools/duels.js';
 
-const meas = await E.measure({ minutes: 30, seed: 1 });   // as npm run progression: fewer lives per stage is too noisy to compare
+const meas = await E.measure({ minutes: 60, seed: 1 });   // as npm run progression: fewer lives per stage is too noisy to compare
 const cs = P.cohorts(meas), model = P.ladderFromModel(meas, cs), ladder = G.TUNE.BOT_LADDER;
-const curve = P.powerCurve(ladder, { duels: 150, seed: 11 }), looted = P.powerCurve(ladder, { duels: 150, seed: 12, looted: true });
+const curve = P.powerCurve(ladder, { duels: 1000, seed: 11 }), looted = P.powerCurve(ladder, { duels: 1000, seed: 12, looted: true });   // 1000 duels a day: with 400, days 30 and 60 (identical holdings) still differed by 5-7 points from luck alone
 const stages = P.byStage(meas);
 console.log(P.progressionReport({ ladder: model, curve, looted, stages }, '# ').join('\n'));
 

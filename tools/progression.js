@@ -125,7 +125,7 @@ export function progressionReport({ ladder, curve, looted, stages }, pad = '') {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const meas = await E.measure({ minutes: +process.argv[2] || 30, seed: +process.argv[3] || 1 });
+  const meas = await E.measure({ minutes: +process.argv[2] || 60, seed: +process.argv[3] || 1 });
   const ladder = ladderFromModel(meas);
   for (const l of progressionReport({ ladder, curve: powerCurve(ladder), looted: powerCurve(ladder, { looted: true }), stages: byStage(meas) })) console.log(l);
   console.log('\nBOT_LADDER for src/server/world/tuning.js:');
