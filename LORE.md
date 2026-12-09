@@ -479,6 +479,12 @@ The Ember left home for an empty shore and carried no weapons. Everything below 
 - **Light Spear.** A focused cutting laser from the Ember's shipwright bays, built to slice structural ribs clean through in vacuum. It hums instead of banging and leaves no brass on the asphalt.
 - **Hull Cutter.** A heavy thermal beam built to section damaged deck bulkheads from a safe distance. Slow to cycle and heavy on a rig's lift fans, made to part thick plate from across a street.
 
+### Seal make
+
+The one gun in Carrow that neither people brought. It comes off a downed Warden or not at all.
+
+- **Warden Repeater.** Heavy twin-bolt repeater stripped off a downed Seal Warden. Never packed into city crates; built to chew through rig armor down long quarantine lanes.
+
 ### Attachments (the two-slot bench)
 
 Every gun carries two standard mounts, and no two copies of the same attachment may share a frame. Crews pull them loose from crates, vaults, and downed rigs inside Carrow, or have Bea bolt them on from the post's rack before a stand-down. What a fitted attachment does in a fight—its trait or stat shift—is a game rule; what it is on the bench is plain salvage:
@@ -718,7 +724,7 @@ The game opens this question through the archive's mast files (at 16 and 24 reli
 
 **Field log, fifth year**
 
-> The humans burned the east valley again. Three seasons of planting gone. We will sow again, higher up. We are fitting the cutters to keep their machines off the fields.
+> The humans burned the first fields again. Three seasons of planting gone. We will sow again, higher up. We are fitting the cutters to keep their machines off the fields.
 
 **Field log, ninth year**
 
@@ -798,7 +804,7 @@ A relic story is what its owners can tell you of the thing in your hand, and own
 - Its brass comb plays eleven clear notes, then catches on a bent tooth and waits. A jeweler placed it in his own safe-deposit box with a folded slip: For Ana, when she is old enough. Hale played it over Nine's radio every evening of the war, so the children would have an hour to mark bedtime by.
 
 **A KNOTTED SONG** (Visitor)
-- A lullaby worked into fine thread so a pilot might carry it inside a rig. It runs eleven notes, taken from human radio during the war years. Whoever raises a child ties it to the rail of the child's first frame, and the shore-born believe the sudden silence is part of the tune.
+- A lullaby worked into fine thread so a pilot might carry it inside a rig. It runs eleven notes, taken from human radio during the war years. The row that raises a child ties it to the rail of the child's first frame, and the shore-born believe the sudden silence is part of the tune.
 
 ### SIGNALS
 
@@ -806,13 +812,13 @@ A relic story is what its owners can tell you of the thing in your hand, and own
 - A small receiver with its tuning dial taped across the emergency band and a cloth strap mended twice with fishing line. The woman who owned it sat beside the shelter doors at the same hour every day of the first year, copying into a spiral notebook. Nine kept the radio, though the notebook was left behind in the move.
 
 **A VISITOR LETTER** (Visitor)
-- The message we sent after the Night: who we were, why our drive had pointed toward the shore, and that we had fired no weapon. We read it aloud on their emergency band at the same hour every day for a full year. This copy rode inside a rig through the war, its opening knots worn smooth by fingers checking the thread.
+- The message we sent after the Night: who we were, why our drive had pointed toward the shore, and that we had fired no weapon. We read it aloud on their emergency band at the same hour every day for a full year. This copy rode inside a rig through the war, its opening knots worn smooth from being drawn through a hold.
 
 **A PAPER CRANE** (human)
 - A bird folded from a yellow sheet of civil-defense evacuation orders; step four remains legible along the underside of one wing. Nine has folded four hundred and twelve cranes since, and long ago stopped naming the occasion. This is the first one made, and its left wing turns backward where the folder's thumb slipped.
 
 **A THREAD CRANE** (Visitor)
-- A paper bird copied in stiffened cord by a pilot who pulled the original from a burned wreck. She reversed the fold of one wing, and every bird tied in the camp since has preserved her error. We do not know what purpose the humans keep them for; ours hang beside the air-plant intakes and turn while the fans draw.
+- A paper bird copied in stiffened cord by a pilot who pulled the original from a burned wreck. The fold of one wing came out reversed, and every bird tied in the camp since has kept the error. We do not know what purpose the humans keep them for; ours hang beside the air-plant intakes and turn while the fans draw.
 
 ### THE SEA
 
@@ -848,7 +854,7 @@ A relic story is what its owners can tell you of the thing in your hand, and own
 - A laminated card valid for the month of the Night on Route 9. That evening the final Route 9 bus drove past the end of its line with forty passengers aboard and came to rest beneath the concrete interchange at Exit Nine. The driver has never asked for the pass back.
 
 **A SHUTTLE LIST** (Visitor)
-- Forty names chosen by lot for the first crewed shuttle down to the shore. No shuttle ever left the bay. Thessa carries the lamp of one of the forty, and tied the list into her rig so their names would at least touch the ground.
+- Forty names chosen by lot for the first crewed shuttle down to the shore. No shuttle ever left the bay. Thessa is the lamp of one of the forty, and tied the list into her rig so their names would at least touch the ground.
 
 **A DOOR KEY** (human)
 - A brass key to Apartment 4C, 31 Alder Street, a building that fell in the first week of fires. Its owner left the spare in a safe-deposit box before traveling to stay with a sister for a week—the week of the Night. Pilots still try it in intact apartment locks when they pass one.
@@ -868,7 +874,7 @@ A relic story is what its owners can tell you of the thing in your hand, and own
 - A single ruled page folded small enough to ride inside a boot: "Six of them, blowing a horn over and over, like they wanted us to hear." The rest of the notebook remains at Exit Four.
 
 **A LANDING LAMP** (Visitor)
-- A cabin lamp fitted with a braided carrying loop, its wick burned down to the brass collar. The six carried it down with them at Four, lit against the dawn. It is the only thing they brought that has returned to us.
+- A cabin lamp fitted with a braided carrying loop, its wick burned down to the brass collar. The six carried it down with them, lit against the dawn. It is the only thing they brought that has returned to us.
 
 ### THE WAR
 
@@ -879,7 +885,7 @@ A relic story is what its owners can tell you of the thing in your hand, and own
 - A narrow strip of white cloth, knotted at one end to tie around a rig's limb. In the fifth year a human rig advanced on one of ours by the river behind a white sheet and fired from its cover; once we learned what white cloth is meant to signify among them, we issued a strip to every frame. The oldest strips in the camp were all cut from a single sheet.
 
 **A HEADSET** (human)
-- A pilot's headset, the foam cushion over the left ear worn down to the plastic shell. The rig it once guided has walked Carrow alone for nine years, caching its salvage in one bank vault under a war order no one rescinded. This lay inside that vault, its cable cleanly severed.
+- A pilot's headset, the foam cushion over the left ear worn down to the plastic shell. The rig it once guided has walked the city alone for nine years, caching its salvage in one bank vault under a war order no one rescinded. This lay inside that vault, its cable cleanly severed.
 
 **A COLD STAR-LAMP** (Visitor)
 - A cabin lamp whose wick has never been lit on the shore. Its pilot sent it down inside their rig, and the frame went on working for a year after the pilot died, caching what it gathered as it had been instructed. A hook remains open for it in the camp's corridor.
@@ -896,7 +902,7 @@ A relic story is what its owners can tell you of the thing in your hand, and own
 - A cast-iron rooster with a county deed number stamped beneath one claw. A family unbolted it from their barn in the hills east of Carrow during the first year, intending to set it back up when the rain cleared. Their grandchildren at Nine can still point out the ridge from the overpass.
 
 **A SEED CASE** (Visitor)
-- A tray of four hundred cells, each sized to hold a single pioneer seed, its outer rim scorched black along one edge. Every brass catch stands open. It rode on the first planting machine we lowered into the east hills.
+- A tray of four hundred cells, each sized to hold a single pioneer seed, its outer rim scorched black along one edge. Every brass catch stands open. It rode on the machine that planted the first fields.
 
 ---
 
@@ -999,7 +1005,7 @@ These lines are copied verbatim into `shared/lore.js`, like the logs.
     IXIL: KEEPER. WE NEED FILTERS. THE AIR WILL NOT WAIT.
     IXIL: DECK SEVEN'S AIR IS THINNER. WE NEED COPPER.
     IXIL: IF A RIG CARRIES WHITE CLOTH, DO NOT FIRE.
-    IXIL: MY HANDS ARE TOO SLOW NOW. YOU TAKE IT.
+    IXIL: MY LIMBS ARE TOO SLOW NOW. YOU TAKE IT.
     IXIL: SIX OF US WENT DOWN ONCE. WE STILL TIE THEIR NAMES.
     IXIL: THE YELLOW WATCHERS ARE NOT ANGRY. DO NOT BE ANGRY BACK.
     IXIL: THIS RIG GUARDED OUR FIELDS IN THE WAR. BE KIND TO IT.
@@ -1024,7 +1030,7 @@ These lines are copied verbatim into `shared/lore.js`, like the logs.
 *Down*
 
     IXIL: THE LINK IS DOWN. WE WILL HAUL THE FRAME FURTHER ALONG.
-    IXIL: ONE LESS FRAME ON THE EAST WALL. WE GO ON.
+    IXIL: ONE LESS FRAME ON THE WALL. WE GO ON.
     IXIL: THE CELL CAME OVER THE WALL. ONE THING ALWAYS COMES HOME.
     IXIL: THE GATES OPEN AGAIN FURTHER ALONG. WE WILL BE HERE.
     IXIL: WE WILL TIE THE FRAME'S NUMBER. ANOTHER WAITS AT THE LIFT.
@@ -1128,7 +1134,7 @@ One line each, shown on the launch screen: entries from the private logs pilots 
     LOG: AIR PLANT AT 58 PERCENT. LAST YEAR, 61.
     LOG: THEIR TIDE STILL COMES IN TWICE A DAY.
     LOG: WE CAME DOWN. WE STILL CANNOT BREATHE IT.
-    LOG: WE STILL TIE THEM LETTERS. WE DON'T SEND THEM ANYMORE.
+    LOG: WE STILL TIE THEM LETTERS. WE NO LONGER SEND THEM.
     LOG: OUR GREEN REACHED THE RIVER THIS YEAR.
     LOG: THE YELLOW WATCHERS OPEN THE DOOR, THEN SHOOT WHOEVER USES IT.
     LOG: THE RIG WAS STILL LOOTING WHEN WE FOUND ITS OPERATOR.
@@ -1140,7 +1146,7 @@ One line each, shown on the launch screen: entries from the private logs pilots 
     LOG: WE PUT HER UNDER THE GREEN. ON THE EMBER SHE WOULD HAVE FED US.
     LOG: THESSA SAYS THE SHORE HAS NO LAST CABIN. TAVI SAYS THE AIR DOES.
     LOG: THEY BURNED THEIR OWN SHORE. HESH SAYS THAT IS LETTING GO OF IT.
-    LOG: THE LITTLE KNOT ON OUR NEIGHBOUR'S CORD. MY ROW CHANGES THE SUBJECT.
+    LOG: THE SMALL KNOT ON OUR NEIGHBOUR'S CORD. MY ROW CHANGES THE SUBJECT.
     LOG: THE EMBER'S DISH POINTS AT THE SHORE. THE LAST CREW LEFT IT THERE.
     LOG: THE CHILDREN ASK WHY WE HIDE. TAVI HANDS THEM THE AIR COUNT.
     LOG: WE CUT THE OLD GREEN AND BURY IT DEEP. WE DO NOT BURN IT.
@@ -1274,8 +1280,8 @@ After a life ends, the next launch screen's operator log keys to what just occur
 
 *Visitors*
 
-    LOG: HELD THE PAD UNTIL THE LAST STEP. A SHOT FROM THE ALLEY TOOK THE LOAD.
-    LOG: THE LIFT RISES LOUD IN CARROW. EVERYTHING ON THE BLOCK CAME TO LOOK.
+    LOG: HELD THE PAD TO THE LAST COUNT. A SHOT FROM THE ALLEY TOOK THE LOAD.
+    LOG: THE LIFT RISES LOUD IN THEIR DEAD CITY. THE WHOLE BLOCK CAME TO LOOK.
 
 **Downed by a Seal sentry (`by_seal`)**
 
@@ -1298,7 +1304,7 @@ After a life ends, the next launch screen's operator log keys to what just occur
 
 *Visitors*
 
-    LOG: THE FRAME STAYED IN CARROW. THE CELL BROUGHT THE RELIC OVER THE WALL.
+    LOG: THE FRAME STAYED IN THEIR CITY. THE CELL BROUGHT THE RELIC OVER THE WALL.
     LOG: ONE THING ALWAYS COMES HOME. TODAY IT WAS FROM BEFORE THE NIGHT.
 
 **Downed mid-reload (`reloading`)**
@@ -1311,7 +1317,7 @@ After a life ends, the next launch screen's operator log keys to what just occur
 *Visitors*
 
     LOG: THE CUTTER CYCLED DRY AT THE WRONG STEP. THEY DID NOT WAIT FOR IT.
-    LOG: LOST THE FRAME BETWEEN CYCLES. A PAUSE IN CARROW COSTS THE WHOLE RIG.
+    LOG: LOST THE FRAME BETWEEN CYCLES. A PAUSE IN THEIR CITY COSTS THE WHOLE RIG.
 
 **Downed in under 25 seconds (`quick_down`)**
 
@@ -1323,7 +1329,7 @@ After a life ends, the next launch screen's operator log keys to what just occur
 *Visitors*
 
     LOG: LINK DROPPED BEFORE THE FIRST CRATE. WE LAUNCH AGAIN ON THE NEXT WINDOW.
-    LOG: SHORTEST SHIFT THIS CYCLE. THE FRAME BARELY TOUCHED THE PAVEMENT.
+    LOG: SHORTEST SHIFT THIS CYCLE. THE FRAME BARELY CLEARED THE LIFT.
 
 **Lost a close fight, opponent under 15 HP (`close_fight`)**
 
@@ -1359,7 +1365,7 @@ After a life ends, the next launch screen's operator log keys to what just occur
 *Visitors*
 
     LOG: NOT ONE MARK ON THE SHELL. NO PARTS SPENT ON REPAIR THIS CYCLE.
-    LOG: SLIPPED THROUGH CARROW UNTOUCHED. THE AIR PLANT GETS EVERY GRAM.
+    LOG: SLIPPED THROUGH THEIR CITY UNTOUCHED. THE AIR PLANT GETS EVERY GRAM.
 
 **Extracted with 100+ salvage and zero kills (`clean`)**
 
@@ -1406,7 +1412,7 @@ After a life ends, the next launch screen's operator log keys to what just occur
 
 *Visitors*
 
-    LOG: BROUGHT A HUMAN THING OUT OF THEIR VAULT. THE ELDERS ASKED TO HOLD IT.
+    LOG: BROUGHT A HUMAN THING OUT OF THEIR VAULT. THE OLD ONES ASKED TO HOLD IT.
     LOG: ANOTHER PIECE FROM THEIR OLD BOXES. WE STUDY IT AND STILL DO NOT KNOW.
 
 **Switched buyers between launches (`switched`)**
@@ -1431,7 +1437,7 @@ After a life ends, the next launch screen's operator log keys to what just occur
 *Visitors*
 
     LOG: THE VAULT ALARM BROUGHT BOTH WATCHERS AND RIGS. LOST THE FRAME INSIDE.
-    LOG: CRACKED THE OLD BOX, LOST THE SHELL TWO STREETS LATER. CARROW KEEPS IT.
+    LOG: CRACKED THE OLD BOX, LOST THE SHELL TWO STREETS LATER. THEIR CITY KEEPS IT.
 
 **Downed in the plaza (`down_plaza`)**
 

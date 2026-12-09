@@ -15,7 +15,7 @@ const RELIC_NOTES = {
  },
  "A KNOTTED SONG": {
   "side": "visitor",
-  "story": "A lullaby worked into fine thread so a pilot might carry it inside a rig. It runs eleven notes, taken from human radio during the war years. Whoever raises a child ties it to the rail of the child's first frame, and the shore-born believe the sudden silence is part of the tune."
+  "story": "A lullaby worked into fine thread so a pilot might carry it inside a rig. It runs eleven notes, taken from human radio during the war years. The row that raises a child ties it to the rail of the child's first frame, and the shore-born believe the sudden silence is part of the tune."
  },
  "A POCKET RADIO": {
   "side": "human",
@@ -23,7 +23,7 @@ const RELIC_NOTES = {
  },
  "A VISITOR LETTER": {
   "side": "visitor",
-  "story": "The message we sent after the Night: who we were, why our drive had pointed toward the shore, and that we had fired no weapon. We read it aloud on their emergency band at the same hour every day for a full year. This copy rode inside a rig through the war, its opening knots worn smooth by fingers checking the thread."
+  "story": "The message we sent after the Night: who we were, why our drive had pointed toward the shore, and that we had fired no weapon. We read it aloud on their emergency band at the same hour every day for a full year. This copy rode inside a rig through the war, its opening knots worn smooth from being drawn through a hold."
  },
  "A PAPER CRANE": {
   "side": "human",
@@ -31,7 +31,7 @@ const RELIC_NOTES = {
  },
  "A THREAD CRANE": {
   "side": "visitor",
-  "story": "A paper bird copied in stiffened cord by a pilot who pulled the original from a burned wreck. She reversed the fold of one wing, and every bird tied in the camp since has preserved her error. We do not know what purpose the humans keep them for; ours hang beside the air-plant intakes and turn while the fans draw."
+  "story": "A paper bird copied in stiffened cord by a pilot who pulled the original from a burned wreck. The fold of one wing came out reversed, and every bird tied in the camp since has kept the error. We do not know what purpose the humans keep them for; ours hang beside the air-plant intakes and turn while the fans draw."
  },
  "A GLASS FEATHER": {
   "side": "human",
@@ -71,7 +71,7 @@ const RELIC_NOTES = {
  },
  "A SHUTTLE LIST": {
   "side": "visitor",
-  "story": "Forty names chosen by lot for the first crewed shuttle down to the shore. No shuttle ever left the bay. Thessa carries the lamp of one of the forty, and tied the list into her rig so their names would at least touch the ground."
+  "story": "Forty names chosen by lot for the first crewed shuttle down to the shore. No shuttle ever left the bay. Thessa is the lamp of one of the forty, and tied the list into her rig so their names would at least touch the ground."
  },
  "A DOOR KEY": {
   "side": "human",
@@ -95,7 +95,7 @@ const RELIC_NOTES = {
  },
  "A LANDING LAMP": {
   "side": "visitor",
-  "story": "A cabin lamp fitted with a braided carrying loop, its wick burned down to the brass collar. The six carried it down with them at Four, lit against the dawn. It is the only thing they brought that has returned to us."
+  "story": "A cabin lamp fitted with a braided carrying loop, its wick burned down to the brass collar. The six carried it down with them, lit against the dawn. It is the only thing they brought that has returned to us."
  },
  "A CEASEFIRE FLAG": {
   "side": "human",
@@ -107,7 +107,7 @@ const RELIC_NOTES = {
  },
  "A HEADSET": {
   "side": "human",
-  "story": "A pilot's headset, the foam cushion over the left ear worn down to the plastic shell. The rig it once guided has walked Carrow alone for nine years, caching its salvage in one bank vault under a war order no one rescinded. This lay inside that vault, its cable cleanly severed."
+  "story": "A pilot's headset, the foam cushion over the left ear worn down to the plastic shell. The rig it once guided has walked the city alone for nine years, caching its salvage in one bank vault under a war order no one rescinded. This lay inside that vault, its cable cleanly severed."
  },
  "A COLD STAR-LAMP": {
   "side": "visitor",
@@ -127,7 +127,7 @@ const RELIC_NOTES = {
  },
  "A SEED CASE": {
   "side": "visitor",
-  "story": "A tray of four hundred cells, each sized to hold a single pioneer seed, its outer rim scorched black along one edge. Every brass catch stands open. It rode on the first planting machine we lowered into the east hills."
+  "story": "A tray of four hundred cells, each sized to hold a single pioneer seed, its outer rim scorched black along one edge. Every brass catch stands open. It rode on the machine that planted the first fields."
  }
 };
 // operator logs on the launch screen: your own side's, and now and then a line that reads either way
@@ -191,7 +191,7 @@ const LOGS = {
     "LOG: AIR PLANT AT 58 PERCENT. LAST YEAR, 61.",
     "LOG: THEIR TIDE STILL COMES IN TWICE A DAY.",
     "LOG: WE CAME DOWN. WE STILL CANNOT BREATHE IT.",
-    "LOG: WE STILL TIE THEM LETTERS. WE DON'T SEND THEM ANYMORE.",
+    "LOG: WE STILL TIE THEM LETTERS. WE NO LONGER SEND THEM.",
     "LOG: OUR GREEN REACHED THE RIVER THIS YEAR.",
     "LOG: THE YELLOW WATCHERS OPEN THE DOOR, THEN SHOOT WHOEVER USES IT.",
     "LOG: THE RIG WAS STILL LOOTING WHEN WE FOUND ITS OPERATOR.",
@@ -203,7 +203,7 @@ const LOGS = {
     "LOG: WE PUT HER UNDER THE GREEN. ON THE EMBER SHE WOULD HAVE FED US.",
     "LOG: THESSA SAYS THE SHORE HAS NO LAST CABIN. TAVI SAYS THE AIR DOES.",
     "LOG: THEY BURNED THEIR OWN SHORE. HESH SAYS THAT IS LETTING GO OF IT.",
-    "LOG: THE LITTLE KNOT ON OUR NEIGHBOUR'S CORD. MY ROW CHANGES THE SUBJECT.",
+    "LOG: THE SMALL KNOT ON OUR NEIGHBOUR'S CORD. MY ROW CHANGES THE SUBJECT.",
     "LOG: THE EMBER'S DISH POINTS AT THE SHORE. THE LAST CREW LEFT IT THERE.",
     "LOG: THE CHILDREN ASK WHY WE HIDE. TAVI HANDS THEM THE AIR COUNT.",
     "LOG: WE CUT THE OLD GREEN AND BURY IT DEEP. WE DO NOT BURN IT.",
@@ -285,7 +285,7 @@ const VOICES = {
       "IXIL: KEEPER. WE NEED FILTERS. THE AIR WILL NOT WAIT.",
       "IXIL: DECK SEVEN'S AIR IS THINNER. WE NEED COPPER.",
       "IXIL: IF A RIG CARRIES WHITE CLOTH, DO NOT FIRE.",
-      "IXIL: MY HANDS ARE TOO SLOW NOW. YOU TAKE IT.",
+      "IXIL: MY LIMBS ARE TOO SLOW NOW. YOU TAKE IT.",
       "IXIL: SIX OF US WENT DOWN ONCE. WE STILL TIE THEIR NAMES.",
       "IXIL: THE YELLOW WATCHERS ARE NOT ANGRY. DO NOT BE ANGRY BACK.",
       "IXIL: THIS RIG GUARDED OUR FIELDS IN THE WAR. BE KIND TO IT.",
@@ -308,7 +308,7 @@ const VOICES = {
     ],
     "down": [
       "IXIL: THE LINK IS DOWN. WE WILL HAUL THE FRAME FURTHER ALONG.",
-      "IXIL: ONE LESS FRAME ON THE EAST WALL. WE GO ON.",
+      "IXIL: ONE LESS FRAME ON THE WALL. WE GO ON.",
       "IXIL: THE CELL CAME OVER THE WALL. ONE THING ALWAYS COMES HOME.",
       "IXIL: THE GATES OPEN AGAIN FURTHER ALONG. WE WILL BE HERE.",
       "IXIL: WE WILL TIE THE FRAME'S NUMBER. ANOTHER WAITS AT THE LIFT.",
@@ -847,7 +847,7 @@ const DOCUMENTS = [
     title: 'Field log, fifth year',
     note: '',
     body: [
-      'The humans burned the east valley again. Three seasons of planting gone. We will sow again, higher up. We are fitting the cutters to keep their machines off the fields.',
+      'The humans burned the first fields again. Three seasons of planting gone. We will sow again, higher up. We are fitting the cutters to keep their machines off the fields.',
     ],
   },
   {
@@ -987,8 +987,8 @@ const REACTIVE_LOGS = {
       'LOG: THE LIFT CAME UP EMPTY TODAY. MY RIG WENT DOWN RIGHT ON THE PAINT.',
     ],
     visitor: [
-      'LOG: HELD THE PAD UNTIL THE LAST STEP. A SHOT FROM THE ALLEY TOOK THE LOAD.',
-      'LOG: THE LIFT RISES LOUD IN CARROW. EVERYTHING ON THE BLOCK CAME TO LOOK.',
+      'LOG: HELD THE PAD TO THE LAST COUNT. A SHOT FROM THE ALLEY TOOK THE LOAD.',
+      'LOG: THE LIFT RISES LOUD IN THEIR DEAD CITY. THE WHOLE BLOCK CAME TO LOOK.',
     ],
   },
   by_seal: {
@@ -1007,7 +1007,7 @@ const REACTIVE_LOGS = {
       'LOG: BEA PULLED THE RELIC OUT OF THE CELL STILL WARM. WORTH THE FRAME.',
     ],
     visitor: [
-      'LOG: THE FRAME STAYED IN CARROW. THE CELL BROUGHT THE RELIC OVER THE WALL.',
+      'LOG: THE FRAME STAYED IN THEIR CITY. THE CELL BROUGHT THE RELIC OVER THE WALL.',
       'LOG: ONE THING ALWAYS COMES HOME. TODAY IT WAS FROM BEFORE THE NIGHT.',
     ],
   },
@@ -1018,7 +1018,7 @@ const REACTIVE_LOGS = {
     ],
     visitor: [
       'LOG: THE CUTTER CYCLED DRY AT THE WRONG STEP. THEY DID NOT WAIT FOR IT.',
-      'LOG: LOST THE FRAME BETWEEN CYCLES. A PAUSE IN CARROW COSTS THE WHOLE RIG.',
+      'LOG: LOST THE FRAME BETWEEN CYCLES. A PAUSE IN THEIR CITY COSTS THE WHOLE RIG.',
     ],
   },
   quick_down: {
@@ -1028,7 +1028,7 @@ const REACTIVE_LOGS = {
     ],
     visitor: [
       'LOG: LINK DROPPED BEFORE THE FIRST CRATE. WE LAUNCH AGAIN ON THE NEXT WINDOW.',
-      'LOG: SHORTEST SHIFT THIS CYCLE. THE FRAME BARELY TOUCHED THE PAVEMENT.',
+      'LOG: SHORTEST SHIFT THIS CYCLE. THE FRAME BARELY CLEARED THE LIFT.',
     ],
   },
   close_fight: {
@@ -1058,7 +1058,7 @@ const REACTIVE_LOGS = {
     ],
     visitor: [
       'LOG: NOT ONE MARK ON THE SHELL. NO PARTS SPENT ON REPAIR THIS CYCLE.',
-      'LOG: SLIPPED THROUGH CARROW UNTOUCHED. THE AIR PLANT GETS EVERY GRAM.',
+      'LOG: SLIPPED THROUGH THEIR CITY UNTOUCHED. THE AIR PLANT GETS EVERY GRAM.',
     ],
   },
   clean: {
@@ -1097,7 +1097,7 @@ const REACTIVE_LOGS = {
       'LOG: COUNCIL PAYS GOOD FOR OLD BOXES. HALF THE POST CAME TO LOOK AT IT.',
     ],
     visitor: [
-      'LOG: BROUGHT A HUMAN THING OUT OF THEIR VAULT. THE ELDERS ASKED TO HOLD IT.',
+      'LOG: BROUGHT A HUMAN THING OUT OF THEIR VAULT. THE OLD ONES ASKED TO HOLD IT.',
       'LOG: ANOTHER PIECE FROM THEIR OLD BOXES. WE STUDY IT AND STILL DO NOT KNOW.',
     ],
   },
@@ -1118,7 +1118,7 @@ const REACTIVE_LOGS = {
     ],
     visitor: [
       'LOG: THE VAULT ALARM BROUGHT BOTH WATCHERS AND RIGS. LOST THE FRAME INSIDE.',
-      'LOG: CRACKED THE OLD BOX, LOST THE SHELL TWO STREETS LATER. CARROW KEEPS IT.',
+      'LOG: CRACKED THE OLD BOX, LOST THE SHELL TWO STREETS LATER. THEIR CITY KEEPS IT.',
     ],
   },
   down_plaza: {
