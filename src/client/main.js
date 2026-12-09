@@ -50,13 +50,7 @@ let ownedRigMods = new Set(S.STARTER_RIG_MODS);
 let activeRigMods = ['loader', 'unflinching'];
 let carry = null, modPick = [], keptGunMods = [];
 const mkUid = () => Math.random().toString(36).slice(2, 9);
-const keepable = kit => {
-  const k = {};
-  for (const sl of SLOTS) { const v = kit && kit[sl]; if (GEAR[v] && GEAR[v].slot === sl && !S.SIDEARMS.includes(v)) k[sl] = v; }
-  const ms = S.cleanMods(kit && kit.mods);
-  if (ms.length) k.mods = ms;
-  return Object.keys(k).length ? k : null;
-};
+const { keepable } = S;
 const lockerByUid = uid => locker.find(it => it.uid === uid) || null;
 const cleanLoadout = () => { for (const sl of SLOTS) if (loadout[sl] && !lockerByUid(loadout[sl])) loadout[sl] = ''; };
 const activeCarry = () => {
@@ -87,28 +81,33 @@ const carryNames = () => {
 const dayOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const clockOf = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const today = () => dayOf(new Date()), yesterday = () => dayOf(new Date(Date.now() - 864e5));
+// each saved value is read on its own: one that won't parse (or isn't the shape it should be) falls back alone, so it
+// can't leave the rest at their defaults for the next save to write over the real ones
+const parsed = (s, d) => { if (s === undefined || s === null || s === '') return d; try { const v = JSON.parse(s); return v ?? d; } catch { return d; } };
+const arr = (s, d = []) => { const v = parsed(s, d); return Array.isArray(v) ? v : d; };
+const obj = (s, d = {}) => { const v = parsed(s, d); return v && typeof v === 'object' && !Array.isArray(v) ? v : d; };
 try {
   // a new pilot gets a callsign from the list, kept from then on; they can type their own or roll another
   if (!localStorage.rname) localStorage.rname = S.randomPilotName();
   if (localStorage.rstash !== undefined) stash = +localStorage.rstash || 0;
   if (localStorage.rcores !== undefined) cores = Math.max(0, +localStorage.rcores || 0);
-  archive = JSON.parse(localStorage.rarchive || '[]').filter(r => S.RELICS.includes(r));
+  archive = arr(localStorage.rarchive).filter(r => S.RELICS.includes(r));
   plate = +localStorage.rplate || 0;
   if (plate && +localStorage.rplateV !== S.PLATING_V) plate *= 2;   // a save from the five-step plating: same armor, twice the steps
   plate = Math.min(S.PLATING.length, plate);
   bench = Math.max(0, Math.min(S.ENERGY_LEVELS.length - 1, +localStorage.rbench || 0));
   if (localStorage.rlocker !== undefined) {
-    locker = JSON.parse(localStorage.rlocker || '[]').filter(it => it && GEAR[it.id] && !S.SIDEARMS.includes(it.id))
+    locker = arr(localStorage.rlocker).filter(it => it && GEAR[it.id] && !S.SIDEARMS.includes(it.id))
       .slice(0, S.STASH_MAX).map(it => ({ uid: String(it.uid || mkUid()), id: it.id, tier: S.clampTier(it.tier) }));
-    const ld = JSON.parse(localStorage.rloadout || '{}');
+    const ld = obj(localStorage.rloadout);
     for (const sl of SLOTS) loadout[sl] = typeof ld[sl] === 'string' ? ld[sl] : '';
     useStash = localStorage.rusestash === '1';
     cleanLoadout();
-    const oldCarry = keepable(JSON.parse(localStorage.rcarry || 'null'));
+    const oldCarry = keepable(parsed(localStorage.rcarry, null));
     if (oldCarry && oldCarry.mods) keptGunMods = S.cleanMods(oldCarry.mods);
   } else if (localStorage.rcarry) {
     // migrate legacy single-run carry into the new persistent Stash Locker
-    const oldCarry = keepable(JSON.parse(localStorage.rcarry || 'null'));
+    const oldCarry = keepable(parsed(localStorage.rcarry, null));
     if (oldCarry) {
       for (const sl of SLOTS) if (oldCarry[sl]) { const item = { uid: mkUid(), id: oldCarry[sl], tier: 1 }; locker.push(item); loadout[sl] = item.uid; }
       if (oldCarry.mods) keptGunMods = S.cleanMods(oldCarry.mods);
@@ -116,18 +115,18 @@ try {
     }
   }
   activeCarry();
-  if (localStorage.rblueprints) { for (const id of JSON.parse(localStorage.rblueprints || '[]')) if (GEAR[id] && !S.SIDEARMS.includes(id)) blueprints.add(id); }
-  if (localStorage.rpatterns) { for (const [id, n] of Object.entries(JSON.parse(localStorage.rpatterns || '{}'))) if (GEAR[id] && !S.SIDEARMS.includes(id)) patterns[id] = Math.max(0, Math.floor(+n) || 0); }
-  if (localStorage.rrigmods_own) { for (const id of JSON.parse(localStorage.rrigmods_own || '[]')) if (S.RIG_MODS[id]) ownedRigMods.add(id); }
-  if (localStorage.rrigmods !== undefined) activeRigMods = S.validRigMods(JSON.parse(localStorage.rrigmods || '[]').filter(id => ownedRigMods.has(id)), bench);
-  { const st = JSON.parse(localStorage.rstanding || '{}'); standing.human = Math.max(0, +st.human || 0); standing.visitor = Math.max(0, +st.visitor || 0); }
-  modPick = S.cleanMods(JSON.parse(localStorage.rmods || 'null') || carriedMods());
+  for (const id of arr(localStorage.rblueprints)) if (GEAR[id] && !S.SIDEARMS.includes(id)) blueprints.add(id);
+  for (const [id, n] of Object.entries(obj(localStorage.rpatterns))) if (GEAR[id] && !S.SIDEARMS.includes(id)) patterns[id] = Math.max(0, Math.floor(+n) || 0);
+  for (const id of arr(localStorage.rrigmods_own)) if (S.RIG_MODS[id]) ownedRigMods.add(id);
+  if (localStorage.rrigmods !== undefined) activeRigMods = S.validRigMods(arr(localStorage.rrigmods).filter(id => ownedRigMods.has(id)), bench);
+  { const st = obj(localStorage.rstanding); standing.human = Math.max(0, +st.human || 0); standing.visitor = Math.max(0, +st.visitor || 0); }
+  modPick = S.cleanMods(arr(localStorage.rmods, null) || carriedMods());
   streak = +localStorage.rstreak || 0; lastDay = localStorage.rday || ''; bonusDay = localStorage.rbonus || '';
-  for (const id of JSON.parse(localStorage.runlocked || '[]')) if (S.BUILDS[id]) unlocked.add(id);   // unlocked with relics before the archive: kept
+  for (const id of arr(localStorage.runlocked)) if (S.BUILDS[id]) unlocked.add(id);   // unlocked with relics before the archive: kept
 } catch {}
 const rewards = () => S.rewardsOf(archive);
 // each relic belongs to one side, and only they know its story (LORE.md): getting it out for them opens it
-const read = new Set(); try { for (const r of JSON.parse(localStorage.rread || '[]')) if (S.RELICS.includes(r)) read.add(r); } catch {}
+const read = new Set(); try { for (const r of arr(localStorage.rread)) if (S.RELICS.includes(r)) read.add(r); } catch {}
 const ownerOf = r => L.RELIC_NOTES[r].side;
 const isOpen = id => { const b = S.BUILDS[id], ids = b && b.twin ? [id, b.twin] : [id]; return (b && !b.cost) || ids.some(i => unlocked.has(i) || rewards().has(i)); };   // a build and its twin open together
 const hasBlueprint = id => {
@@ -197,8 +196,8 @@ saveStash();
 // a brand-new keeper's first launch shows each list's first line (the first minute of the story); localStorage.rheard is set once a life ends
 let lastLife = null, seenLogs = [], shownReactive = '';
 try {
-  const rl = JSON.parse(localStorage.rlast || 'null'); if (rl && typeof rl === 'object' && rl.outcome) lastLife = rl;
-  const rs = JSON.parse(localStorage.rseen || '[]'); if (Array.isArray(rs)) seenLogs = rs.filter(x => typeof x === 'string').slice(-24);
+  const rl = parsed(localStorage.rlast, null); if (rl && typeof rl === 'object' && rl.outcome) lastLife = rl;
+  const rs = arr(localStorage.rseen); seenLogs = rs.filter(x => typeof x === 'string').slice(-24);
 } catch {}
 const saveReactive = () => { try { Object.assign(localStorage, { rlast: JSON.stringify(lastLife), rseen: JSON.stringify(seenLogs) }); } catch {} };
 const noteSeen = line => { if (!line) return; seenLogs = [...seenLogs.filter(x => x !== line), line].slice(-24); saveReactive(); };
@@ -294,7 +293,7 @@ function bindInput(canvas) {
 // every stick input, then checks it against the server's answer; everyone else is smoothed between updates.
 let predict = null, moveInput = null, myDrone = null, phys = null, myCol = null;
 const DEBUG = /[?&]debug\b/.test(location.search), corrections = [];
-function buildPhysics(ws) { if (phys) phys.world.free(); phys = S.makeWorld(ws || []); myCol = S.addDrone(phys, 0, 0, null); }
+function buildPhysics(ws) { phys = S.makeWorld(ws || []); myCol = S.addDrone(phys, 0, 0, null); }
 function startPrediction() {
   predict = Predict.get(room, { mode: 'lerp', delay: 80 });
   predict.attachAll('players', { fields: ['x', 'y'], snap: 150 });
@@ -400,7 +399,7 @@ let side = 'human'; try { if (localStorage.rside === 'visitor') side = 'visitor'
 const SIDE_META = [['human', 'NINE', 'HUMAN RIGS'], ['visitor', 'THE CAMP', 'VISITOR RIGS']];
 const sideLabel = id => (id === 'visitor' ? 'THE CAMP' : 'NINE');
 let drawerOpen = false;
-const jobs = { human: '', visitor: '' }; try { Object.assign(jobs, JSON.parse(localStorage.rjobs || '{}')); } catch {}
+const jobs = { human: '', visitor: '' }; try { Object.assign(jobs, obj(localStorage.rjobs)); } catch {}
 let jobsOf = 0;   // the buyers' shift (state.shift): their offers change every few minutes
 let deal = 0;   // the world's start in the bounty draw (state.deal): offers are for deal + jobsOf
 const job = () => S.bountyFor(jobs[side], side, deal + jobsOf);
@@ -2263,11 +2262,8 @@ addEventListener('pointerdown', () => ZZFX.audioContext.resume(), { once: true }
     let anon = '', first = '';   // for the play log: a random id made up on this phone and the day it first played, nothing else
     try { anon = localStorage.ranon || (localStorage.ranon = Math.random().toString(36).slice(2, 14).padEnd(10, '0')); first = localStorage.rfirst || (localStorage.rfirst = today()); } catch {}
     const ac = activeCarry();
-    const [, joined] = await Promise.all([
-      S.initPhysics(),
-      client.joinOrCreate('world', { name, build, side, job: job().id, have: archive, plate, bench, carry: ac.kit, carryTiers: ac.tiers, mods: modPick, rigMods: activeRigMods, anon, first, touch: TOUCH }),   // your picks come with you, in case you drop straight in
-    ]);
-    room = joined;
+    // your picks come with you, in case you drop straight in
+    room = await client.joinOrCreate('world', { name, build, side, job: job().id, have: archive, plate, bench, carry: ac.kit, carryTiers: ac.tiers, mods: modPick, rigMods: activeRigMods, anon, first, touch: TOUCH });
     startPrediction();
   } catch (e) {
     console.error(e);

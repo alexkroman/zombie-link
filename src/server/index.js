@@ -56,8 +56,7 @@ async function loadAssets() {
 
 async function main() {
   startLoadMonitor();
-  await init();   // Recast loads WebAssembly / ES modules
-  const assets = await loadAssets();
+  const [, assets] = await Promise.all([init(), loadAssets()]);   // (Recast loads WebAssembly / ES modules meanwhile)
   const indexHtml = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8')
     .replace('href="/styles.css"', `href="/styles.css?v=${assets['/styles.css'].hash}"`)
     .replace('src="/bundle.js"', `src="/bundle.js?v=${assets['/bundle.js'].hash}"`);

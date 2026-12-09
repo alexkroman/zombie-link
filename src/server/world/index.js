@@ -8,38 +8,19 @@ import { T, CALL_ARM, SEARCH_TIME, SEARCH_R, PICKUP_R, GRAB, asBot, COLORS, BOT_
 import {
   STARTER, starterOf, sidearm, keepable, keepableTiers, LOOT, PAID,
   weaponOf, armorOf, moveStatsOf, better, betterMod,
-  bagCapOf, bagUsed, bagRoom, shuffleBag,
+  bagRoom, bagFull, noRoomFor, shuffleBag, makeGrid,
 } from './helpers.js';
 import { init, getRecast, generateCityWalls, navGeometry } from './city.js';
 import { botProfile } from './ladder.js';
 
-const { TICK, STEP: DT, EXTRACT, PAD_R, BAG, STACK, POCKET, SPEED, RAIDER_R, SLOTS, GEAR, BUILDS, RELICS, PERKS, seeded } = S;
+const { TICK, STEP: DT, EXTRACT, PAD_R, STACK, POCKET, SPEED, RAIDER_R, SLOTS, GEAR, BUILDS, RELICS, PERKS, seeded } = S;
 const {
   BOT_LEAD, BOT_ACQUIRE, BOT_SPREAD, BOT_CALM, CALM, HUNT, CALM_BREAK, VS_HUMAN, CRATE_SALVAGE, DMG,
   SEAL, WARDEN, GEAR_CHANCE, MAT_CHANCE, MOD_CHANCE, VAULT_SHARE, VAULT_TIME, VAULT_SALVAGE, VAULT_BIAS, BOT_GREED,
   CRATE_AREA, STYLES, COVER_AT, PADS,
 } = T;
 
-// a uniform grid of anything with x, y (rigs, sentries, crates, loot, gunshots): asks about "what's near here"
-// touch a few cells instead of the whole city
 const HZ = Math.round(1 / DT);   // steps a second
-const GC = 512, gkey = (cx, cy) => (cx + 4096) * 8192 + (cy + 4096);
-function makeGrid() {
-  const cells = new Map();
-  return {
-    clear() { for (const a of cells.values()) a.length = 0; },
-    add(o) { const k = gkey(Math.floor(o.x / GC), Math.floor(o.y / GC)); let a = cells.get(k); if (!a) cells.set(k, a = []); a.push(o); },
-    // fn(o) for each object in the cells covering the square of radius r around (x, y); fn returning true stops it
-    each(x, y, r, fn) {
-      const x0 = Math.floor((x - r) / GC), x1 = Math.floor((x + r) / GC), y0 = Math.floor((y - r) / GC), y1 = Math.floor((y + r) / GC);
-      for (let cx = x0; cx <= x1; cx++) for (let cy = y0; cy <= y1; cy++) {
-        const a = cells.get(gkey(cx, cy)); if (!a) continue;
-        for (let i = 0; i < a.length; i++) if (fn(a[i])) return true;
-      }
-      return false;
-    },
-  };
-}
 
 // a pool of ids (players 1-59999, sentries 60000-65535): the phones key drones by id, so ids are reused only once freed
 function idPool(lo, hi) {
@@ -166,7 +147,6 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   const blocked = (a, b) => S.lineBlocked(phys, a, b);   // can a see b, or is a wall in the way?
   function buildWorld(bytes) {
     const Recast = getRecast();
-    if (phys) phys.world.free();
     phys = S.makeWorld(walls);
     for (const p of [...Object.values(players), ...sentries]) p.col = p.state === 'in' ? S.addDrone(phys, p.x, p.y, p) : null;
     if (nav) { nav.destroy(); navMesh.destroy(); }
@@ -230,9 +210,11 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const bs = Object.values(players).filter(p => p.bot);
     let spare = bs.length - want;
     for (const b of bs) if (spare > 0 && b.state !== 'in') { removePlayer(b); spare--; }
+    const taken = bs.length < want ? new Set(Object.values(players).map(p => p.name)) : null;
     for (let i = bs.length; i < want; i++) {
-      const taken = new Set(Object.values(players).map(p => p.name)), pool = BOT_NAMES.filter(n => !taken.has(n));
-      addPlayer(pool.length ? pick(pool) : `${pick(BOT_NAMES)}-${1 + Math.floor(random() * 99)}`.slice(0, 12), true);
+      const pool = BOT_NAMES.filter(n => !taken.has(n));
+      const b = addPlayer(pool.length ? pick(pool) : `${pick(BOT_NAMES)}-${1 + Math.floor(random() * 99)}`.slice(0, 12), true);
+      if (b) taken.add(b.name);
     }
     if (!phys) return;
     for (const b of Object.values(players)) if (b.bot && b.state !== 'in' && time >= b.backAt && !evac) deploy(b);
@@ -316,7 +298,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (p.hp <= 0) killRaider(p, src);
     return d;
   }
-  const filled = p => { if (p.log && p.log.full === null && bagUsed(p) >= bagCapOf(p)) p.log.full = +(time - p.log.t0).toFixed(1); };   // when the bag first filled
+  const filled = p => { if (p.log && p.log.full === null && bagFull(p)) p.log.full = +(time - p.log.t0).toFixed(1); };   // when the bag first filled
   // on-kill combat loops: Vanguard aspect, Masterwork weapon heal, Siphon mod, Adrenaline Surge mod
   function onKillPerks(src) {
     if (!src || src.sentry || src.state !== 'in') return;
@@ -374,7 +356,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const l = p.log || {}, out = when === 'out', got = n => p.banked >= (n || 0);
     const met = {
       kills: () => p.kills >= j.n, sentries: () => (p.sentriesDowned || 0) >= j.n, warden: () => (p.wardensDowned || 0) >= j.n, vaults: () => (l.vaults || 0) >= j.n, crates: () => (l.crates || 0) >= j.n,
-      banked: () => out && got(j.n), relics: () => out && p.bankedRelics >= j.n, full: () => out && bagUsed(p) >= bagCapOf(p),
+      banked: () => out && got(j.n), relics: () => out && p.bankedRelics >= j.n, full: () => out && bagFull(p),
       clean: () => out && !p.kills && got(j.n), unhurt: () => out && !l.taken && got(j.n),
       fast: () => out && time - (l.t0 ?? 0) <= j.n && got(j.min),
     }[j.goal];
@@ -617,7 +599,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   // pad moves again; no new drones go in. A rig still in the field when the pads shut is lost to the city.
   function evacuate(secs) {
     if (evac) return evac.closeAt - time;
-    evac = { closeAt: time + Math.max(EXTRACT + 5, secs), shut: false };
+    evac = { closeAt: time + clamp(secs, EXTRACT + 5, 255), shut: false };   // (a lift's worth at least; at most what a pad's countdown shows)
     for (const d of pads) {
       if (d.call) continue;   // a lift already called keeps its own clock
       d.at = Math.min(d.at, time); d.closeAt = evac.closeAt; d.cool = 0;
@@ -1122,7 +1104,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       return true;
     }
     const ride = pad.call && b.salvage > 0 && dist(b, pad) < 350 && dist(b, pad) / SPEED < EXTRACT - (time - pad.call.t) - 1;
-    const want = ride || b.salvage >= b.greed || bagUsed(b) >= BAG || (b.st?.relicOut && b.relics.length > 0) || age(b) > b.life || (b.salvage > 0 && b.hp + b.ar < 50);
+    const want = ride || b.salvage >= b.greed || bagFull(b) || (b.st?.relicOut && b.relics.length > 0) || age(b) > b.life || (b.salvage > 0 && b.hp + b.ar < 50);
     const going = b.hold?.name === 'extract' && time < b.hold.until && time - b.hurtT > 1;
     const busy = !going && b.foe && b.foe.state === 'in' && dist(b, b.foe) < 150;
     if (!want || busy) return false;
@@ -1154,12 +1136,12 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   function loot(b) {   // the nearest worthwhile thing, or a wander about its patch of the city
     const ok = t => t !== b.shun || time > b.shunT;
     const there = b.goal && b.goal.open === undefined && !b.goal.k && !b.goal.sentry && dist(b, b.goal) < 16;
-    const nofit = b.goal && ((b.goal.k === 's' && !bagRoom(b)) || ((b.goal.k === 'r' || b.goal.k === 'm') && bagUsed(b) >= BAG) || (b.goal.k === 'g' && !better(b, b.goal.v)) || (b.goal.k === 'd' && !betterMod(b, b.goal.v).ok));
+    const nofit = b.goal && (noRoomFor(b, b.goal.k) || (b.goal.k === 'g' && !better(b, b.goal.v)) || (b.goal.k === 'd' && !betterMod(b, b.goal.v).ok));
     if (!b.goal || there || nofit || time > b.goalT || b.goal.open || (b.goal.k && b.goal._gone) || (b.goal.sentry && b.goal.state !== 'in')) {
       let best = null, bs = LOOK;
       refreshItems();
       itemGrid.each(b.x, b.y, LOOK + 300, it => {
-        if (it._gone || !ok(it) || (it.k === 'g' && !better(b, it.v)) || (it.k === 'd' && !betterMod(b, it.v).ok) || (it.k === 's' && !bagRoom(b)) || ((it.k === 'r' || it.k === 'm') && bagUsed(b) >= BAG)) return;
+        if (it._gone || !ok(it) || (it.k === 'g' && !better(b, it.v)) || (it.k === 'd' && !betterMod(b, it.v).ok) || noRoomFor(b, it.k)) return;
         const s = dist(b, it) - (it.k === 'g' ? 220 : it.k === 'm' ? 300 : it.k === 'd' ? 190 : it.k === 's' || it.k === 'r' ? 260 : 40);
         if (s < bs) { bs = s; best = it; }
       });
@@ -1260,8 +1242,10 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const ok = t => t && t.state === 'in' && t !== p && (!t.sentry || t.tgt === p || dist(p, t) < 200 || (hunting && (p.st.sentries || t.elite))) && dist(p, t) < (asBot(t) || !calm(p) || t === p.foe ? reach : VS_HUMAN.calmSight) && slotOpen(p, t);
     if (!ok(p.tgt) || (tick + p.id) % 6 === 0) {
       let best = ok(p.tgt) && !blocked(p, p.tgt) ? p.tgt : null, bd = best ? dist(p, best) * 0.8 : Infinity;
-      const cands = foesNear(p, reach).filter(ok).sort((a, b) => dist(p, a) - dist(p, b));
-      for (const t of cands) { if (dist(p, t) >= bd) break; if (!blocked(p, t)) { best = t; break; } }
+      const cands = [];   // [how far, rig], nearest first
+      for (const t of foesNear(p, reach)) if (ok(t)) cands.push([dist(p, t), t]);
+      cands.sort((a, b) => a[0] - b[0]);
+      for (const [d, t] of cands) { if (d >= bd) break; if (!blocked(p, t)) { best = t; break; } }
       if (best !== p.tgt) p.acq = 0;
       p.tgt = best;
     }
@@ -1381,7 +1365,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       itemGrid.each(p.x, p.y, R, it => { if (!it._gone && dist2(p, it) <= (it.k === 'g' || it.k === 'd' ? grab2 : pick2)) here.push(it); });
       for (const it of here) {
         if (it._gone || p.state !== 'in' || blocked(p, it)) continue;
-        if (((it.k === 'r' || it.k === 'm') && bagUsed(p) >= bagCapOf(p)) || (it.k === 's' && !bagRoom(p))) {
+        if (noRoomFor(p, it.k)) {
           if (!p.bot && time - (p.fullT || -9) > 2) { p.fullT = time; events.push(['p', p.id, 'BAG FULL', '#ff9f1c']); }
           continue;
         }
@@ -1532,7 +1516,6 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       if (d.dash) p.dashReq = true;
       if (d.f !== undefined) input(p, 'aim', { a: d.aiming ? d.a : null, f: d.f });
     }
-    if (type === 'dash') p.dashReq = true;
     if (type === 'aim') {
       const a = +d.a;
       p.aimA = d.a === null || !Number.isFinite(a) ? null : a;
@@ -1556,7 +1539,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (type === 'rigmods') p.rigMods = S.validRigMods(d.mods, p.bench || 0);
     if (type === 'name') { const name = String(d.name).trim().slice(0, 12); const reserved = ['THE CITY', 'A SENTRY', 'WARDEN', 'THE WARDEN', ...S.WARDEN_NAMES, ...BOT_NAMES].some(n => n.slice(0, 12).toUpperCase() === name.toUpperCase()); p.name = name && !reserved ? name : 'Raider'; }
   }
-  function dispose() { building = null; if (phys) phys.world.free(); if (nav) { nav.destroy(); navMesh.destroy(); } phys = nav = navMesh = null; }
+  function dispose() { building = null; if (nav) { nav.destroy(); navMesh.destroy(); } phys = nav = navMesh = null; }
   function removePlayer(p) {
     if (!players[p.id]) return;
     if (p.state === 'in') endLife(p, 'left');
@@ -1580,4 +1563,4 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   };
 }
 
-export { init, createWorld, T as TUNE, EXTRACT, CALL_ARM, PAD_R, GEAR, SLOTS, STARTER, BUILDS, LOOT, TICK, armorOf, weaponOf };
+export { init, createWorld, T as TUNE, EXTRACT, CALL_ARM, PAD_R, GEAR, BUILDS, LOOT, PAID, TICK, armorOf, weaponOf };

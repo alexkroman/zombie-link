@@ -28,8 +28,9 @@ if (!isMainThread) {
 export function navPool(n, idleMs = 15000) {
   const workers = [], busy = [], timers = [], waiting = new Map();
   let next = 0, ids = 0;
+  const disarm = i => { if (timers[i]) { clearTimeout(timers[i]); timers[i] = null; } };
   const armIdle = i => {
-    if (timers[i]) { clearTimeout(timers[i]); timers[i] = null; }
+    disarm(i);
     if (idleMs > 0 && busy[i] === 0 && workers[i]) {
       timers[i] = setTimeout(() => {
         timers[i] = null;
@@ -48,18 +49,20 @@ export function navPool(n, idleMs = 15000) {
       armIdle(k.slot);
       error ? k.reject(new Error(error)) : k.resolve(bytes);
     });
-    w.on('error', err => {
-      if (timers[i]) { clearTimeout(timers[i]); timers[i] = null; }
-      busy[i] = 0;
+    // a worker that fails, or exits without an 'error' (process.exit in the WASM, a resource limit), fails its builds,
+    // so the world falls back to building the mesh itself instead of waiting forever ('exit' follows 'error': a no-op then)
+    const retire = err => {
       for (const [id, k] of waiting) if (k.w === w) { waiting.delete(id); k.reject(err); }
-      workers[i] = null;
-    });
+      if (workers[i] === w) { disarm(i); busy[i] = 0; workers[i] = null; }
+    };
+    w.on('error', retire);
+    w.on('exit', code => retire(new Error(`navmesh worker exited (${code})`)));
     w.unref();   // a worker doesn't keep the server (or a tool) running
     return (workers[i] = w);
   };
   return (pos, idx, cfg) => new Promise((resolve, reject) => {
     const slot = next++ % n;
-    if (timers[slot]) { clearTimeout(timers[slot]); timers[slot] = null; }
+    disarm(slot);
     const w = workers[slot] || spawn(slot), id = ++ids;
     busy[slot] = (busy[slot] || 0) + 1;
     waiting.set(id, { resolve, reject, w, slot });

@@ -31,7 +31,7 @@ export const STACK = 100;
 export const POCKET = 2.5 * STACK;   // what the safe pocket keeps of your salvage when you go down (when it holds no relic or material)
 export const bagCap = rigMods => BAG + (Array.isArray(rigMods) && rigMods.includes('deep_pocket') ? 2 : 0);
 export const bagUsed = (salvage, relics, mats = 0) => Math.ceil(Math.max(0, salvage) / STACK) + relics + mats;
-export const bagRoom = (salvage, relics, mats = 0, cap = BAG) => Math.max(0, (cap - relics - mats) * STACK - salvage);   // salvage that still fits
+export const bagRoom = (salvage, relics, mats, cap) => Math.max(0, (cap - relics - mats) * STACK - salvage);   // salvage that still fits
 
 // district-specific names for ordinary salvage stacks (LORE.md: copper, wire, filters, cells, panels, motors, catalyst)
 export const SALVAGE_NAMES = {

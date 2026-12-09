@@ -550,7 +550,6 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   ok(ray && Math.abs(ray.t - 0.5) < 0.02 && ray.nx < -0.9 && Math.abs(ray.ny) < 0.1, 'castWallRay passes chain-link fences and returns the solid wall normal');
   const proj = S.projectWall(phys, 85, 0);
   ok(proj && !proj.inside && Math.abs(proj.x - 100) < 0.5 && Math.abs(proj.y) < 0.5, 'projectWall projects onto the nearest solid wall face');
-  phys.world.free();
   gm.dispose();
 }
 

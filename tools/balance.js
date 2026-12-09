@@ -11,11 +11,9 @@ import * as G from '../src/server/world/index.js';
 import * as S from '../src/shared/sim.js';
 import { liftReport, liftScores } from './lift.js';
 import { runDuels, duelReport } from './duels.js';
-const pct = (a, p) => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
-const avg = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : NaN);
+import { pct, avg, fmt } from './stats.js';
 const inc = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
 const top = (o, show, n = Infinity) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${show(v)}`).join(', ');
-const fmt = s => { if (!isFinite(s)) return '-'; s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const share = (a, f) => a.filter(f).length / Math.max(1, a.length);
 export const HZ = Math.round(1000 / G.TICK);   // steps a second (TICK is ms per step)
 const NEAR = Math.min(S.VIEW.short, S.VIEW.long) / 2;   // a rig this close is on screen on every device

@@ -15,12 +15,12 @@ import { pathToFileURL } from 'node:url';
 import * as G from '../src/server/world/index.js';
 import { simulate } from './balance.js';
 import * as S from '../src/shared/sim.js';
+import * as stats from './stats.js';
 
 export const START_STASH = 100;   // a new operator's stash (src/client/main.js)
 export const PICK_S = 30;   // seconds on the launch screen between runs (picking a mission and a rig, the Workshop)
 
-const avg = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
-const pct = (a, p) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
+const avg = a => stats.avg(a, 0), pct = (a, p) => stats.pct(a, p, 0);   // (an empty list counts as 0 here)
 export const gini = a => {   // 0: everyone gets the same; 1: one gets it all
   const s = [...a].sort((x, y) => x - y), n = s.length, tot = s.reduce((t, v) => t + v, 0);
   if (!n || !tot) return 0;
@@ -241,7 +241,7 @@ export const coreValue = () => { const r = sinks().filter(s => s.cores).map(s =>
 // relics as duplicates): a vault takes VAULT_TIME to crack instead of SEARCH_TIME, is loud, and is guarded
 export function cacheValue() {
   const T = G.TUNE, mid = ([a, b]) => (a + b) / 2;
-  const loot = Object.keys(S.GEAR).filter(k => !S.SIDEARMS.includes(k) && !S.GEAR[k].boss);
+  const loot = G.LOOT;
   const gear = loot.reduce((t, k) => t + S.fencePrice(k), 0) / loot.length;
   const mods = Object.values(S.MODS), mod = mods.reduce((t, m) => t + m.cost, 0) / mods.length;   // what a mod saves you at Bea's Bench
   const mat = S.CRATE_MATS.reduce((t, id) => t + S.MATERIALS[id].value, 0) / S.CRATE_MATS.length;
@@ -254,7 +254,7 @@ export function cacheValue() {
 // gun mods at Bea's Bench) against what a run brings in at the best pay. Without a sink left, salvage piles up
 // and stops meaning anything
 export function endgame(meas, rank = S.STANDING_RANKS[S.STANDING_RANKS.length - 2]) {
-  const paid = Object.keys(S.BUILDS).filter(k => S.BUILDS[k].cost), pts = rank.need;
+  const paid = G.PAID, pts = rank.need;
   const build = paid.reduce((t, k) => t + S.buildCost(k, pts), 0) / paid.length;
   const mods = Object.values(S.MODS), mod = mods.reduce((t, m) => t + m.cost, 0) / mods.length;
   const cost = build + 2 * mod, income = meas.perLife.salvage * rank.pay * S.PERKS.pockets.pay + meas.perLife.relics * S.DUPE_PAY;
