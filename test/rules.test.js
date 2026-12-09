@@ -1019,7 +1019,7 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   const mk1 = S.gearStats('rifle', 1), mk2 = S.gearStats('rifle', 2), mk3 = S.gearStats('rifle', 3);
   ok(mk2.dmg > mk1.dmg && mk3.dmg > mk2.dmg && mk3.mag > mk1.mag && mk3.reload < mk1.reload && mk3.masterwork, 'gear tiers (Mk I / II / III Masterwork) scale weapon stats');
   ok(S.gearStats('vest', 3).ar === S.GEAR.vest.ar + 30 && S.gearStats('vest', 3).flinchResist === 0.2, 'Masterwork armor grants +30 armor and flinch resistance');
-  ok(S.craftCost('rail').cores === 6 && S.upgradeCost(1).cores === 4 && S.upgradeCost(2).cores === 10 && !S.upgradeCost(3), 'workshop craft and upgrade costs scale steeply by tier');
+  ok(S.craftCost('rail').cores === 6 && S.upgradeCost(1).cores === 4 && S.upgradeCost(2).cores === 12 && !S.upgradeCost(3), 'workshop craft and upgrade costs scale steeply by tier');
   ok(S.patternNeed('rifle') === 3 && S.patternNeed('rail') === 5 && S.patternNeed('seal_carbine') === 5, 'blueprint patterns require multiple extractions (3 normal, 5 exotic/boss)');
   ok(S.dismantleOf('rifle', 3).salvage === 350 && S.dismantleOf('rifle', 3).cores === 3, 'dismantling upgraded gear refunds partial salvage and Seal Cores');
   ok(Object.values(S.BUILDS).every(b => !!b.trait), 'every rig frame build has a distinct passive Aspect trait');

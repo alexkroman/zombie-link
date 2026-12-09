@@ -303,7 +303,7 @@ button:disabled { cursor: default; }
 #archive .plate-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 #archive .plate-head b { color: #7fe0ff; font-size: 13px; letter-spacing: 1px; }
 #archive .plate-head span { color: #a8b8c8; font-size: 11px; }
-#archive .plate-pips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+#archive .plate-pips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
 #archive .plate-pip { text-align: center; padding: 5px 2px; font-size: 10px; border: 1px solid #2c3a4a; background: #0e1318; color: #6c7a88; }
 #archive .plate-pip.on { border-color: #7fe0ff; background: #1a2d3e; color: #e0f6ff; font-weight: bold; }
 #archive .sec-hd { font-size: 11px; font-weight: bold; letter-spacing: 1.2px; color: #e8b830; margin: 4px 0 8px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }

@@ -86,7 +86,9 @@ try {
   if (localStorage.rstash !== undefined) stash = +localStorage.rstash || 0;
   if (localStorage.rcores !== undefined) cores = Math.max(0, +localStorage.rcores || 0);
   archive = JSON.parse(localStorage.rarchive || '[]').filter(r => S.RELICS.includes(r));
-  plate = Math.min(S.PLATING.length, +localStorage.rplate || 0);
+  plate = +localStorage.rplate || 0;
+  if (plate && +localStorage.rplateV !== S.PLATING_V) plate *= 2;   // a save from the five-step plating: same armor, twice the steps
+  plate = Math.min(S.PLATING.length, plate);
   bench = Math.max(0, Math.min(S.ENERGY_LEVELS.length - 1, +localStorage.rbench || 0));
   if (localStorage.rlocker !== undefined) {
     locker = JSON.parse(localStorage.rlocker || '[]').filter(it => it && GEAR[it.id] && !S.SIDEARMS.includes(it.id))
@@ -158,7 +160,7 @@ const saveStash = () => {
   const ac = activeCarry();
   try {
     Object.assign(localStorage, {
-      rstash: stash, rcores: cores, rarchive: JSON.stringify(archive), rplate: plate, rbench: bench,
+      rstash: stash, rcores: cores, rarchive: JSON.stringify(archive), rplate: plate, rplateV: S.PLATING_V, rbench: bench,
       rlocker: JSON.stringify(locker), rloadout: JSON.stringify(loadout), rusestash: useStash ? '1' : '0',
       rblueprints: JSON.stringify([...blueprints]), rpatterns: JSON.stringify(patterns), rrigmods_own: JSON.stringify([...ownedRigMods]), rrigmods: JSON.stringify(activeRigMods),
       rstreak: streak, rday: lastDay, rbonus: bonusDay, runlocked: JSON.stringify([...unlocked]),
@@ -1886,7 +1888,7 @@ function openArchive() {
       <div class="arch-card plate-card">
         <div class="plate-head"><b>1. PERMANENT ARMOR (${plate}/${S.PLATING.length})</b><span>+${S.platingAr(plate)} START</span></div>
         <p>Start every match with extra armor. Bought permanently with salvage.</p>
-        <div class="plate-pips">${S.PLATING.map((pl, idx) => html`<div class="plate-pip ${idx < plate ? 'on' : ''}">+${pl.ar} ARMOR</div>`)}</div>
+        <div class="plate-pips">${S.PLATING.map((pl, idx) => html`<div class="plate-pip ${idx < plate ? 'on' : ''}">+${pl.ar}</div>`)}</div>
         ${next ? html`<button class="buy" ?disabled=${stash < next.cost} @pointerdown=${tap(buyPlate)}>BUY +${next.ar - S.platingAr(plate)} ARMOR · ${next.cost} SALVAGE</button>` : html`<span class="stat-pill green" style="text-align:center">MAX ARMOR UNLOCKED</span>`}
       </div>
       <div class="arch-card">

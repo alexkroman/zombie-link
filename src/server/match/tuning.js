@@ -36,7 +36,7 @@ export const T = {
   BOT_GREED: [150, 300],
   PEOPLE: false,
   SEAL: { per: 0.45, hp: 280, speed: 0.62, patrol: 0.6, sight: 300, hear: 650, vault: 900, call: 1300, acquire: 0.5, guard: 140, leash: 450,
-    W: { range: 280, dmg: 6, rate: 1.6, spread: 0.06, speed: 650, hold: 0.6, mag: 8, reload: 2.2 }, salvage: [45, 75], respawn: 45, coreChance: 0.4 },
+    W: { range: 280, dmg: 6, rate: 1.6, spread: 0.06, speed: 650, hold: 0.6, mag: 8, reload: 2.2 }, salvage: [45, 75], respawn: 45, coreChance: 0.5 },
   WARDEN: { hp: 520, speed: 0.48, patrol: 0.55, sight: 340, hear: 750, vault: 1100, call: 1000, acquire: 0.45, guard: 160, leash: 520,
     W: { range: 310, dmg: 7, pellets: 2, rate: 1.15, spread: 0.08, speed: 620, hold: 0.65, mag: 6, reload: 2.5 }, salvage: [60, 90] },
   GEAR_CHANCE: 0.10,

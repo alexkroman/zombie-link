@@ -75,8 +75,8 @@ export function standingRank(pts = 0) {
 export const OFFER = 3;
 export const TIERS = [
   { name: 'EASY', pay: 100, cores: 0 },
-  { name: 'MEDIUM', pay: 200, cores: 0 },
-  { name: 'HARD', pay: 400, cores: 1, relic: true },
+  { name: 'MEDIUM', pay: 200, cores: 1 },
+  { name: 'HARD', pay: 400, cores: 2, relic: true },
 ];
 
 // relics: things from before the war, found only in vaults (a few per map, slow and loud to crack open). Each one you
@@ -110,13 +110,14 @@ export const wantedOn = day => {
 };
 
 // plating: bought with salvage, for good. Each level is armor your rig always starts with (on top of any armor gear)
-export const PLATING = [
-  { cost: 500,  ar: 6 },
-  { cost: 1100, ar: 12 },
-  { cost: 2000, ar: 18 },
-  { cost: 3200, ar: 24 },
-  { cost: 5000, ar: 30 },
+export const PLATING = [   // ten small steps (each +3), so the late game keeps handing out something to buy; every other step lands where the old five did
+  { cost: 200,  ar: 3 },  { cost: 300,  ar: 6 },
+  { cost: 500,  ar: 9 },  { cost: 600,  ar: 12 },
+  { cost: 900,  ar: 15 }, { cost: 1100, ar: 18 },
+  { cost: 1600, ar: 21 }, { cost: 2000, ar: 24 },
+  { cost: 2700, ar: 27 }, { cost: 3300, ar: 30 },
 ];
+export const PLATING_V = 2;   // the save format of a phone's plating level: v1 had five steps of +6, so a v1 level doubles
 export const platingAr = lvl => lvl > 0 ? PLATING[Math.min(lvl, PLATING.length) - 1].ar : 0;
 
 export const STASH_MAX = 16;
@@ -125,9 +126,9 @@ export const ENERGY_LEVELS = [
   { cap: 5,  salvage: 0,    cores: 0 },
   { cap: 6,  salvage: 400,  cores: 2 },
   { cap: 7,  salvage: 800,  cores: 4 },
-  { cap: 8,  salvage: 1400, cores: 7 },
-  { cap: 9,  salvage: 2200, cores: 11 },
-  { cap: 10, salvage: 3500, cores: 16 },
+  { cap: 8,  salvage: 1500, cores: 7 },
+  { cap: 9,  salvage: 2500, cores: 10 },
+  { cap: 10, salvage: 4000, cores: 13 },
 ];
 export const energyOf = lvl => ENERGY_LEVELS[Math.max(0, Math.min(ENERGY_LEVELS.length - 1, Math.floor(+lvl) || 0))].cap;
 export const MAX_RIG_MODS = 3;
