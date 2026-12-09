@@ -386,21 +386,20 @@ setInterval(() => {
   load.steps = 0; load.hist.reset(); loop.reset();
 }, LOAD_SECS * 1000).unref();
 
-// the phone's code: client.js and what it imports (the Colyseus SDK, Rapier, Rex's joystick, ZzFX), bundled by
-// esbuild when the server starts. Phaser itself is loaded by its own script tag.
+// the phone's code: client.js and what it imports (the Colyseus SDK, Rapier, lit-html, nipplejs, ZzFX), bundled by
+// esbuild when the server starts.
 function bundle() {
   return esbuild.build({
     entryPoints: [path.join(__dirname, 'client.js')], bundle: true, write: false, format: 'iife', platform: 'browser',
     target: 'es2022', minify: true, sourcemap: false, logLevel: 'warning',
-    alias: { phaser: path.join(__dirname, 'shared/phaser-global.js') },   // Rex's plugins import Phaser; use the page's copy
   }).then(r => r.outputFiles[0].contents);
 }
 
 async function main() {
-  await init();   // Rapier, Recast and the behavior tree load WebAssembly / ES modules
-  // the two scripts are big (the bundle is mostly Rapier's WebAssembly), so they're compressed once here
+  await init();   // Rapier and Recast load WebAssembly / ES modules
+  // the bundle is mostly Rapier's WebAssembly, so it's compressed once here
   const packed = buf => ({ raw: buf, br: zlib.brotliCompressSync(buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }), gzip: zlib.gzipSync(buf, { level: 9 }) });
-  const scripts = { '/bundle.js': packed(Buffer.from(await bundle())), '/phaser.min.js': packed(fs.readFileSync(path.join(__dirname, 'node_modules/phaser/dist/phaser.min.js'))) };
+  const scripts = { '/bundle.js': packed(Buffer.from(await bundle())) };
   const gameServer = new Server({
     greet: false,
     transport: new WebSocketTransport(),

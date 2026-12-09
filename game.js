@@ -7,7 +7,7 @@
 // dodge the Seal's sentries (the city's old quarantine system), and call the lift on an extraction pad and hold it
 // before the gates close: anyone still in the city then goes down. In the code a drone is still called a raider.
 // Libraries: Rapier does collision (shared/sim.js, also run on the phone for prediction), Recast
-// builds a navigation mesh of each new city for the bots to walk, and a behavior tree (rex plugins)
+// builds a navigation mesh of each new city for the bots to walk, and a priority list with commitment
 // decides what each bot does. Call init() once before creating a match: they load WebAssembly.
 const { z } = require('zod');
 const S = require('./shared/sim');
@@ -156,15 +156,13 @@ const sizeFor = n => Math.min(4100, 1900 + 250 * Math.max(RAIDERS, n));   // 390
 const COLORS = ['#4da6ff', '#ff5c5c', '#ffd23f', '#c77dff', '#3ddbd9', '#ff9f1c', '#ff6fb5', '#8ce36a', '#e8e0c8'];
 
 // ---------- loading the WebAssembly libraries ----------
-let Recast = null, BT = null;
+let Recast = null;
 async function init() {
-  if (BT) return;
+  if (Recast) return;
   await S.initPhysics();
   const rn = await import('recast-navigation');
   await rn.init();
   Recast = { NavMeshQuery: rn.NavMeshQuery, importNavMesh: rn.importNavMesh, ...(await import('@recast-navigation/generators')) };
-  globalThis.window ??= globalThis;   // the behavior tree's id helper looks for window.crypto
-  BT = await import('phaser4-rex-plugins/plugins/logic/behaviortree/index.js');
 }
 // shuffled loot bag: every piece turns up `copies` times before the bag refills and reshuffles
 function shuffleBag(items, copies, rnd) {
@@ -437,7 +435,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       x: 0, y: 0, dx: 0, dy: 0, hp: 100, ar: 0, kit: { ...STARTER, mods: [] }, modPick: null, build: bot ? pick(PAID) : 'scavenger', side: bot && random() < 0.5 ? 'visitor' : 'human', state: 'spec', aim: 0, aimA: null, trig: false, pull: false, cool: 0, acq: 0, tgt: null, hurtT: -9, hitT: -9,
       dashN: 0, dashCd: 0, dashDx: 0, dashDy: 0, dashReq: false };
     if (bot && LORE_SIDES[name]) p.side = LORE_SIDES[name];   // Kade and Juno fly as humans, Ixil, Thessa and Hesh as Visitors
-    if (bot) Object.assign(p, { mind: new BT.Blackboard(), strafe: 1, think: 0, likes: Object.fromEntries(Object.keys(GEAR).map(k => [k, rand(0, 1.5)])), modLikes: Object.fromEntries(S.MOD_IDS.map(k => [k, rand(0, 1.0)])) });
+    if (bot) Object.assign(p, { strafe: 1, think: 0, likes: Object.fromEntries(Object.keys(GEAR).map(k => [k, rand(0, 1.5)])), modLikes: Object.fromEntries(S.MOD_IDS.map(k => [k, rand(0, 1.0)])) });
     players[p.id] = p;
     for (const [type, d] of join) input(p, type, d);
     // people play together, and play at once: during most of a match you drop straight in (early on a bot makes
@@ -1012,34 +1010,17 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     b.dx = dx / d; b.dy = dy / d;
   }
 
-  // the bot's brain, as a behavior tree: look around, then the first of these that applies
+  // the bot's brain, as a priority list with commitment: look around, then the first of these that applies
   //   flee -> back off when badly hurt      extract -> get to a pad        fight -> keep at range, strafe, duck into cover
   //   hunt -> go where a rig was last seen, or a shot was heard            camp -> wait in cover near an open pad
   //   search -> wait at a crate             loot -> go get something
   // Once an action starts it holds for a moment (hold, seconds): nothing but fleeing can cut in, so a bot doesn't
   // flip between two things every tick (toward a pad, away from a rig, toward the pad...). A rig in sight cuts short
   // a hunt or a camp, and a rig shooting at us cuts short the walk to a pad.
-  let brain = null;
-  function makeBrain() {
-    const { BehaviorTree, Sequence, Selector, Action, SUCCESS, FAILURE } = BT;
-    class Do extends Action {   // an action from a function: true is success, false is failure
-      constructor(name, fn, hold = 0, urgent = false) { super({ name }); Object.assign(this, { fn, hold, urgent }); }
-      tick(t) {
-        const b = t.target, h = b.hold && time < b.hold.until ? b.hold : null;
-        if (h && h.name !== this.name && !(this.urgent === true || this.urgent?.includes(h.name))) return FAILURE;   // something else has the floor
-        if (!this.fn(b)) { if (h) b.hold = null; return FAILURE; }
-        if (this.hold && (!h || h.name !== this.name)) b.hold = { name: this.name, until: time + this.hold };
-        b.act = this.name; return SUCCESS;   // act: what it's doing, for debugging
-      }
-    }
-    const tree = new BehaviorTree();
-    tree.setRoot(new Sequence({ children: [
-      new Do('look', look, 0, true),
-      new Selector({ children: [new Do('flee', flee, 1.5, true), new Do('extract', goExtract, 2.5), new Do('fight', fight, 0.8, ['hunt', 'camp']), new Do('hunt', hunt, 1.5),
-        new Do('camp', camp, 2), new Do('search', search), new Do('loot', loot)] }),
-    ] }));
-    return tree;
-  }
+  const BOT_ACTS = [
+    ['flee', flee, 1.5, true], ['extract', goExtract, 2.5, false], ['fight', fight, 0.8, ['hunt', 'camp']],
+    ['hunt', hunt, 1.5, false], ['camp', camp, 2, false], ['search', search, 0, false], ['loot', loot, 0, false],
+  ];
   let H = 0;   // the half-map, for this tick
   function look(b) {   // a few times a second: who's the threat?
     if (time <= b.think) return true;
@@ -1180,8 +1161,14 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   }
   function botThink(b, half) {
     H = half;
-    brain = brain || makeBrain();
-    brain.tick(b.mind, b);
+    look(b);
+    for (const [name, fn, hold, urgent] of BOT_ACTS) {
+      const h = b.hold && time < b.hold.until ? b.hold : null;
+      if (h && h.name !== name && !(urgent === true || urgent?.includes(h.name))) continue;   // something else has the floor
+      if (!fn(b)) { if (h) b.hold = null; continue; }
+      if (hold && (!h || h.name !== name)) b.hold = { name, until: time + hold };
+      b.act = name; return;   // act: what it's doing, for debugging
+    }
   }
 
   // ---------- shooting: players aim and pull the trigger; bots pick a target and aim for it ----------

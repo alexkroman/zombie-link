@@ -329,10 +329,69 @@
   #archive button:disabled { opacity: 0.42; }
   #archive .x { min-width: 72px; min-height: 42px; padding: 0 12px; background: #1a140e; color: #e8b830; border: 2px solid #4a3822; box-shadow: 2px 2px 0 #000; flex-shrink: 0; }
   #archive .x:hover { border-color: #e8b830; color: #fff3cf; filter: none; }
+
+  /* ---------- live HUD, banners & touch sticks ---------- */
+  #game canvas { width: 100%; height: 100%; }
+  #hud { position: fixed; inset: 0; z-index: 1; pointer-events: none; font: bold 10px/1.3 ui-monospace, Menlo, Consolas, monospace; color: #e8dcc0; text-transform: uppercase; text-shadow: 1px 1px 0 #000; }
+  #hud .plate { position: fixed; background: #0b0a08b8; border: 1px solid #3a2c1c; padding: 5px 7px; }
+  #hud .top-c { top: 6px; left: 50%; transform: translateX(-50%); text-align: center; min-width: 162px; padding: 4px 10px; }
+  #hud .top-c .rigs { font-size: 13px; letter-spacing: 0.8px; }
+  #hud .top-c .gates { font-size: 10px; }
+  #hud .top-c .dir { font-size: 10px; letter-spacing: 0.4px; }
+  #hud .top-l { top: 6px; left: 6px; max-width: min(240px, 42vw); display: flex; flex-direction: column; gap: 3px; }
+  #hud .hp-row { display: flex; align-items: center; gap: 5px; }
+  #hud .bars { width: 78px; display: flex; flex-direction: column; gap: 2px; background: #0b0a08; padding: 2px; }
+  #hud .bar { height: 7px; background: #3a0c10; } #hud .bar i { display: block; height: 100%; background: #d8232e; }
+  #hud .bar.ar { height: 3px; background: #102234; } #hud .bar.ar i { background: #7ab8ff; }
+  #hud .bar.ds { height: 3px; background: #0d1b1e; } #hud .bar.ds i { background: #2a7a80; } #hud .bar.ds.ok i { background: #7fe0ff; }
+  #hud .bar.crack { outline: 1px solid #fff; }
+  #hud .kit { display: flex; flex-direction: column; gap: 1px; font-size: 9px; }
+  #hud .kit .ammo { margin-left: 5px; color: #e8dcc0; }
+  #hud .kit .mods { color: #bfe8ff; }
+  #hud .kit .tr { color: #7ff0c8; border: none; padding: 0; background: none; font-size: 9px; }
+  #hud .bag-row { display: flex; gap: 2px; margin: 1px 0; }
+  #hud .slot { width: 10px; height: 10px; border: 1px solid #5a5248; background: #0b0a08; position: relative; }
+  #hud .slot.safe { border-color: #8ce36a; }
+  #hud .slot i { position: absolute; left: 1px; right: 1px; bottom: 1px; display: block; background: #e8b830; }
+  #hud .slot.relic i { top: 1px; background: #bfe8ff; }
+  #hud .slot.mat i { top: 1px; background: #ff8c42; box-shadow: inset 0 0 0 1px #fff3cf; }
+  #hud .info { font-size: 9px; display: flex; flex-wrap: wrap; gap: 6px; }
+  #hud .bounty { font-size: 9px; color: #ffd27a; }
+  #hud .top-r { top: 6px; right: 10px; text-align: right; min-width: 84px; padding: 2px 6px; font-size: 10px; }
+  #hud .feed { top: 120px; right: 10px; max-width: min(260px, 44vw); text-align: right; font-size: 9px; padding: 4px 6px; background: #0b0a08a8; border-color: #2c2218; display: flex; flex-direction: column; gap: 1px; }
+  #hud .feed.spec { top: 112px; } #hud .feed.lobby { top: 28px; }
+  #hud .lift-box { position: fixed; top: 28%; left: 50%; transform: translateX(-50%); background: #0b0a08d4; border: 1px solid #3ddbd9; padding: 8px 16px; text-align: center; }
+  #hud .lift-box b { display: block; font-size: 16px; color: #bff8ff; }
+  #hud .lift-box span { font-size: 11px; color: #8ce36a; }
+  #hud .center-msg { position: fixed; left: 50%; transform: translateX(-50%); text-align: center; }
+  #hud .banner { position: fixed; left: 0; right: 0; background: #0e0a06e0; border-top: 2px solid #6a3a14; border-bottom: 2px solid #6a3a14; padding: 10px 14px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  #hud .banner .hi { background: #e8b83028; padding: 1px 10px; }
+  #hud .strip { position: fixed; left: 0; right: 0; top: 72px; background: #0e0a06d0; border-top: 1px solid #6a3a14; border-bottom: 2px solid #6a3a14; padding: 5px 10px; text-align: center; }
+  #hud .upd { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); color: #bff8ff; font-size: 10px; }
+  @media (min-width: 620px) {
+    #hud { font-size: 12px; }
+    #hud .top-c { min-width: 210px; } #hud .top-c .rigs { font-size: 16px; } #hud .top-c .gates, #hud .top-c .dir { font-size: 12px; }
+    #hud .bars { width: 112px; } #hud .bar { height: 10px; } #hud .bar.ar { height: 4px; }
+    #hud .kit, #hud .info, #hud .bounty, #hud .feed { font-size: 11px; }
+    #hud .slot { width: 12px; height: 12px; }
+  }
+  #sticks { position: fixed; inset: 0; z-index: 1; pointer-events: none; display: none; }
+  #sticks .zone { position: fixed; width: 136px; height: 136px; pointer-events: auto; touch-action: none; }
+  #sticks .zone .lbl { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font: bold 11px ui-monospace, Menlo, Consolas, monospace; text-shadow: 1px 1px 0 #000; pointer-events: none; }
+  #sticks .aim-ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #dash-btn { position: fixed; width: 52px; height: 52px; border-radius: 50%; border: 3px solid #7fe0ffd9; background: #3ddbd938; color: #e8ffff;
+    font: bold 16px ui-monospace, Menlo, Consolas, monospace; pointer-events: auto; touch-action: none; padding: 0; display: flex; align-items: center; justify-content: center; }
+  #dash-btn svg { position: absolute; inset: -3px; width: 52px; height: 52px; pointer-events: none; }
 </style>
 </head>
 <body>
 <div id="game"></div>
+<div id="hud"></div>
+<div id="sticks">
+  <div id="stick-l" class="zone"><span class="lbl" style="color:#e8c896">MOVE</span></div>
+  <div id="stick-r" class="zone"><svg class="aim-ring" viewBox="0 0 136 136"><circle class="bg" cx="68" cy="68" r="62" fill="none" stroke="none" stroke-width="4"/><circle class="fg" cx="68" cy="68" r="62" fill="none" stroke="none" stroke-width="3" transform="rotate(-90 68 68)"/></svg><span class="lbl" style="color:#ffd27a">AIM</span></div>
+  <button id="dash-btn" aria-label="Dash"><span>»</span><svg viewBox="0 0 52 52"><circle class="cd" cx="26" cy="26" r="24" fill="none" stroke="#7fe0ff" stroke-width="3" transform="rotate(-90 26 26)"/></svg></button>
+</div>
 <div id="offer"></div>
 <div id="builds"></div>
 <div id="modbench"></div>
@@ -366,7 +425,6 @@
     </div>
   </div>
 </div>
-<script src="/phaser.min.js"></script>
 <script src="/bundle.js"></script>
 </body>
 </html>
