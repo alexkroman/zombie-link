@@ -10,6 +10,7 @@
     "test": "node --test",
     "balance": "node tools/balance.js",
     "duels": "node tools/duels.js",
+    "economy": "node tools/economy.js",
     "playtest": "node tools/playtest.js",
     "logs": "node tools/logs.js"
   },

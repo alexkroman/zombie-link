@@ -61,6 +61,7 @@ Open http://<your-computer-ip>:3000 on phones on the same Wi-Fi.
     npm test                       # the rules: lobby, builds, extraction, vaults and relics, seeded replays
     npm run balance -- 40          # 40 bot-only matches + 1-on-1 player duels: length, extraction, gear, duels, space
     npm run duels -- 4             # standalone 1-on-1 player duels (weapons, twins, armors, gadgets, builds, plating)
+    npm run economy -- 30          # what 30 bot matches pay, what everything costs, and how long the progression loop lasts
     npm run playtest -- --phones 2 # scripted iPhones play a real match against a local server
     npm run logs                   # how real people play on the live server (see Play log below)
 
@@ -73,6 +74,15 @@ people sharing?), how often the Seal came (30-50%) and how often everyone left t
 Bots fight anyone on a pad, so riders only means something in `npm run logs`, which prints the same scorecard
 for people's lifts on the live server. It also reports the bag (how many lives fill it, and when), the Seal
 (lives it hurt, sentries downed), lifts called, what the safe pocket kept, and how long a server step takes.
+
+The economy run (`tools/economy.js`, checked by `test/economy.test.js`) counts what each life banks the way the
+phone does (salvage, named materials, bounties, kill bounties, the safe pocket, relics, Seal Cores), then walks an
+average operator through every permanent upgrade (plating, energy, rig mods, Mk II/III) on that income. It reports
+scarcity (cores and relics a life, vaults cracked), how unevenly income falls (gini, the top 10%'s share), whether
+harder bounties are harder and still worth it, the first purchase, the gaps between purchases, when everything is
+bought and the archive full, whether salvage or Seal Cores is the long pole, and what a launch still costs once
+there's nothing left to buy. The test also checks the price tables on their own: no profit from craft, upgrade,
+dismantle or fence loops, prices that rise with gear power and with each step of an upgrade track.
 
 Every tunable number (lobby length, gate time, pad schedule, bot calm time, vaults...) is in the `T`
 table in `src/server/match/tuning.js`, and any of them can be overridden without editing code:
