@@ -670,9 +670,16 @@ function modColNew(weaponKey, mods, modId) {
 }
 function pickLoot(i) { lootPick = lootIds[(i + lootIds.length) % lootIds.length] || 0; cardKey = ''; }
 function hush(swap) { hushed = { ids: new Set(lootIds), until: swap ? performance.now() + 800 : 0 }; card.style.display = 'none'; cardKey = ''; }
+// what a swap puts down (your old gun, armor, gadget or mod) isn't offered back while you stand there: only once
+// you've walked out of its reach and come back to it
+const putDown = { ids: new Set(), was: new Set(), had: new Set(), until: 0 };
 function equipLoot(slot) {
   if (!room || !lootPick) return;
-  const taken = lootPick, rest = lootIds.filter(id => id !== taken);
+  const taken = lootPick, rest = lootIds.filter(id => id !== taken), self = meState();
+  if (self) {
+    putDown.was = new Set([...[self.weapon, self.armor, self.gadget].filter(Boolean).map(v => `g${v}`), ...S.cleanMods(self.mods || '').map(v => `d${v}`)]);
+    putDown.had = new Set(room.state.items.keys()); putDown.until = performance.now() + 2500;
+  }
   room.send('equip', slot === undefined ? { id: taken } : { id: taken, slot });
   if (rest.length) { lootPick = rest[0]; cardKey = ''; }
   else hush(true);
@@ -701,7 +708,10 @@ function updateLoot(self, st, at) {
   const myMods = S.cleanMods(modsStr);
   if (moved > 4 || st.items.size !== lootScanAt.n || sig !== lootScanAt.sig || now - lootScanAt.t > 100) {
     near = [];
+    const still = new Set();
     st.items.forEach((it, id) => {
+      const lying = Math.hypot(it.x - at.x, it.y - at.y) < REACH + 12;
+      if (putDown.ids.has(id) ? lying : lying && now < putDown.until && !putDown.had.has(id) && putDown.was.has(it.k + it.v)) { still.add(id); return; }
       const g = it.k === 'g' ? GEAR[it.v] : null;
       const slIdx = g ? SLOTS.indexOf(g.slot) : -1;
       const betterOrDiff = g && (it.v !== kit[slIdx] || S.clampTier(it.t) > tiers[slIdx]);
@@ -710,6 +720,7 @@ function updateLoot(self, st, at) {
       const d = Math.hypot(it.x - at.x, it.y - at.y);
       if (d < REACH && !(phys && S.lineBlocked(phys, at, it))) near.push({ id: +id, k: it.k, v: it.v, t: it.t || 1, d });
     });
+    putDown.ids = still;
     near.sort((a, b) => a.d - b.d);
     lootScanAt = { x: at.x, y: at.y, t: now, n: st.items.size, near, sig };
   }
