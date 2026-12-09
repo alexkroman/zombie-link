@@ -1,6 +1,6 @@
 // Pure-JS 2D spatial grid collision, movement, ray/shape casts, and aim assist.
 // Shared by the server and the phone so client prediction and server authority agree identically.
-import { ASSIST, PRECISION, RAIDER_R } from './constants.js';
+import { ASSIST, CRIT_AT, PRECISION, RAIDER_R } from './constants.js';
 
 // collision groups: what a query or a collider is, and what it touches
 // a fence (k 'f', chain-link) stops a drone but not a shot or a look: it's in its own group, which only movement checks
@@ -377,6 +377,20 @@ export function isCritLock(me, a, W, target) {
   const off = angleOff(Math.atan2(target.y - me.y, target.x - me.x), a);
   const side = d * Math.sin(Math.min(off, Math.PI / 2));
   return off <= PRECISION.cone && side <= PRECISION.width;
+}
+
+// does the gun's own crit rule hold right now, as far as its holder can tell? (the HUD's yellow brackets.) A core gun's
+// is the precision lock; a rule that's only settled when the shot lands (a bank, a wall behind the target) reads false
+export function critReady(me, a, W, target) {
+  const on = W && W.crit ? W.crit.on : 'core';
+  if (on === 'core') return isCritLock(me, a, W, target);
+  if (!target || !W) return false;
+  const d = Math.hypot(target.x - me.x, target.y - me.y);
+  if (on === 'close') return d <= CRIT_AT.close;
+  if (on === 'far') return d >= CRIT_AT.far;
+  if (on === 'exposed') return target.ar !== undefined && target.ar <= 0;
+  if (on === 'flank') { const ta = target.aim ?? target.a; return ta !== undefined && d > 1 && ((target.x - me.x) * Math.cos(ta) + (target.y - me.y) * Math.sin(ta)) / d > CRIT_AT.flank; }
+  return false;
 }
 
 // the drone to lock onto: in range, close to the aim line at angle a, not behind a wall

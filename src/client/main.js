@@ -612,8 +612,12 @@ const statsOf = g => !g ? [] : g.slot === 'weapon'
 const TOP = {};   // the best of each stat in each slot, for the bars
 for (const g of Object.values(GEAR)) for (const [k, v] of statsOf(g)) TOP[g.slot + k] = Math.max(TOP[g.slot + k] || 0, v);
 function traitPills(keyOrObj, mods) {
-  const ts = S.traitsOf(keyOrObj, mods);
-  return html`<div class="traits">${ts.map(t => html`<span class="tr" style="color:${t.color};border-color:${t.color}">${t.tag}</span>`)}</div>`;
+  const ts = S.traitsOf(keyOrObj, mods), cr = S.critRule(keyOrObj), g = typeof keyOrObj === 'string' ? GEAR[keyOrObj] : keyOrObj;
+  const cs = g && g.slot === 'weapon' ? S.combosOf(g, mods || []) : [];
+  return html`<div class="traits">${ts.map(t => html`<span class="tr" style="color:${t.color};border-color:${t.color}">${t.tag}</span>`)}${
+    cs.map(c => html`<span class="tr" title=${c.desc} style="color:#0b0a08;background:${c.color};border-color:${c.color}">${c.name}</span>`)}${
+    cr ? html`<span class="tr" title=${cr.desc} style="color:#ffd23f;border-color:#ffd23f">${cr.tag}</span>` : nothing}</div>${
+    cr ? html`<div class="ds" style="color:#c8b060">CRITS ON ${cr.desc}${cs.map(c => html`<br><span style="color:${c.color}">${c.name}: ${c.desc}</span>`)}</div>` : nothing}`;
 }
 function statRows(g, other, showMarks) {
   if (!g) return nothing;
@@ -946,7 +950,7 @@ class Battle {
     const sobj = this.sobj || (this.sobj = {});
     st.sentries.forEach((q, id) => {
       const k = 's' + id, o = sobj[k] || (sobj[k] = { id: k, x: 0, y: 0, s: 'in' });
-      o.x = q.x; o.y = q.y; o.s = 'in';
+      o.x = q.x; o.y = q.y; o.s = 'in'; o.a = q.a; o.ar = 0;
       others.push(o);
     });
     const prev = this.lock && this.lock.s === 'in' ? this.lock : null;
@@ -1420,7 +1424,7 @@ class Battle {
     const sents = [];
     st.sentries.forEach((q, id) => {
       const k = 's' + id, r = shown(q), s = this.seen[k] || (this.seen[k] = { rx: r.x, ry: r.y }); s.rx = r.x; s.ry = r.y;
-      const o = (this.sobj ||= {})[k] || (this.sobj[k] = { id: k }); Object.assign(o, { x: q.x, y: q.y, s: 'in' }); sents.push(o);
+      const o = (this.sobj ||= {})[k] || (this.sobj[k] = { id: k }); Object.assign(o, { x: q.x, y: q.y, s: 'in', a: q.a, ar: 0 }); sents.push(o);
       const X = Math.round(r.x / U), Y = Math.round(r.y / U), bob = Math.round(Math.sin(now / 300 + X) * 1), boss = !!q.e;
       fillR(c, X - (boss ? 6 : 4), Y + 3, boss ? 13 : 9, 2, '#000', 0.45);
       const hurt = q.hurt || now - (this.flashT[+id] ?? -1e9) < 90;
@@ -1456,10 +1460,13 @@ class Battle {
       for (let i = 6; i < (q.on ? (boss ? 48 : 40) : (boss ? 32 : 26)); i += 3) c.fillRect(Math.round(X + Math.cos(q.a + sw) * i), Math.round(Y - 5 + bob + Math.sin(q.a + sw) * i), 1, 1);
       c.globalAlpha = 1;
       const kind = S.SENTRY_KINDS[q.k] || 'watcher';
-      if (q.ch > 0 && !boss) {   // a lancer charging: its beam, brighter as the shot comes
-        const f = q.ch / 100, L = Math.round(380 / U), blink = f > 0.75 && Math.floor(now / 60) % 2;
-        c.globalAlpha = 0.25 + 0.6 * f; c.fillStyle = blink ? '#ffffff' : '#ff2a2a';
-        for (let i = 6; i < L; i += f > 0.5 ? 1 : 2) c.fillRect(Math.round(X + Math.cos(q.a) * i), Math.round(Y - 5 + bob + Math.sin(q.a) * i), 1, 1);
+      if (q.ch > 0) {   // winding up a move: what's coming shows, brighter as it comes, blinking just before
+        // a lancer's (and the Warden's lance's) beam; a watcher's fan, as the cone it will sweep; a hound's lunge, as the line it will take
+        const f = q.ch / 100, blink = f > 0.75 && Math.floor(now / 60) % 2;
+        const [len, col, arms] = boss ? [400, '#ff2a2a', [-0.012, 0, 0.012]] : kind === 'watcher' ? [300, '#ffb020', [-0.32, -0.16, 0, 0.16, 0.32]] : kind === 'hound' ? [185, '#ff7a2a', [0]] : [380, '#ff2a2a', [0]];
+        const L = Math.round(len / U);
+        c.globalAlpha = 0.25 + 0.6 * f; c.fillStyle = blink ? '#ffffff' : col;
+        for (const da of arms) for (let i = 6; i < L; i += f > 0.5 || arms.length > 1 ? (arms.length > 3 ? 3 : 1) : 2) c.fillRect(Math.round(X + Math.cos(q.a + da) * i), Math.round(Y - 5 + bob + Math.sin(q.a + da) * i), 1, 1);
         c.globalAlpha = 1;
       }
       canvasText(c, boss ? (q.name || 'WARDEN') : S.SENTRY_LABEL[kind], X, Y - (boss ? 21 : 17) + bob, 1, boss ? (q.on ? '#ff5a3a' : '#ffbf3f') : (q.on ? '#ff7a5a' : '#e8b830'), 'center');
@@ -1467,6 +1474,7 @@ class Battle {
       if (boss || q.hp < hpMax) {
         const bw = boss ? 17 : 11, bx = X - Math.floor(bw / 2), by = Y - (boss ? 15 : 12);
         fillR(c, bx, by, bw, 3, '#0b0a08'); fillR(c, bx + 1, by + 1, Math.max(1, Math.round((bw - 2) * Math.min(1, q.hp / hpMax))), 1, boss ? '#ff6a3a' : '#e8b830');
+        if (boss) for (const ph of [1 / 3, 2 / 3]) fillR(c, bx + 1 + Math.round((bw - 2) * ph), by, 1, 3, '#0b0a08');   // the Warden's three phases
       }
     });
     if (this.shells && this.shells.length) {   // where mortar shells will land: a ring closing in on the spot
@@ -1485,7 +1493,7 @@ class Battle {
     if (self.s === 'in' && aimA !== null && GEAR[self.weapon]) {
       const W = stepWeaponFor(self) || S.weaponStats(self.weapon, self.mods), s = pos(self), X = Math.round(s.rx / U), Y = Math.round(s.ry / U) - 3;
       const lock = this.lock && this.lock.s === 'in' ? this.lock : null;
-      const crit = lock && S.isCritLock(self, aimA, W, lock);
+      const crit = lock && S.critReady(self, aimA, W, lock);
       let a = aimA, rr = S.REACH / U; const rg = W.range / U;
       if (lock) {
         const t = pos(lock), TX = Math.round(t.rx / U), TY = Math.round(t.ry / U) - 3;
@@ -1719,7 +1727,7 @@ class Battle {
     const [dirTxt, dirCol] = self.ext > 0 ? ['HOLD PAD TO EXTRACT!', '#8ce36a'] : isFull ? ['BAG FULL: GO TO A LIFT', blink ? '#ff9f1c' : '#ffd27a']
       : pad && pad.call ? [`LIFT CALLED ${padFar}M AWAY`, '#bff8ff'] : pad && pad.open ? [`LIFT OPEN ${padFar}M AWAY`, '#8ce36a'] : ['LOOT CRATES + VAULTS', '#d8c8a8'];
     const myMods = live ? S.cleanMods(self.mods) : [], curW = live ? S.weaponStats(self.weapon, myMods) : null;
-    const activeTraits = live ? [...S.traitsOf(self.weapon, myMods), ...S.traitsOf(self.armor)] : [];
+    const activeTraits = live ? [...S.traitsOf(self.weapon, myMods), ...S.traitsOf(self.armor), ...S.combosOf(self.weapon, myMods).map(c => ({ tag: c.name })), ...(S.critRule(self.weapon) ? [S.critRule(self.weapon)] : [])] : [];
     const tierMap = { [self.weapon]: self.wt || 1, [self.armor]: self.at || 1, [self.gadget]: self.gt || 1 }, meFx = S.rigModEffects(activeRigMods);
     const kitRows = live ? [self.weapon, self.armor, self.gadget].filter(v => GEAR[v]) : [];
     const bountyRaw = launchedJob ? (jobDone === 'half' ? 'MISSION DONE: EXTRACT' : jobDone ? 'MISSION DONE' : `MISSION: ${launchedJob.desc}`) : '';
