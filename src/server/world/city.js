@@ -5,7 +5,6 @@ import { T } from './tuning.js';
 let Recast = null;
 export async function init() {
   if (Recast) return;
-  await S.initPhysics();
   const rn = await import('recast-navigation');
   await rn.init();
   Recast = { NavMeshQuery: rn.NavMeshQuery, importNavMesh: rn.importNavMesh, ...(await import('@recast-navigation/generators')) };

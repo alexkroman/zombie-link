@@ -2,15 +2,8 @@
 // Shared by the server and the phone so client prediction and server authority agree identically.
 import { ASSIST, CRIT_AT, PRECISION, RAIDER_R } from './constants.js';
 
-// collision groups: what a query or a collider is, and what it touches
-// a fence (k 'f', chain-link) stops a drone but not a shot or a look: it's in its own group, which only movement checks
-const WALL = 1, DRONE = 2, FENCE = 4;
-const groups = (member, filter) => (member << 16) | filter;
-const WALLS_ONLY = groups(0xffff, WALL);
+// a fence (k 'f', chain-link) stops a drone but not a shot or a look
 export const seeThrough = w => w.k === 'f';   // shots and sight pass it
-
-export const RAPIER = null;
-export const initPhysics = () => Promise.resolve();
 
 const GRID_CELL = 128, SKIN = 0.5, DRONE_SOLID_R = RAIDER_R + SKIN, SHOT_R = 2;
 
@@ -51,7 +44,6 @@ export function makeWorld(walls) {
   return {
     walls: ws, cells, minCx, minCy, cols, rows, stamp: 0,
     drones: [], nextHandle: 0, owner: new Map(),
-    world: { free() {} },
   };
 }
 
@@ -331,9 +323,8 @@ export function castWallRay(phys, x, y, vx, vy, dt) {
 }
 
 // closest point on any solid wall collider, or null
-export function projectWall(phys, x, y, filter = WALLS_ONLY) {
+export function projectWall(phys, x, y) {
   if (!phys || !phys.walls.length) return null;
-  const solidOnly = filter === WALLS_ONLY;
   let ws = phys.walls;
   if (phys.cols) {   // the walls within a few cells (the closest is almost always there); the whole city only if none is
     const near = new Set(), R = 2;
@@ -346,7 +337,7 @@ export function projectWall(phys, x, y, filter = WALLS_ONLY) {
   let bestD2 = Infinity, bestX = 0, bestY = 0, bestInside = false;
   for (let i = 0; i < ws.length; i++) {
     const w = ws[i];
-    if (solidOnly && !w.solid) continue;
+    if (!w.solid) continue;
     const inside = x >= w.x0 && x <= w.x1 && y >= w.y0 && y <= w.y1;
     let px, py, d2;
     if (inside) {

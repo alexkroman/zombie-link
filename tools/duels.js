@@ -7,27 +7,18 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as G from '../src/server/world/index.js';
 import * as S from '../src/shared/sim.js';
+import { pct } from './stats.js';
 
 const WEAPONS = Object.keys(G.GEAR).filter(k => G.GEAR[k].slot === 'weapon');
-const LOOT_WEAPONS = WEAPONS.filter(k => !S.SIDEARMS.includes(k) && !G.GEAR[k].boss);
+const LOOT_WEAPONS = G.LOOT.filter(k => G.GEAR[k].slot === 'weapon');
 const ARMORS = ['', ...Object.keys(G.GEAR).filter(k => G.GEAR[k].slot === 'armor')];
 const GADGETS = ['', 'stim', 'medic'];
 const BUILDS = Object.keys(G.BUILDS);
 const RANGES = [130, 220, 320];   // close (scatter), mid (street), long (lane)
 const MAX_TIME = 20;              // seconds before a stalemate is called a draw
 
-const seeded = seed => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
+const { seeded } = S;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const pct = (a, p) => {
-  if (!a.length) return NaN;
-  const s = [...a].sort((x, y) => x - y);
-  return s[Math.min(s.length - 1, Math.floor(p * s.length))];
-};
 
 // Flanking walls: clear line of sight down the lane so duelists don't get stuck on opposite sides
 // of a pillar, while keeping walls close enough for ricochet bounces, blast splash, and strafe pressure.

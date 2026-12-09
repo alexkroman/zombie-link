@@ -14,6 +14,7 @@ import { parseArgs } from 'node:util';
 import fs from 'node:fs';
 import * as S from '../src/shared/sim.js';
 import { liftReport } from './lift.js';
+import { pct, fmt } from './stats.js';
 
 const SERVICE = process.env.RENDER_SERVICE || 'srv-dcbof7brjlhs73c6896g', OWNER = 'tea-cspv7jggph6c73d096tg';   // braking-light.onrender.com (RENDER_SERVICE=srv-dcahvi0jo6nc73bf0fa0 reads the old rustfall.onrender.com)
 const { values: cli } = parseArgs({ options: { days: { type: 'string', default: '7' }, file: { type: 'string', default: '' }, since: { type: 'string', default: '' } }, strict: false });
@@ -48,11 +49,9 @@ const joins = ev.filter(e => e.t === 'join'), leaves = ev.filter(e => e.t === 'l
 if (!lives.length && !joins.length) { console.log(`no play logged ${FILE ? 'in ' + FILE : `in the last ${DAYS} days`}`); process.exit(0); }
 
 const md = a => (a.length ? pct(a, 0.5) : '-');   // a median, or '-' when there's nothing
-const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : NaN; };
 const tally2 = (a, f) => { const o = {}; for (const l of a) { const k = f(l) || '?'; o[k] = (o[k] || 0) + 1; } return Object.entries(o).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${(100 * v / a.length).toFixed(0)}%`).join(', '); };
 const share = (a, f) => (a.length ? (100 * a.filter(f).length / a.length).toFixed(0) + '%' : '-');
 const sum = (a, f) => a.reduce((s, v) => s + f(v), 0);
-const fmt = s => { if (!isFinite(s)) return '-'; s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const day = at => at.slice(0, 10), addDay = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 const people = [...new Set(joins.map(j => j.anon).filter(Boolean))];
 

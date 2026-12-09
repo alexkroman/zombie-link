@@ -139,26 +139,16 @@ export function mirror(m, st, clients) {
     copy(s, PLAYER, p, m);
   }
 
-  const sents = m.sentries;
-  let activeSents = 0;
+  // the sentries in the field, as players above: any other (down, or gone from the world) leaves the state
+  const sents = m.sentries, liveIds = new Set();
   for (let i = 0; i < sents.length; i++) {
-    const q = sents[i];
-    const key = String(q.id);
-    if (q.state !== 'in') {
-      const old = st.sentries.get(key);
-      if (old) { st.sentries.delete(key); unsee(clients, old); }
-      continue;
-    }
-    activeSents++;
+    const q = sents[i]; if (q.state !== 'in') continue;
+    const key = String(q.id); liveIds.add(key);
     let s = st.sentries.get(key);
     if (!s) { s = new Sentry(); st.sentries.set(key, s); }
     copy(s, SENTRY, q, m);
   }
-  if (st.sentries.size !== activeSents) {
-    const liveIds = new Set();
-    for (let i = 0; i < sents.length; i++) if (sents[i].state === 'in') liveIds.add(String(sents[i].id));
-    st.sentries.forEach((s, key) => { if (!liveIds.has(key)) { st.sentries.delete(key); unsee(clients, s); } });
-  }
+  st.sentries.forEach((s, key) => { if (!liveIds.has(key)) { st.sentries.delete(key); unsee(clients, s); } });
 
   const ver = m.ver;
   if (st._itemsVer !== ver.items || st.items.size !== m.items.length) {

@@ -59,8 +59,7 @@ export function spread(cs, d) {
 
 // a profile (ladder.js) as a duel kit (tools/duels.js), the way the server launches it. looted: a while into a run,
 // when a rig that launched without its own gear has found an ordinary gun (and usually armor) in the crates
-const LOOT_W = Object.keys(S.GEAR).filter(k => S.GEAR[k].slot === 'weapon' && !S.SIDEARMS.includes(k) && !S.GEAR[k].boss);
-const LOOT_A = Object.keys(S.GEAR).filter(k => S.GEAR[k].slot === 'armor' && !S.GEAR[k].boss);
+const LOOT_W = G.LOOT.filter(k => S.GEAR[k].slot === 'weapon'), LOOT_A = G.LOOT.filter(k => S.GEAR[k].slot === 'armor');
 export function duelKit(pr, side = 'human', looted = null) {
   const b = S.buildFor(pr.build, side), kit = { ...S.BUILDS[b].kit, build: b, tiers: { weapon: 1, armor: 1, gadget: 1 } };
   if (pr.carry) for (const sl of S.SLOTS) if (pr.carry[sl]) { kit[sl] = pr.carry[sl]; kit.tiers[sl] = pr.carryTiers[sl]; }

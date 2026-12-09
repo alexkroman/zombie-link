@@ -12,12 +12,7 @@ import * as S from '../src/shared/sim.js';
 
 await G.init();
 
-const seeded = seed => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
+const { seeded } = S;
 
 test('1-on-1 player duels are deterministic for the same seed', () => {
   const a1 = D.makeArena([], 42), a2 = D.makeArena([], 42);
@@ -179,13 +174,13 @@ target('no weapon mod badly hurts a gun (30%+ vs it bare)', expect => {
 
 // ---------- builds and progression ----------
 test('paying for a build buys an edge, not a win', () => {
-  const paid = Object.keys(G.BUILDS).filter(k => G.BUILDS[k].cost), free = Object.keys(G.BUILDS).filter(k => !G.BUILDS[k].cost);
+  const paid = G.PAID, free = Object.keys(G.BUILDS).filter(k => !G.BUILDS[k].cost);
   for (const k of Object.keys(G.BUILDS)) within(wr(res.builds[k]), [0.15, 0.85], `${k}`);
   const m = med(paid.map(k => wr(res.builds[k])));
   for (const k of free) assert.ok(wr(res.builds[k]) <= m, `free ${k} wins ${pc(wr(res.builds[k]))}, the paid builds' median ${pc(m)}`);
 });
 target('every paid build is competitive (35%-70%)', expect => {
-  for (const k of Object.keys(G.BUILDS).filter(k => G.BUILDS[k].cost)) expect(...band(wr(res.builds[k]), [0.35, 0.7], `${k}`));
+  for (const k of G.PAID) expect(...band(wr(res.builds[k]), [0.35, 0.7], `${k}`));
 });
 
 test('mirror fights: quick without armor, longer with it, and the first shot helps without deciding it', () => {

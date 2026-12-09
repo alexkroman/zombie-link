@@ -117,7 +117,7 @@ test('income is spread like a risky game: getting out pays, going down still lea
   assert.ok(I.zero < 0.6, `${(100 * I.zero).toFixed(0)}% of lives bring nothing home`);
   assert.ok(I.outMean >= 3 * I.downMean, `getting out brings ${I.outMean.toFixed(0)}, going down ${I.downMean.toFixed(0)}: extraction should be the big win`);
   assert.ok(I.downMean > 0, 'the safe pocket, kills and half-paid bounties should soften going down');
-  const paid = Object.keys(S.BUILDS).filter(k => S.BUILDS[k].cost), cost = paid.reduce((t, k) => t + S.buildCost(k), 0) / paid.length;
+  const paid = G.PAID, cost = paid.reduce((t, k) => t + S.buildCost(k), 0) / paid.length;
   assert.ok(I.mean >= cost, `an average life brings ${I.mean.toFixed(0)}, a paid build costs ${cost.toFixed(0)}: a launch should pay for itself on an average run`);
 });
 
