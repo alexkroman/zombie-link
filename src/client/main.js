@@ -87,28 +87,33 @@ const carryNames = () => {
 const dayOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const clockOf = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const today = () => dayOf(new Date()), yesterday = () => dayOf(new Date(Date.now() - 864e5));
+// each saved value is read on its own: one that won't parse (or isn't the shape it should be) falls back alone, so it
+// can't leave the rest at their defaults for the next save to write over the real ones
+const parsed = (s, d) => { if (s === undefined || s === null || s === '') return d; try { const v = JSON.parse(s); return v ?? d; } catch { return d; } };
+const arr = (s, d = []) => { const v = parsed(s, d); return Array.isArray(v) ? v : d; };
+const obj = (s, d = {}) => { const v = parsed(s, d); return v && typeof v === 'object' && !Array.isArray(v) ? v : d; };
 try {
   // a new pilot gets a callsign from the list, kept from then on; they can type their own or roll another
   if (!localStorage.rname) localStorage.rname = S.randomPilotName();
   if (localStorage.rstash !== undefined) stash = +localStorage.rstash || 0;
   if (localStorage.rcores !== undefined) cores = Math.max(0, +localStorage.rcores || 0);
-  archive = JSON.parse(localStorage.rarchive || '[]').filter(r => S.RELICS.includes(r));
+  archive = arr(localStorage.rarchive).filter(r => S.RELICS.includes(r));
   plate = +localStorage.rplate || 0;
   if (plate && +localStorage.rplateV !== S.PLATING_V) plate *= 2;   // a save from the five-step plating: same armor, twice the steps
   plate = Math.min(S.PLATING.length, plate);
   bench = Math.max(0, Math.min(S.ENERGY_LEVELS.length - 1, +localStorage.rbench || 0));
   if (localStorage.rlocker !== undefined) {
-    locker = JSON.parse(localStorage.rlocker || '[]').filter(it => it && GEAR[it.id] && !S.SIDEARMS.includes(it.id))
+    locker = arr(localStorage.rlocker).filter(it => it && GEAR[it.id] && !S.SIDEARMS.includes(it.id))
       .slice(0, S.STASH_MAX).map(it => ({ uid: String(it.uid || mkUid()), id: it.id, tier: S.clampTier(it.tier) }));
-    const ld = JSON.parse(localStorage.rloadout || '{}');
+    const ld = obj(localStorage.rloadout);
     for (const sl of SLOTS) loadout[sl] = typeof ld[sl] === 'string' ? ld[sl] : '';
     useStash = localStorage.rusestash === '1';
     cleanLoadout();
-    const oldCarry = keepable(JSON.parse(localStorage.rcarry || 'null'));
+    const oldCarry = keepable(parsed(localStorage.rcarry, null));
     if (oldCarry && oldCarry.mods) keptGunMods = S.cleanMods(oldCarry.mods);
   } else if (localStorage.rcarry) {
     // migrate legacy single-run carry into the new persistent Stash Locker
-    const oldCarry = keepable(JSON.parse(localStorage.rcarry || 'null'));
+    const oldCarry = keepable(parsed(localStorage.rcarry, null));
     if (oldCarry) {
       for (const sl of SLOTS) if (oldCarry[sl]) { const item = { uid: mkUid(), id: oldCarry[sl], tier: 1 }; locker.push(item); loadout[sl] = item.uid; }
       if (oldCarry.mods) keptGunMods = S.cleanMods(oldCarry.mods);
@@ -116,14 +121,14 @@ try {
     }
   }
   activeCarry();
-  if (localStorage.rblueprints) { for (const id of JSON.parse(localStorage.rblueprints || '[]')) if (GEAR[id] && !S.SIDEARMS.includes(id)) blueprints.add(id); }
-  if (localStorage.rpatterns) { for (const [id, n] of Object.entries(JSON.parse(localStorage.rpatterns || '{}'))) if (GEAR[id] && !S.SIDEARMS.includes(id)) patterns[id] = Math.max(0, Math.floor(+n) || 0); }
-  if (localStorage.rrigmods_own) { for (const id of JSON.parse(localStorage.rrigmods_own || '[]')) if (S.RIG_MODS[id]) ownedRigMods.add(id); }
-  if (localStorage.rrigmods !== undefined) activeRigMods = S.validRigMods(JSON.parse(localStorage.rrigmods || '[]').filter(id => ownedRigMods.has(id)), bench);
-  { const st = JSON.parse(localStorage.rstanding || '{}'); standing.human = Math.max(0, +st.human || 0); standing.visitor = Math.max(0, +st.visitor || 0); }
-  modPick = S.cleanMods(JSON.parse(localStorage.rmods || 'null') || carriedMods());
+  if (localStorage.rblueprints) { for (const id of arr(localStorage.rblueprints)) if (GEAR[id] && !S.SIDEARMS.includes(id)) blueprints.add(id); }
+  if (localStorage.rpatterns) { for (const [id, n] of Object.entries(obj(localStorage.rpatterns))) if (GEAR[id] && !S.SIDEARMS.includes(id)) patterns[id] = Math.max(0, Math.floor(+n) || 0); }
+  if (localStorage.rrigmods_own) { for (const id of arr(localStorage.rrigmods_own)) if (S.RIG_MODS[id]) ownedRigMods.add(id); }
+  if (localStorage.rrigmods !== undefined) activeRigMods = S.validRigMods(arr(localStorage.rrigmods).filter(id => ownedRigMods.has(id)), bench);
+  { const st = obj(localStorage.rstanding); standing.human = Math.max(0, +st.human || 0); standing.visitor = Math.max(0, +st.visitor || 0); }
+  modPick = S.cleanMods(arr(localStorage.rmods, null) || carriedMods());
   streak = +localStorage.rstreak || 0; lastDay = localStorage.rday || ''; bonusDay = localStorage.rbonus || '';
-  for (const id of JSON.parse(localStorage.runlocked || '[]')) if (S.BUILDS[id]) unlocked.add(id);   // unlocked with relics before the archive: kept
+  for (const id of arr(localStorage.runlocked)) if (S.BUILDS[id]) unlocked.add(id);   // unlocked with relics before the archive: kept
   if (+localStorage.rrelics > 0) stash += +localStorage.rrelics * S.DUPE_PAY;   // unnamed relics from before the archive: paid out as salvage, once
   delete localStorage.rrelics;
 } catch {}

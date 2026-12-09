@@ -52,7 +52,15 @@ export function navPool(n, idleMs = 15000) {
       if (timers[i]) { clearTimeout(timers[i]); timers[i] = null; }
       busy[i] = 0;
       for (const [id, k] of waiting) if (k.w === w) { waiting.delete(id); k.reject(err); }
-      workers[i] = null;
+      if (workers[i] === w) workers[i] = null;
+    });
+    // a worker that exits without an 'error' (process.exit in the WASM, a resource limit) fails its builds too,
+    // so the world falls back to building the mesh itself instead of waiting forever
+    w.on('exit', code => {
+      let lost = false;
+      for (const [id, k] of waiting) if (k.w === w) { waiting.delete(id); k.reject(new Error(`navmesh worker exited (${code})`)); lost = true; }
+      if (lost) busy[i] = 0;
+      if (workers[i] === w) { if (timers[i]) { clearTimeout(timers[i]); timers[i] = null; } workers[i] = null; }
     });
     w.unref();   // a worker doesn't keep the server (or a tool) running
     return (workers[i] = w);

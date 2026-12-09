@@ -128,7 +128,7 @@ export class WorldRoom extends Room {
     const id = eye ? eye.id : 0;
     if (id !== u.watch) { u.watch = id; client.send('watch', { id }); }
     if (eye) { u.ex = eye.x; u.ey = eye.y; }
-    return eye || { x: u.ex ?? this.world.size / 2, y: u.ey ?? this.world.size / 2 };
+    return eye || { x: u.ex ?? 0, y: u.ey ?? 0 };   // (the city is centred on 0, 0)
   }
 
   // state goes out at the patch rate: copy the world into it, and work out each phone's view, just before
@@ -230,10 +230,11 @@ export class WorldRoom extends Room {
 
   // a deploy: people in the field get DRAIN seconds to get out; anyone on the launch screen moves now
   onBeforeShutdown() {
-    this.drainAt = Date.now() + DRAIN * 1000;
     // the city evacuates like it would in play: every pad opens and they all shut together, with time left
     // for the last lift to come before the server stops (a pad's countdown tops out at 255s)
     const evac = this.world ? this.world.evacuate(Math.min(255, DRAIN - EVAC_SPARE)) : 0;
+    // (a short DRAIN can't cut the evacuation off: evacuate() never shuts the pads sooner than a lift takes)
+    this.drainAt = Date.now() + Math.max(DRAIN, evac + EVAC_SPARE) * 1000;
     stat('drain', { room: this.roomId, people: this.clients.length, evac: Math.round(evac) });
     this.broadcast('update', {});
     this.drain();
