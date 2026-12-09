@@ -318,7 +318,11 @@ async function phone(browser, n, results, server) {
     }
     await lift(); trail = [];
     const timedOut = r.s === 'in';
-    await sleep(1500); const end = await read();   // (the stash and the end-of-run summary land a moment after)
+    await sleep(1500);   // (the stash and the end-of-run summary land a moment after)
+    // the phone keeps what a run paid in memory and writes it out at the next change on the launch screen (or when the
+    // page is put away), so tap the rig that's already picked, the way a person looking over their rigs would
+    await press('#builds .loadout-bar'); await sleep(150); await press('#builds .lo-drawer button.on:not(.side)'); await sleep(150); await press('#builds .loadout-bar'); await sleep(150);
+    const end = await read();
     await shot(`run${run + 1}-end`);
     const last = end.last;
     const how = timedOut ? 'still in (gave up)' : end.s === 'out' ? 'extracted' : 'downed';

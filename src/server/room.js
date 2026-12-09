@@ -15,7 +15,7 @@ Encoder.BUFFER_SIZE = 512 * 1024;   // the whole city (thousands of walls) goes 
 const NAV_WORKERS = process.env.NAV_WORKERS !== undefined ? +process.env.NAV_WORKERS : 1;
 const buildNav = NAV_WORKERS > 0 ? navPool(NAV_WORKERS) : null;
 const PATCH_HZ = +process.env.PATCH_HZ || 20;
-export const WORLD_MAX = +process.env.WORLD_MAX || 100;   // people in one world (measured: tools/load.js)
+export const WORLD_MAX = +process.env.WORLD_MAX || 200;   // people in one world (measured: tools/load.js)
 const WORLDS = +process.env.WORLDS || 1;   // worlds one server runs
 let worlds = 0;
 
