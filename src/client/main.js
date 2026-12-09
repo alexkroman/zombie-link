@@ -239,7 +239,7 @@ const mag = { of: '', ammo: 0, rl: 0, idle: 0 };   // the magazine, kept as the 
 // there's no trigger, on a phone or with a mouse: the gun fires on its own while your aim is locked on a rig or a
 // sentry (in range, in sight: the brackets on the aim line, the same lock the server bends the shot onto). You aim;
 // it shoots. Firing at nothing would only tell the bots and the Seal where you are, so it doesn't
-let autoFire = false;
+let autoFire = false, mouseFire = false;
 const keys = {}, mv = { dx: 0, dy: 0 };   // the move stick, sent every step through the prediction input
 const meState = () => room && me ? room.state.players.get(String(me)) : null;
 // which way you face when not aiming: your own last firm push on the move stick, known here at once
@@ -256,7 +256,7 @@ const isMobile = () => TOUCH || document.documentElement.clientWidth <= 768;
 if (TOUCH) document.body.classList.add('touch');
 const syncHints = () => {
   const ch = document.getElementById('ctrl-hint');
-  if (ch) ch.textContent = TOUCH ? 'Left thumb moves. Right thumb aims & dashes — auto-fires when locked on.' : 'WASD / Arrows move, Space/Shift dashes. Mouse aims — auto-fires when locked on.';
+  if (ch) ch.textContent = TOUCH ? 'Left thumb moves. Right thumb aims & dashes — auto-fires when locked on.' : 'WASD / Arrows move, Space/Shift dashes. Mouse aims (auto-fires on lock, click to free-fire).';
   const lh = document.getElementById('loot-hint');
   if (lh) lh.textContent = TOUCH ? 'Stand by crates & blue vaults to open them. Tap gear to equip.' : 'Stand by crates & blue vaults to open them. Press E to equip (Q cycles).';
   const lb = document.getElementById('leave');
@@ -279,12 +279,19 @@ function bindInput(canvas) {
       mouseAim = true; mousePos.x = e.clientX; mousePos.y = e.clientY; mousePos.has = true;
       aimA = Math.atan2(e.clientY - selfAt.y, e.clientX - selfAt.x);
     });
+    canvas.addEventListener('pointerdown', e => {
+      if (!room || e.button !== 0) return;
+      mouseAim = true; mousePos.x = e.clientX; mousePos.y = e.clientY; mousePos.has = true;
+      aimA = Math.atan2(e.clientY - selfAt.y, e.clientX - selfAt.x);
+      mouseFire = true;
+    });
+    addEventListener('pointerup', e => { if (e.button === 0) mouseFire = false; });
   }
   // keys by where they are on the keyboard (e.code), so a modifier (shift, option) or another layout never leaves one
   // stuck down: WASD or the arrows walk, Space / Shift dashes
   const DIRS = { KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' };
   const keyInput = () => { mv.dx = (keys.r ? 1 : 0) - (keys.l ? 1 : 0); mv.dy = (keys.d ? 1 : 0) - (keys.u ? 1 : 0); };
-  const releaseAll = () => { for (const k in keys) keys[k] = 0; dashQueued = false; keyInput(); };
+  const releaseAll = () => { for (const k in keys) keys[k] = 0; dashQueued = false; mouseFire = false; keyInput(); };
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || e.metaKey) return;   // ⌘-shortcuts are the browser's (and a Mac sends no key-up under ⌘)
     if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') { e.preventDefault(); if (!e.repeat) dashQueued = true; return; }
@@ -350,7 +357,7 @@ function sendSteps(scene) {   // one input per fixed step that's due
   const mk = self ? `${self.weapon}:${self.wt || 1}|${self.mods || ''}` : '';
   if (!self || self.s !== 'in') { dashQueued = false; dashN = 0; dashCd = 0; }
   for (let i = 0; i < n; i++) {
-    const f = autoFire, slowed = recoilN > 0; recoilN--;
+    const f = autoFire || mouseFire, slowed = recoilN > 0; recoilN--;
     const wantDash = dashQueued; dashQueued = false;
     if (self && self.s === 'in' && wantDash && dashN <= 0 && dashCd <= 0) {
       const dir = S.dashDir(mv.dx, mv.dy, facing());
@@ -467,8 +474,9 @@ function renderJoinLoadout(openBuilds, lockedN) {
     })}`, joinRigsEl);
   }
   if (joinCarryEl) {
+    const isStash = useStash && SLOTS.some(sl => loadout[sl]);
     joinCarryEl.style.display = carry ? 'block' : 'none';
-    if (carry) render(html`<b>KEEPING LAST GEAR:</b> ${carryNames()} (free launch)`, joinCarryEl);
+    if (carry) render(html`<b>${isStash ? 'STASH LOADOUT:' : 'KEEPING LAST GEAR:'}</b> ${carryNames()} (free launch)`, joinCarryEl);
   }
   if (joinRigHintEl) joinRigHintEl.textContent = lockedN ? `Unlock ${lockedN} more in Archive` : 'All rigs unlocked';
 }
@@ -608,10 +616,11 @@ function gearCol(k, otherK, head, mods = [], slotHint = '', tier = 1, otherTier 
   const tInfo = S.GEAR_TIERS[S.clampTier(tier)];
   const mwNote = tier === 3 && g.slot === 'weapon' ? ' · MASTERWORK: +15 HP ON KILL' : tier === 3 && g.slot === 'armor' ? ' · MASTERWORK: -20% FLINCH' : '';
   const fp = S.fencePrice(k, standing[side]);
+  const descTxt = g.slot === 'armor' && tier > 1 ? g.desc.replace(/^\+\d+\s+ARMOR/i, `+${g.ar} ARMOR`) : g.desc;
   return html`
     <div class="hd">${head}</div>
     <div class="nm" style="color:${tier === 3 ? '#ffd23f' : g.color}">${g.name}${tier > 1 ? html` <span style="color:${tInfo.color};font-size:10px">${tInfo.name}${tier === 3 ? '★' : ''}</span>` : nothing}</div>
-    <div class="ds">${makeBadge}${g.desc}${mwNote}</div>
+    <div class="ds">${makeBadge}${descTxt}${mwNote}</div>
     ${fp ? html`<div class="fc">SELL VALUE ${fp} SALVAGE</div>` : nothing}
     ${traitPills(eff)}
     ${g.slot === 'weapon' && mods.length ? html`<div class="ms">MODS: ${mods.map(id => S.MODS[id]?.name).filter(Boolean).join(' + ')}</div>` : nothing}
@@ -643,7 +652,13 @@ function modColNew(weaponKey, mods, modId) {
 }
 function pickLoot(i) { lootPick = lootIds[(i + lootIds.length) % lootIds.length] || 0; cardKey = ''; }
 function hush(swap) { hushed = { ids: new Set(lootIds), until: swap ? performance.now() + 800 : 0 }; card.style.display = 'none'; cardKey = ''; }
-function equipLoot(slot) { if (room && lootPick) { room.send('equip', slot === undefined ? { id: lootPick } : { id: lootPick, slot }); hush(true); } }
+function equipLoot(slot) {
+  if (!room || !lootPick) return;
+  const taken = lootPick, rest = lootIds.filter(id => id !== taken);
+  room.send('equip', slot === undefined ? { id: taken } : { id: taken, slot });
+  if (rest.length) { lootPick = rest[0]; cardKey = ''; }
+  else hush(true);
+}
 addEventListener('keydown', e => {   // on a keyboard: E takes it (or swaps mod slot 1), R swaps mod slot 2, Q looks at the next one
   if (e.target.tagName === 'INPUT' || e.metaKey || !lootIds.length || hushed) return;
   if (e.code === 'KeyE') { e.preventDefault(); equipLoot(lootCurKind === 'd' ? 0 : undefined); }
@@ -723,7 +738,8 @@ const benchEl = document.getElementById('modbench');
 let benchSlot = 0;
 function openModBench(slotIdx = 0) {
   benchSlot = Math.max(0, Math.min(S.MOD_SLOTS - 1, slotIdx));
-  const wKey = launchWeapon(), base = GEAR[wKey], eff = S.weaponStats(wKey, modPick), cm = carriedMods();
+  const ac = activeCarry(), wKey = launchWeapon(), wTier = (ac && ac.tiers && ac.tiers.weapon) || 1;
+  const base = S.gearStats(wKey, wTier) || GEAR[wKey], eff = S.weaponStats(base, modPick), cm = carriedMods();
   const availForSlot = Math.max(0, stash - buildLaunchCost(build) - modLaunchCost(modPick.filter((_, i) => i !== benchSlot)));
   const pickMod = id => {
     if (!S.MODS[id]) return;
@@ -743,7 +759,7 @@ function openModBench(slotIdx = 0) {
     <h2>BEA'S BENCH</h2>
     <p>Every gun carries two standard mounts. Fit salvage attachments from the post's rack before launching, or strip loose ones inside Carrow. Stash: ${stash} salvage (launch cost: ${buildLaunchCost(build) + modLaunchCost(modPick)}).</p>
     <div class="gunbox">
-      <div class="nm" style="color:${base.color}">${base.name} (${base.make === 'seal' ? 'SEAL MAKE' : base.make === 'visitor' ? 'VISITOR MAKE' : 'HUMAN MAKE'})</div>
+      <div class="nm" style="color:${wTier === 3 ? '#ffd23f' : base.color}">${base.name}${tierShort(wTier)} (${base.make === 'seal' ? 'SEAL MAKE' : base.make === 'visitor' ? 'VISITOR MAKE' : 'HUMAN MAKE'})</div>
       <div class="lore">${L.GUN_NOTES[wKey] || ''}</div>
       ${traitPills(eff)}
       ${statsOf(eff).map(([k, v]) => {
@@ -1346,12 +1362,18 @@ class Battle {
       if (cs.z > 0) { fillR(c, P(cs.x), P(cs.y) - Math.round(cs.z / U) - 3, 1, 1, '#e8c060'); return true; }
       if (this.decals.length < 600) this.decals.push({ x: cs.x, y: cs.y, k: 'c' }); return false;
     });
+    let nearCrate = null, nearCrateD = 140;
+    if (self.s === 'in') st.crates.forEach(cr => {
+      if (cr.open || cr.v || cr.t > 0) return;
+      const d = Math.hypot(cr.x - self.x, cr.y - self.y);
+      if (d < nearCrateD) { nearCrateD = d; nearCrate = cr; }
+    });
     st.crates.forEach(cr => {
       if (!cr.open && cr.t > 0) { fillR(c, P(cr.x) - 5, P(cr.y) - 8, 11, 3, '#0b0a08'); fillR(c, P(cr.x) - 4, P(cr.y) - 7, Math.round(9 * Math.min(1, cr.t)), 1, cr.v ? '#bfe8ff' : '#e8b830'); }
       const close = self.s === 'in' && !cr.open && Math.hypot(cr.x - self.x, cr.y - self.y) < 140;
       if (!cr.open && cr.t > 0) canvasText(c, cr.v ? 'CRACKING VAULT...' : 'SEARCHING...', P(cr.x), P(cr.y) + 6, 1, cr.v ? '#bfe8ff' : '#e8b830', 'center');
       else if (cr.v && !cr.open) canvasText(c, close ? 'VAULT: STAND CLOSE' : 'VAULT', P(cr.x), P(cr.y) + 6, 1, '#bfe8ff', 'center');
-      else if (close) canvasText(c, 'STAND CLOSE TO SEARCH', P(cr.x), P(cr.y) + 6, 1, '#e8b830', 'center');
+      else if (cr === nearCrate) canvasText(c, 'STAND CLOSE TO SEARCH', P(cr.x), P(cr.y) + 6, 1, '#e8b830', 'center');
     });
     st.sentries.forEach(q => {
       const r = shown(q), X = Math.round(r.x / U), Y = Math.round(r.y / U), bob = Math.round(Math.sin(now / 300 + X) * 1), boss = !!q.e;
@@ -1493,10 +1515,20 @@ class Battle {
       if (X > X0 + 3 && X < X1 - 3 && Y > Math.max(24, by + 3) && Y < Y1 - 3) return null;
       return [Math.round(Math.max(X0 + lo, Math.min(X1 - hi, X))), Math.round(Math.max(Math.max(24, by) + lo, Math.min(BOT - hi, Y)))];
     };
+    const placedLabels = [];
     const edgeLabel = (str, mx, y, col) => {
       const cx = Math.max(X0 + 18, Math.min(X1 - 18, mx)), tw = clean(str).length * 4;
-      fillR(c, Math.round(cx - tw / 2 - 2), y - 1, tw + 4, 7, '#0b0a08', 0.76); c.globalAlpha = 1;
-      canvasText(c, str, cx, y, 1, col, 'center');
+      let ly = y;
+      // Keep top-right labels clear of minimap + killfeed
+      if (cx > X1 - 68 && ly < 64) ly = Math.max(ly, 64);
+      for (let k = 0; k < 4; k++) {
+        const hit = placedLabels.some(b => Math.abs(cx - b.x) < (tw + b.w) / 2 + 4 && Math.abs(ly - b.y) < 9);
+        if (!hit) break;
+        ly += ly < LH / 2 ? 9 : -9;
+      }
+      placedLabels.push({ x: cx, y: ly, w: tw });
+      fillR(c, Math.round(cx - tw / 2 - 2), ly - 1, tw + 4, 7, '#0b0a08', 0.76); c.globalAlpha = 1;
+      canvasText(c, str, cx, ly, 1, col, 'center');
     };
     if (self.s === 'in') {
       const d = [...st.pads].filter(p => !p.shut).sort((a, b) => (b.call ? 1 : 0) - (a.call ? 1 : 0) || Math.hypot(a.x - self.x, a.y - self.y) - Math.hypot(b.x - self.x, b.y - self.y))[0];
@@ -1602,7 +1634,7 @@ class Battle {
       banner = html`<div class="banner" style="top:${bandTop}">
         <div style="font-size:17px;color:#e8b830">PICK YOUR MISSION</div>
         <div style="font-size:13px;color:#ffd27a">AUTO-LAUNCH IN ${st.next}S</div>
-        <div style="font-size:10px;color:#bfe8ff">STASH: ${stash} SALVAGE · ARCHIVE: ${archive.length}/${S.RELICS.length}</div>
+        <div style="font-size:10px;color:#bfe8ff">SALVAGE: ${stash} · ARCHIVE: ${archive.length}/${S.RELICS.length}</div>
       </div>`;
     } else if (st.phase === 'over') {
       const ranked = players.filter(p => p.place).sort((a, b) => b.score - a.score || a.place - b.place);
@@ -1676,7 +1708,7 @@ class Battle {
             return html`<span class="slot ${i === 0 ? 'safe' : ''}"></span>`;
           })}</div>
           <div class="info">
-            <span style="color:${isFull ? (blink ? '#ff9f1c' : '#ffd27a') : '#e8b830'}">${isFull ? 'BAG FULL: EXTRACT!' : `SALVAGE ${self.salvage}`}</span>
+            <span style="color:${isFull ? (blink ? '#ff9f1c' : '#ffd27a') : '#e8b830'}">${isFull ? `SALVAGE ${self.salvage} · BAG FULL!` : `SALVAGE ${self.salvage}`}</span>
             ${self.cores > 0 ? html`<span style="color:#7fe0ff">CORES ${self.cores}</span>` : nothing}
           </div>
           ${bountyRaw ? html`<div class="bounty" style="color:${jobDone ? '#8ce36a' : '#ffd27a'}">${bountyRaw}</div>` : nothing}
@@ -1853,7 +1885,7 @@ function openArchive() {
         <div class="want-bar">DAILY BONUS RELIC: ${want} (+${S.DUPE_PAY * S.WANTED_PAY})</div>
         <p>Crack blue vaults in a match and extract relics to unlock new rigs, perks, and sealed files forever. Duplicates pay ${S.DUPE_PAY} salvage.</p>
         <div class="stats-row">
-          <span class="stat-pill gold">STASH: ${stash} SALVAGE</span>
+          <span class="stat-pill gold">SALVAGE: ${stash}</span>
           ${streakNow() ? html`<span class="stat-pill gold">${streakNow()}-DAY STREAK</span>` : nothing}
           ${bonusDay !== today() ? html`<span class="stat-pill green">FIRST EXTRACT TODAY: 2× SALVAGE</span>` : nothing}
         </div>
@@ -1990,9 +2022,13 @@ function openWorkshop(tab = wsTab) {
           const it = lockerByUid(loadout[sl]), g = it && GEAR[it.id];
           return html`<div class="row" style="justify-content:space-between;border-top:1px solid #2a2018;padding-top:4px">
             <span><b style="display:inline;color:#a89f8e">${sl.toUpperCase()}:</b> ${g ? html`<span style="color:${it.tier === 3 ? '#ffd23f' : g.color}">${g.name}${tierShort(it.tier)}</span>` : html`<span style="color:#6a6052">FRAME DEFAULT</span>`}</span>
-            ${it ? html`<button class="alt" @click=${actUnequip(sl)}>REMOVE</button>` : html`<button class="alt" @click=${() => openWorkshop('stash')}>PICK</button>`}
+            ${it ? html`<button class="alt" @click=${actUnequip(sl)}>REMOVE</button>` : html`<button class="alt" ?disabled=${!locker.length} @click=${() => openWorkshop('stash')}>${locker.length ? 'PICK' : 'LOCKER EMPTY'}</button>`}
           </div>`;
         })}
+        <div class="row" style="justify-content:space-between;border-top:1px solid #2a2018;padding-top:6px;margin-top:4px">
+          <span><b style="display:inline;color:#7ff0c8">GUN MODS:</b> ${modPick.length ? modPick.map(id => S.MODS[id]?.name).filter(Boolean).join(' + ') : html`<span style="color:#6a6052">NONE FITTED</span>`}</span>
+          <button class="alt" @click=${() => openModBench(0)}>BEA'S BENCH</button>
+        </div>
       </div>
       <div class="sec">RIG COMBAT MODS (${activeRigMods.length}/${S.MAX_RIG_MODS} SLOTS · ${usedE}/${capE} ENERGY)</div>
       <div class="ebar">${Array.from({ length: capE }, (_, i) => html`<span class="${i < usedE ? 'on' : ''}"></span>`)}</div>
@@ -2162,7 +2198,7 @@ try { if (sessionStorage.rjoin && localStorage.rname) { delete sessionStorage.rj
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) { heard = performance.now(); return; }   // (a grace period on coming back)
   // put away: let go of the sticks here, and tell the room, or your rig would keep walking (and firing) the last way you pushed
-  mv.dx = mv.dy = 0; aimA = null; aiming = false; autoFire = false;
+  mv.dx = mv.dy = 0; aimA = null; aiming = false; autoFire = false; mouseFire = false;
   if (room && !linkDown) try { room.send('away', {}); } catch {}
   flushStash();
 });

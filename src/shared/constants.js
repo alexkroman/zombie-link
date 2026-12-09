@@ -13,7 +13,7 @@ export const RELOAD_IDLE = 1.5;
 // the Seal. A pistol downs an unarmored rig in 3 crits (0.77 s) or 5 body shots (1.5 s)
 export const CRIT = { mult: 1.6, core: 5 };
 // flinch: a hit throws your aim off, up to FLINCH.spread more spread, gone FLINCH.time seconds later
-export const FLINCH = { spread: 0.12, time: 0.5 };
+export const FLINCH = { spread: 0.085, time: 0.45 };
 
 // extraction: stand on an open pad and the lift is called; everyone is told, and every rig still on the pad EXTRACT
 // seconds later leaves the city (a hit doesn't stop it: hold the pad)
@@ -148,6 +148,6 @@ export const REACH = 400;
 export const FAR = { spread: 0.22, dmg: 0.5 };   // (dmg: the falloff floor of a gun with none of its own)
 export const ASSIST = { width: 85, cone: 0.9, sticky: { width: 110, cone: 1.1 }, tap: { width: 140, cone: 0.9 } };
 // precision lock (Destiny-style sweet spot): actively tracking dead-center within your gun's range tightens spread and crits
-export const PRECISION = { width: 22, cone: 0.24, spread: 0.6 };
+export const PRECISION = { width: 13, cone: 0.16, spread: 0.6 };
 // hit event flags (bitmask on 'h' event index 6): crit, broke armor, hit health (no armor left), downed it
 export const HIT = { CRIT: 1, BREAK: 2, HEALTH: 4, KILL: 8 };

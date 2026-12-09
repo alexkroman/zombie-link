@@ -567,6 +567,13 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         if (on.length && d.arm >= CALL_ARM && time >= (d.cool || 0)) {
           d.call = { t: time, n: 0, held: new Set(), hits: 0, downed: 0, seal: null, firstHit: null, hurt: new Set(), on: new Map() };
           say(`${on[0].name} CALLED THE LIFT`); if (on[0].log) on[0].log.called++;
+          // Dispatch a Seal response sentry toward the called lift if none is already nearby
+          if (withSeal && !seal().some(q => dist(q, d) < 480) && random() < 0.5) {
+            const half = size / 2, at = surgeSpawn(half, d);
+            const s = makeSentry(sentries.length, half, at, d);
+            s.home = { x: d.x, y: d.y }; s.alert = { x: d.x, y: d.y, t: time }; s.lift = true;
+            sentries.push(s);
+          }
         }
       }
       if (!d.call) continue;
@@ -972,7 +979,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (W.mag) { p.ammo--; p.shotT = time; if (p.ammo <= 0) { p.reloadT = W.reload; if (p.log) p.log.reloads++; } }
     if (p.log) { if (d > W.range + RAIDER_R) p.log.farShots++; if (flinch(p) > 0) p.log.flinchShots++; }   // a long shot; a shot thrown off by a hit
     const spread = (W.spread * (crit ? S.PRECISION.spread : 1)) + S.farSpread(W, d) + flinch(p) + (p.bot ? (p.tgt && !asBot(p.tgt) ? VS_HUMAN.spread : BOT_SPREAD) : 0);
-    const fly = W.blast && d > 0 ? Math.max(12, Math.min(S.REACH, d - 12)) : S.REACH;   // blast shells detonate at the target's distance (airburst)
+    const fly = W.blast && d > 0 ? Math.max(12, Math.min(S.REACH, d + 4)) : (W.blast ? W.range : S.REACH);   // blast shells detonate at the target's distance (airburst) or max range when free-fired
     for (let i = 0; i < (W.pellets || 1); i++) {
       const aa = a + rand(-spread, spread);
       events.push(['b', (p.x + Math.cos(aa) * 12) | 0, (p.y + Math.sin(aa) * 12) | 0, +aa.toFixed(3), W.speed, fly, p.id, crit ? 1 : 0]);
@@ -1224,7 +1231,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         const r = hit.drone;
         if (b.own.sentry && r.sentry) return false;   // the Seal's shots don't hurt its own
         if (b.blast) { blast(b, b.x + b.vx * hit.t, b.y + b.vy * hit.t, src); return false; }
-        const crit = b.crit || critOf(b, r);   // weaker for having flown past its range; harder on precision lock or core hit
+        const crit = (!b.W.pellets && !b.blast && b.crit) || critOf(b, r);   // weaker for having flown past its range; harder on precision lock or core hit (never pellets/blasts)
         drainTo(src, b, landed(r, b.own, b.dmg * S.farDmg(b.W, S.REACH - b.life * b.W.speed) * (crit ? S.CRIT.mult : 1), src, b.shred, crit));
         if (b.own.log && S.REACH - b.life * b.W.speed > b.W.range + RAIDER_R) b.own.log.farHits++;   // a hit from past its range
         if (!(b.pierce > 0)) return false;

@@ -66,7 +66,7 @@ ok(g.crates[0].open && a.salvage > 0, 'searching a crate for 1s opens it and pay
 g.items = [{ id: 9001, x: 0, y: 0, k: 'g', v: 'plate' }]; g.update();
 ok(a.offer && a.offer.id === 9001 && a.kit.armor === '', 'standing on gear offers it without equipping it');
 g.equip(a, g.items[0]);
-ok(a.kit.armor === 'plate' && a.ar === 60, 'equipping bulwark plating gives 60 armor');
+ok(a.kit.armor === 'plate' && a.ar === G.GEAR.plate.ar, `equipping bulwark plating gives ${G.GEAR.plate.ar} armor`);
 // going down
 g.damageRaider(b, 999, c);
 ok(b.state === 'dead' && b.killer === 'C' && b.place === 3, `going down places you by how many are still up (#${b.place})`);
@@ -427,7 +427,7 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   S.REGEN.delay = delay0;
   // health recharges out of a fight, sooner and faster with nanites; no pickups
   A.kit.weapon = 'thorn'; A.kit.gadget = ''; A.pull = false; A.hp = 40; g.damageRaider(A, 1, null);
-  for (let i = 0; i < 30 * 3.5; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  for (let i = 0; i < Math.floor(30 * (S.REGEN.delay - 0.3)); i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
   ok(A.hp === 39, `health waits ${S.REGEN.delay} s after a hit (hp ${A.hp})`);
   for (let i = 0; i < 30 * 3; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
   ok(A.hp === 100, `then recharges in about ${Math.ceil(60 / S.REGEN.rate)} s (hp ${A.hp | 0})`);
@@ -436,30 +436,30 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   ok(A.hp === 100, `repair nanites bring it back sooner and faster (hp ${A.hp | 0})`);
   A.kit.gadget = '';
   ok(!g.items.some(it => it.k === 'm'), 'nothing drops health to pick up');
-  // two-stage regen: armor trickles back only after HP is full and a +2.25 s stagger
+  // two-stage regen: armor trickles back only after HP is full and the shield stagger
   A.kit.armor = 'vest'; A.hp = 100; A.ar = 20; g.damageRaider(A, 1, null);
-  for (let i = 0; i < 30 * 6; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  for (let i = 0; i < Math.floor(30 * (S.REGEN.delay + S.REGEN.arStagger - 0.2)); i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
   ok(A.ar === 19, `armor waits ${S.REGEN.delay + S.REGEN.arStagger} s after a hit even at full health (ar ${A.ar})`);
-  for (let i = 0; i < 30 * 2; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  for (let i = 0; i < 30 * 1.5; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
   ok(A.ar > 30 && A.ar < 55, `then armor trickles back at ${S.REGEN.arRate}/s (ar ${A.ar.toFixed(1)})`);
   for (let i = 0; i < 30 * 3; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
   ok(A.ar === 55, `and fills back to max armor (ar ${A.ar})`);
   // armor waits until health is full even past the stagger
   A.hp = 20; A.ar = 0; g.damageRaider(A, 1, null);
-  for (let i = 0; i < 30 * 6.5; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  for (let i = 0; i < Math.floor(30 * (S.REGEN.delay + 2.0)); i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
   ok(A.hp > 19 && A.hp < 100 && A.ar === 0, `armor holds while health is still refilling (hp ${A.hp | 0}, ar ${A.ar})`);
   for (let i = 0; i < 30 * 1.5; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
   ok(A.hp === 100 && A.ar > 0, `then armor starts once health hits full (hp ${A.hp}, ar ${A.ar.toFixed(1)})`);
   // repair nanites shift the stagger earlier along with health delay
   A.kit.gadget = 'medic'; A.hp = 100; A.ar = 20; g.damageRaider(A, 1, null);
-  for (let i = 0; i < 30 * 4; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  for (let i = 0; i < Math.floor(30 * (S.REGEN_MEDIC.delay + S.REGEN_MEDIC.arStagger - 0.2)); i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
   ok(A.ar === 19, `with nanites armor still waits ${S.REGEN_MEDIC.delay + S.REGEN_MEDIC.arStagger} s (ar ${A.ar})`);
   for (let i = 0; i < 30 * 1; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
   ok(A.ar > 19, `then nanites start armor trickle sooner (ar ${A.ar.toFixed(1)})`);
   A.kit.gadget = '';
   // regrow: a seed husk is the fast version of the universal rule (waits for full HP, starts sooner, climbs faster)
   A.kit.armor = 'husk'; A.hp = 20; A.ar = 10; g.damageRaider(A, 1, null);
-  for (let i = 0; i < 30 * 6.5; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
+  for (let i = 0; i < Math.floor(30 * (S.REGEN.delay + 2.0)); i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
   ok(A.hp < 100 && A.ar === 9, `husk regrow still waits for full health (hp ${A.hp | 0}, ar ${A.ar})`);
   A.hp = 100; A.ar = 10; g.damageRaider(A, 1, null);
   for (let i = 0; i < 30 * 5.5; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
@@ -818,7 +818,7 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   // 1. Visible traits promote existing gear twists and stack cleanly with mods
   ok(Object.keys(S.TRAITS).length === 7 && ['drain', 'shred', 'pierce', 'bounce', 'blast', 'regrow', 'blastproof'].every(k => S.TRAITS[k]), 'all seven gear twists are visible traits');
   ok(S.traitsOf('thorn').some(t => t.id === 'drain' && t.tag === 'DRAIN 25%'), 'thorn spitter exposes DRAIN trait');
-  ok(S.traitsOf('chorus').some(t => t.id === 'shred' && t.tag === 'SHRED 2X'), 'hull stitcher exposes SHRED trait');
+  ok(S.traitsOf('chorus').some(t => t.id === 'shred' && t.val === S.GEAR.chorus.shred), 'hull stitcher exposes SHRED trait');
   ok(S.traitsOf('echo').map(t => t.id).sort().join(',') === 'bounce,drain', 'graft sling exposes both RICOCHET and DRAIN');
   ok(S.traitsOf('husk').some(t => t.id === 'regrow') && S.traitsOf('carapace').some(t => t.id === 'blastproof'), 'Visitor armor exposes REGROW and BLASTPROOF traits');
   ok(S.traitsOf('rifle', ['shred_tip', 'siphon_tap']).map(t => t.id).sort().join(',') === 'drain,shred', 'trait mods graft SHRED and DRAIN onto a plain pulse rifle');
@@ -994,6 +994,8 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
   at(A, 0, 0); at(B, 140, 0);
   ok(S.isCritLock(A, 0, W, B), 'dead-center aim within gun range triggers precision lock');
+  ok(!S.isCritLock(A, 0, G.GEAR.scatter, B), 'pellet weapons never trigger precision lock');
+  ok(!S.isCritLock(A, 0, G.GEAR.frag, B), 'blast weapons never trigger precision lock');
   ok(!S.isCritLock(A, 0.35, W, B), 'off-center aim inside outer assist cone is not a precision lock');
   ok(!S.isCritLock(A, 0, W, { x: W.range + 60, y: 0 }), 'past gun range there is no precision lock');
   // active centered aim deals crit damage and emits HIT.CRIT + HIT.BREAK + HIT.HEALTH
