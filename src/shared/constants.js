@@ -49,6 +49,11 @@ export const randomPilotName = (not = '', rnd = Math.random) => {
   return pool[Math.floor(rnd() * pool.length)];
 };
 // named elite Seal targets (one per sector, guards a vault, drops WARDEN CORE + boss-only Seal gear)
+// the Seal's sentry kinds, in the order the state sends them (Sentry.k): a watcher holds at range with a carbine, hounds
+// hunt in packs and flank with scatter blasts, a lancer charges one long, hard shot (its beam shows while it charges),
+// a mortar lobs shells at where it last saw you (the landing spot shows first) and needs no line of sight
+export const SENTRY_KINDS = ['watcher', 'hound', 'lancer', 'mortar'];
+export const SENTRY_LABEL = { watcher: 'SENTRY', hound: 'HOUND', lancer: 'LANCER', mortar: 'MORTAR' };
 export const WARDEN_NAMES = ['WARDEN-04', 'WARDEN-07', 'WARDEN-11', 'WARDEN-14'];
 // a kill pays this much salvage at once, kept even if you go down later: a downed rig is the richest salvage in the
 // city (LORE.md). Your match score is your bounties plus what you extract

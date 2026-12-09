@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { schema, t } from '@colyseus/schema';
 import { EXTRACT, armorOf, weaponOf } from './world/index.js';
-import { BUILDS, PLATING, BOUNTY_IDS, MOD_IDS, MOD_SLOTS, modKey, DASH, ENERGY_LEVELS, RIG_MOD_IDS, MAX_RIG_MODS } from '../shared/sim.js';
+import { BUILDS, PLATING, BOUNTY_IDS, MOD_IDS, MOD_SLOTS, modKey, DASH, ENERGY_LEVELS, RIG_MOD_IDS, MAX_RIG_MODS, SENTRY_KINDS } from '../shared/sim.js';
 
 // ---------- what every phone sees, kept in sync by Colyseus (only changes are sent) ----------
 export const Player = schema({
@@ -27,6 +27,7 @@ export const Pad = schema({
 export const Sentry = schema({
   x: t.float32().default(0), y: t.float32().default(0), a: t.float32().default(0), on: t.boolean().default(false), hurt: t.boolean().default(false),
   hp: t.uint16().default(0), hpMax: t.uint16().default(280), e: t.boolean().default(false), name: t.string().default(''),
+  k: t.uint8().default(0), ch: t.uint8().default(0),   // k: its kind (SENTRY_KINDS); ch: a lancer's charge, 0-100
 }, 'Sentry');
 
 export const District = schema({ x: t.int16().default(0), y: t.int16().default(0), k: t.string().default('') }, 'District');
@@ -99,7 +100,8 @@ const VAULT = { x: c => c.x | 0, y: c => c.y | 0, open: c => c.open, t: c => Mat
 const PAD = { x: d => d.x | 0, y: d => d.y | 0, open: d => d.open, in: (d, m) => Math.max(0, Math.ceil(d.at - m.time)),
   call: (d, m) => (d.call ? Math.max(1, Math.ceil(EXTRACT - (m.time - d.call.t))) : 0), out: (d, m) => Math.min(255, Math.max(0, Math.ceil(d.closeAt - m.time))) };
 const SENTRY = { x: q => q.x, y: q => q.y, a: q => Math.round(q.aim * 50) / 50, on: q => !!q.tgt, hurt: (q, m) => m.time - q.hitT < 0.15,
-  hp: q => Math.min(65535, Math.max(0, Math.ceil(q.hp))), hpMax: q => q.hpMax || 280, e: q => !!q.elite, name: q => q.name || 'SENTRY' };
+  hp: q => Math.min(65535, Math.max(0, Math.ceil(q.hp))), hpMax: q => q.hpMax || 280, e: q => !!q.elite, name: q => q.name || 'SENTRY',
+  k: q => Math.max(0, SENTRY_KINDS.indexOf(q.kind)), ch: (q, m) => (q.chargeT ? Math.max(1, Math.min(100, Math.round(100 * (m.time - q.chargeS) / Math.max(0.01, q.chargeT - q.chargeS)))) : 0) };
 export const WALL = { x: w => w.x, y: w => w.y, w: w => w.w, h: w => w.h, k: w => w.k };
 const STATE = {
   deal: ({ m }) => m.deal, shift: ({ m }) => m.shift & 0xffff, t: ({ m }) => m.time | 0, size: ({ m }) => m.size,

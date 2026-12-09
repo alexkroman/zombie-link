@@ -22,7 +22,7 @@ let worlds = 0;
 const VIEW = 1100, VIEW_OUT = 1250, VIEW_OUT2 = VIEW_OUT * VIEW_OUT, FEED2 = TUNE.FEED_R * TUNE.FEED_R;
 const DRAIN = +process.env.DRAIN_SECS || 280;
 const RECONNECT = 30;
-const PLACED = new Set(['b', 'h', 'w', 'x', 'B', 'X', 'D']);
+const PLACED = new Set(['b', 'h', 'w', 'x', 'B', 'X', 'D', 'm']);
 const halt = (m, p) => { if (p) { m.input(p, 'input', { dx: 0, dy: 0, a: 0, aiming: false, f: false, dash: false }); p.pull = false; } };
 // the rigs an event is about (they get it wherever they are): a shot's shooter, a hit's or a downing's two sides
 const involved = e => (e[0] === 'b' ? [e[6]] : e[0] === 'D' ? [e[3]] : e[0] === 'h' || e[0] === 'x' ? [e[3], e[4]] : []);

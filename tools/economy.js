@@ -136,7 +136,7 @@ export function progress(meas, { perDay = 8, cap = 5000 } = {}) {
 
 // ---------- retention: a cohort of players, day by day ----------
 // A session is play time, not a number of runs: runs get longer or shorter as the world is tuned
-export const SESSIONS = { regular: 20, casual: 10 };   // minutes a day
+export const SESSIONS = { regular: 15, casual: 8 };   // minutes of play a day
 export const runsIn = (meas, minutes) => Math.max(1, Math.round(minutes / meas.runMin));
 // Each simulated player plays `perDay` runs a day (runsIn(meas, SESSIONS[who])). Every run is a real life drawn from the
 // bot runs, with its luck: a big haul, a wipe, a relic. Salvage is banked as the phone does (standing pay, the

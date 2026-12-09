@@ -9,7 +9,7 @@ import * as E from '../tools/economy.js';
 
 const meas = await E.measure({ minutes: 20, seed: 1 });
 const loop = E.progress(meas);
-// two kinds of player, a session a day: regular (20 minutes) and casual (10 minutes)
+// two kinds of player, a session a day: regular (15 minutes) and casual (8 minutes)
 const regular = E.cohort(meas, { perDay: E.runsIn(meas, E.SESSIONS.regular) }), casual = E.cohort(meas, { perDay: E.runsIn(meas, E.SESSIONS.casual) });
 console.log(E.economyReport(meas, '# ').join('\n'));
 

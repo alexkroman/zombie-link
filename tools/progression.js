@@ -18,7 +18,7 @@ import { profileFor, pickRow, tiersFor } from '../src/server/world/ladder.js';
 export const RETENTION = d => (d <= 1 ? 1 : 0.4 / Math.sqrt(d - 1));
 export const ROW_DAYS = [1, 2, 3, 5, 7, 10, 14, 21, 30, 60];
 export const HORIZON = 90;   // the last row stands for days 60-90
-export const KINDS = [{ perDay: 6, share: 0.5 }, { perDay: 3, share: 0.5 }];   // regular and casual players (tools/economy.js)
+export const KINDS = [{ who: 'regular', share: 0.5 }, { who: 'casual', share: 0.5 }];   // regular and casual players (tools/economy.js SESSIONS)
 // launch habits the model doesn't buy: carrying stash gear in (always, once it's been upgraded) and gun mods at the bench
 export const carryAt = (day, mk) => (mk > 0 ? 0.7 : day <= 1 ? 0.15 : 0.35);
 export const modsAt = day => (day <= 1 ? 0 : day <= 3 ? 0.5 : day <= 10 ? 1 : 1.5);
@@ -35,7 +35,7 @@ export const FIELDS = ['plate', 'energy', 'rig', 'mk', 'builds', 'sets'];
 
 // everyone's holdings as day d starts (what they launch with that day), each weighted by its share of launches (a regular plays twice as many runs)
 export function cohorts(meas, { days = ROW_DAYS[ROW_DAYS.length - 1], players = 200 } = {}) {
-  return KINDS.map(k => ({ ...k, roster: E.cohort(meas, { perDay: k.perDay, days, players }).roster }));
+  return KINDS.map(k => { const perDay = E.runsIn(meas, E.SESSIONS[k.who]); return { ...k, perDay, roster: E.cohort(meas, { perDay, days, players }).roster }; });
 }
 export function snapshot(cs, d) {
   return cs.flatMap(k => k.roster.map(p => ({ h: holdings(p, d - 1), w: k.share * k.perDay })));

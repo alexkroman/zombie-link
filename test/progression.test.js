@@ -108,7 +108,7 @@ test('in the city, progress pays: veterans bring more home, and new players stil
 
 // ---------- the climb lasts a month ----------
 test('the power climb lasts about a month: a regular finishes it between weeks 2 and 6', () => {
-  const reg = cs.find(k => k.perDay === 6).roster;
+  const reg = cs.find(k => k.who === 'regular').roster;
   const done = reg.map(p => { for (let d = 1; d <= 60; d++) { const h = P.holdings(p, d); if (h.plate >= S.PLATING.length && h.mk >= 6) return d; } return 61; }).sort((a, b) => a - b);
   const med = done[done.length >> 1];
   assert.ok(med >= 14 && med <= 42, `a regular owns full plating and a Mk III loadout on day ${med}`);

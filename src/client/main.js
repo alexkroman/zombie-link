@@ -956,7 +956,8 @@ class Battle {
           this.lastShot[who] = now;
           while (this.predShots.length && now - this.predShots[0] > 350) this.predShots.shift();
           const echoed = who === me && this.predShots.length > 0 && (this.predShots.shift(), true);
-          if (seal && near(x, y)) sfx('seal', 0.5);
+          const sq = seal && room.state.sentries.get(String(who)), sk = sq ? S.SENTRY_KINDS[sq.k] : '';
+          if (seal && near(x, y)) sfx(sk === 'lancer' ? 'rail' : sk === 'hound' ? 'scatter' : 'seal', sk === 'lancer' ? 0.7 : 0.5);
           if (seal && !near(x, y) && Math.hypot(x - this.camX, y - this.camY) < 1000) (this.heard ||= []).push({ x, y, t: now, seal: true });
           if (sh && near(x, y) && !echoed) {
             let pitch = 1;
@@ -1005,6 +1006,9 @@ class Battle {
         const i = this.shots.findIndex(s => s.blast > 0 && Math.hypot(s.x - x, s.y - y) < 60); if (i >= 0) this.shots.splice(i, 1);
         this.burst('x', x / U, y / U - 4, 18); this.burst('h', x / U, y / U - 4, 10); this.shockwave(x, y); this.splat(x, y, 8, e[3] * 0.6);
         if (near(x, y)) { sfx('wreck', 0.7); const m = meState(); if (m && m.s === 'in' && Math.hypot(m.x - x, m.y - y) < 400) this.kick(m.x - x, m.y - y, 3, 220); }
+      } else if (k === 'm') {   // a mortar shell on its way: mark where it lands until it does
+        (this.shells ||= []).push({ x, y, r: e[4], t0: now, t1: now + e[3] * 100 });
+        if (near(x, y)) sfx('frag', 0.35, 0.6);
       } else if (k === 'w') this.burst('w', x / U, y / U - 4, 2);
       else if (k === 'D') {
         const who = e[3], p = room.state.players.get(String(who));
@@ -1403,7 +1407,7 @@ class Battle {
       const X = Math.round(r.x / U), Y = Math.round(r.y / U), bob = Math.round(Math.sin(now / 300 + X) * 1), boss = !!q.e;
       fillR(c, X - (boss ? 6 : 4), Y + 3, boss ? 13 : 9, 2, '#000', 0.45);
       const hurt = q.hurt || now - (this.flashT[+id] ?? -1e9) < 90;
-      const spr = boss ? wardenSpr(q.on, hurt) : sentrySpr(q.on, hurt);
+      const spr = boss ? wardenSpr(q.on, hurt) : sentrySpr(q.on, hurt, S.SENTRY_KINDS[q.k] || 'watcher');
       sortables.push({ y: r.y / U, fn: () => drawSpr(spr, X, Y - 1 + bob) });
     });
     sortables.sort((a, b) => a.y - b.y);
@@ -1434,13 +1438,31 @@ class Battle {
       c.globalAlpha = q.on ? 0.7 : 0.35; c.fillStyle = q.on ? '#ff3a2a' : boss ? '#ff9f2a' : '#ffc040';
       for (let i = 6; i < (q.on ? (boss ? 48 : 40) : (boss ? 32 : 26)); i += 3) c.fillRect(Math.round(X + Math.cos(q.a + sw) * i), Math.round(Y - 5 + bob + Math.sin(q.a + sw) * i), 1, 1);
       c.globalAlpha = 1;
-      canvasText(c, boss ? (q.name || 'WARDEN') : 'SENTRY', X, Y - (boss ? 21 : 17) + bob, 1, boss ? (q.on ? '#ff5a3a' : '#ffbf3f') : (q.on ? '#ff7a5a' : '#e8b830'), 'center');
+      const kind = S.SENTRY_KINDS[q.k] || 'watcher';
+      if (q.ch > 0 && !boss) {   // a lancer charging: its beam, brighter as the shot comes
+        const f = q.ch / 100, L = Math.round(380 / U), blink = f > 0.75 && Math.floor(now / 60) % 2;
+        c.globalAlpha = 0.25 + 0.6 * f; c.fillStyle = blink ? '#ffffff' : '#ff2a2a';
+        for (let i = 6; i < L; i += f > 0.5 ? 1 : 2) c.fillRect(Math.round(X + Math.cos(q.a) * i), Math.round(Y - 5 + bob + Math.sin(q.a) * i), 1, 1);
+        c.globalAlpha = 1;
+      }
+      canvasText(c, boss ? (q.name || 'WARDEN') : S.SENTRY_LABEL[kind], X, Y - (boss ? 21 : 17) + bob, 1, boss ? (q.on ? '#ff5a3a' : '#ffbf3f') : (q.on ? '#ff7a5a' : '#e8b830'), 'center');
       const hpMax = q.hpMax || 280;
       if (boss || q.hp < hpMax) {
         const bw = boss ? 17 : 11, bx = X - Math.floor(bw / 2), by = Y - (boss ? 15 : 12);
         fillR(c, bx, by, bw, 3, '#0b0a08'); fillR(c, bx + 1, by + 1, Math.max(1, Math.round((bw - 2) * Math.min(1, q.hp / hpMax))), 1, boss ? '#ff6a3a' : '#e8b830');
       }
     });
+    if (this.shells && this.shells.length) {   // where mortar shells will land: a ring closing in on the spot
+      this.shells = this.shells.filter(m => now < m.t1);
+      for (const m of this.shells) {
+        const f = Math.min(1, (now - m.t0) / Math.max(1, m.t1 - m.t0)), X = Math.round(m.x / U), Y = Math.round(m.y / U), R = m.r / U;
+        c.globalAlpha = 0.18 + 0.3 * f; c.fillStyle = '#ff3a2a';
+        c.beginPath(); c.arc(X, Y, R * f, 0, 6.283); c.fill();
+        c.globalAlpha = 0.85; c.strokeStyle = Math.floor(now / 90) % 2 ? '#ff3a2a' : '#ffd0c0'; c.lineWidth = 1;
+        c.beginPath(); c.arc(X, Y, R, 0, 6.283); c.stroke();
+        c.globalAlpha = 1;
+      }
+    }
     if (aimA === null) this.lock = null;
     if (!(self.s === 'in' && aimA !== null && GEAR[self.weapon])) autoFire = false;
     if (self.s === 'in' && aimA !== null && GEAR[self.weapon]) {

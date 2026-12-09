@@ -110,6 +110,7 @@ export function pacing(m) {
     run: { p10: pct(L.map(l => l.life), 0.1), p50: pct(L.map(l => l.life), 0.5), p90: pct(L.map(l => l.life), 0.9), out: med(out.map(l => l.life)), down: med(down.map(l => l.life)) },
     outcome: { out: out.length / Math.max(1, L.length), down: down.length / Math.max(1, L.length) },
     downedBy: Object.fromEntries(['bot', 'person', 'seal', 'city'].map(k => [k, share(down, l => l.by === k)])),
+    sealKinds: Object.fromEntries([...S.SENTRY_KINDS, 'warden'].map(k => [k, share(down.filter(l => l.by === 'seal'), l => l.sealKind === k)])),
     banked: med(out.map(l => l.salvage)),
     field: { mean: avg(m.field), min: Math.min(...m.field), target: m.rigs },
     company: avg(m.contact),                                    // share of a rig's time with another rig on screen
@@ -143,6 +144,7 @@ export function balanceReport(m) {
   lines.push(`a run          median ${fmt(P.run.p50)} (10% ${fmt(P.run.p10)}, 90% ${fmt(P.run.p90)}); extracted runs ${fmt(P.run.out)}, downed ${fmt(P.run.down)}   (target 4:00-10:00)${mark(P.run.p50, 240, 600)}`);
   lines.push(`how runs end   extracted ${pc(P.outcome.out)} (target 35%-60%)${mark(P.outcome.out, 0.35, 0.6)}, downed ${pc(P.outcome.down)}; salvage out median ${P.banked}`);
   lines.push(`downed by      ` + Object.entries(P.downedBy).map(([k, v]) => `${k === 'seal' ? "the Seal's sentries" : k === 'city' ? 'the city' : k + 's'} ${pc(v)}`).join(', '));
+  lines.push(`  by the Seal    ` + Object.entries(P.sealKinds).map(([k, v]) => `${k}s ${pc(v)}`).join(', ') + ' (of its downs)');
   lines.push(`company        another rig on screen ${pc(P.company)} of the time (target 15%-45%)${mark(P.company, 0.15, 0.45)}; first foe seen median ${fmt(P.firstSeen)} into a run (target 0:20-1:30)${mark(P.firstSeen, 20, 90)}; ${pc(P.firstFight)} of runs saw a fight`);
   lines.push(`the lifts      nearest open pad ${fmt(P.padWalk.p50)} of walking away (90% ${fmt(P.padWalk.p90)}; target under 1:30)${mark(P.padWalk.p50, 0, 90)}; ${f1(P.liftsPerMin)} lifts called a minute`);
   for (const l of liftReport(m.lifts, '  ', true)) lines.push(l);
