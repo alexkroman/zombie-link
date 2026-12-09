@@ -255,6 +255,23 @@ button:disabled { cursor: default; }
 #workshop .ebar span { flex: 1; height: 8px; background: #221c16; border: 1px solid #3a2c1c; }
 #workshop .ebar span.on { background: #7fe0ff; border-color: #bfe8ff; }
 #workshop .sec { color: #a89f8e; font-size: 11px; letter-spacing: 1px; margin: 12px 0 4px; text-transform: uppercase; }
+#workshop .chips { display: flex; gap: 5px; margin: 4px 0 6px; flex-wrap: wrap; }
+#workshop .chips button { flex: 1; min-height: 32px; padding: 0 6px; font-size: 10px; letter-spacing: 0.6px; background: #16110c; color: #a89f8e; border: 1px solid #3a2c1c; box-shadow: none; }
+#workshop .chips button span { color: #6a6052; }
+#workshop .chips button.on { color: #fff3cf; border-color: #7fe0ff; background: #182830; }
+#workshop .chips button.on span { color: #7fe0ff; }
+#workshop .card i.delta { color: #7fe0ff; }
+#workshop .card.locked { opacity: 0.6; border-style: dashed; }
+#workshop .card.fresh { border-color: #7fe0ff; animation: ws-fresh 0.9s ease-out; }
+@keyframes ws-fresh { from { background: #1d3440; } to { background: #16110c; } }
+#workshop .card.warn { border-color: #ff9f1c; } #workshop .card.warn b { color: #ff9f1c; }
+#workshop .cost { color: #8a8070; font-size: 10px; }
+#workshop .pat { color: #8a8070; font-size: 11px; display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+#workshop .pat span { display: inline-flex; gap: 3px; }
+#workshop .pat em { width: 12px; height: 8px; background: #221c16; border: 1px solid #3a2c1c; }
+#workshop .pat em.on { background: #e8b830; border-color: #ffd86a; }
+#workshop .note { margin: 6px 0; padding: 6px 8px; border-left: 3px solid #7fe0ff; background: #142028; color: #bfe8ff; font-size: 11px; letter-spacing: 0.6px; }
+#workshop button.danger.armed { background: #6a1a12; color: #fff3cf; border-color: #ff5a4a; }
 #join #open-workshop { background: #141c22; color: #7fe0ff; border: 2px solid #2f6070; }
 
 /* ---------- armor & archive overlay (mobile-first) ---------- */
