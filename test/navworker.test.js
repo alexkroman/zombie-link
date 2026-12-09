@@ -1,25 +1,28 @@
-// A new city's navigation mesh built on a worker thread (as the server does) plays out exactly like one built in place.
+// A city's navigation mesh built on a worker thread (as the server does) plays out exactly like one built in place.
 // Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert';
-import * as G from '../src/server/match/index.js';
+import * as G from '../src/server/world/index.js';
 import * as N from '../src/server/nav-worker.js';
 
 await G.init();
 test('a city built with the navmesh worker plays the same as one built in place', async () => {
   const pool = N.navPool(1);
   const play = async buildNav => {
-    const m = G.createMatch({ seed: 11, buildNav }); m.syncBots(); m.newMatch(); m.startLobby();
+    const m = G.createWorld({ seed: 11, buildNav, size: 4000, bots: 12 });
+    await m.startOffThread();
     const seen = [];
-    for (let i = 0, live = 0; live < 30 * 8 && i < 30 * 200; i++) {
-      m.update(); if (m.phase === 'live') live++;
-      const s = JSON.stringify(Object.values(m.players).map(p => [p.id, Math.round(p.x), Math.round(p.y), p.hp, p.state])) + m.phase;
+    for (let i = 0; i < 30 * 8; i++) {
+      m.update();
+      const s = JSON.stringify(Object.values(m.players).map(p => [p.id, Math.round(p.x), Math.round(p.y), p.hp, p.state]));
       if (s !== seen[seen.length - 1]) seen.push(s);
-      if (buildNav && m.phase !== 'live') await new Promise(r => setTimeout(r, 2));   // the worker's answer comes on a later turn
     }
+    m.dispose();
     return seen;
   };
+  const keep = setInterval(() => {}, 1000);   // (the worker doesn't keep the process up on its own)
   const here = await play(null), there = await play(pool);
-  assert.ok(there.length > 30, 'the match started');
-  assert.deepStrictEqual(there.slice(0, 200), here.slice(0, 200));
+  clearInterval(keep);
+  assert.ok(there.length > 30, 'the bots moved');
+  assert.deepStrictEqual(there, here);
 });

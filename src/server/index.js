@@ -3,10 +3,10 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { Server } from 'colyseus';
+import { Server, matchMaker } from 'colyseus';
 import { WebSocketTransport } from '@colyseus/ws-transport';
-import { init } from './match/index.js';
-import { BattleRoom } from './room.js';
+import { init } from './world/index.js';
+import { WorldRoom } from './room.js';
 import { startLoadMonitor } from './stats.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -78,9 +78,10 @@ async function main() {
       }
     },
   });
-  // a phone joins the fullest room with space, so people end up in the same matches (not one each, with bots)
-  gameServer.define('battle', BattleRoom).sortBy({ clients: -1 });
+  // everyone joins the one world (a server runs WORLDS of them; past that it's full)
+  gameServer.define('world', WorldRoom).sortBy({ clients: -1 });
   await gameServer.listen(PORT);
+  for (let i = 0; i < (+process.env.WORLDS || 1); i++) await matchMaker.createRoom('world', {});   // the city is up before anyone asks for it
   console.log(`Braking Light running on http://localhost:${PORT}`);
 }
 

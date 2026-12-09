@@ -66,6 +66,7 @@ export function addDrone(phys, x, y, who) {
 }
 
 export function removeDrone(phys, col) {
+  col.gone = true;
   phys.owner.delete(col.handle);
   const idx = phys.drones.indexOf(col);
   if (idx >= 0) phys.drones.splice(idx, 1);
@@ -268,11 +269,13 @@ export function castShot(phys, x, y, vx, vy, dt, shooter) {
       }
     }
   }
-  // 2. Drones (swept ball SHOT_R vs ball RAIDER_R -> ray vs circle of radius RAIDER_R + SHOT_R)
-  const drones = phys.drones, a = dx * dx + dy * dy;
+  // 2. Drones (swept ball SHOT_R vs ball RAIDER_R -> ray vs circle of radius RAIDER_R + SHOT_R): only those in the
+  // drone grid's cells around the shot's path (syncQueries builds it once a step)
+  const a = dx * dx + dy * dy;
+  const drones = phys.dgrid ? nearDrones(phys, Math.min(x, x + dx), Math.min(y, y + dy), Math.max(x, x + dx), Math.max(y, y + dy), RAIDER_R + SHOT_R + 1) : phys.drones;
   for (let i = 0; i < drones.length; i++) {
     const d = drones[i];
-    if (d === shooter) continue;
+    if (d === shooter || d.gone) continue;
     const R = d.r + SHOT_R, fx = x - d.x, fy = y - d.y, c = fx * fx + fy * fy - R * R;
     let t = -1;
     if (c <= 0) {
@@ -330,7 +333,16 @@ export function castWallRay(phys, x, y, vx, vy, dt) {
 // closest point on any solid wall collider, or null
 export function projectWall(phys, x, y, filter = WALLS_ONLY) {
   if (!phys || !phys.walls.length) return null;
-  const solidOnly = filter === WALLS_ONLY, ws = phys.walls;
+  const solidOnly = filter === WALLS_ONLY;
+  let ws = phys.walls;
+  if (phys.cols) {   // the walls within a few cells (the closest is almost always there); the whole city only if none is
+    const near = new Set(), R = 2;
+    const cx = Math.floor(x / GRID_CELL) - phys.minCx, cy = Math.floor(y / GRID_CELL) - phys.minCy;
+    for (let j = Math.max(0, cy - R); j <= Math.min(phys.rows - 1, cy + R); j++) for (let i = Math.max(0, cx - R); i <= Math.min(phys.cols - 1, cx + R); i++) {
+      const b = phys.cells[j * phys.cols + i]; if (b) for (const w of b) near.add(w);
+    }
+    if (near.size) ws = [...near];
+  }
   let bestD2 = Infinity, bestX = 0, bestY = 0, bestInside = false;
   for (let i = 0; i < ws.length; i++) {
     const w = ws[i];
@@ -381,5 +393,37 @@ export function assistTarget(me, a, range, others, blocked, { prev = null, tap =
   return best;
 }
 
-// positions are updated in place by moveDrone / setTranslation, so queries are always in sync
-export function syncQueries() {}
+// the drone grid shots are cast against: built once a step, after everyone has moved (a drone moves a few units a
+// step, and a drone added since is found from the next step on)
+const DCELL = 256, dkey = (cx, cy) => (cx + 4096) * 8192 + (cy + 4096);
+export function syncQueries(phys) {
+  if (!phys) return;
+  const g = phys.dgrid || (phys.dgrid = new Map());
+  for (const b of g.values()) b.length = 0;
+  for (let i = 0; i < phys.drones.length; i++) {
+    const d = phys.drones[i], k = dkey(Math.floor(d.x / DCELL), Math.floor(d.y / DCELL));
+    let b = g.get(k); if (!b) g.set(k, b = []); b.push(d);
+  }
+}
+const _near = [];
+function nearDrones(phys, x0, y0, x1, y1, pad) {
+  _near.length = 0;
+  const g = phys.dgrid;
+  for (let cx = Math.floor((x0 - pad) / DCELL); cx <= Math.floor((x1 + pad) / DCELL); cx++)
+    for (let cy = Math.floor((y0 - pad) / DCELL); cy <= Math.floor((y1 + pad) / DCELL); cy++) {
+      const b = g.get(dkey(cx, cy)); if (b) for (let i = 0; i < b.length; i++) _near.push(b[i]);
+    }
+  return _near;
+}
+
+// is (x, y) inside any wall (fences too), grown by pad on every side?
+export function inWalls(phys, x, y, pad = 0) {
+  if (!phys || !phys.cols) return false;
+  const cx0 = Math.max(0, Math.floor((x - pad) / GRID_CELL) - phys.minCx), cx1 = Math.min(phys.cols - 1, Math.floor((x + pad) / GRID_CELL) - phys.minCx);
+  const cy0 = Math.max(0, Math.floor((y - pad) / GRID_CELL) - phys.minCy), cy1 = Math.min(phys.rows - 1, Math.floor((y + pad) / GRID_CELL) - phys.minCy);
+  for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+    const b = phys.cells[cy * phys.cols + cx]; if (!b) continue;
+    for (let k = 0; k < b.length; k++) { const w = b[k]; if (x > w.x0 - pad && x < w.x1 + pad && y > w.y0 - pad && y < w.y1 + pad) return true; }
+  }
+  return false;
+}

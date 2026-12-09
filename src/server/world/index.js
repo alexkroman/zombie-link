@@ -1,0 +1,1423 @@
+// Braking Light game rules: one open world, always running. People launch into it from the launch screen (build
+// and bounty picked there), loot, fight, and leave by riding a lift out (or go down). There are no rounds: the city
+// keeps going, bots come and go to keep it busy, crates fill up again, and the lift pads move about.
+// The Colyseus room (src/server/room.js) runs one of these; the tests and tools drive update() directly.
+import * as S from '../../shared/sim.js';
+import { LORE_SIDES } from '../../shared/lore.js';
+import { T, CALL_ARM, SEARCH_TIME, SEARCH_R, PICKUP_R, GRAB, asBot, COLORS, BOT_NAMES, NAV } from './tuning.js';
+import {
+  STARTER, starterOf, sidearm, keepable, keepableTiers, LOOT, PAID,
+  weaponOf, armorOf, moveStatsOf, better, betterMod,
+  bagCapOf, bagUsed, bagRoom, shuffleBag,
+} from './helpers.js';
+import { init, getRecast, generateCityWalls, navGeometry } from './city.js';
+import { botProfile } from './ladder.js';
+
+const { TICK, STEP: DT, EXTRACT, PAD_R, BAG, STACK, POCKET, SPEED, RAIDER_R, SLOTS, GEAR, BUILDS, RELICS, PERKS, seeded } = S;
+const {
+  BOT_LEAD, BOT_ACQUIRE, BOT_SPREAD, BOT_CALM, CALM, HUNT, CALM_BREAK, VS_HUMAN, CRATE_SALVAGE, DMG,
+  SEAL, WARDEN, GEAR_CHANCE, MAT_CHANCE, MOD_CHANCE, VAULT_SHARE, VAULT_TIME, VAULT_SALVAGE, VAULT_BIAS, BOT_GREED,
+  CRATE_AREA, STYLES, COVER_AT, PADS,
+} = T;
+
+// a uniform grid of anything with x, y (rigs, sentries, crates, loot, gunshots): asks about "what's near here"
+// touch a few cells instead of the whole city
+const HZ = Math.round(1 / DT);   // steps a second
+const GC = 512, gkey = (cx, cy) => (cx + 4096) * 8192 + (cy + 4096);
+function makeGrid() {
+  const cells = new Map();
+  return {
+    clear() { for (const a of cells.values()) a.length = 0; },
+    add(o) { const k = gkey(Math.floor(o.x / GC), Math.floor(o.y / GC)); let a = cells.get(k); if (!a) cells.set(k, a = []); a.push(o); },
+    // fn(o) for each object in the cells covering the square of radius r around (x, y); fn returning true stops it
+    each(x, y, r, fn) {
+      const x0 = Math.floor((x - r) / GC), x1 = Math.floor((x + r) / GC), y0 = Math.floor((y - r) / GC), y1 = Math.floor((y + r) / GC);
+      for (let cx = x0; cx <= x1; cx++) for (let cy = y0; cy <= y1; cy++) {
+        const a = cells.get(gkey(cx, cy)); if (!a) continue;
+        for (let i = 0; i < a.length; i++) if (fn(a[i])) return true;
+      }
+      return false;
+    },
+  };
+}
+
+// a pool of ids (players 1-59999, sentries 60000-65535): the phones key drones by id, so ids are reused only once freed
+function idPool(lo, hi) {
+  let next = lo; const free = [];
+  return { take: () => (free.length ? free.pop() : next <= hi ? next++ : 0), give: id => { if (id) free.push(id); } };
+}
+
+// buildNav: (pos, idx, NAV) => Promise<Uint8Array>, the navigation mesh built off this thread (nav-worker.js); without it, here
+// withSeal: false, a city with no sentries (the rules tests); size: the city's side; bots: how many rigs bots keep in it
+function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 0, withSeal = true, buildNav = null, size = T.SIZE, bots = T.RIGS } = {}) {
+  const random = seeded(seed);
+  const deal = Math.imul(seed, 0x85ebca6b) >>> 16;   // where this world starts in the bounty draw: worlds differ
+  const lootBag = shuffleBag(LOOT, 2, random), modBag = shuffleBag(S.MOD_IDS, 2, random);   // every piece turns up before any repeats
+  const half = size / 2;
+  let nextItem = 1;
+  const ver = { items: 0, crates: 0, pads: 0, feed: 0 };   // dirty counters so schema.js mirror() skips unchanged collections
+  let players = {}, bullets = [], items = [], crates = [], walls = [], pads = [], sentries = [];
+  let noise = [];   // recent gunshots and other loud things ({x, y, t, who, loud}): bots and sentries hear them
+  let lives = [], calls = [], events = [], feed = [];
+  let districtsOf = [], districtAt = () => '';
+  let time = 0, tick = 0, wardens = 0, wardenT = null;
+  let evac = null;   // a deploy is coming: { closeAt, shut } — every pad open until closeAt, then the city closes
+  const ids = idPool(1, 59999), sentryIds = idPool(60000, 65535);
+  // each sentry kind's numbers: SEAL's, with the kind's own on top (its gun's too)
+  const KINDS = Object.fromEntries(S.SENTRY_KINDS.map(k => { const o = T.SENTRIES[k] || {}; return [k, { ...SEAL, ...o, W: { ...SEAL.W, ...(o.W || {}) } }]; }));
+  const cfgOf = t => (t.elite ? WARDEN : KINDS[t.kind] || KINDS.watcher);
+  const pickKind = (only = null) => { const ks = only || S.SENTRY_KINDS, tot = ks.reduce((a, k) => a + (KINDS[k].w || 0), 0); let x = random() * tot; for (const k of ks) if ((x -= KINDS[k].w || 0) < 0) return k; return ks[0]; };
+  let strikes = [];   // mortar shells on their way down: {x, y, t, r, dmg, own}
+  const units = makeGrid(), crateGrid = makeGrid(), itemGrid = makeGrid(), noiseGrid = makeGrid();
+  let itemGridVer = -1;
+  const shift = () => Math.floor(time / T.SHIFT);   // the buyers' bounties change every SHIFT seconds
+  const offerAt = () => deal + shift();
+
+  const rand = (a, b) => a + random() * (b - a);
+  const dist2 = (a, b) => { const dx = a.x - b.x, dy = a.y - b.y; return dx * dx + dy * dy; };
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const pick = a => a[Math.floor(random() * a.length)];
+  // news: told to the phones near where it happened (the room sends 'f' events within FEED_R); global: everyone (the Warden)
+  const say = (text, at = null) => {
+    if (at) events.push(['f', at.x | 0, at.y | 0, text]);
+    else { feed.push({ text, t: time }); ver.feed++; }
+  };
+  const inWall = (x, y, pad = 0) => S.inWalls(phys, x, y, pad);
+
+  // loot lands on open ground: anything that would fall inside a wall is moved just clear of it
+  const addItem = (x, y, k, v, srcOrTier = '', tierArg = 1) => {
+    const s = inWall(x, y, 12) ? freeSpot(x, y, 12) : { x, y };
+    const src = typeof srcOrTier === 'string' ? srcOrTier : '';
+    const t = k === 'g' ? S.clampTier(typeof srcOrTier === 'number' ? srcOrTier : tierArg) : 1;
+    items.push({ id: nextItem++, x: s.x, y: s.y, k, v, t, born: time, ...(src ? { src } : {}) });
+    ver.items++;
+  };
+  const salvageLabel = (pt, src) => pick(S.SALVAGE_NAMES[src] || S.SALVAGE_NAMES[districtAt(pt)] || S.SALVAGE_NAMES.downtown);
+
+  // a bot's calm: early in its life it only fights back. Milestones pull the end of it forward, never before its floor
+  const calmFloor = b => b.born + CALM_BREAK.min * (0.3 + 1.4 * ((STYLES[b.style] || STYLES.looter).calm || 1));
+  const calmSalvage = b => (typeof CALM_BREAK.salvage === 'object' ? (CALM_BREAK.salvage[b.style] ?? 180) : CALM_BREAK.salvage);
+  function shaveCalm(b, secs, force = false) {
+    if (!b || !b.bot || b.sentry || b.st?.pacifist || !isFinite(b.calm) || b.calmAt !== null) return;
+    const floor = Math.max(time, calmFloor(b));
+    const next = force ? floor : Math.max(floor, b.calm - secs);
+    if (next < b.calm) {
+      b.calm = next; b.calmProg = true;
+      if (time >= b.calm) { b.calmAt = +(time - b.born).toFixed(1); b.calmBy = 'progress'; }
+    }
+  }
+
+  // ---------- who's where: rebuilt every step ----------
+  let rs = [];   // the rigs in the field this step
+  function indexUnits() {
+    units.clear();
+    for (let i = 0; i < rs.length; i++) if (rs[i].state === 'in') units.add(rs[i]);
+    for (let i = 0; i < sentries.length; i++) if (sentries[i].state === 'in') units.add(sentries[i]);
+  }
+  const near = (x, y, r, fn) => units.each(x, y, r, fn);
+  // the nearest rig to pt within r (or null)
+  function nearestRig(pt, r, skip = null) {
+    let best = null, bd = r * r;
+    near(pt.x, pt.y, r, o => { if (!o.sentry && o !== skip && o.state === 'in') { const d = dist2(o, pt); if (d < bd) { bd = d; best = o; } } });
+    return best;
+  }
+  const rigWithin = (pt, r) => near(pt.x, pt.y, r, o => !o.sentry && o.state === 'in' && dist2(o, pt) < r * r);
+  const refreshItems = () => {
+    if (itemGridVer === ver.items) return;
+    itemGridVer = ver.items; itemGrid.clear();
+    for (let i = 0; i < items.length; i++) itemGrid.add(items[i]);
+  };
+
+  // at most ATTACKERS bots and sentries go after the same rig at once; one that's shooting back always may (and
+  // takes a slot from a bystander: pruneAttackers)
+  let attackers = new Map();
+  const isRetaliating = (u, target) => time - (u.hurtT ?? -9) < 3 && u.lastHurtBy === target;
+  const aimsAt = u => (u.sentry ? u.tgt : u.foe || u.tgt);
+  function countAttackers() {
+    attackers = new Map();
+    const add = (u, t) => { if (t && t.state === 'in' && !t.sentry) { let a = attackers.get(t); if (!a) attackers.set(t, a = []); if (!a.includes(u)) a.push(u); } };
+    for (let i = 0; i < rs.length; i++) { const b = rs[i]; if (b.bot && b.state === 'in') { add(b, b.foe); add(b, b.tgt); } }
+    for (let i = 0; i < sentries.length; i++) { const q = sentries[i]; if (q.state === 'in') add(q, q.tgt); }
+  }
+  function slotOpen(attacker, target) {
+    if (!target || target.sentry) return true;
+    if (isRetaliating(attacker, target)) return true;
+    const a = attackers.get(target); if (!a) return true;
+    return a.length - (a.includes(attacker) ? 1 : 0) < T.ATTACKERS;
+  }
+  function pruneAttackers() {
+    countAttackers();
+    for (const [target, atk] of attackers) {
+      if (atk.length <= T.ATTACKERS) continue;
+      atk.sort((a, b) => (isRetaliating(b, target) - isRetaliating(a, target)) || dist2(a, target) - dist2(b, target));
+      for (let i = T.ATTACKERS; i < atk.length; i++) {
+        const u = atk[i];
+        if (u.foe === target) u.foe = null;
+        if (u.tgt === target) { u.tgt = null; u.acq = 0; }
+      }
+      atk.length = T.ATTACKERS;
+    }
+  }
+
+  // ---------- collision (pure-JS spatial grid) and navigation (Recast, tiled so any size of city builds) ----------
+  let phys = null, nav = null, navMesh = null, building = null;   // building: the city waiting for its navigation mesh
+  const blocked = (a, b) => S.lineBlocked(phys, a, b);   // can a see b, or is a wall in the way?
+  function buildWorld(bytes) {
+    const Recast = getRecast();
+    if (phys) phys.world.free();
+    phys = S.makeWorld(walls);
+    for (const p of [...Object.values(players), ...sentries]) p.col = p.state === 'in' ? S.addDrone(phys, p.x, p.y, p) : null;
+    if (nav) { nav.destroy(); navMesh.destroy(); }
+    if (bytes) navMesh = Recast.importNavMesh(bytes).navMesh;
+    else {
+      const { pos, idx } = navGeometry(walls, size), r = Recast.generateTiledNavMesh(pos, idx, NAV);
+      if (!r.success) throw new Error('navmesh: ' + r.error);
+      navMesh = r.navMesh;
+    }
+    nav = new Recast.NavMeshQuery(navMesh);
+  }
+  // the corners of a walkable path from a to b (empty if there's none)
+  function pathTo(a, b) {
+    const r = nav.computePath({ x: a.x, y: 0, z: a.y }, { x: b.x, y: 0, z: b.y }, { halfExtents: { x: 80, y: 10, z: 80 }, maxPathPolys: 1024 });
+    return r.success ? r.path.map(c => ({ x: c.x, y: c.z })) : [];
+  }
+  function dropDrone(p) { if (p.col) { S.removeDrone(phys, p.col); p.col = null; } }
+  // a spot near (x, y) clear of walls by pad, inside the map
+  function freeSpot(x, y, pad) {
+    const lim = half - pad, cx = clamp(x, -lim, lim), cy = clamp(y, -lim, lim);
+    if (!inWall(cx, cy, pad)) return { x: cx, y: cy };
+    if (nav && pad <= 24) {
+      const r = nav.findClosestPoint({ x: cx, y: 0, z: cy }, { halfExtents: { x: 180, y: 10, z: 180 } });
+      if (r.success) {
+        const px = clamp(r.point.x, -lim, lim), py = clamp(r.point.z, -lim, lim);
+        if (!inWall(px, py, pad)) return { x: px, y: py };
+      }
+    }
+    // a spiral out from there: the first clear point (the city is never solid for long)
+    for (let ring = 1; ring < 60; ring++) {
+      const r = ring * 20, n = 6 + ring * 2, a0 = random() * Math.PI * 2;
+      for (let i = 0; i < n; i++) {
+        const a = a0 + i / n * Math.PI * 2, px = clamp(cx + Math.cos(a) * r, -lim, lim), py = clamp(cy + Math.sin(a) * r, -lim, lim);
+        if (!inWall(px, py, pad)) return { x: px, y: py };
+      }
+    }
+    return { x: 0, y: 0 };
+  }
+
+  // ---------- raiders ----------
+  const humans = () => Object.values(players).filter(p => !p.bot);
+  const raiders = () => Object.values(players).filter(p => p.state === 'in');
+  const seal = () => sentries.filter(s => s.state === 'in');
+  // a person's name, build, side and bounty come with their join (opts); they launch when they're ready ('launch')
+  // join: the person's opening messages ([type, data] pairs, already checked)
+  function addPlayer(name, bot, join = []) {
+    const id = ids.take(); if (!id) return null;
+    const p = { id, name, bot, color: pick(COLORS), kills: 0,
+      x: 0, y: 0, dx: 0, dy: 0, hp: 100, ar: 0, kit: { ...STARTER, mods: [] }, modPick: null, build: bot ? pick(PAID) : 'scavenger', side: bot && random() < 0.5 ? 'visitor' : 'human', state: 'spec', endT: -1e9, aim: 0, aimA: null, trig: false, pull: false, cool: 0, acq: 0, tgt: null, hurtT: -9, hitT: -9,
+      dashN: 0, dashCd: 0, dashDx: 0, dashDy: 0, dashReq: false, relics: [], mats: [], salvage: 0 };
+    if (bot && LORE_SIDES[name]) p.side = LORE_SIDES[name];   // Kade and Juno fly as humans, Ixil, Thessa and Hesh as Visitors
+    if (bot) Object.assign(p, { strafe: 1, think: 0, backAt: time + rand(0, 3), likes: Object.fromEntries(Object.keys(GEAR).map(k => [k, rand(0, 1.5)])), modLikes: Object.fromEntries(S.MOD_IDS.map(k => [k, rand(0, 1.0)])) });
+    players[p.id] = p;
+    for (const [type, d] of join) input(p, type, d);
+    return p;
+  }
+  // bots keep the city at `bots` rigs (counting every person connected): they come back a while after going down or
+  // getting out, and the spare ones leave once they're out of the field
+  function population() {
+    const people = humans().length, want = Math.max(0, bots - people);
+    const bs = Object.values(players).filter(p => p.bot);
+    let spare = bs.length - want;
+    for (const b of bs) if (spare > 0 && b.state !== 'in') { removePlayer(b); spare--; }
+    for (let i = bs.length; i < want; i++) {
+      const taken = new Set(Object.values(players).map(p => p.name)), pool = BOT_NAMES.filter(n => !taken.has(n));
+      addPlayer(pool.length ? pick(pool) : `${pick(BOT_NAMES)}-${1 + Math.floor(random() * 99)}`.slice(0, 12), true);
+    }
+    if (!phys) return;
+    for (const b of Object.values(players)) if (b.bot && b.state !== 'in' && time >= b.backAt && !evac) deploy(b);
+  }
+  // drop in somewhere in the city, away from everyone else and out of the Seal's sight
+  function deploy(p) {
+    const lim = half * 0.92;
+    let best = null, bestD = -1;
+    for (let i = 0; i < 24; i++) {
+      const s = freeSpot(rand(-lim, lim), rand(-lim, lim), 20);
+      let d = 900;
+      near(s.x, s.y, 900, o => {
+        if (o === p) return false;
+        const r = o.sentry ? cfgOf(o).sight + 150 : 0, od = dist(o, s);
+        if (o.sentry ? od < r : true) d = Math.min(d, o.sentry ? od - 1e5 : od);
+        return false;
+      });
+      if (!best || d > bestD) { bestD = d; best = s; }   // (the least bad spot, if every one is in a sentry's sight)
+      if (d >= 900) break;   // nobody near: good enough
+    }
+    if (p.bot) {   // a bot stands in for a player some days into the game, with what they'd own (ladder.js)
+      const pr = botProfile(random);
+      Object.assign(p, { day: pr.day, build: pr.build, plate: pr.plate, bench: pr.bench, rigMods: pr.rigMods, perks: pr.perks, carry: pr.carry, carryTiers: pr.carryTiers, modPick: pr.modPick });
+      const ws = Object.entries(STYLES); let r = random() * ws.reduce((t, [, st]) => t + st.w, 0);
+      p.style = ws.find(([, st]) => (r -= st.w) < 0)?.[0] || ws[0][0];
+      const st = STYLES[p.style];
+      p.born = time;
+      p.calm = time + rand(...BOT_CALM) * st.calm; p.calmAt = null; p.calmBy = null; p.calmProg = false; p.greed = rand(...BOT_GREED) * (st.greed || 1) * (0.6 + 0.4 * Math.min(1, (pr.day - 1) / 29));   // a new player leaves with less; a veteran trusts its kit to carry a full bag
+      p.life = rand(...T.BOT_LIFE);   // after this long in the city it heads for a pad, whatever it carries
+      Object.assign(p, { seen: null, hold: null, cover: null, camp: null, roam: null });
+    }
+    // your build's kit, with the gear you got out with last time in place of it (carried in: lost if you go down)
+    const bid = BUILDS[p.build] ? S.buildFor(p.build, p.side) : '';
+    if (bid) p.build = bid;
+    const kit = { ...(BUILDS[bid] ? BUILDS[bid].kit : starterOf(p)), mods: [] }, carried = keepable(p.carry);
+    const carriedGear = !!(carried && SLOTS.some(sl => carried[sl]));
+    const carriedMods = carried && carried.mods ? carried.mods : [];
+    const tiers = { weapon: 1, armor: 1, gadget: 1 };
+    if (carried) {
+      for (const sl of SLOTS) if (carried[sl]) {
+        kit[sl] = carried[sl];
+        if (p.carryTiers && p.carryTiers[sl]) tiers[sl] = S.clampTier(p.carryTiers[sl]);
+      }
+    }
+    kit.mods = S.cleanMods(p.modPick !== null && p.modPick !== undefined ? p.modPick : carriedMods);
+    const paidMods = p.bot ? [] : kit.mods.filter(id => !carriedMods.includes(id));
+    p.carry = null; p.carryTiers = null; p._wKey = '';
+    p.rigMods = S.validRigMods(p.rigMods || [], p.bench || 0);
+    p.rigModFx = S.rigModEffects(p.rigMods);
+    p.job = p.bot ? botJob(p) : jobOf(p); p.jobDone = false; p.jobPaid = 0;   // the bounty picked on the launch screen
+    if (!p.bot) events.push(['l', p.id, p.build, carriedGear ? 1 : 0, p.job.id, paidMods]);   // launched: the phone pays for the build and bench-fitted mods
+    Object.assign(p, best, { kit, tiers, lx: best.x, ly: best.y, hp: 100, ar: 0, lastHurtBy: null, stimT: 0, stimCd: 0, offer: null, state: 'in', kills: 0, salvage: 0, cores: 0, relics: [], mats: [], ext: 0, banked: 0, bankedCores: 0, bankedRelics: 0, bankedMats: 0, bounty: 0, sentriesDowned: 0, wardensDowned: 0,
+      cool: 0, acq: 0, tgt: null, foe: null, goal: null, path: null, hurtT: -9, hitT: -9, aimA: null, trig: false, pull: false, killer: '', killerId: 0, magOf: null, reloadT: 0, shotT: -9, hitBy: null,
+      dashN: 0, dashCd: 0, dashDx: 0, dashDy: 0, dashReq: false });
+    p.ar = armorOf(p);
+    if (p.bot) planFor(p);
+    p.log = { t0: time, carried: carried ? [...SLOTS.map(sl => carried[sl]).filter(Boolean), ...(carried.mods || [])].join('+') : '', shots: 0, hits: 0, dealt: 0, taken: 0, crates: 0, equips: 0, modEquips: 0, walked: 0, seen: null, low: 100, people: humans().length, rigs: rs.length,
+      vaults: 0, full: null, spilled: 0, looted: 0, sealTaken: 0, sentries: 0, called: 0, held: 0, reloads: 0, reloadS: 0, farShots: 0, farHits: 0, flinchShots: 0, crits: 0, dashes: 0 };
+    dropDrone(p); if (phys) p.col = S.addDrone(phys, p.x, p.y, p);
+    if (!rs.includes(p)) rs.push(p);
+    units.add(p);
+  }
+  // the bounty a person launches with: the one they picked, if it's on offer now (or was, a shift ago: they picked it
+  // on the launch screen before the buyers changed theirs), else the first on offer
+  function jobOf(p) {
+    for (const n of [offerAt(), offerAt() - 1]) { const b = S.bountiesOn(n, p.side).find(o => o.id === p.jobPick); if (b) return b; }
+    return S.bountiesOn(offerAt(), p.side)[0];
+  }
+  // shred: armor takes that many times the damage (a Visitor gun that tears armor). Returns the damage done
+  function damageRaider(p, d, src, shred = 1) {
+    if (p.state !== 'in') return 0;
+    const soak = Math.min(p.ar / shred, d); p.ar -= soak * shred; p.hp -= d - soak;
+    if (p.log) { p.log.taken += d; p.log.low = Math.min(p.log.low, Math.max(0, p.hp)); if (src && src.sentry) p.log.sealTaken += d; }
+    if (src && src.log && src !== p) { src.log.dealt += d; src.log.hits++; }
+    if (src && src !== p) p.lastHurtBy = src;
+    if (p.holding) { p.holding.hits++; p.holding.firstHit ??= +(time - p.holding.t).toFixed(1); p.holding.hurt.add(p); }   // shot while holding a called pad
+    if (src && src !== p) { const e = (p.hitBy ||= {})[src.id]; if (!e || time - e.last > 5) p.hitBy[src.id] = { t0: time, last: time }; else e.last = time; }   // an exchange: when src started hitting p (5 s quiet ends it)
+    p.hurtT = p.hitT = time;
+    if (S.does(p.kit.gadget) === 'stim' && p.stimCd <= 0) { const st = S.stimOf(p.tiers && p.tiers.gadget); p.stimT = st.dur; p.stimCd = st.cd; }
+    if (p.bot && src && src.state === 'in') { p.tgt = p.tgt || src; p.foe = p.foe || src; }   // shoot back
+    if (p.hp <= 0) killRaider(p, src);
+    return d;
+  }
+  const filled = p => { if (p.log && p.log.full === null && bagUsed(p) >= bagCapOf(p)) p.log.full = +(time - p.log.t0).toFixed(1); };   // when the bag first filled
+  // on-kill combat loops: Vanguard aspect, Masterwork weapon heal, Siphon mod, Adrenaline Surge mod
+  function onKillPerks(src) {
+    if (!src || src.sentry || src.state !== 'in') return;
+    const b = BUILDS[src.build], me = src.rigModFx, W = weaponOf(src);
+    const heal = (b && b.killHeal ? b.killHeal : 0) + (W && W.mwHeal ? W.mwHeal : 0) + (me && me.siphon ? me.siphon : 0);
+    if (heal > 0) src.hp = Math.min(100, src.hp + heal);
+    if (b && b.killAr) src.ar = Math.min(armorOf(src), src.ar + b.killAr);
+    if (me && me.siphon) src.hurtT = -9;
+    if (me && me.surge) {
+      src.stimT = Math.max(src.stimT || 0, 2.5);
+      if (W && W.mag) { src.ammo = Math.min(W.mag, (src.ammo || 0) + Math.ceil(W.mag * 0.35)); src.reloadT = 0; }
+    }
+  }
+  const hurt = (r, d, src, shred) => (r.sentry ? damageSentry(r, d, src) : damageRaider(r, d, src, shred));
+  const drainTo = (src, b, d) => { if (src && b.drain && src.state === 'in' && src.hp < 100) src.hp = Math.min(100, src.hp + d * b.drain); };
+  // a rig's life in the field is over: a record for the server's log (people only; nothing about who they are but a
+  // random id) and the tools (everyone)
+  function endLife(p, outcome, by = '', src = null) {
+    const l = p.log; if (!l) return; p.log = null;
+    const rec = { bot: !!p.bot, anon: p.anon || '', outcome, by, rigs: l.rigs, people: l.people, build: p.build, carried: l.carried, weapon: p.kit.weapon, mods: S.modKey(p.kit.mods), armor: p.kit.armor, gadget: p.kit.gadget,
+      plate: p.plate || 0, day: p.bot ? (p.day || 0) : null, tiers: Object.values(p.tiers || {}).join(''), archive: (p.have || []).length, life: +(time - l.t0).toFixed(1), kills: p.kills, salvage: p.salvage, relics: p.relics.length, mats: (p.mats || []).length,
+      shots: l.shots, hits: l.hits, dealt: Math.round(l.dealt), taken: Math.round(l.taken), low: Math.round(l.low), crates: l.crates, equips: l.equips, modEquips: l.modEquips || 0, walked: Math.round(l.walked),
+      seen: l.seen === null ? null : +l.seen.toFixed(1),
+      firstCrate: l.firstCrate ?? null, firstEquip: l.firstEquip ?? null, vaults: l.vaults, full: l.full, spilled: l.spilled, looted: l.looted,
+      sealTaken: Math.round(l.sealTaken), sentries: l.sentries, called: l.called, held: +l.held.toFixed(1),
+      pocket: outcome === 'down' ? (p.relics.length ? 'relic' : (p.mats && p.mats.length ? 'mat' : Math.min(POCKET, p.salvage))) : null,
+      where: districtAt(p),
+      sealKind: src && src.sentry ? (src.elite ? 'warden' : src.kind) : '',
+      foeGun: src ? (src.sentry ? 'seal' : src.kit.weapon) : '', range: src ? Math.round(dist(src, p)) : null, foeHp: src ? Math.round(src.hp + src.ar) : null,
+      struck: outcome === 'down' && src && !src.sentry ? firstStrike(p, src) : null, reloading: outcome === 'down' ? (p.reloadT || 0) > 0 : null,
+      reloads: l.reloads, reloadS: +l.reloadS.toFixed(1), farShots: l.farShots, farHits: l.farHits, flinchShots: l.flinchShots, crits: l.crits, dashes: l.dashes,
+      style: p.bot ? p.style || '' : '', calmAt: p.bot ? (p.calmAt ?? null) : null, calmBy: p.bot ? (p.calmBy || '') : '', pacifist: p.bot ? !!p.st?.pacifist : false,
+      job: p.job ? p.job.id : '', jobDone: !!p.jobDone, offered: S.bountiesOn(offerAt(), p.side).map(b => b.id).join(' ') };
+    lives.push(rec);
+    // a compact end-of-life summary to the phone, so the next launch's operator log reacts to how this one ended
+    if (!p.bot && outcome !== 'left') events.push(['L', p.id, {
+      outcome: rec.outcome, by: rec.by, side: p.side, where: rec.where, life: rec.life,
+      kills: rec.kills, salvage: rec.salvage, relics: rec.relics, mats: rec.mats,
+      taken: rec.taken, low: rec.low, vaults: rec.vaults, sentries: rec.sentries, wardens: p.wardensDowned || 0,
+      pocket: rec.pocket, foeHp: rec.foeHp, reloading: rec.reloading,
+      holding: !!p.holding, sealKind: rec.sealKind, foe: src && !src.sentry ? src.name : '', foeSide: src && !src.sentry ? src.side : '',
+      jobDone: rec.jobDone,
+    }]);
+  }
+  // your bounty for this launch: done when its goal is met (kills and sentries the moment they happen; the rest only
+  // when you get out). Half pays at once, the rest when you get out
+  function bountyCheck(p, when) {
+    const j = p.job; if (!j || p.jobDone) return;
+    const l = p.log || {}, out = when === 'out', got = n => p.banked >= (n || 0);
+    const met = {
+      kills: () => p.kills >= j.n, sentries: () => (p.sentriesDowned || 0) >= j.n, warden: () => (p.wardensDowned || 0) >= j.n, vaults: () => (l.vaults || 0) >= j.n, crates: () => (l.crates || 0) >= j.n,
+      banked: () => out && got(j.n), relics: () => out && p.bankedRelics >= j.n, full: () => out && bagUsed(p) >= bagCapOf(p),
+      clean: () => out && !p.kills && got(j.n), unhurt: () => out && !l.taken && got(j.n),
+      fast: () => out && time - (l.t0 ?? 0) <= j.n && got(j.min),
+    }[j.goal];
+    if (!met || !met()) return;
+    p.jobDone = true; p.jobPaid = out ? j.pay : Math.round(j.pay / 2); p.bounty += p.jobPaid;
+    events.push(['J', p.id, p.jobPaid, j.name, out ? 'paid' : 'half', j.tier]);
+  }
+  // a bot takes one of the offers too, the one that suits how it plays, then plays for it (planFor)
+  const FIT = { hunter: { kills: 4, sentries: 3, warden: 3 }, looter: { crates: 3, banked: 2, full: 2, vaults: 2, relics: 2, fast: 2, unhurt: 2, clean: 2 }, camper: { kills: 2, banked: 2, warden: 1 } };
+  const tierPull = day => (!day ? [1, 1, 1] : day <= 3 ? [3, 2, 0.25] : day <= 10 ? [2, 2, 0.5] : [1, 1.25, 2.5]);
+  function botJob(b) {
+    const offers = S.bountiesOn(offerAt(), b.side), fit = FIT[b.style] || {}, pull = tierPull(b.day), w = offers.map(o => (fit[o.goal] || 1) * (pull[o.tier] ?? 1));
+    let r = random() * w.reduce((t, v) => t + v, 0);
+    return offers.find((o, i) => (r -= w[i]) < 0) || offers[0];
+  }
+  function planFor(b) {
+    const j = b.job, st = b.st = { ...(STYLES[b.style] || STYLES.looter) };
+    if (!j) return;
+    switch (j.goal) {
+      case 'kills': b.calm = b.born + (b.calm - b.born) * 0.4; st.chase = Math.max(st.chase, 6); st.hear = Math.max(st.hear, 600); break;
+      case 'sentries': st.sentries = true; break;
+      case 'warden': st.warden = true; break;
+      case 'vaults': st.vault = 600; break;
+      case 'relics': st.vault = 600; st.relicOut = true; break;
+      case 'banked': b.greed = Math.max(b.greed, j.n + 20); break;
+      case 'full': b.greed = Infinity; break;
+      case 'fast': b.greed = j.min; break;
+      case 'clean': b.greed = j.n + 20; b.calm = Infinity; st.pacifist = true; break;
+      case 'unhurt': b.greed = j.n + 20; st.shy = true; b.calm = Infinity; st.pacifist = true; break;
+    }
+  }
+  function offField(p, state) {
+    Object.assign(p, { state, endT: time, ext: 0, trig: false, pull: false, dashN: 0, dashReq: false, holding: null, foe: null, tgt: null });
+    if (p.bot) p.backAt = time + rand(...T.BOT_BACK);
+    dropDrone(p);
+  }
+  function killRaider(p, src) {
+    if (p.holding) p.holding.downed++;
+    const by = src ? src.name : 'THE CITY';
+    endLife(p, 'down', src ? (src.sentry ? 'seal' : src.bot ? 'bot' : 'person') : 'city', src);
+    // the safe pocket: one slot of the bag is kept (a relic first, else your best named material, else a stack of salvage)
+    const keptR = p.relics.slice(0, 1);
+    const mats = p.mats || [];
+    let keptM = [];
+    if (!keptR.length && mats.length) {
+      let bi = 0; for (let i = 1; i < mats.length; i++) if (S.matPay(mats[i], p.side) > S.matPay(mats[bi], p.side)) bi = i;
+      keptM = [mats.splice(bi, 1)[0]];
+    }
+    const keptS = keptR.length || keptM.length ? 0 : Math.min(POCKET, p.salvage);
+    p.relics = p.relics.slice(keptR.length); p.salvage -= keptS;
+    if (keptR.length || keptM.length || keptS) events.push(['k', p.id, keptS, keptR, keptM]);
+    for (const sl of SLOTS) if (p.kit[sl] && !sidearm(p.kit[sl])) addItem(p.x + rand(-34, 34), p.y + rand(-34, 34), 'g', p.kit[sl], p.tiers && p.tiers[sl]);
+    for (const m of p.kit.mods || []) addItem(p.x + rand(-34, 34), p.y + rand(-34, 34), 'd', m);
+    if (p.salvage > 0) addItem(p.x + rand(-20, 20), p.y + rand(-20, 20), 's', p.salvage, 'rig');
+    if (p.cores > 0) addItem(p.x + rand(-22, 22), p.y + rand(-22, 22), 'c', p.cores);
+    for (const r of p.relics) addItem(p.x + rand(-24, 24), p.y + rand(-24, 24), 'r', r);
+    for (const m of mats) addItem(p.x + rand(-24, 24), p.y + rand(-24, 24), 'm', m);
+    p.salvage = 0; p.cores = 0; p.relics = []; p.mats = [];
+    events.push(['x', p.x | 0, p.y | 0, src ? src.id : 0, p.id]);
+    say(`${by} DOWNED ${p.name}`, p);
+    if (src && !src.sentry) { src.kills++; src.bounty += S.KILL_BOUNTY; events.push(['p', src.id, `+${S.KILL_BOUNTY} BOUNTY`, '#e8b830']); bountyCheck(src, 'kill'); shaveCalm(src, 0, true); onKillPerks(src); }
+    Object.assign(p, { killer: by, killerId: src && !src.sentry ? src.id : 0, ar: 0, hp: 0 });
+    offField(p, 'dead');
+  }
+
+  // a frag shell going off at (x, y): everyone within its radius who isn't behind a wall is hurt, less toward the edge
+  function blast(b, x, y, src) {
+    events.push(['B', x | 0, y | 0, b.blast, b.own.id]);
+    const hit = [];
+    near(x, y, b.blast + RAIDER_R, r => { hit.push(r); });
+    for (const r of hit) {
+      const d = Math.hypot(r.x - x, r.y - y);
+      if (r === b.own || r.state !== 'in' || d > b.blast + RAIDER_R || (b.own.sentry && r.sentry) || blocked({ x, y }, r)) continue;
+      drainTo(src, b, landed(r, b.own, b.dmg * (1 - 0.5 * Math.min(1, d / b.blast)) * (1 - ((GEAR[r.kit.armor] || {}).blastproof || 0)), src, b.shred || 1, false));
+    }
+  }
+  // a shot or blast landing on r: [h, x, y, shooter, victim, damage, flags], flags: 1 a crit, 2 it broke the rig's
+  // armor, 4 it hit health, 8 it downed r. Returns the damage done
+  function landed(r, own, d, src, shred, crit) {
+    const ev = ['h', r.x | 0, r.y | 0, own.id, r.id, 0, 0]; events.push(ev);
+    const ar0 = r.sentry ? 0 : r.ar, done = hurt(r, d, src, shred);
+    ev[5] = Math.max(1, Math.round(done));
+    ev[6] = (crit ? 1 : 0) | (ar0 > 0 && r.ar <= 0 ? 2 : 0) | (!r.sentry && ar0 < done * shred ? 4 : 0) | (r.state !== 'in' ? 8 : 0);
+    if (crit && own.log) own.log.crits++;
+    return done;
+  }
+  function critOf(b, r) {
+    if (b.own.sentry || b.W.pellets || b.blast) return false;
+    const sp = Math.hypot(b.vx, b.vy) || 1, off = Math.abs((r.x - b.x) * b.vy - (r.y - b.y) * b.vx) / sp;
+    return off <= S.CRIT.core && (!b.own.bot || r.sentry || asBot(r) || random() < VS_HUMAN.crit);
+  }
+  // a fresh relic out of a vault: usually one this person is still missing, from the set they're closest to finishing
+  function relicFor(p, sure = false) {
+    const owned = r => p.have.includes(r) || p.relics.includes(r);
+    const missing = p.have ? RELICS.filter(r => !owned(r)) : [];
+    if (!missing.length || !(sure || random() < VAULT_BIAS)) return pick(RELICS);
+    const got = set => set.relics.filter(owned).length, open = S.ARCHIVE.filter(set => got(set) < set.relics.length);
+    const best = Math.max(...open.map(got));
+    return pick(open.filter(set => got(set) === best).flatMap(set => set.relics.filter(r => !owned(r))));
+  }
+
+  // ---------- the city: built once ----------
+  function makeCity() {
+    const city = generateCityWalls(half, random);
+    walls = city.walls; districtsOf = city.districts;
+    const at = S.districtLookup(districtsOf); districtAt = pt => at(pt.x, pt.y);
+  }
+  // build the city here (the tests, the tools)
+  function start() { makeCity(); finish(null); }
+  // build it with the navigation mesh made on another thread (the server: a big city's mesh takes a while)
+  async function startOffThread() {
+    makeCity();
+    if (!buildNav) return finish(null);
+    const { pos, idx } = navGeometry(walls, size);
+    const b = building = {};
+    let bytes = null;
+    try { bytes = await buildNav(pos, idx, NAV); } catch (err) { console.error('navmesh worker:', err.message || err); }
+    if (building !== b) return;   // (disposed meanwhile)
+    building = null; finish(bytes);
+  }
+  function finish(bytes) {
+    buildWorld(bytes);
+    placeCrates();
+    sentries = [];
+    const nS = withSeal ? Math.round(size * size / 1e6 * SEAL.per) : 0;
+    const posts = postsFor(nS);
+    strikes = [];
+    for (let i = 0, made = 0; made < nS; i++) {   // a post gets one kind; hounds come in a pack
+      const kind = pickKind(), cfg = KINDS[kind], n = Math.min(nS - made, Math.round(rand(...(cfg.pack || [1, 1]))));
+      for (let j = 0; j < n; j++) { const t = makeSentry(posts[i] || null, null, false, kind); if (t) { t.pack = i; sentries.push(t); } }
+      made += Math.max(1, n);
+    }
+    if (withSeal) spawnWarden();
+    pads = []; const nP = Math.max(4, Math.round(size * size / PADS.area));
+    for (let i = 0; i < nP; i++) placePad(i, true);
+    ver.items++; ver.crates++; ver.pads++; ver.feed++;
+    onWalls(walls, districtsOf);
+    indexUnits();   // (deploy looks for the sentries in the grid)
+    population();
+  }
+  // crates stand against anything solid (most often a block); a share of them are vaults, spread over the city
+  function placeCrates() {
+    crates = []; crateGrid.clear();
+    const nC = Math.round((half * half) / CRATE_AREA), bs = walls.filter(w => !S.seeThrough(w) || w.k === 'b');
+    for (let i = 0; i < nC * 6 && crates.length < nC; i++) {
+      const b = pick(bs), side = Math.floor(rand(0, 4));
+      const c = b ? [{ x: b.x + rand(0, b.w), y: b.y - 20 }, { x: b.x + rand(0, b.w), y: b.y + b.h + 20 }, { x: b.x - 20, y: b.y + rand(0, b.h) }, { x: b.x + b.w + 20, y: b.y + rand(0, b.h) }][side]
+        : { x: rand(-half, half), y: rand(-half, half) };
+      if (inWall(c.x, c.y, 14) || Math.abs(c.x) > half - 30 || Math.abs(c.y) > half - 30 || crateGrid.each(c.x, c.y, 100, o => dist2(o, c) < 100 * 100)) continue;
+      const cr = { id: crates.length, x: c.x, y: c.y, open: false, t: 0, claim: 0, claimT: 0, openT: 0, back: 0 };
+      crates.push(cr); crateGrid.add(cr);
+    }
+    const nV = Math.max(crates.length ? 1 : 0, Math.round(crates.length * VAULT_SHARE)), apart = size / Math.sqrt(Math.max(1, nV)) * 0.6;
+    const vs = [];
+    for (const c of [...crates].sort(() => random() - 0.5)) {
+      if (vs.length >= nV) break;
+      if (vs.every(v => dist(v, c) > apart)) vs.push(c);
+    }
+    for (const c of crates) if (vs.length < nV && !c.vault && !vs.includes(c)) vs.push(c);
+    for (const v of vs) v.vault = true;
+  }
+  // a few crates fill up again a while after they're opened, once nobody's there to see it
+  function refillCrates() {
+    for (const c of crates) {
+      if (!c.open || time - c.openT < c.back || rigWithin(c, 400)) continue;
+      Object.assign(c, { open: false, t: 0, claim: 0, by: null, loud: false }); c.dirty = true; ver.crates++;
+    }
+  }
+
+  // ---------- extraction pads: each announced, open a while, then shut and somewhere else in the city ----------
+  function placePad(i, first) {
+    const n = Math.max(4, Math.round(size * size / PADS.area)), apart = size / Math.sqrt(n) * 0.6, lim = half * 0.92;
+    let spot = null;
+    for (let k = 0; k < 24 && !spot; k++) {
+      const s = freeSpot(rand(-lim, lim), rand(-lim, lim), PAD_R);
+      if (pads.every((d, j) => !d || j === i || dist(d, s) > apart) || k === 23) spot = s;
+    }
+    const at = first ? time + rand(-PADS.open[0], PADS.warn) : time + PADS.warn + rand(...PADS.gap);
+    pads[i] = { x: spot.x, y: spot.y, open: false, at, closeAt: Math.max(at, time) + rand(...PADS.open), call: null, cool: 0, arm: 0 };
+    ver.pads++;
+  }
+  function updatePads() {
+    for (let i = 0; i < pads.length; i++) {
+      const d = pads[i];
+      if (!d.open && time >= d.at && time < d.closeAt) {
+        d.open = true; ver.pads++; say('EXTRACTION PAD OPEN', d);
+        near(d.x, d.y, T.FEED_R, b => { if (b.bot && !b.sentry && !sidearm(b.kit.weapon)) shaveCalm(b, CALM_BREAK.padOpen); });
+      }
+      if (time >= d.closeAt && !d.call) {   // (a lift on its way still comes)
+        endCall(d, []);
+        if (evac) { if (d.open) { d.open = false; ver.pads++; } } else placePad(i, false);
+      }
+    }
+    if (evac && !evac.shut && time >= evac.closeAt && !pads.some(d => d.call)) {
+      // the last lift has gone: whoever is still in the city is left there
+      evac.shut = true; say('THE CITY IS CLOSED');
+      for (const p of raiders()) killRaider(p, null);
+    }
+  }
+  // a deploy: the city evacuates. Every pad opens now (at most `secs` from now they all shut, together) and no
+  // pad moves again; no new drones go in. A rig still in the field when the pads shut is lost to the city.
+  function evacuate(secs) {
+    if (evac) return evac.closeAt - time;
+    evac = { closeAt: time + Math.max(EXTRACT + 5, secs), shut: false };
+    for (const d of pads) {
+      if (d.call) continue;   // a lift already called keeps its own clock
+      d.at = Math.min(d.at, time); d.closeAt = evac.closeAt; d.cool = 0;
+      if (!d.open) { d.open = true; ver.pads++; }
+    }
+    ver.pads++;
+    say(`EVACUATION: EVERY PAD CLOSES IN ${Math.round(evac.closeAt - time)}S`);
+    return evac.closeAt - time;
+  }
+  // the lift: a rig on an open pad calls it (rigs and the Seal nearby hear it), and every rig still on the pad
+  // EXTRACT seconds later leaves with what it carries
+  function updateCalls() {
+    for (const p of rs) { p.ext = 0; p.holding = null; }
+    for (const d of pads) {
+      if (!d.open) continue;
+      const on = [];
+      near(d.x, d.y, PAD_R, p => { if (!p.sentry && p.state === 'in' && dist(p, d) < PAD_R) on.push(p); });
+      if (!d.call) {
+        if (d.closeAt - time < EXTRACT + 0.5) continue;   // too late for a lift here: it's about to shut
+        d.arm = on.length ? (d.arm || 0) + DT : 0;   // a rig has to stand on it a moment: walking across doesn't call it
+        if (on.length && d.arm >= CALL_ARM && time >= (d.cool || 0)) {
+          d.call = { t: time, n: 0, held: new Set(), hits: 0, downed: 0, seal: null, firstHit: null, hurt: new Set(), on: new Map() };
+          ver.pads++;
+          say(`${on[0].name} CALLED THE LIFT`, d); if (on[0].log) on[0].log.called++;
+          // the Seal answers some lifts: a sentry sent to the pad, for a while
+          if (withSeal && !near(d.x, d.y, 480, q => q.sentry && q.state === 'in') && random() < SEAL.respond) {
+            const s = makeSentry(null, answerSpawn(d), false, pickKind(['watcher', 'hound', 'lancer']));
+            if (s) { s.home = { x: d.x, y: d.y }; s.alert = { x: d.x, y: d.y, t: time }; s.lift = true; s.until = time + SEAL.answer; sentries.push(s); units.add(s); }
+          }
+        }
+      }
+      if (!d.call) continue;
+      const c = d.call, left = time - c.t;
+      if (left >= c.n) { c.n++; noise.push({ x: d.x, y: d.y, t: time, who: on[0] || null, loud: SEAL.call }); }
+      for (const p of on) { p.ext = left; p.holding = c; c.held.add(p); c.on.set(p, left); if (p.log) p.log.held += DT; }
+      if (c.seal === null && near(d.x, d.y, SEAL.W.range, q => q.sentry && q.state === 'in' && dist(q, d) < SEAL.W.range)) c.seal = +left.toFixed(1);
+      if (left >= EXTRACT) { for (const p of on) extract(p); endCall(d, on); d.cool = time + 3; d.arm = 0; ver.pads++; }
+    }
+  }
+  function endCall(d, rode) {
+    const c = d.call; d.call = null; if (!c) return;
+    const held = [...c.held];
+    calls.push({ callT: +c.t.toFixed(1), held: held.length, people: held.filter(p => !p.bot).length, rode: rode.length, peopleRode: rode.filter(p => !p.bot).length,
+      hits: c.hits, firstHit: c.firstHit, downed: c.downed, seal: c.seal, gaveUp: held.filter(p => p.state === 'in' && !rode.includes(p)).length,
+      quits: held.filter(p => !p.bot && p.state === 'in' && !rode.includes(p)).map(p => ({ waited: +(c.on.get(p) || 0).toFixed(1), hurt: c.hurt.has(p), salvage: p.salvage })) });
+  }
+  // a drone leaves the city with what it carries
+  function extract(p, bonus = 0) {
+    const mats = p.mats || [], matVal = mats.reduce((sum, id) => sum + S.matPay(id, p.side), 0);
+    p.salvage += bonus; const rawSalvage = p.salvage; p.banked = rawSalvage + matVal; p.bankedRelics = p.relics.length; p.bankedMats = mats.length; p.bankedCores = p.cores || 0;
+    p.carry = keepable(p.kit); p.carryTiers = keepableTiers(p.kit, p.tiers); p.modPick = null;
+    bountyCheck(p, 'out');
+    const j = p.job;
+    if (j && p.jobDone && p.jobPaid < j.pay) { const rest = j.pay - p.jobPaid; p.jobPaid = j.pay; p.bounty += rest; events.push(['J', p.id, rest, j.name, 'rest', j.tier]); }
+    if (j && p.jobDone && S.TIERS[j.tier]?.cores) { p.bankedCores += S.TIERS[j.tier].cores; }
+    if (j && p.jobDone && S.TIERS[j.tier]?.relic) {
+      const r = relicFor(p, true); p.relics.push(r); p.bankedRelics = p.relics.length;
+      events.push(['p', p.id, `BOUNTY RELIC: ${r}`, '#bfe8ff']);
+    }
+    events.push(['e', p.id, rawSalvage, p.relics, p.carry, mats, p.carryTiers, p.bankedCores]);
+    endLife(p, 'out');
+    say(`${p.name} EXTRACTED${p.banked ? ' WITH ' + p.banked + ' SALVAGE' : ''}`, p);
+    offField(p, 'out');
+  }
+
+  // ---------- the Seal's sentries ----------
+  // Slow quarantine drones guarding the loot: each keeps watch over a post (a vault, else a crate), goes to look at what
+  // it hears (a gunshot, a vault being cracked, a called lift), and fires on any rig it sees. With no rig anywhere near
+  // it stands still. One of them is the Warden, who's back a while after going down, at another vault.
+  function postsFor(n) {
+    const vaults = crates.filter(c => c.vault).sort(() => random() - 0.5), rest = crates.filter(c => !c.vault).sort(() => random() - 0.5);
+    const out = [...vaults];
+    for (const c of rest) { if (out.length >= n) break; if (out.every(o => dist2(o, c) > 500 * 500)) out.push(c); }
+    for (const c of rest) { if (out.length >= n) break; if (!out.includes(c)) out.push(c); }
+    return out.slice(0, n);
+  }
+  function makeSentry(post, atSpot = null, elite = false, kind = 'watcher') {
+    const id = sentryIds.take(); if (!id) return null;
+    const cfg = elite ? WARDEN : KINDS[kind], lim = half * 0.8;
+    const at = atSpot || (post ? freeSpot(post.x + rand(-60, 60), post.y + rand(-60, 60), 20) : freeSpot(rand(-lim, lim), rand(-lim, lim), 20));
+    const name = elite ? S.WARDEN_NAMES[(seed + wardens) % S.WARDEN_NAMES.length] : 'A SENTRY';
+    const t = { id, sentry: true, elite, kind: elite ? 'watcher' : kind, flank: random() < 0.5 ? 1 : -1, chargeT: 0, lobT: 0, rallyT: -9, bot: true, name, state: 'in', x: at.x, y: at.y, lx: at.x, ly: at.y, home: { x: at.x, y: at.y }, post,
+      hp: cfg.hp, hpMax: cfg.hp, ar: 0, kit: { weapon: '', armor: '', gadget: '' }, W: cfg.W, aim: random() * 6.28, cool: 0, acq: 0, tgt: null, alert: null, goal: null, goalT: 0,
+      path: null, think: 0, strafe: 1, hurtT: -9, hitT: -9, lastHurtBy: null, kills: 0, bounty: 0, dx: 0, dy: 0, deadT: 0, awake: false };
+    if (phys) t.col = S.addDrone(phys, t.x, t.y, t);
+    return t;
+  }
+  function spawnWarden() {
+    const vs = crates.filter(c => c.vault && !rigWithin(c, WARDEN.sight + 400));
+    const post = pick(vs.length ? vs : crates.filter(c => c.vault));
+    if (!post) return;
+    const t = makeSentry(post, null, true); if (!t) return;
+    sentries.push(t); units.add(t); wardens++; wardenT = null;
+    say(`${t.name} IS GUARDING A VAULT`);
+  }
+  // where a sentry answering a lift comes from: a few hundred units off the pad, out of every rig's sight
+  function answerSpawn(d) {
+    let best = null, bs = -Infinity;
+    for (let i = 0; i < 16; i++) {
+      const s = freeSpot(d.x + rand(-420, 420), d.y + rand(-420, 420), 20), r = nearestRig(s, 700), m = r ? dist(r, s) : 700;
+      const score = (m < SEAL.sight + 150 ? -1e5 : 0) + m - dist(d, s) * 0.5;
+      if (score > bs) { bs = score; best = s; }
+    }
+    return best;
+  }
+  function removeSentry(t) {
+    dropDrone(t); t.state = 'gone';
+    sentries.splice(sentries.indexOf(t), 1); sentryIds.give(t.id);
+  }
+  // once a second: the Seal sends a new sentry to a post that lost one (out of sight of every rig), the lift answers go
+  // home, and the Warden is back when it's time
+  function sealUpkeep() {
+    if (!withSeal) return;
+    for (const t of [...sentries]) {
+      if (t.until && time > t.until && (t.state !== 'in' || !t.tgt)) { removeSentry(t); continue; }
+      if (t.state === 'in' || t.elite || t.until) continue;
+      if (time - t.deadT < SEAL.respawn || rigWithin(t.home, SEAL.sight + 250)) continue;
+      Object.assign(t, { x: t.home.x, y: t.home.y, lx: t.home.x, ly: t.home.y, hp: cfgOf(t).hp, hpMax: cfgOf(t).hp, state: 'in', tgt: null, alert: null, goal: null, path: null, chargeT: 0 });
+      t.col = S.addDrone(phys, t.x, t.y, t);
+    }
+    if (wardenT !== null && time >= wardenT) {
+      for (const t of [...sentries]) if (t.elite && t.state !== 'in') removeSentry(t);
+      spawnWarden();
+    }
+  }
+  function damageSentry(t, d, src) {
+    if (t.state !== 'in') return 0;
+    if (src && src.rigModFx && src.rigModFx.sealDmg > 1) d *= src.rigModFx.sealDmg;
+    t.hp -= d; t.hurtT = t.hitT = time; t.awake = true;
+    if (src && src.log) { src.log.dealt += d; src.log.hits++; }
+    if (src && src.state === 'in' && !src.sentry) { if (!t.tgt) t.acq = 0; t.tgt = src; t.lastHurtBy = src; t.alert = { x: src.x, y: src.y, t: time }; }
+    if (t.hp <= 0) {
+      t.state = 'dead'; t.deadT = time; t.tgt = null; t.chargeT = 0; dropDrone(t); if (src && src.log) src.log.sentries++;
+      if (src && !src.sentry) {
+        src.sentriesDowned = (src.sentriesDowned || 0) + 1;
+        if (t.elite) src.wardensDowned = (src.wardensDowned || 0) + 1;
+        bountyCheck(src, 'sentry'); shaveCalm(src, 0, true); onKillPerks(src);
+      }
+      const svMul = (src && src.rigModFx && src.rigModFx.salvage) || 1;
+      if (t.elite) {   // the Warden: its core, boss-only Seal gear, heavy salvage and 2 Seal Cores, told to the whole city
+        say(`${src ? src.name : 'THE CITY'} DOWNED ${t.name}`);
+        addItem(t.x - 16, t.y, 'm', 'warden_core');
+        addItem(t.x + 16, t.y, 'g', pick(S.BOSS_GEAR), '', 2);
+        addItem(t.x, t.y + 16, 's', Math.round(rand(...WARDEN.salvage) * svMul), 'sentry');
+        addItem(t.x, t.y - 16, 'c', 2);
+        events.push(['X', t.x | 0, t.y | 0, src ? src.id : 0, t.id, t.name]);
+        wardenT = time + T.WARDEN_BACK;
+      } else {
+        const cfg = cfgOf(t);
+        addItem(t.x, t.y, 's', Math.round(rand(...cfg.salvage) * svMul), 'sentry');
+        if (random() < (cfg.coreChance ?? 0.4)) addItem(t.x + rand(-14, 14), t.y + rand(-14, 14), 'c', 1);
+        events.push(['X', t.x | 0, t.y | 0, src ? src.id : 0, t.id]);
+      }
+    }
+    return d;
+  }
+  // a sentry that sees a rig calls the ones near it (a pack always hears its own)
+  function rally(t, f) {
+    if (time - t.rallyT < SEAL.rally) return;
+    t.rallyT = time;
+    near(t.x, t.y, SEAL.link, o => {
+      if (!o.sentry || o === t || o.state !== 'in' || o.tgt) return;
+      if (o.pack !== t.pack && dist(o, t) > SEAL.link) return;
+      o.alert = { x: f.x, y: f.y, t: time }; o.awake = true; o.seen = { x: f.x, y: f.y, t: time };
+    });
+  }
+  // a mortar's shell: the spot shows to the phones near it, then it lands
+  function lob(t, at) {
+    const L = cfgOf(t).lob, a = random() * 6.28, m = random() * L.scatter, x = at.x + Math.cos(a) * m, y = at.y + Math.sin(a) * m;
+    strikes.push({ x, y, t: time + L.delay, r: L.r, dmg: L.dmg * DMG, own: t });
+    events.push(['m', x | 0, y | 0, Math.round(L.delay * 10), L.r, t.id]);
+    noise.push({ x: t.x, y: t.y, t: time, who: t });
+    t.lobT = time + L.every * rand(0.85, 1.15);
+  }
+  function landStrikes() {
+    if (!strikes.length) return;
+    strikes = strikes.filter(k => {
+      if (time < k.t) return true;
+      blast({ blast: k.r, dmg: k.dmg, own: k.own, shred: 1, W: {} }, k.x, k.y, k.own);
+      noise.push({ x: k.x, y: k.y, t: time, who: k.own });
+      return false;
+    });
+  }
+  function sentryThink(t) {
+    if (t.state !== 'in') return;
+    const cfg = cfgOf(t);
+    if ((tick + t.id) % 15 === 0) t.awake = !!(t.tgt || t.alert || t.lift || t.chargeT || rigWithin(t, T.SLEEP));
+    if (!t.awake) { t.dx = t.dy = 0; return; }   // nobody's near: it stands where it is
+    const ready = loaded(t, cfg.W);
+    const leashed = pt => dist(pt, t.home) < cfg.leash;
+    if (time > t.think) {   // a few times a second: anything in sight? anything to hear?
+      t.think = time + 0.25;
+      const keep = t.tgt && t.tgt.state === 'in' && dist(t, t.tgt) < cfg.sight * 1.3 && !blocked(t, t.tgt) && (leashed(t.tgt) || time - t.hurtT < 3 || t.lift) && slotOpen(t, t.tgt) ? t.tgt : null;
+      let best = keep, bd = keep ? dist(t, keep) * 0.8 : cfg.sight;
+      near(t.x, t.y, cfg.sight, r => { if (r.sentry || r.state !== 'in') return; const d = dist(t, r); if (d < bd && slotOpen(t, r) && !blocked(t, r)) { best = r; bd = d; } });
+      if (best !== t.tgt) { t.acq = 0; if (t.chargeT && !best) t.chargeT = 0; }
+      if (best && !t.tgt) rally(t, best);
+      t.tgt = best;
+      if (best) { t.alert = { x: best.x, y: best.y, t: time }; t.seen = { x: best.x, y: best.y, t: time }; }
+      else if (!t.alert || time - t.alert.t > 1) {
+        let n = null, nd = Infinity;
+        noiseGrid.each(t.x, t.y, Math.max(cfg.hear, SEAL.call, SEAL.vault), o => {
+          if (o.who && o.who.sentry) return;
+          const d = dist(o, t);
+          if (d < (o.loud || cfg.hear) && (o.loud === SEAL.call || leashed(o)) && d < nd) { nd = d; n = o; }
+        });
+        if (n) { t.alert = { x: n.x, y: n.y, t: time }; t.lift = n.loud === SEAL.call; if (cfg.lob) t.seen = { x: n.x, y: n.y, t: time }; }
+      }
+      if (random() < 0.15) t.strafe = -t.strafe;
+    }
+    let paceMul = 1;
+    const hurtBad = t.hp < t.hpMax * SEAL.retreat && !t.elite;
+    if (t.tgt) {
+      const f = t.tgt, d = dist(t, f) || 1, ux = (f.x - t.x) / d, uy = (f.y - t.y) / d;
+      if (t.chargeT) { t.dx = t.dy = 0; }   // a lancer stands still to charge
+      else if (cfg.flank && !hurtBad) {   // hounds: close in from the side, each of a pack its own way round
+        const a = Math.atan2(t.y - f.y, t.x - f.x) + t.flank * 0.9, gx = f.x + Math.cos(a) * cfg.flank, gy = f.y + Math.sin(a) * cfg.flank;
+        const gd = Math.hypot(gx - t.x, gy - t.y) || 1;
+        t.dx = (gx - t.x) / gd; t.dy = (gy - t.y) / gd; t.path = null;
+        if (random() < 0.01) t.flank = -t.flank;
+      } else {   // hold off at range and drift sideways; badly hurt or too close for a lancer, back away toward the post
+        const want = hurtBad ? cfg.W.range * 1.1 : cfg.keep && d < cfg.keep ? cfg.keep + 60 : cfg.W.range * cfg.W.hold;
+        const radial = clamp((d - want) / 60, -1, 1), side = cfg.keep ? 0.25 : 0.6;
+        t.dx = ux * radial - uy * t.strafe * side; t.dy = uy * radial + ux * t.strafe * side; t.path = null;
+        if (radial < 0 && hurtBad) { const hx = t.home.x - t.x, hy = t.home.y - t.y, hd = Math.hypot(hx, hy); if (hd > 40) { t.dx = t.dx * 0.5 + hx / hd * 0.5; t.dy = t.dy * 0.5 + hy / hd * 0.5; } }
+      }
+    } else if (t.alert && time - t.alert.t < (t.lift ? 12 : 6) && !(cfg.lob && t.seen && dist(t, t.seen) < cfg.lob.range)) { navTo(t, t.alert); if (dist(t, t.alert) < 30) t.alert = null; }
+    else if (cfg.lob && t.seen && time - t.seen.t < cfg.lob.memory) { t.dx = t.dy = 0; }   // a mortar stays put and shells the spot
+    else {   // back to its post, and round it, slowly
+      paceMul = cfg.patrol; t.lift = false; t.alert = null;
+      if (!t.goal || dist(t, t.goal) < 20 || time > t.goalT) { const r = cfg.guard; t.goal = freeSpot(t.home.x + rand(-r, r), t.home.y + rand(-r, r), 20); t.goalT = time + 8; }
+      navTo(t, t.goal);
+    }
+    Object.assign(t, S.moveDrone(phys, t.col, t.x, t.y, t.dx, t.dy, SPEED * cfg.speed * paceMul, DT, half));
+    t.cool -= DT;
+    // a mortar shells where it last saw or heard a rig, over walls, out past its gun's range
+    if (cfg.lob && t.seen && time - t.seen.t < cfg.lob.memory && time >= t.lobT) {
+      const spot = t.tgt || t.seen, d = dist(t, spot);
+      if (d > cfg.lob.min && d < cfg.lob.range) lob(t, spot);
+    }
+    if (t.tgt) {
+      t.acq += DT;
+      const f = t.tgt, lead = 0.5 * dist(t, f) / cfg.W.speed;
+      const want = Math.atan2(f.y + (f.y - (f.ly ?? f.y)) / DT * lead - t.y, f.x + (f.x - (f.lx ?? f.x)) / DT * lead - t.x);
+      if (cfg.charge) {   // a lancer: its beam shows while it charges, swinging slowly after the target; then one hard shot down it
+        if (t.chargeT) {
+          const da = Math.atan2(Math.sin(want - t.aim), Math.cos(want - t.aim)), step = cfg.turn * DT;
+          t.aim += clamp(da, -step, step);
+          if (time >= t.chargeT) { fire(t, cfg.W, t.aim); t.chargeT = 0; }
+        } else {
+          t.aim = want;
+          if (t.acq >= cfg.acquire && t.cool <= 0 && dist(t, f) < cfg.W.range + RAIDER_R && ready) { t.chargeT = time + cfg.charge; t.chargeS = time; }
+        }
+      } else {
+        t.aim = want;
+        if (t.acq >= cfg.acquire && t.cool <= 0 && dist(t, f) < cfg.W.range + RAIDER_R && ready) fire(t, cfg.W, t.aim);
+      }
+    } else if (t.chargeT) { if (time >= t.chargeT) { fire(t, cfg.W, t.aim); t.chargeT = 0; } }
+    else if (t.dx || t.dy) t.aim = Math.atan2(t.dy, t.dx);
+  }
+
+  // ---------- bot raiders ----------
+  // Each bot loots crates and gear near it, fights what it sees (keeping at range and strafing, running when badly
+  // hurt), and after a while (or with a full bag) gets to a pad. A behavior tree picks which each tick; walking
+  // anywhere follows a Recast path around the ruins.
+  function navTo(b, goal) {
+    if (!goal) { b.dx = b.dy = 0; return; }
+    let tgt = goal;
+    if (dist2(b, goal) > 900 || S.walkBlocked(phys, b, goal)) {
+      const stuck = b.path && time - b.progT > 0.6;
+      if (!b.path || dist2(b.pathGoal, goal) > 1600 || (time - b.pathT > 4 && !b.path.length) || stuck) {
+        b.path = pathTo(b, goal); b.pathGoal = { x: goal.x, y: goal.y }; b.pathT = time; b.progT = time; b.best = Infinity;
+        if (stuck) b.path.unshift({ x: b.x + rand(-30, 30), y: b.y + rand(-30, 30) });
+      }
+      while (b.path.length && dist2(b, b.path[0]) < 144) { b.path.shift(); b.best = Infinity; b.progT = time; }
+      tgt = b.path[0] || goal;
+      const d = dist(b, tgt);
+      if (d < b.best - 3) { b.best = d; b.progT = time; }
+    } else b.path = null;
+    const dx = tgt.x - b.x, dy = tgt.y - b.y, d = Math.hypot(dx, dy) || 1;
+    b.dx = dx / d; b.dy = dy / d;
+  }
+
+  // the bot's brain, as a priority list with commitment: look around, then the first of these that applies
+  //   flee -> back off when badly hurt      extract -> get to a pad        fight -> keep at range, strafe, duck into cover
+  //   hunt -> go where a rig was last seen, or a shot was heard            camp -> wait in cover near an open pad
+  //   search -> wait at a crate             loot -> go get something
+  const BOT_ACTS = [
+    ['flee', flee, 1.5, true], ['extract', goExtract, 2.5, false], ['fight', fight, 0.8, ['hunt', 'camp']],
+    ['hunt', hunt, 1.5, false], ['camp', camp, 2, false], ['search', search, 0, false], ['loot', loot, 0, false],
+  ];
+  const calm = b => time < b.calm;
+  function look(b) {   // a few times a second: who's the threat?
+    if (time <= b.think) return;
+    b.think = time + 0.25;
+    const keep = b.foe && b.foe.state === 'in' && (time - b.hurtT < 3 || b.seen?.who === b.foe && time - b.seen.t < 1.5) && slotOpen(b, b.foe) ? b.foe : null;
+    const sight = calm(b) ? CALM.sight : HUNT.sight;
+    const sight2 = sight * sight, calmHuman2 = VS_HUMAN.calmSight * VS_HUMAN.calmSight;
+    const hunting = (b.st?.sentries || b.st?.warden) && !b.jobDone;
+    b.foe = keep; let fd2 = keep ? dist2(b, keep) : Infinity, sawFoe = false;
+    near(b.x, b.y, Math.max(sight, SEAL.sight + 60), o => {
+      if (o.state !== 'in' || o === b) return;
+      const d2 = dist2(b, o);
+      if (d2 >= fd2) return;
+      if (o.sentry) {
+        const sLim = (b.st?.sentries || (b.st?.warden && o.elite)) && hunting ? sight : 200;
+        if ((o.tgt === b || d2 < sLim * sLim) && !blocked(b, o)) { b.foe = o; fd2 = d2; sawFoe = true; }
+      } else {
+        const lim2 = asBot(o) || !calm(b) ? sight2 : calmHuman2;
+        if (d2 < lim2 && slotOpen(b, o) && !blocked(b, o)) { b.foe = o; fd2 = d2; sawFoe = true; }
+      }
+    });
+    if (random() < 0.15) b.strafe = -b.strafe;
+    // memory: where the rig we're after was last seen; and once hunting, a gunshot within earshot is worth a look
+    const st = b.st || STYLES.looter;
+    if (b.foe && (sawFoe || !blocked(b, b.foe))) b.seen = { x: b.foe.x, y: b.foe.y, t: time, who: b.foe };
+    else if ((st.hear || S.does(b.kit.gadget) === 'ear') && (!b.seen || time - b.seen.t > 2)) {
+      const ear = S.does(b.kit.gadget) === 'ear' ? Math.max(500, st.hear * 2) : st.hear, ear2 = ear * ear;
+      let shot = null, sd2 = ear2;
+      noiseGrid.each(b.x, b.y, ear, n => {
+        if (!n.who || n.who === b || n.who.sentry || n.who.state !== 'in' || (calm(b) && !asBot(n.who))) return;
+        const d2 = dist2(n, b);
+        if (d2 < sd2 && slotOpen(b, n.who)) { sd2 = d2; shot = n; }
+      });
+      if (shot) b.seen = { x: shot.x, y: shot.y, t: time, who: shot.who };
+    }
+  }
+  function hunt(b) {   // no one in sight, but we know (or heard) where someone was: go there, for a while
+    const st = b.st || STYLES.looter, s = b.seen;
+    if (!st.chase || !s || time - s.t > st.chase || s.who.state !== 'in' || calm(b) && !asBot(s.who) && time - b.hurtT > 3) return false;
+    if (dist(b, s) < 30) { b.seen = null; return false; }
+    navTo(b, s); return true;
+  }
+  const age = b => time - b.born;
+  // the nearest pad (open, or about to) within reach of us
+  function nearPad(b, ok = () => true) {
+    let best = null, bd = Infinity;
+    for (const d of pads) { if (!(d.open || d.at - time < 8) || d.closeAt - time < EXTRACT + 2 || !ok(d)) continue; const dd = dist2(b, d); if (dd < bd) { bd = dd; best = d; } }
+    return best;
+  }
+  function camp(b) {   // a camper, with a pad open nearby and nothing to do: wait behind something near it
+    if (!b.st?.camp || age(b) < 60 || age(b) > b.life - 15) return false;
+    const d = nearPad(b, d => d.open);
+    if (!d || dist(b, d) > 1500) { b.camp = null; return false; }
+    if (!b.camp || b.camp.pad !== d) {
+      let best = null;
+      for (let i = 0; i < 16; i++) {
+        const a = random() * Math.PI * 2, r = rand(110, 200), pt = { x: d.x + Math.cos(a) * r, y: d.y + Math.sin(a) * r };
+        if (inWall(pt.x, pt.y, RAIDER_R + 4) || blocked(pt, d) || !inWall(pt.x, pt.y, 40)) continue;
+        if (!best || dist(b, pt) < dist(b, best)) best = pt;
+      }
+      b.camp = { pad: d, at: best || freeSpot(d.x + 150, d.y, 20) };
+    }
+    if (dist(b, b.camp.at) > 12) navTo(b, b.camp.at); else { b.dx = b.dy = 0; b.path = null; b.aim = Math.atan2(d.y - b.y, d.x - b.x); }
+    return true;
+  }
+  function coverFrom(b, f) {
+    if (b.cover && time < b.cover.t + 0.5 && b.cover.from === f) return b.cover.at;
+    let best = null;
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2, r = 45 + (i % 3) * 30, pt = { x: b.x + Math.cos(a) * r, y: b.y + Math.sin(a) * r };
+      if (inWall(pt.x, pt.y, RAIDER_R + 2) || !blocked(pt, f) || S.walkBlocked(phys, b, pt)) continue;
+      if (!best || dist(b, pt) < dist(b, best)) best = pt;
+    }
+    b.cover = { at: best, from: f, t: time };
+    return best;
+  }
+  function flee(b) {
+    const f = b.foe;
+    if (!f || f.state !== 'in') return false;
+    if (b.holding && time - b.holding.t > EXTRACT * 0.5) return false;   // the lift is half way here: hold on
+    const mine = b.hp + b.ar, fleeAt = (b.st || HUNT).flee;
+    const losing = mine < fleeAt && f.hp + f.ar > mine, early = calm(b) && mine < CALM.flee;
+    const shy = b.st?.shy && !b.jobDone && !f.sentry && dist(b, f) < (b.hold?.name === 'flee' ? 320 : 260);
+    if (!losing && !early && !shy) return false;
+    const d = dist(b, f) || 1;
+    b.fled = { x: f.x, y: f.y, t: time };
+    if (b.goal) { b.shun = b.goal; b.shunT = time + 10; b.goal = null; }
+    navTo(b, freeSpot(b.x - (f.x - b.x) / d * 200, b.y - (f.y - b.y) / d * 200, 20));
+    if (time - b.hurtT < 0.6) b.dashReq = true;
+    return true;
+  }
+  function goExtract(b) {   // carrying enough (or been out long enough, or hurt and carrying something): get to a pad
+    const shy = d => b.fled && time - b.fled.t < 10 && dist(d, b.fled) < dist(d, b);
+    const pad = nearPad(b, d => !shy(d));
+    if (!pad) return false;
+    if (pad.call && dist(b, pad) < PAD_R) {   // the lift is coming: hold the pad, near the middle
+      const d = dist(b, pad) || 1; b.path = null;
+      if (d > PAD_R * 0.5) { b.dx = (pad.x - b.x) / d; b.dy = (pad.y - b.y) / d; } else { b.dx = b.dy = 0; }
+      return true;
+    }
+    const ride = pad.call && b.salvage > 0 && dist(b, pad) < 350 && dist(b, pad) / SPEED < EXTRACT - (time - pad.call.t) - 1;
+    const want = ride || b.salvage >= b.greed || bagUsed(b) >= BAG || (b.st?.relicOut && b.relics.length > 0) || age(b) > b.life || (b.salvage > 0 && b.hp + b.ar < 50);
+    const going = b.hold?.name === 'extract' && time < b.hold.until && time - b.hurtT > 1;
+    const busy = !going && b.foe && b.foe.state === 'in' && dist(b, b.foe) < 150;
+    if (!want || busy) return false;
+    if (dist(b, pad) > PAD_R * 0.5) navTo(b, pad); else { b.dx = b.dy = 0; b.path = null; }
+    return true;
+  }
+  function fight(b) {
+    const f = b.foe;
+    if (!f || f.state !== 'in') return false;
+    const W = weaponOf(b), d = dist(b, f), ux = (f.x - b.x) / (d || 1), uy = (f.y - b.y) / (d || 1);
+    if (blocked(b, f) && b.seen?.who === f && time - b.hurtT > 0.5) { navTo(b, b.seen); return true; }
+    if ((b.hp + b.ar < COVER_AT || (W.rate < 1.5 && b.cool > 0.3)) && d < W.range * 1.2) {
+      const c = coverFrom(b, f);
+      if (c) { navTo(b, c); if (b.hp + b.ar < COVER_AT) b.dashReq = true; return true; }
+    }
+    const outgunned = weaponOf(f).range > W.range;
+    const want = W.range * (outgunned ? 0.4 : W.hold || 0.7), radial = clamp((d - want) / 60, -1, 1);
+    const mx = ux * radial - uy * b.strafe * 0.8, my = uy * radial + ux * b.strafe * 0.8;
+    const l = Math.hypot(mx, my) || 1; b.dx = mx / l; b.dy = my / l;
+    if (inWall(b.x + b.dx * 24, b.y + b.dy * 24, RAIDER_R)) b.strafe = -b.strafe;
+    b.path = null;
+    return true;
+  }
+  function search(b) {
+    if (!b.goal || b.goal.open !== false || dist(b, b.goal) >= 18) return false;
+    b.dx = b.dy = 0; b.path = null; return true;
+  }
+  const LOOK = 1100;   // how far a bot looks for loot
+  function loot(b) {   // the nearest worthwhile thing, or a wander about its patch of the city
+    const ok = t => t !== b.shun || time > b.shunT;
+    const there = b.goal && b.goal.open === undefined && !b.goal.k && !b.goal.sentry && dist(b, b.goal) < 16;
+    const nofit = b.goal && ((b.goal.k === 's' && !bagRoom(b)) || ((b.goal.k === 'r' || b.goal.k === 'm') && bagUsed(b) >= BAG) || (b.goal.k === 'g' && !better(b, b.goal.v)) || (b.goal.k === 'd' && !betterMod(b, b.goal.v).ok));
+    if (!b.goal || there || nofit || time > b.goalT || b.goal.open || (b.goal.k && b.goal._gone) || (b.goal.sentry && b.goal.state !== 'in')) {
+      let best = null, bs = LOOK;
+      refreshItems();
+      itemGrid.each(b.x, b.y, LOOK + 300, it => {
+        if (it._gone || !ok(it) || (it.k === 'g' && !better(b, it.v)) || (it.k === 'd' && !betterMod(b, it.v).ok) || (it.k === 's' && !bagRoom(b)) || ((it.k === 'r' || it.k === 'm') && bagUsed(b) >= BAG)) return;
+        const s = dist(b, it) - (it.k === 'g' ? 220 : it.k === 'm' ? 300 : it.k === 'd' ? 190 : it.k === 's' || it.k === 'r' ? 260 : 40);
+        if (s < bs) { bs = s; best = it; }
+      });
+      crateGrid.each(b.x, b.y, LOOK + 600, c => {
+        if (c.open || !ok(c) || (c.claim && c.claim !== b.id && time < c.claimT)) return;
+        const s = dist(b, c) - (c.vault ? b.st?.vault || 250 : 0); if (s < bs) { bs = s; best = c; }
+      });
+      if ((b.st?.sentries || b.st?.warden) && !b.jobDone) near(b.x, b.y, LOOK + 600, t => {
+        if (!t.sentry || t.state !== 'in' || (b.st.warden && !b.st.sentries && !t.elite)) return;
+        const s = dist(b, t) - (t.elite ? 600 : 300); if (s < bs) { bs = s; best = t; }
+      });
+      if (best && best.open === false) { best.claim = b.id; best.claimT = time + 8; }
+      if (!best) {   // nothing near: wander, about where it is (and drifting, so it finds a new patch)
+        b.roam ||= { x: b.x, y: b.y };
+        const R = 900; b.roam = { x: clamp(b.roam.x + rand(-300, 300), -half * 0.9, half * 0.9), y: clamp(b.roam.y + rand(-300, 300), -half * 0.9, half * 0.9) };
+        best = freeSpot(b.roam.x + rand(-R, R), b.roam.y + rand(-R, R), 20);
+      }
+      b.goal = best;
+      b.goalT = time + (best.k || best.open !== undefined || best.sentry ? 8 : 5);
+    }
+    navTo(b, b.goal); return true;
+  }
+  function botThink(b) {
+    if (b.calmAt === null && time >= b.calm) { b.calmAt = +age(b).toFixed(1); b.calmBy = b.calmBy || (b.calmProg ? 'progress' : 'timer'); }
+    look(b);
+    for (const [name, fn, hold, urgent] of BOT_ACTS) {
+      const h = b.hold && time < b.hold.until ? b.hold : null;
+      if (h && h.name !== name && !(urgent === true || urgent?.includes(h.name))) continue;
+      if (!fn(b)) { if (h) b.hold = null; continue; }
+      if (hold && (!h || h.name !== name)) b.hold = { name, until: time + hold };
+      b.act = name; return;
+    }
+  }
+
+  // ---------- shooting ----------
+  function loaded(p, W) {
+    if (!W.mag) return true;
+    const k = p.sentry ? 'seal' : `${p.kit.weapon}|${S.modKey(p.kit.mods)}`;
+    if (p.magOf !== k) { p.magOf = k; p.ammo = W.mag; p.reloadT = 0; }
+    if (p.reloadT > 0) { p.reloadT -= DT; if (p.log) p.log.reloadS += DT; if (p.reloadT <= 0) { p.reloadT = 0; p.ammo = W.mag; } return false; }
+    const idle = Math.max(S.RELOAD_IDLE, 1 / W.rate + 0.5);
+    if (p.ammo < W.mag && p.cool <= 0 && time - (p.shotT ?? -9) > idle) { p.reloadT = W.reload; if (p.log) p.log.reloads++; return false; }
+    return p.ammo > 0;
+  }
+  const firstStrike = (p, src) => { const theirs = p.hitBy && p.hitBy[src.id], mine = src.hitBy && src.hitBy[p.id], live = e => e && time - e.last <= 5;
+    return live(theirs) && live(mine) ? (theirs.t0 <= mine.t0 ? 'killer' : 'me') : null; };
+  const flinch = p => {
+    const base = S.FLINCH.spread * Math.max(0, 1 - (time - (p.hurtT ?? -9)) / S.FLINCH.time);
+    if (base <= 0 || p.sentry) return base;
+    const b = BUILDS[p.build], me = p.rigModFx, A = S.gearStats(p.kit.armor, p.tiers && p.tiers.armor);
+    return base * ((b && b.flinch) || 1) * ((me && me.flinch) || 1) * (1 - ((A && A.flinchResist) || 0));
+  };
+  function fire(p, W, a, d = 0, crit = false) {
+    if (W.mag) { p.ammo--; p.shotT = time; if (p.ammo <= 0) { p.reloadT = W.reload; if (p.log) p.log.reloads++; } }
+    if (p.log) { if (d > W.range + RAIDER_R) p.log.farShots++; if (flinch(p) > 0) p.log.flinchShots++; }
+    const spread = (W.spread * (crit ? S.PRECISION.spread : 1)) + S.farSpread(W, d) + flinch(p) + (p.bot ? (p.tgt && !asBot(p.tgt) ? VS_HUMAN.spread : BOT_SPREAD) : 0);
+    const fly = W.blast && d > 0 ? Math.max(12, Math.min(S.REACH, d + 4)) : (W.blast ? W.range : S.REACH);
+    for (let i = 0; i < (W.pellets || 1); i++) {
+      const aa = a + rand(-spread, spread);
+      events.push(['b', (p.x + Math.cos(aa) * 12) | 0, (p.y + Math.sin(aa) * 12) | 0, +aa.toFixed(3), W.speed, fly, p.id, crit ? 1 : 0]);
+      bullets.push({ x: p.x + Math.cos(aa) * 12, y: p.y + Math.sin(aa) * 12, vx: Math.cos(aa) * W.speed, vy: Math.sin(aa) * W.speed, dmg: W.dmg * DMG, own: p, life: fly / W.speed, W,
+        bounce: W.bounce || 0, blast: W.blast || 0, pierce: typeof W.pierce === 'number' ? W.pierce : (W.pierce ? 1 : 0), drain: W.drain || 0, shred: W.shred || 1, crit: !!crit, hit: null });
+    }
+    p.cool = 1 / W.rate; p.fired = true; p.recoilN = S.RECOIL;
+    noise.push({ x: p.x, y: p.y, t: time, who: p });
+    if (p.log) p.log.shots++;
+  }
+  function foesNear(p, r) { const out = []; near(p.x, p.y, r, o => { if (o !== p && o.state === 'in') out.push(o); }); return out; }
+  function playerFire(p) {
+    const W = weaponOf(p);
+    p.cool -= DT; p.fired = false;
+    if (!p.trig) p.lock = null;
+    const now = tick * DT;
+    if (p.aimA !== null) { p.face = p.aimA; p.aimT = now; }
+    else if (now - (p.aimT ?? -1e9) >= S.AIM_HOLD) p.face = S.faceOf(p.dx, p.dy, p.face ?? p.aim);
+    p.aim = p.aimA !== null ? p.aimA : p.face;
+    const ready = loaded(p, W);
+    if ((p.trig || p.pull) && p.cool <= 0 && ready) {
+      const tap = p.pull && p.aimA === null;
+      const t = S.assistTarget(p, p.aim, S.REACH + RAIDER_R, foesNear(p, S.REACH + RAIDER_R), blocked, { prev: p.lock && p.lock.state === 'in' ? p.lock : null, tap });
+      p.lock = t;
+      const crit = p.aimA !== null && !!t && S.isCritLock(p, p.aimA, W, t);
+      if (t) {
+        const lead = dist(p, t) / W.speed;
+        p.aim = Math.atan2(t.y + (t.y - (t.ly ?? t.y)) / DT * lead - p.y, t.x + (t.x - (t.lx ?? t.x)) / DT * lead - p.x);
+      }
+      fire(p, W, p.aim, t ? dist(p, t) : 0, crit); p.pull = false;
+    }
+  }
+  function botFire(p) {
+    const W = weaponOf(p);
+    p.cool -= DT; p.fired = false;
+    const ready = loaded(p, W);
+    const reach = calm(p) && time - p.hurtT > 3 ? CALM.reach : W.range + RAIDER_R;
+    const hunting = (p.st?.sentries || p.st?.warden) && !p.jobDone;
+    const ok = t => t && t.state === 'in' && t !== p && (!t.sentry || t.tgt === p || dist(p, t) < 200 || (hunting && (p.st.sentries || t.elite))) && dist(p, t) < (asBot(t) || !calm(p) || t === p.foe ? reach : VS_HUMAN.calmSight) && slotOpen(p, t);
+    if (!ok(p.tgt) || (tick + p.id) % 6 === 0) {
+      let best = ok(p.tgt) && !blocked(p, p.tgt) ? p.tgt : null, bd = best ? dist(p, best) * 0.8 : Infinity;
+      const cands = foesNear(p, reach).filter(ok).sort((a, b) => dist(p, a) - dist(p, b));
+      for (const t of cands) { if (dist(p, t) >= bd) break; if (!blocked(p, t)) { best = t; break; } }
+      if (best !== p.tgt) p.acq = 0;
+      p.tgt = best;
+    }
+    if (!p.tgt) { if (p.dx || p.dy) p.aim = Math.atan2(p.dy, p.dx); return; }
+    p.acq += DT;
+    const t = p.tgt, lead = BOT_LEAD * dist(p, t) / W.speed;
+    p.aim = Math.atan2(t.y + (t.y - (t.ly ?? t.y)) / DT * lead - p.y, t.x + (t.x - (t.lx ?? t.x)) / DT * lead - p.x);
+    if (p.acq >= (asBot(t) ? BOT_ACQUIRE : VS_HUMAN.acquire) && p.cool <= 0 && ready) fire(p, W, p.aim, dist(p, t));
+  }
+  const removeItem = it => { const idx = items.indexOf(it); if (idx >= 0) items.splice(idx, 1); it._gone = true; ver.items++; };
+  function equip(p, it, slot) {
+    if (it.k === 'd') {
+      const m = S.MODS[it.v]; if (!m) return;
+      const cur = p.kit.mods || (p.kit.mods = []);
+      if (cur.includes(it.v)) return;
+      removeItem(it);
+      let old = '';
+      if (Number.isInteger(slot) && slot >= 0 && slot < cur.length) { old = cur[slot]; cur[slot] = it.v; }
+      else if (cur.length < S.MOD_SLOTS) { cur.push(it.v); }
+      else { const i = Number.isInteger(slot) && slot >= 0 && slot < S.MOD_SLOTS ? slot : 0; old = cur[i]; cur[i] = it.v; }
+      p._wKey = '';
+      if (p.log) { p.log.equips++; p.log.modEquips = (p.log.modEquips || 0) + 1; p.log.firstEquip ??= +(time - p.log.t0).toFixed(1); }
+      if (old) { addItem(it.x, it.y, 'd', old); p.ignore = items[items.length - 1]; }
+      events.push(['p', p.id, `MOD: ${m.name}`, m.color]);
+      if (p.bot) shaveCalm(p, CALM_BREAK.equip);
+      return;
+    }
+    const g = GEAR[it.v], old = p.kit[g.slot], oldT = (p.tiers && p.tiers[g.slot]) || 1, newT = S.clampTier(it.t);
+    p.kit[g.slot] = it.v; (p.tiers ||= { weapon: 1, armor: 1, gadget: 1 })[g.slot] = newT; p._wKey = '';
+    if (p.log) { p.log.equips++; p.log.firstEquip ??= +(time - p.log.t0).toFixed(1); }
+    removeItem(it);
+    if (old) { addItem(it.x, it.y, 'g', old, oldT); p.ignore = items[items.length - 1]; }
+    if (g.slot === 'armor') p.ar = armorOf(p);
+    if (g.slot === 'weapon') { p.tgt = null; p.cool = 0.3; p.magOf = null; }
+    if (g.slot === 'gadget') p.stimCd = 0;
+    const tag = newT > 1 ? ` ${S.GEAR_TIERS[newT].name}` : '';
+    events.push(['p', p.id, g.name + tag, newT === 3 ? '#ffd23f' : g.color]);
+    if (p.bot) {
+      shaveCalm(p, CALM_BREAK.equip);
+      if (!sidearm(p.kit.weapon) && p.kit.armor && p.salvage >= calmSalvage(p)) shaveCalm(p, 0, true);
+    }
+  }
+  function startDash(p) {
+    if (p.state !== 'in' || p.dashN > 0 || p.dashCd > 0) return false;
+    const face = p.aimA !== null && p.aimA !== undefined ? p.aimA : (p.face ?? p.aim);
+    const dir = S.dashDir(p.dx, p.dy, face);
+    p.dashDx = dir.x; p.dashDy = dir.y;
+    p.dashN = S.DASH.steps; p.dashCd = S.DASH.cd;
+    events.push(['D', p.x | 0, p.y | 0, p.id]);
+    if (p.log) p.log.dashes++;
+    return true;
+  }
+
+  // ---------- crates and loot on the ground ----------
+  function searchCrates() {
+    // a rig searches only its nearest crate in reach (t: how far through, 0 to 1; a vault takes longer)
+    const searchedBy = new Map(), searchR2 = SEARCH_R * SEARCH_R;
+    for (const p of rs) {
+      let best = null, bd2 = searchR2;
+      crateGrid.each(p.x, p.y, SEARCH_R, c => { if (c.open) return; const d2 = dist2(p, c); if (d2 < bd2 && !blocked(p, c)) { bd2 = d2; best = c; } });
+      if (best && !searchedBy.has(best)) searchedBy.set(best, p);
+    }
+    for (const c of searching) if (!searchedBy.has(c)) searchedBy.set(c, null);
+    searching = new Set();
+    for (const [c, by] of searchedBy) {
+      if (c.open) continue;
+      const base = c.vault ? VAULT_TIME : SEARCH_TIME;
+      if (!by && c.t === 0) { c.loud = false; continue; }
+      const prevT = c.t;
+      const searchMult = by ? (by.perks && by.perks.has('quick') ? PERKS.quick.search : 1) * ((BUILDS[by.build] && BUILDS[by.build].search) || 1) * ((by.rigModFx && by.rigModFx.search) || 1) : 1;
+      c.t = by ? c.t + DT / (base * searchMult) : Math.max(0, c.t - DT / base);
+      if (c.t > 0) searching.add(c);
+      if (c.t !== prevT) { c.dirty = true; ver.crates++; }
+      if (by && c.vault && !c.loud) { c.loud = true; if (time - (c.saidT ?? -99) > 10) { c.saidT = time; say(`${by.name} IS CRACKING A VAULT`, c); } }
+      if (by && c.vault && tick % 15 === 0) noise.push({ x: c.x, y: c.y, t: time, who: by, loud: SEAL.vault });
+      if (!by) c.loud = false;
+      if (by && c.t >= 1) openCrate(c, by);
+    }
+  }
+  let searching = new Set();   // crates part way searched (they count back down when nobody's at them)
+  function openCrate(c, by) {
+    c.open = true; c.by = by; c.openT = time; c.back = rand(...(c.vault ? T.VAULT_BACK : T.CRATE_BACK)); c.dirty = true; ver.crates++; searching.delete(c);
+    const sv = Math.round(rand(...(c.vault ? VAULT_SALVAGE : CRATE_SALVAGE)) * ((BUILDS[by.build] || {}).scrounge || 1) * ((by.rigModFx && by.rigModFx.salvage) || 1)), fit = Math.min(sv, bagRoom(by)); by.salvage += fit;
+    if (by.log) { by.log.crates++; by.log.firstCrate ??= +(time - by.log.t0).toFixed(1); if (c.vault) by.log.vaults++; by.log.spilled += sv - fit; filled(by); }
+    bountyCheck(by, 'loot');
+    if (by.bot) {
+      if (by.salvage >= calmSalvage(by) && !sidearm(by.kit.weapon) && by.kit.armor) shaveCalm(by, 0, true);
+      else shaveCalm(by, c.vault ? CALM_BREAK.vault : CALM_BREAK.crate);
+    }
+    const lbl = salvageLabel(c);
+    events.push(['p', by.id, fit ? `+${fit} ${lbl}${fit < sv ? ' (BAG FULL)' : ''}` : 'BAG FULL', fit ? '#e8b830' : '#ff9f1c']);
+    const rollTier = () => c.vault ? (random() < 0.18 ? 2 : 1) : 1;
+    const got = [];
+    if (c.vault || random() < GEAR_CHANCE) got.push(['g', lootBag.next(), rollTier()]);
+    if (fit < sv) got.push(['s', sv - fit, 1]);
+    if (c.vault) { got.push(['r', '?', 1]); got.push(['c', 1, 1]); }
+    if (c.vault || random() < MAT_CHANCE) got.push(['m', pick(S.CRATE_MATS), 1]);
+    if (c.vault || random() < MOD_CHANCE) got.push(['d', modBag.next(), 1]);
+    const nearWall = S.projectWall(phys, c.x, c.y);
+    let ux = 0, uy = 1;
+    if (nearWall && !nearWall.inside) {
+      const nx = c.x - nearWall.x, ny = c.y - nearWall.y, l = Math.hypot(nx, ny);
+      if (l > 1e-3 && l < 40) { ux = nx / l; uy = ny / l; }
+    }
+    got.forEach(([k, val, t], i) => { const o = (i - (got.length - 1) / 2) * 18; addItem(c.x + ux * 22 - uy * o, c.y + uy * 22 + ux * o, k, val, '', t); });
+  }
+  // walk over salvage, relics and named materials to take them. Gear is a choice: people get an offer to equip it,
+  // bots take it if it's better than what they have
+  function pickUp() {
+    refreshItems();
+    const grabOut2 = (GRAB + 10) * (GRAB + 10), grab2 = GRAB * GRAB, pick2 = PICKUP_R * PICKUP_R, R = Math.max(GRAB, PICKUP_R);
+    let removed = false;
+    for (const p of rs) {
+      p.offer = null;
+      if (p.ignore && (p.ignore._gone || dist2(p, p.ignore) > grabOut2)) p.ignore = null;
+      const here = [];
+      itemGrid.each(p.x, p.y, R, it => { if (!it._gone && dist2(p, it) <= (it.k === 'g' || it.k === 'd' ? grab2 : pick2)) here.push(it); });
+      for (const it of here) {
+        if (it._gone || p.state !== 'in' || blocked(p, it)) continue;
+        if (((it.k === 'r' || it.k === 'm') && bagUsed(p) >= bagCapOf(p)) || (it.k === 's' && !bagRoom(p))) {
+          if (!p.bot && time - (p.fullT || -9) > 2) { p.fullT = time; events.push(['p', p.id, 'BAG FULL', '#ff9f1c']); }
+          continue;
+        }
+        if (it.k === 'r') {
+          const name = it.v === '?' ? relicFor(p) : it.v, fresh = p.have && !p.have.includes(name) && !p.relics.includes(name);
+          p.relics.push(name); filled(p); shaveCalm(p, 0, true); events.push(['p', p.id, `RELIC: ${name}${fresh ? ' (NEW)' : ''}`, '#bfe8ff']); it._gone = true; removed = true;
+        } else if (it.k === 'm') {
+          const mat = S.MATERIALS[it.v];
+          (p.mats ||= []).push(it.v); filled(p);
+          const bonus = mat && mat.buyer === p.side ? ` (+${mat.bonus} ${S.BUYERS[p.side].name})` : '';
+          events.push(['p', p.id, `${mat ? mat.name : it.v}${bonus}`, mat ? mat.color : '#ffae42']); it._gone = true; removed = true;
+        } else if (it.k === 'c') {
+          const n = Math.max(1, +it.v || 1);
+          p.cores = (p.cores || 0) + n;
+          events.push(['p', p.id, `+${n} SEAL CORE${n > 1 ? 'S' : ''}`, '#7fe0ff']);
+          it._gone = true; removed = true;
+        } else if (it.k === 's') {
+          const take = Math.min(it.v, bagRoom(p)); p.salvage += take; if (p.log) p.log.looted += take; filled(p);
+          events.push(['p', p.id, `+${take} ${salvageLabel(it, it.src)}${take < it.v ? ' (BAG FULL)' : ''}`, '#e8b830']);
+          if (take < it.v) { it.v -= take; it.id = nextItem++; ver.items++; } else { it._gone = true; removed = true; }
+        } else if (it.k === 'g' && (it.v !== p.kit[GEAR[it.v].slot] || S.clampTier(it.t) > ((p.tiers && p.tiers[GEAR[it.v].slot]) || 1))) {
+          if (!p.bot) { if (it !== p.ignore) p.offer = p.offer || it; }
+          else if (better(p, it.v, it.t)) equip(p, it);
+        } else if (it.k === 'd' && S.MODS[it.v] && !(p.kit.mods || []).includes(it.v)) {
+          if (!p.bot) { if (it !== p.ignore) p.offer = p.offer || it; }
+          else { const bm = betterMod(p, it.v); if (bm.ok) equip(p, it, bm.slot); }
+        }
+      }
+    }
+    if (removed) { items = items.filter(x => !x._gone); ver.items++; }
+  }
+  // loot nobody takes is gone after a while (the city would fill up with it)
+  function expireItems() {
+    const n = items.length;
+    items = items.filter(it => { if (!(time - (it.born ??= time) >= T.ITEM_LIFE)) return true; it._gone = true; return false; });
+    if (items.length !== n) ver.items++;
+  }
+
+  // ---------- the game loop ----------
+  function update() {
+    events = [];
+    if (!phys) return;   // the city's still being built
+    tick++; time += DT;
+    if (noise.length) noise = noise.filter(n => time - n.t < 1);
+    noiseGrid.clear(); for (const n of noise) noiseGrid.add(n);
+    if (tick % HZ === 0) { population(); refillCrates(); expireItems(); sealUpkeep(); }
+    rs = raiders(); indexUnits();   // (before launches: deploy keeps away from the sentries in the grid)
+    let dropped = false;
+    for (const k in players) { const p = players[k]; if (p.launch && evac) p.launch = false; if (p.launch && time - p.endT >= T.RELAUNCH) { p.launch = false; if (p.state !== 'in') { deploy(p); dropped = true; } } }
+    if (dropped) { rs = raiders(); indexUnits(); }
+    pruneAttackers();
+    for (const b of rs) if (b.bot && ((tick + b.id) % 2 === 0 || !b.act)) botThink(b);
+    for (const p of rs) {   // the same step the phone predicts for its own drone (shared/sim.js)
+      const x0 = p.x, y0 = p.y;
+      if (p.dashReq) { startDash(p); p.dashReq = false; }
+      const dashing = p.dashN > 0, ms = moveStatsOf(p);
+      const r = dashing
+        ? S.moveDrone(phys, p.col, p.x, p.y, p.dashDx, p.dashDy, S.DASH.speed, DT, half)
+        : S.moveDrone(phys, p.col, p.x, p.y, p.dx, p.dy, ms.base * (p.stimT > 0 ? 1.5 : 1) * (p.recoilN > 0 ? ms.kick : 1), DT, half);
+      p.x = r.x; p.y = r.y;
+      if (p.dashN > 0) p.dashN--;
+      if (p.dashCd > 0) p.dashCd--;
+      p.stimT -= DT; p.stimCd -= DT; p.recoilN--;
+      if (p.log) {
+        p.log.walked += Math.hypot(p.x - x0, p.y - y0);
+        if (p.log.seen === null && tick % 6 === 0 && near(p.x, p.y, S.VIEW.short / 2, o => !o.sentry && o !== p && o.state === 'in' && Math.abs(o.x - p.x) < S.VIEW.short / 2 && Math.abs(o.y - p.y) < S.VIEW.short / 2)) p.log.seen = time - p.log.t0;
+      }
+      if (p.hp < 100 || p.ar < ms.arMax) {
+        const R = ms.regen, dt = time - p.hurtT;
+        if (p.hp < 100) { if (dt > R.delay) p.hp = Math.min(100, p.hp + R.rate * DT); }
+        else if (p.ar < ms.arMax && dt > R.delay + R.arStagger) p.ar = Math.min(ms.arMax, p.ar + R.arRate * DT);
+      }
+    }
+    for (let i = 0; i < sentries.length; i++) sentryThink(sentries[i]);
+    landStrikes();
+    indexUnits();
+    // drones don't overlap: nudge apart, still sliding on walls
+    const pushR = RAIDER_R * 2, pushR2 = pushR * pushR;
+    for (let i = 0; i < rs.length; i++) rs[i]._i = i;
+    for (const a of rs) near(a.x, a.y, pushR, b => {
+      if (b.sentry || b._i <= a._i || b.state !== 'in' || dist2(a, b) >= pushR2) return;
+      const a0 = { x: a.x, y: a.y };
+      const ra = S.pushApart(phys, a.col, a, b, DT, half), rb = S.pushApart(phys, b.col, b, a0, DT, half);
+      a.x = ra.x; a.y = ra.y; b.x = rb.x; b.y = rb.y;
+    });
+    S.syncQueries(phys);
+    indexUnits();
+    pruneAttackers();
+    for (const p of rs) (p.bot ? botFire : playerFire)(p);
+    for (const p of rs) { p.lx = p.x; p.ly = p.y; }
+    for (const q of sentries) { q.lx = q.x; q.ly = q.y; }
+
+    bullets = bullets.filter(b => {
+      const nx = b.x + b.vx * DT, ny = b.y + b.vy * DT, src = b.own.state === 'in' ? b.own : null;
+      b.life -= DT;
+      if (b.life <= 0) { if (b.blast) blast(b, b.x, b.y, src); return false; }
+      const hit = S.castShot(phys, b.x, b.y, b.vx, b.vy, DT, b.own.col);
+      if (hit && hit.drone && hit.drone.state === 'in' && !(b.hit && b.hit.includes(hit.drone))) {
+        const r = hit.drone;
+        if (b.own.sentry && r.sentry) return false;   // the Seal's shots don't hurt its own
+        if (b.blast) { blast(b, b.x + b.vx * hit.t, b.y + b.vy * hit.t, src); return false; }
+        const crit = (!b.W.pellets && !b.blast && b.crit) || critOf(b, r);
+        drainTo(src, b, landed(r, b.own, b.dmg * S.farDmg(b.W, S.REACH - b.life * b.W.speed) * (crit ? S.CRIT.mult : 1), src, b.shred, crit));
+        if (b.own.log && S.REACH - b.life * b.W.speed > b.W.range + RAIDER_R) b.own.log.farHits++;
+        if (!(b.pierce > 0)) return false;
+        b.pierce--; (b.hit ||= []).push(r);
+      } else if (hit && !hit.drone) {
+        const ix = b.x + b.vx * hit.t, iy = b.y + b.vy * hit.t;
+        if (b.bounce > 0) {
+          b.bounce--;
+          const dot = b.vx * hit.nx + b.vy * hit.ny;
+          if (dot < 0) { b.vx -= 2 * dot * hit.nx; b.vy -= 2 * dot * hit.ny; } else { b.vx = -b.vx; b.vy = -b.vy; }
+          b.x = ix + hit.nx * 0.5; b.y = iy + hit.ny * 0.5;
+          events.push(['w', ix | 0, iy | 0]);
+          return true;
+        }
+        if (b.blast) { blast(b, ix - b.vx * 0.01, iy - b.vy * 0.01, src); return false; }
+        events.push(['w', ix | 0, iy | 0]); return false;
+      }
+      if (Math.abs(nx) > half || Math.abs(ny) > half) {
+        if (b.bounce > 0) { b.bounce--; if (Math.abs(nx) > half) b.vx = -b.vx; if (Math.abs(ny) > half) b.vy = -b.vy; return true; }
+        events.push(['w', nx | 0, ny | 0]); return false;
+      }
+      b.x = nx; b.y = ny;
+      return true;
+    });
+
+    rs = rs.filter(p => p.state === 'in');   // anyone downed this step can't loot
+    searchCrates();
+    pickUp();
+    updatePads();
+    updateCalls();
+
+    if (feed.length) {
+      const before = feed.length;
+      feed = feed.filter(f => time - f.t < 6);
+      if (feed.length !== before) ver.feed++;
+    }
+  }
+
+  // what a player sends: the move stick, the aim stick and trigger, taking gear, their loadout, launching
+  function input(p, type, d) {
+    if (!p || !d || typeof d !== 'object') return;
+    if (type === 'input') {
+      let dx = Number.isFinite(+d.dx) ? +d.dx : 0, dy = Number.isFinite(+d.dy) ? +d.dy : 0; const l = Math.hypot(dx, dy);
+      if (l > 1) { dx /= l; dy /= l; }
+      p.dx = dx; p.dy = dy;
+      if (d.dash) p.dashReq = true;
+      if (d.f !== undefined) input(p, 'aim', { a: d.aiming ? d.a : null, f: d.f });
+    }
+    if (type === 'dash') p.dashReq = true;
+    if (type === 'aim') {
+      const a = +d.a;
+      p.aimA = d.a === null || !Number.isFinite(a) ? null : a;
+      p.trig = !!d.f;
+      if (d.f) p.pull = true;
+    }
+    if (type === 'equip') {
+      const it = items.find(i => i.id === d.id && (i.k === 'g' || i.k === 'd'));
+      if (it && p.state === 'in' && dist(p, it) < GRAB && !blocked(p, it)) equip(p, it, d.slot);
+    }
+    // into the city, with the build and bounty picked on the launch screen (no sooner than RELAUNCH after the last life ended)
+    if (type === 'launch' && !p.bot && p.state !== 'in') p.launch = true;
+    if (type === 'mods') p.modPick = S.cleanMods(d.mods);
+    if (type === 'build' && BUILDS[d.id]) p.build = d.id;
+    if (type === 'side' && (d.id === 'human' || d.id === 'visitor')) p.side = d.id;
+    if (type === 'job' && S.BOUNTY_IDS.includes(d.id)) p.jobPick = d.id;
+    if (type === 'have') { p.have = d.relics.filter(r => RELICS.includes(r)); p.perks = S.rewardsOf(p.have); }
+    if (type === 'carry') { p.carry = keepable(d.kit); p.carryTiers = keepableTiers(d.kit, d.tiers); }
+    if (type === 'plate') p.plate = d.lvl;
+    if (type === 'bench') { p.bench = Math.max(0, Math.min(S.ENERGY_LEVELS.length - 1, +d.lvl || 0)); p.rigMods = S.validRigMods(p.rigMods || [], p.bench); }
+    if (type === 'rigmods') p.rigMods = S.validRigMods(d.mods, p.bench || 0);
+    if (type === 'name') { const name = String(d.name).trim().slice(0, 12); const reserved = ['THE CITY', 'A SENTRY', 'WARDEN', 'THE WARDEN', ...S.WARDEN_NAMES, ...BOT_NAMES].some(n => n.slice(0, 12).toUpperCase() === name.toUpperCase()); p.name = name && !reserved ? name : 'Raider'; }
+  }
+  function dispose() { building = null; if (phys) phys.world.free(); if (nav) { nav.destroy(); navMesh.destroy(); } phys = nav = navMesh = null; }
+  function removePlayer(p) {
+    if (!players[p.id]) return;
+    if (p.state === 'in') endLife(p, 'left');
+    dropDrone(p); p.state = 'gone';
+    const i = rs.indexOf(p); if (i >= 0) rs.splice(i, 1);
+    delete players[p.id]; ids.give(p.id);
+  }
+  // the numbers the HUD needs that aren't stored anywhere
+  const info = () => { let alive = 0, people = 0; for (const k in players) { const p = players[k]; if (p.state === 'in') alive++; if (!p.bot) people++; } return { alive, people }; };
+
+  return {
+    get players() { return players; }, get items() { return items; }, set items(v) { for (const it of v) it.born ??= time; items = v; ver.items++; }, get crates() { return crates; },
+    set crates(v) { crates = v; crateGrid.clear(); v.forEach((c, i) => { c.id ??= i; c.openT ??= 0; c.back ??= 0; crateGrid.add(c); }); ver.crates++; },
+    get pads() { return pads; }, get evac() { return evac ? Math.max(0, Math.ceil(evac.closeAt - time)) : 0; }, get closed() { return !!(evac && evac.shut); }, set pads(v) { pads = v; ver.pads++; }, get ver() { return ver; }, get sentries() { return sentries; },
+    set sentries(v) { for (const t of sentries) if (!v.includes(t)) dropDrone(t); sentries = v; },
+    get warden() { return sentries.find(t => t.elite && t.state === 'in') || null; }, get walls() { return walls; }, set walls(w) { walls = w; buildWorld(); },
+    districtAt: pt => districtAt(pt), get bullets() { return bullets; },
+    get seed() { return seed; }, get deal() { return deal; }, get shift() { return shift(); }, get time() { return time; }, set time(t) { time = t; }, get feed() { return feed; }, get size() { return size; },
+    get events() { return events; }, takeLives() { const l = lives; lives = []; return l; }, takeCalls() { const c = calls; calls = []; return c; }, get phys() { return phys; }, humans,
+    near, nearestRig, population, evacuate, addPlayer, removePlayer, dispose, start, startOffThread, update, deploy, damageRaider, equip, input, info, extract,
+  };
+}
+
+export { init, createWorld, T as TUNE, EXTRACT, CALL_ARM, PAD_R, GEAR, SLOTS, STARTER, BUILDS, LOOT, TICK, armorOf, weaponOf };

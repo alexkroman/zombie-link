@@ -6,7 +6,7 @@
 // once tuning hits it). Run: npm test   (the full report: npm run duels)
 import { test } from 'node:test';
 import assert from 'node:assert';
-import * as G from '../src/server/match/index.js';
+import * as G from '../src/server/world/index.js';
 import * as D from '../tools/duels.js';
 import * as S from '../src/shared/sim.js';
 

@@ -1,8 +1,8 @@
-// The lift scorecard: how called lifts went, against targets. Read by the balance tool (bot matches) and the play log
+// The lift scorecard: how called lifts went, against targets. Read by the balance tool (the bot world) and the play log
 // (lifts a person held). One record a call (game.js endCall): held (rigs that stood on the pad during the countdown),
 // rode (rigs it took out), hits (shots landing on a rig on the pad), firstHit (seconds in), downed (rigs that went down
 // on the pad), seal (seconds in when a sentry got in range of the pad, or null), gaveUp (rigs that stepped off and
-// lived), gates (the gates closed on it).
+// lived).
 // The targets: a lift should usually work, but be a fight. Holding it is risky without being a death trap, sentries
 // answer a good share of calls, and few people give up on the wait.
 const TARGETS = {
@@ -26,7 +26,7 @@ function liftScores(calls) {
   };
 }
 // the report: one line per score, with its target and a mark when it's outside it
-// bots: the calls are from bot matches, where nobody shares a lift (a bot fights whoever is on the pad), so riders is only
+// bots: the calls are from bots, where nobody shares a lift (a bot fights whoever is on the pad), so riders is only
 // judged in the play log
 function liftReport(calls, indent = '  ', bots = false) {
   const sc = liftScores(calls), f = (k, v) => (k === 'riders' ? v.toFixed(2) : `${(100 * v).toFixed(0)}%`);

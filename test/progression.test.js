@@ -1,20 +1,20 @@
 // Is the grind worth it? A player's power should climb steadily through the first month (every week brings a fight
-// you'd have lost before), every permanent purchase should be felt, progress should pay in real matches, and the
+// you'd have lost before), every permanent purchase should be felt, progress should pay in the city, and the
 // gap should never turn into a stomp: a new player must still win some fights. Also checks that the bots, who stand
-// in for players along the way (src/server/match/ladder.js), still own what the economy model says players own.
+// in for players along the way (src/server/world/ladder.js), still own what the economy model says players own.
 // Two kinds of check, as in test/pacing.test.js: guardrails fail CI; targets (TODO) list every miss without failing it.
 // Run: npm test   (the full report: npm run progression)
 import { test } from 'node:test';
 import assert from 'node:assert';
-import * as G from '../src/server/match/index.js';
+import * as G from '../src/server/world/index.js';
 import * as S from '../src/shared/sim.js';
 import * as E from '../tools/economy.js';
 import * as P from '../tools/progression.js';
 import * as D from '../tools/duels.js';
 
-const meas = await E.measure({ matches: 30, seed: 1 });   // as npm run progression: fewer lives per stage is too noisy to compare
+const meas = await E.measure({ minutes: 60, seed: 1 });   // as npm run progression: fewer lives per stage is too noisy to compare
 const cs = P.cohorts(meas), model = P.ladderFromModel(meas, cs), ladder = G.TUNE.BOT_LADDER;
-const curve = P.powerCurve(ladder, { duels: 150, seed: 11 }), looted = P.powerCurve(ladder, { duels: 150, seed: 12, looted: true });
+const curve = P.powerCurve(ladder, { duels: 1000, seed: 11 }), looted = P.powerCurve(ladder, { duels: 1000, seed: 12, looted: true });   // 1000 duels a day: with 400, days 30 and 60 (identical holdings) still differed by 5-7 points from luck alone
 const stages = P.byStage(meas);
 console.log(P.progressionReport({ ladder: model, curve, looted, stages }, '# ').join('\n'));
 
@@ -48,7 +48,7 @@ test('power climbs: each stretch of the first month wins more fights than the on
     const b = band(c), last = b.length - 1;   // past the month the climb levels off: day 30+ need only hold (3 points of noise)
     b.forEach((x, i) => i && assert.ok(i < last ? x.v > b[i - 1].v : x.v >= b[i - 1].v - 0.03, `${b.map(y => `${y.name} ${pc(y.v)}`).join(', ')}: power should rise every stretch`));
   }
-  assert.ok(at(looted, 30).field - at(looted, 1).field >= 0.2, `a month in wins ${pc(at(looted, 30).field)} against a lobby, day 1 ${pc(at(looted, 1).field)}: the grind should be felt`);
+  assert.ok(at(looted, 30).field - at(looted, 1).field >= 0.2, `a month in wins ${pc(at(looted, 30).field)} against the city, day 1 ${pc(at(looted, 1).field)}: the grind should be felt`);
 });
 test('power climbs week by week: no milestone day does worse than one a week or more before it (beyond 5 points of noise)', () => {
   for (const [a, b] of [[1, 7], [3, 10], [7, 14], [10, 21], [14, 30]])
@@ -56,11 +56,11 @@ test('power climbs week by week: no milestone day does worse than one a week or 
 });
 
 test('no stomp: a new player still wins some fights, and a veteran never wins them all', () => {
-  assert.ok(at(looted, 1).field >= 0.2, `a day-1 player wins ${pc(at(looted, 1).field)} of fights against a lobby`);
+  assert.ok(at(looted, 1).field >= 0.2, `a day-1 player wins ${pc(at(looted, 1).field)} of fights against the city`);
   for (const r of looted) assert.ok(r.vsNew <= 0.92, `a day-${r.day} player beats day-1 players ${pc(r.vsNew)} of the time`);
 });
-target('new players hold their own (a third of lobby fights) and veterans win under 85% against them', expect => {
-  expect(at(looted, 1).field >= 0.33, `a day-1 player wins ${pc(at(looted, 1).field)} of fights against a lobby`);
+target('new players hold their own (a third of fights in the city) and veterans win under 85% against them', expect => {
+  expect(at(looted, 1).field >= 0.33, `a day-1 player wins ${pc(at(looted, 1).field)} of fights against the city`);
   for (const r of looted) expect(r.vsNew <= 0.85, `a day-${r.day} player beats day-1 players ${pc(r.vsNew)} of the time`);
 });
 
@@ -95,8 +95,8 @@ target('every permanent purchase wins at least 55% of fights against going witho
   for (const [k, v] of felt) expect(v >= 0.55, `${k} wins ${pc(v)}`);
 });
 
-// ---------- progress pays in real matches ----------
-test('in matches, progress pays: veterans bring more home, and new players still get out', () => {
+// ---------- progress pays in the city ----------
+test('in the city, progress pays: veterans bring more home, and new players still get out', () => {
   const pool = (a, b) => { const rs = stages.filter(r => r.day >= a && r.day <= b), n = rs.reduce((t, r) => t + r.n, 0);
     return { n, income: rs.reduce((t, r) => t + r.income * r.n, 0) / n, out: rs.reduce((t, r) => t + r.out * r.n, 0) / n }; };
   const fresh = pool(1, 3), vet = pool(30, Infinity);
@@ -108,7 +108,7 @@ test('in matches, progress pays: veterans bring more home, and new players still
 
 // ---------- the climb lasts a month ----------
 test('the power climb lasts about a month: a regular finishes it between weeks 2 and 6', () => {
-  const reg = cs.find(k => k.perDay === 6).roster;
+  const reg = cs.find(k => k.who === 'regular').roster;
   const done = reg.map(p => { for (let d = 1; d <= 60; d++) { const h = P.holdings(p, d); if (h.plate >= S.PLATING.length && h.mk >= 6) return d; } return 61; }).sort((a, b) => a - b);
   const med = done[done.length >> 1];
   assert.ok(med >= 14 && med <= 42, `a regular owns full plating and a Mk III loadout on day ${med}`);

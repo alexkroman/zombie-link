@@ -58,12 +58,20 @@ export function raiderSpr(color, frame, flip, hurt, auto, visitor, back) {
   }, flip);
 }
 
-const SENTRY_ROWS = ['..kkkkk..', '.kyykyyk.', 'kyyLELyyk', 'kkkLELkkk', 'kbbbbbbbk', '.kbkbkbk.', '..k...k..'];
-export const sentrySpr = (on, hurt) => sprite(
-  'sentry' + (hurt ? 'h' : on ? 'o' : 'i'),
-  SENTRY_ROWS,
+// the Seal's kinds, each its own shape so you know what you're up against: a watcher (the sentry), a low hound, a tall
+// lancer with its long barrel, a squat mortar with its tube
+const SENTRY_ROWS = {
+  watcher: ['..kkkkk..', '.kyykyyk.', 'kyyLELyyk', 'kkkLELkkk', 'kbbbbbbbk', '.kbkbkbk.', '..k...k..'],
+  hound: ['.kkkkkkk.', 'kyyLELyyk', 'kbbbbbbbk', 'k.k...k.k'],
+  lancer: ['...kkk...', '..kyyyk..', '..kLELk..', '..kLELk..', '..kbbbk..', '.kkbbbkk.', '.kbbybbk.', '..k...k..', '..k...k..'],
+  mortar: ['....kk.....', '...kyyk....', '...kyyk....', '.kkkkkkkkk.', 'kyyyLELyyyk', 'kbbbLELbbbk', 'kbbbbbbbbbk', '.kbk...kbk.'],
+};
+const SENTRY_TINT = { watcher: ['#e8b830', '#3a3530'], hound: ['#d86a2a', '#3a2820'], lancer: ['#c8d0dc', '#2c3038'], mortar: ['#8a9a4a', '#33361f'] };
+export const sentrySpr = (on, hurt, kind = 'watcher') => sprite(
+  'sentry' + kind + (hurt ? 'h' : on ? 'o' : 'i'),
+  SENTRY_ROWS[kind] || SENTRY_ROWS.watcher,
   hurt ? { k: '#ffffff', y: '#ffffff', b: '#ffffff', L: '#ffffff', E: '#ffffff' }
-    : { k: '#0d0b09', y: '#e8b830', b: '#3a3530', L: '#5a1a10', E: on ? '#ff3a2a' : '#ff9f1c' },
+    : { k: '#0d0b09', y: (SENTRY_TINT[kind] || SENTRY_TINT.watcher)[0], b: (SENTRY_TINT[kind] || SENTRY_TINT.watcher)[1], L: '#5a1a10', E: on ? '#ff3a2a' : '#ff9f1c' },
 );
 
 const WARDEN_ROWS = ['...kkkkkkk...', '.kkyykkkyykk.', 'kyybbLLLbbbyk', 'kykLLEEELkykk', 'kkybbLLLbbkyk', 'kkbbbbbbbbbkk', '.kbykbbbkbyk.', '.kk.kbbbk.kk.', '....k...k....'];

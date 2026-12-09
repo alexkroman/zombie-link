@@ -22,8 +22,9 @@ export const EXTRACT = 12;
 
 // the bag: BAG slots, each a stack of up to STACK salvage, one relic, or one rare named material. Full is full: time
 // to get out. Going down, you keep one slot (the safe pocket): a relic first, else your best named material, else a stack of salvage
-export const BAG = 8;
-export const STACK = 50;
+export const BAG = 12;
+export const STACK = 100;
+export const POCKET = 2.5 * STACK;   // what the safe pocket keeps of your salvage when you go down (when it holds no relic or material)
 export const bagCap = rigMods => BAG + (Array.isArray(rigMods) && rigMods.includes('deep_pocket') ? 2 : 0);
 export const bagUsed = (salvage, relics, mats = 0) => Math.ceil(Math.max(0, salvage) / STACK) + relics + mats;
 export const bagRoom = (salvage, relics, mats = 0, cap = BAG) => Math.max(0, (cap - relics - mats) * STACK - salvage);   // salvage that still fits
@@ -49,6 +50,11 @@ export const randomPilotName = (not = '', rnd = Math.random) => {
   return pool[Math.floor(rnd() * pool.length)];
 };
 // named elite Seal targets (one per sector, guards a vault, drops WARDEN CORE + boss-only Seal gear)
+// the Seal's sentry kinds, in the order the state sends them (Sentry.k): a watcher holds at range with a carbine, hounds
+// hunt in packs and flank with scatter blasts, a lancer charges one long, hard shot (its beam shows while it charges),
+// a mortar lobs shells at where it last saw you (the landing spot shows first) and needs no line of sight
+export const SENTRY_KINDS = ['watcher', 'hound', 'lancer', 'mortar'];
+export const SENTRY_LABEL = { watcher: 'SENTRY', hound: 'HOUND', lancer: 'LANCER', mortar: 'MORTAR' };
 export const WARDEN_NAMES = ['WARDEN-04', 'WARDEN-07', 'WARDEN-11', 'WARDEN-14'];
 // a kill pays this much salvage at once, kept even if you go down later: a downed rig is the richest salvage in the
 // city (LORE.md). Your match score is your bounties plus what you extract
@@ -163,3 +169,32 @@ export const ASSIST = { width: 85, cone: 0.9, sticky: { width: 110, cone: 1.1 },
 export const PRECISION = { width: 13, cone: 0.16, spread: 0.6 };
 // hit event flags (bitmask on 'h' event index 6): crit, broke armor, hit health (no armor left), downed it
 export const HIT = { CRIT: 1, BREAK: 2, HEALTH: 4, KILL: 8 };
+
+// the district a point is in: the nearest of the city's district centres ({x, y, k}). A match city has a handful; the
+// open world has a hundred or more, so they're bucketed in a grid and only the rings of cells around the point are read
+export function districtLookup(centres) {
+  if (!centres || !centres.length) return () => '';
+  if (centres.length <= 8) return (x, y) => centres.reduce((m, c) => (Math.hypot(c.x - x, c.y - y) < Math.hypot(m.x - x, m.y - y) ? c : m)).k;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const c of centres) { x0 = Math.min(x0, c.x); y0 = Math.min(y0, c.y); x1 = Math.max(x1, c.x); y1 = Math.max(y1, c.y); }
+  const cell = Math.max(64, Math.sqrt(((x1 - x0) * (y1 - y0) || 1) / centres.length));
+  const cols = Math.floor((x1 - x0) / cell) + 1, rows = Math.floor((y1 - y0) / cell) + 1, b = new Array(cols * rows);
+  for (const c of centres) { const i = Math.floor((c.y - y0) / cell) * cols + Math.floor((c.x - x0) / cell); (b[i] ||= []).push(c); }
+  return (x, y) => {
+    const ci = Math.min(cols - 1, Math.max(0, Math.floor((x - x0) / cell))), cj = Math.min(rows - 1, Math.max(0, Math.floor((y - y0) / cell)));
+        let best = null, bd = Infinity;
+    for (let r = 0; r <= cols + rows; r++) {
+      for (let j = cj - r; j <= cj + r; j++) {
+        if (j < 0 || j >= rows) continue;
+        const step = j === cj - r || j === cj + r ? 1 : 2 * r || 1;
+        for (let i = ci - r; i <= ci + r; i += step) {
+          if (i < 0 || i >= cols) continue;
+          const bucket = b[j * cols + i]; if (!bucket) continue;
+          for (const c of bucket) { const d = (c.x - x) * (c.x - x) + (c.y - y) * (c.y - y); if (d < bd) { bd = d; best = c; } }
+        }
+      }
+      if (best && Math.sqrt(bd) <= r * cell) return best.k;   // nothing unread can be nearer (a point off the grid: nearer still to the grid's edge)
+    }
+    return best ? best.k : '';
+  };
+}

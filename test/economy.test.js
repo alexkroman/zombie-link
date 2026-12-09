@@ -1,16 +1,16 @@
 // Economy balance: scarcity, distribution, prices that reflect difficulty, and a loop that lasts.
-// The price checks read the tables alone; the rest plays bot matches (tools/economy.js) and runs an average operator
-// through the Workshop and archive on what those matches paid. Run: npm test   (the full report: npm run economy)
+// The price checks read the tables alone; the rest runs the bot world (tools/economy.js) and runs an average operator
+// through the Workshop and archive on what those runs paid. Run: npm test   (the full report: npm run economy)
 import { test } from 'node:test';
 import assert from 'node:assert';
-import * as G from '../src/server/match/index.js';
+import * as G from '../src/server/world/index.js';
 import * as S from '../src/shared/sim.js';
 import * as E from '../tools/economy.js';
 
-const meas = await E.measure({ matches: 20, seed: 1 });
+const meas = await E.measure({ minutes: 120, seed: 1 });   // two hours of the world: ~1500 runs of ~3 minutes (with fewer, a small tuning change flips checks by chance)
 const loop = E.progress(meas);
-// two kinds of player, a session a day: regular (6 matches, ~20 minutes) and casual (3 matches, ~10 minutes)
-const regular = E.cohort(meas, { perDay: 6 }), casual = E.cohort(meas, { perDay: 3 });
+// two kinds of player, a session a day: regular (15 minutes) and casual (11 minutes)
+const regular = E.cohort(meas, { perDay: E.runsIn(meas, E.SESSIONS.regular) }), casual = E.cohort(meas, { perDay: E.runsIn(meas, E.SESSIONS.casual) });
 console.log(E.economyReport(meas, '# ').join('\n'));
 
 const R5 = S.STANDING_RANKS[S.STANDING_RANKS.length - 1].need;   // the best standing: the best fence pay, the biggest discount
@@ -99,14 +99,14 @@ test('harder bounties are harder, and pay enough to be worth the risk', () => {
   ev.forEach((v, i) => i && assert.ok(v >= 0.5 * ev[i - 1], `${S.TIERS[i].name} is worth ${v.toFixed(0)} a try, ${S.TIERS[i - 1].name} ${ev[i - 1].toFixed(0)}: a harder bounty shouldn't be a trap`));
 });
 
-// ---------- scarcity and distribution, from real matches ----------
+// ---------- scarcity and distribution, from the bot world ----------
 test('Seal Cores, relics and vaults are scarce, crates are not', () => {
   const pl = meas.perLife, d = meas.drops;
   assert.ok(pl.cores >= 0.2 && pl.cores <= 1.5, `${pl.cores.toFixed(2)} Seal Cores a life (target 0.2-1.5)`);
   assert.ok(pl.relics >= 0.1 && pl.relics <= 0.6, `${pl.relics.toFixed(2)} relics a life (target 0.1-0.6)`);
-  assert.ok(d.perMatch.vaults >= 3 && d.perMatch.vaults <= 4, `${d.perMatch.vaults} vaults a match`);
+  assert.ok(d.vaults / d.crates >= 0.03 && d.vaults / d.crates <= 0.1, `${d.vaults} vaults to ${d.crates} crates`);
   assert.ok(d.vaultsOpened / d.vaults >= 0.5, `only ${(100 * d.vaultsOpened / d.vaults).toFixed(0)}% of vaults cracked: scarce, not out of reach`);
-  assert.ok(d.perMatch.crates / G.RAIDERS >= 4, `${(d.perMatch.crates / G.RAIDERS).toFixed(1)} crates a rig: there should be plenty to search`);
+  assert.ok(d.crates / G.TUNE.RIGS >= 4, `${(d.crates / G.TUNE.RIGS).toFixed(1)} crates a rig: there should be plenty to search`);
   assert.ok(pl.salvage / pl.cores >= 150, `a life brings ${(pl.salvage / pl.cores).toFixed(0)} salvage per core: cores should be the rare currency`);
 });
 
@@ -124,37 +124,37 @@ test('income is spread like a risky game: getting out pays, going down still lea
 // ---------- the loop: a quick hook, steady rewards, a long tail ----------
 test('the first rewards come fast', () => {
   assert.ok(loop.buys.length >= 5, 'the average operator should buy something');
-  assert.ok(loop.buys[0].match <= 3, `first permanent upgrade at match ${loop.buys[0].match} (target by match 3)`);
-  assert.ok(loop.buys[4].match <= 15, `fifth upgrade at match ${loop.buys[4].match} (target by match 15)`);
+  assert.ok(loop.buys[0].run <= 3, `first permanent upgrade at run ${loop.buys[0].run} (target by run 3)`);
+  assert.ok(loop.buys[4].run <= 15, `fifth upgrade at run ${loop.buys[4].run} (target by run 15)`);
 });
 
 test('rewards keep coming, spacing out gradually, with no wall', () => {
   const g = loop.gaps, half = Math.floor(g.length / 2), mean = a => a.reduce((t, v) => t + v, 0) / a.length;
-  assert.ok(Math.max(...g) <= 30, `longest wait between upgrades ${Math.max(...g)} matches (target 30 or less): ${g.join(' ')}`);
+  assert.ok(Math.max(...g) <= 30, `longest wait between upgrades ${Math.max(...g)} runs (target 30 or less): ${g.join(' ')}`);
   assert.ok(mean(g.slice(half)) > mean(g.slice(0, half)), `later upgrades should take longer than early ones: ${g.join(' ')}`);
-  for (const s of E.sinks()) assert.ok(E.matchesFor(s, meas.perLife) <= 30, `${s.id} costs ${E.matchesFor(s, meas.perLife).toFixed(1)} matches of average income (target 30 or less)`);
+  for (const s of E.sinks()) assert.ok(E.runsFor(s, meas.perLife) <= 30, `${s.id} costs ${E.runsFor(s, meas.perLife).toFixed(1)} runs of average income (target 30 or less)`);
 });
 
 test('the whole loop lasts many hours without becoming a hopeless grind', () => {
   assert.ok(loop.done, `the average operator never finishes: ${loop.left.join(', ')}`);
-  const h = loop.done * E.MATCH_MIN / 60;
-  assert.ok(loop.done >= 100 && loop.done <= 600, `everything bought at match ${loop.done} (~${h.toFixed(0)} h; target 100-600 matches)`);
-  assert.ok(loop.archiveDone >= 30 && loop.archiveDone <= 400, `archive full at match ${loop.archiveDone} (target 30-400)`);
+  const h = loop.done * meas.runMin / 60;
+  assert.ok(h >= 3 && h <= 15, `everything bought at run ${loop.done} (~${h.toFixed(1)} h of play; target 3-15 h)`);
+  assert.ok(loop.archiveDone >= 30 && loop.archiveDone <= 400, `archive full at run ${loop.archiveDone} (target 30-400)`);
   const p = E.poles(meas.perLife), r = Math.max(p.salvage, p.cores) / Math.min(p.salvage, p.cores);
-  assert.ok(r <= 2.5, `salvage takes ${p.salvage.toFixed(0)} matches, cores ${p.cores.toFixed(0)}: one currency stops mattering`);
+  assert.ok(r <= 2.5, `salvage takes ${p.salvage.toFixed(0)} runs, cores ${p.cores.toFixed(0)}: one currency stops mattering`);
 });
 
 test('salvage still matters once everything is bought, without inflating', () => {
   const eg = E.endgame(meas);
-  assert.ok(eg.share >= 0.2 && eg.share <= 0.8, `a launch costs ${eg.cost.toFixed(0)} of a ${eg.income.toFixed(0)} match (${(100 * eg.share).toFixed(0)}%, target 20-80%)`);
-  assert.ok(eg.income <= 2.5 * meas.perLife.salvage, `endgame pays ${eg.income.toFixed(0)} a match against ${meas.perLife.salvage.toFixed(0)} for a new operator: perks shouldn't inflate it past 2.5x`);
+  assert.ok(eg.share >= 0.2 && eg.share <= 0.8, `a launch costs ${eg.cost.toFixed(0)} of a ${eg.income.toFixed(0)} run (${(100 * eg.share).toFixed(0)}%, target 20-80%)`);
+  assert.ok(eg.income <= 2.5 * meas.perLife.salvage, `endgame pays ${eg.income.toFixed(0)} a run against ${meas.perLife.salvage.toFixed(0)} for a new operator: perks shouldn't inflate it past 2.5x`);
 });
 
 // ---------- retention: what a player feels, session by session (E.cohort) ----------
 test('retention: the first session hooks', () => {
   for (const [who, c] of [['regular', regular], ['casual', casual]]) {
     const fb = [...c.firstBuy].sort((a, b) => a - b);
-    assert.ok(fb[fb.length >> 1] <= 2 && fb[Math.floor(fb.length * 0.9)] <= 4, `${who}: first permanent upgrade at match ${fb[fb.length >> 1]} (90% by ${fb[Math.floor(fb.length * 0.9)]}); target by match 2 (90% by 4)`);
+    assert.ok(fb[fb.length >> 1] <= 2 && fb[Math.floor(fb.length * 0.9)] <= 4, `${who}: first permanent upgrade at run ${fb[fb.length >> 1]} (90% by ${fb[Math.floor(fb.length * 0.9)]}); target by run 2 (90% by 4)`);
     assert.ok(c.session1Buys >= 3, `${who}: ${c.session1Buys} upgrades in the first session (target 3 or more)`);
   }
 });
@@ -169,7 +169,7 @@ test('retention: nearly every day of the first week brings something', () => {
   assert.ok(casual.week1Rewarded >= 0.75, `casual: ${(100 * casual.week1Rewarded).toFixed(0)}% of first-week days (target 75%)`);
 });
 
-test('retention: sessions end with the next reward in reach ("one more match")', () => {
+test('retention: sessions end with the next reward in reach ("one more run")', () => {
   for (const [who, c] of [['regular', regular], ['casual', casual]])
     assert.ok(c.pull >= 0.4, `${who}: ${(100 * c.pull).toFixed(0)}% of the first two weeks' sessions end within half a session of the next upgrade (target 40%)`);
 });
@@ -177,7 +177,9 @@ test('retention: sessions end with the next reward in reach ("one more match")',
 test('retention: few sessions are empty or a bust', () => {
   for (const [who, c] of [['regular', regular], ['casual', casual]])
     assert.ok(c.dry <= 0.25, `${who}: ${(100 * c.dry).toFixed(0)}% of sessions bring nothing new in 30 days (target 25% or less)`);
-  assert.ok(regular.bust <= 0.08, `regular: ${(100 * regular.bust).toFixed(0)}% of sessions pay under a quarter of the usual (target 8% or less)`);
+  // (10%: a regular's 15 minutes is 5 runs of ~3 minutes, and in the bot-only city ~36% of runs get out, so ~8% of sessions
+  // see no extraction at all; with 6 short runs a session this was 8%)
+  assert.ok(regular.bust <= 0.1, `regular: ${(100 * regular.bust).toFixed(1)}% of sessions pay under a quarter of the usual (target 10% or less)`);
   assert.ok(casual.bust <= 0.2, `casual: ${(100 * casual.bust).toFixed(0)}% of sessions pay under a quarter of the usual (target 20% or less)`);
 });
 

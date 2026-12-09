@@ -923,7 +923,6 @@ Each bounty carries a name, what it asks, what it pays, its game rule (`id goal 
 | THE YELLOW ONES | Down a sentry | 100 | `yellow sentries 1` | A sentry is a security robot full of sound parts. |
 | IN AND OUT | Get out with 100 salvage within 1:30 | 200 | `quick fast 90 100` | Nine pays more for a load that clears the wall before the fighting starts. |
 | NOT A SCRATCH | Get out with 100 salvage without being hit | 400 | `scratch unhurt 100` | A rig that comes home whole costs Nine nothing to mend. |
-| HOLD THE CITY | Be the last rig standing | 400 | `hold last` | The last rig standing takes what the others dropped, and Nine wants all of it. |
 | HEAVY METAL | Down the Warden | 400 | `warden warden 1` | A Warden's drive core keeps a purifier bay turning for a month. |
 
 **The camp**
@@ -940,8 +939,6 @@ Each bounty carries a name, what it asks, what it pays, its game rule (`id goal 
 | THE OLD VAULTS | Crack 2 vaults | 400 | `vaults vaults 2` | Some vaults hold what the camp's own rigs cached during the war. |
 | GLEANING | Open 8 crates | 100 | `glean crates 8` | Visitor rigs were built to work a field row by row, and that is how the camp wants a block worked. |
 | BEFORE THE GUNS | Get out with 150 salvage within 2:00 | 200 | `guns fast 120 150` | The camp would rather have a small load early than lose a large one late. |
-| DEEP SHIFT | Get out in the last 30 seconds with 100 salvage | 400 | `deep late 30 100` | In the final half-minute the other crews have gone, and a careful rig works uncontested. |
-| LAST LIGHT | Be the last rig standing | 400 | `last last` | When no other rig remains in the sector, every part on the ground goes to the air-plants. |
 | THE HEAVY WATCHER | Down the Warden | 400 | `heavy warden 1` | A heavy watcher's drive core keeps Deck Seven's fans turning. |
 
 ---
@@ -1268,22 +1265,6 @@ After a life ends, the next launch screen's operator log keys to what just occur
     LOG: THESSA'S RIG TOOK MY FRAME DOWN. SHE TIES EVERY NAME IT TAKES.
     LOG: MET THESSA'S SHELL ON THE SAME BLOCK. DECK SEVEN NEEDED THE FILTERS TOO.
 
-**Caught by the gates (`by_gates`)**
-
-*Humans*
-
-    LOG: MISSED THE LAST LIFT. THE WALL GUNS TURNED THE FRAME TO SCRAP AT ZERO.
-    LOG: THREE MINUTES IS SHORT WHEN YOUR BAG IS FULL. THE GATES BEAT ME BACK.
-
-*Visitors*
-
-    LOG: THE WALL GUNS WOKE BEFORE MY RIG REACHED THE PAD. ONLY STATIC CAME BACK.
-    LOG: STAYED FOR ONE MORE CRATE AND LOST THE STAND-DOWN. THE WALL KEEPS COUNT.
-
-*Either side*
-
-    LOG: THE WALL GUNS SHAKE THE FLOOR THREE SECONDS BEFORE THE FEED CUTS.
-
 **Downed while holding a called lift (`on_pad`)**
 
 *Humans*
@@ -1368,18 +1349,6 @@ After a life ends, the next launch screen's operator log keys to what just occur
     LOG: ANOTHER SHELL FROM THE EAST WALL TOOK MY LOAD. WE WEAR THE SAME SHAPE.
     LOG: DOWNED BY ONE OF OUR OWN FRAMES. WHOEVER FLEW IT NEEDED COPPER MORE.
 
-**Last rig standing and extracted (`won`)**
-
-*Humans*
-
-    LOG: LAST FRAME WALKING IN THE SECTOR. TOOK THE LIFT UP WITH AN EMPTY STREET.
-    LOG: CLEARED THE WHOLE STAND-DOWN. THE KIDS WILL NEED MORE CHALK ON THE TRUCK.
-
-*Visitors*
-
-    LOG: EVERY OTHER SIGNAL DROPPED BEFORE THE LIFT CAME. THE STREET WAS QUIET.
-    LOG: LAST SHELL IN THE SECTOR. BROUGHT THE WHOLE LOAD BACK TO THE EAST WALL.
-
 **Extracted with 100+ salvage without being hit (`unhurt`)**
 
 *Humans*
@@ -1403,18 +1372,6 @@ After a life ends, the next launch screen's operator log keys to what just occur
 
     LOG: NO RIGS DOWNED, FULL PACK HOME. NO NEW KNOT ON THE CORD TONIGHT.
     LOG: CARRIED WHITE CLOTH PAST TWO FRAMES AND BOTH LET ME PASS TO THE PAD.
-
-**Extracted in the final 15 seconds (`late_out`)**
-
-*Humans*
-
-    LOG: RODE THE LIFT OUT WITH THE SIRENS ALREADY SCREAMING. PAINT SCORCHED.
-    LOG: LAST TEN SECONDS BEFORE THE GATES. THE WALL GUNS WERE ALREADY HUMMING.
-
-*Visitors*
-
-    LOG: LIFT CLEARED THE WALL WITH SECONDS LEFT. THE FLOOR SHOOK UNDER THE BOARD.
-    LOG: WORKED THE DEEP SHIFT UNTIL THE SIRENS WOKE. EVERYONE ELSE HAD GONE.
 
 **Extracted after dropping to 20 HP or less (`scraped_out`)**
 
