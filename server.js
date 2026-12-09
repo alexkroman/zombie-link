@@ -13,8 +13,8 @@ const { z } = require('zod');
 const { Server, Room, validate, ServerError } = require('colyseus');
 const { WebSocketTransport } = require('@colyseus/ws-transport');
 const { schema, t, StateView } = require('@colyseus/schema');
-const { init, createMatch, TICK, EXTRACT, armorOf, GEAR } = require('./game');
-const { BUILDS, PLATING, BOUNTY_IDS, MOD_IDS, MOD_SLOTS, modKey, weaponStats, DASH, ENERGY_LEVELS, RIG_MOD_IDS, MAX_RIG_MODS } = require('./shared/sim');
+const { init, createMatch, TICK, EXTRACT, armorOf, weaponOf, GEAR } = require('./game');
+const { BUILDS, PLATING, BOUNTY_IDS, MOD_IDS, MOD_SLOTS, modKey, DASH, ENERGY_LEVELS, RIG_MOD_IDS, MAX_RIG_MODS } = require('./shared/sim');
 const { navPool } = require('./navworker');
 // every room's new cities get their navigation mesh from these workers, so building one doesn't stall the others
 // (NAV_WORKERS=0 builds on the game's thread, as the tools and tests do). One by default: a build takes about 100 ms, so one
@@ -113,7 +113,7 @@ const PLAYER = {
   wt: p => (p.tiers && p.tiers.weapon) || 1, at: p => (p.tiers && p.tiers.armor) || 1, gt: p => (p.tiers && p.tiers.gadget) || 1,
   kills: p => p.kills, score: p => (p.bounty || 0) + (p.banked || 0), place: p => p.place,   // score: bounties plus what you got out
    killer: p => p.killer || '', killerId: p => p.killerId || 0, build: p => p.build, side: p => p.side, bot: p => !!p.bot,
-  ammo: p => Math.max(0, p.ammo ?? 0), rl: p => { const W = weaponStats(p.kit.weapon, p.kit.mods); return p.reloadT > 0 && W && W.reload ? Math.max(1, Math.min(100, Math.round(100 * (1 - p.reloadT / W.reload)))) : 0; },
+  ammo: p => Math.max(0, p.ammo ?? 0), rl: p => { const W = weaponOf(p); return p.reloadT > 0 && W && W.reload ? Math.max(1, Math.min(100, Math.round(100 * (1 - p.reloadT / W.reload)))) : 0; },
   salvage: p => Math.min(65535, p.salvage || 0), cores: p => Math.min(255, p.cores || 0), relics: p => Math.min(255, (p.relics || []).length), mats: p => Math.min(255, (p.mats || []).length), ext: p => Math.min(100, Math.round(100 * (p.ext || 0) / EXTRACT)),
 };
 const ITEM = { x: it => it.x | 0, y: it => it.y | 0, k: it => it.k, v: it => String(it.v), t: it => it.t || 1 };   // loot never moves: set once
