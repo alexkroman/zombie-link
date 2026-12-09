@@ -70,6 +70,11 @@ const activeCarry = () => {
   return hasAny ? { kit, tiers: Object.keys(tiers).length ? tiers : null } : { kit: null, tiers: null };
 };
 const tierShort = t => (S.clampTier(t) > 1 ? ` ${S.GEAR_TIERS[S.clampTier(t)].name}${S.clampTier(t) === 3 ? '★' : ''}` : '');
+const hasStashLoadout = () => { cleanLoadout(); return SLOTS.some(sl => !!lockerByUid(loadout[sl])); };
+const stashLoadoutNames = () => SLOTS.map(sl => {
+  const it = lockerByUid(loadout[sl]);
+  return it && GEAR[it.id] ? GEAR[it.id].name + tierShort(it.tier) : '';
+}).filter(Boolean).join(' · ');
 const carriedGear = () => { const ac = activeCarry(); return !!(ac.kit && SLOTS.some(sl => ac.kit[sl])); };
 const carriedMods = () => S.cleanMods(keptGunMods);
 const carryNames = () => {
@@ -434,6 +439,12 @@ function trimMods() {
   }
 }
 function sendMods() { if (room) room.send('mods', { mods: modPick }); }
+function setUseStash(on) {
+  useStash = !!on && hasStashLoadout();
+  saveStash();
+  syncRigToRoom();
+  pickBuild(build);
+}
 function fenceCarry(sl) {
   const ac = activeCarry();
   if (!ac.kit) return;
@@ -484,9 +495,20 @@ function renderJoinLoadout(openBuilds, lockedN) {
     })}`, joinRigsEl);
   }
   if (joinCarryEl) {
-    const isStash = useStash && SLOTS.some(sl => loadout[sl]);
-    joinCarryEl.style.display = carry ? 'block' : 'none';
-    if (carry) render(html`<b>${isStash ? 'STASH LOADOUT:' : 'KEEPING LAST GEAR:'}</b> ${carryNames()} (free launch)`, joinCarryEl);
+    const hasStash = hasStashLoadout(), stashOn = useStash && hasStash;
+    joinCarryEl.style.display = hasStash || carry ? 'block' : 'none';
+    joinCarryEl.classList.toggle('off', hasStash && !stashOn);
+    if (hasStash) {
+      render(html`
+        <div><b>${stashOn ? 'STASH LOADOUT:' : 'STASH SAVED:'}</b> ${stashLoadoutNames()} ${stashOn ? '(free launch · lost if downed)' : '(safe in locker)'}</div>
+        <div class="mode-row">
+          <button type="button" class="${stashOn ? 'on' : ''}" @click=${() => setUseStash(true)}>STASH LOADOUT</button>
+          <button type="button" class="${!stashOn ? 'on' : ''}" @click=${() => setUseStash(false)}>FREE GEAR</button>
+        </div>
+      `, joinCarryEl);
+    } else if (carry) {
+      render(html`<b>KEEPING GUN MODS:</b> ${carryNames()} (free launch)`, joinCarryEl);
+    }
   }
   if (joinRigHintEl) joinRigHintEl.textContent = lockedN ? `Unlock ${lockedN} more in Archive` : 'All rigs unlocked';
 }
@@ -495,19 +517,28 @@ function renderBuilds() {
   const sideBuilds = Object.entries(S.BUILDS).filter(([, d]) => d.side === side);
   const openBuilds = sideBuilds.filter(([id]) => isOpen(id));
   const lockedN = sideBuilds.length - openBuilds.length;
-  const hasGear = carriedGear(), stPts = standing[side], cm = carriedMods();
+  const hasGear = carriedGear(), hasStash = hasStashLoadout(), stashOn = useStash && hasStash, stPts = standing[side], cm = carriedMods();
   const held = carry ? SLOTS.filter(sl => carry[sl]) : [];
   const totalFence = held.reduce((s, sl) => s + S.fencePrice(carry[sl], stPts), 0);
   const cur = S.BUILDS[build] || openBuilds[0][1];
   const curCost = S.buildCost(build, stPts), curCostTxt = !curCost || hasGear ? 'FREE' : `${curCost} SALVAGE`;
   render(html`
-    ${carry ? html`<div class="carry">
-      <b>KEEPING LAST GEAR:</b> ${carryNames()}<br>
-      <i>${hasGear ? 'Free launch · lost if downed — or sell for salvage:' : 'Carried mods stay free'}</i>
-      ${held.length ? html`<div class="chips">
-        ${held.map(sl => html`<button class="fence" @pointerdown=${tap(() => fenceCarry(sl))}>SELL ${GEAR[carry[sl]].name} +${S.fencePrice(carry[sl], stPts)}</button>`)}
-        ${held.length > 1 ? html`<button class="fence" @pointerdown=${tap(() => fenceCarry('all'))}>SELL ALL +${totalFence}</button>` : nothing}
-      </div>` : nothing}
+    ${hasStash || carry ? html`<div class="carry ${hasStash && !stashOn ? 'off' : ''}">
+      ${hasStash ? html`
+        <b>${stashOn ? 'STASH LOADOUT:' : 'STASH SAVED:'}</b> ${stashLoadoutNames()}<br>
+        <i>${stashOn ? 'Free launch · lost if downed — switch to Free Gear to keep safe, or sell:' : 'Safe in Locker · dropping with your selected Frame rig:'}</i>
+        <div class="chips">
+          <button class="mode ${stashOn ? 'on' : ''}" @pointerdown=${tap(() => setUseStash(true))}>STASH LOADOUT</button>
+          <button class="mode ${!stashOn ? 'on' : ''}" @pointerdown=${tap(() => setUseStash(false))}>FREE GEAR</button>
+          ${stashOn && held.length ? html`
+            ${held.map(sl => html`<button class="fence" @pointerdown=${tap(() => fenceCarry(sl))}>SELL ${GEAR[carry[sl]].name} +${S.fencePrice(carry[sl], stPts)}</button>`)}
+            ${held.length > 1 ? html`<button class="fence" @pointerdown=${tap(() => fenceCarry('all'))}>SELL ALL +${totalFence}</button>` : nothing}
+          ` : nothing}
+        </div>
+      ` : html`
+        <b>KEEPING GUN MODS:</b> ${carryNames()}<br>
+        <i>Carried mods stay free</i>
+      `}
     </div>` : nothing}
     <div class="sec-lbl">PICK A MISSION<span>Bonus salvage when done</span></div>
     <div class="jobs">
@@ -747,10 +778,12 @@ function updateLoot(self, st, at) {
 const benchEl = document.getElementById('modbench');
 let benchSlot = 0;
 function openModBench(slotIdx = 0) {
+  const prevScroll = benchEl.style.display === 'block' ? benchEl.scrollTop : 0;
   benchSlot = Math.max(0, Math.min(S.MOD_SLOTS - 1, slotIdx));
   const ac = activeCarry(), wKey = launchWeapon(), wTier = (ac && ac.tiers && ac.tiers.weapon) || 1;
   const base = S.gearStats(wKey, wTier) || GEAR[wKey], eff = S.weaponStats(base, modPick), cm = carriedMods();
   const availForSlot = Math.max(0, stash - buildLaunchCost(build) - modLaunchCost(modPick.filter((_, i) => i !== benchSlot)));
+  const makeLabel = base.make === 'seal' ? 'SEAL MAKE' : base.make === 'visitor' ? 'VISITOR MAKE' : 'HUMAN MAKE';
   const pickMod = id => {
     if (!S.MODS[id]) return;
     if (modPick[benchSlot] === id) modPick.splice(benchSlot, 1);
@@ -764,12 +797,13 @@ function openModBench(slotIdx = 0) {
   const clearSlot = () => {
     modPick.splice(benchSlot, 1); modPick = S.cleanMods(modPick); saveStash(); pickBuild(build); openModBench(benchSlot);
   };
-  render(html`
-    <button class="x" aria-label="Close" @pointerdown=${tap(() => { benchEl.style.display = 'none'; })}>✕ DONE</button>
-    <h2>BEA'S BENCH</h2>
-    <p>Every gun carries two standard mounts. Fit salvage attachments from the post's rack before launching, or strip loose ones inside Carrow. Stash: ${stash} salvage (launch cost: ${buildLaunchCost(build) + modLaunchCost(modPick)}).</p>
+  render(html`<div class="mb-inner">
+    <div class="mb-head"><h2>BEA'S BENCH</h2><button class="x" aria-label="Close" @click=${() => { benchEl.style.display = 'none'; }}>✕ DONE</button></div>
+    <div class="res"><span>SALVAGE <b>${stash}</b></span><span>LAUNCH COST <b>${buildLaunchCost(build) + modLaunchCost(modPick)}</b></span><span>MOUNTS <b class="c">${modPick.length}/${S.MOD_SLOTS}</b></span></div>
+    <p>Every gun carries two standard mounts. Fit salvage attachments from the post's rack before launching, or strip loose ones inside Carrow.</p>
+    <div class="sec">LAUNCH WEAPON</div>
     <div class="gunbox">
-      <div class="nm" style="color:${wTier === 3 ? '#ffd23f' : base.color}">${base.name}${tierShort(wTier)} (${base.make === 'seal' ? 'SEAL MAKE' : base.make === 'visitor' ? 'VISITOR MAKE' : 'HUMAN MAKE'})</div>
+      <div class="nm" style="color:${wTier === 3 ? '#ffd23f' : base.color}">${base.name}${tierShort(wTier)}<span class="tag" style="color:#a89f8e">${makeLabel}</span></div>
       <div class="lore">${L.GUN_NOTES[wKey] || ''}</div>
       ${traitPills(eff)}
       ${statsOf(eff).map(([k, v]) => {
@@ -778,29 +812,32 @@ function openModBench(slotIdx = 0) {
         return html`<div class="st">${k}<div class="bar"><i style="width:${pct}%;background:${base.color}"></i></div><span>${val}</span></div>`;
       })}
     </div>
+    <div class="sec">ATTACHMENT MOUNTS (${modPick.length}/${S.MOD_SLOTS})</div>
     <div class="slots">
       ${[0, 1].map(i => {
         const id = modPick[i], m = id && S.MODS[id], kept = id && cm.includes(id);
-        return html`<button class=${i === benchSlot ? 'on' : ''} @pointerdown=${tap(() => openModBench(i))}>
+        return html`<button class=${i === benchSlot ? 'on' : ''} @click=${() => openModBench(i)}>
           <b style="color:${m ? m.color : '#8a8070'}">SLOT ${i + 1}: ${m ? m.name : 'EMPTY'}</b>${m ? (kept ? 'KEPT (FREE)' : `${m.cost} SALVAGE`) : 'TAP A MOD BELOW'}
         </button>`;
       })}
     </div>
-    ${modPick[benchSlot] ? html`<button class="clear" @pointerdown=${tap(clearSlot)}>CLEAR SLOT ${benchSlot + 1} (${S.MODS[modPick[benchSlot]].name})</button>` : nothing}
+    ${modPick[benchSlot] ? html`<button class="clear" @click=${clearSlot}>CLEAR SLOT ${benchSlot + 1} (${S.MODS[modPick[benchSlot]].name})</button>` : nothing}
+    <div class="sec">RACK ATTACHMENTS · SLOT ${benchSlot + 1}</div>
     <div class="grid">
       ${S.MOD_IDS.map(id => {
         const m = S.MODS[id], inThis = modPick[benchSlot] === id, inOther = modPick.includes(id) && !inThis;
         const kept = cm.includes(id), cost = kept ? 0 : m.cost, poor = !inThis && !inOther && cost > availForSlot;
         const status = inThis ? 'FITTED IN THIS SLOT' : inOther ? 'IN OTHER SLOT' : kept ? 'CARRIED IN (FREE)' : `${cost} SALVAGE`;
-        return html`<button class="mcard ${inThis ? 'on' : ''} ${inOther || poor ? 'dim' : ''}" ?disabled=${inOther || poor} @pointerdown=${tap(() => pickMod(id))}>
+        return html`<button class="mcard ${inThis ? 'on' : ''} ${inOther || poor ? 'dim' : ''}" ?disabled=${inOther || poor} @click=${() => pickMod(id)}>
           <b style="color:${m.color}">${m.name}</b>
           ${m.trait ? html`<div class="traits"><span class="tr" style="color:${S.TRAITS[m.trait].color};border-color:${S.TRAITS[m.trait].color}">${S.TRAITS[m.trait].name}</span></div>` : nothing}
           <div>${m.desc}</div><div class="pr">${status}</div><div class="ml">${L.MOD_NOTES[id] || ''}</div>
         </button>`;
       })}
     </div>
-  `, benchEl);
+  </div>`, benchEl);
   benchEl.style.display = 'block';
+  benchEl.scrollTop = prevScroll;
 }
 
 // ---------- Canvas 2D renderer + lit-html HUD + nipplejs sticks ----------
@@ -1993,7 +2030,10 @@ function openWorkshop(tab = wsTab) {
   const capE = S.energyOf(bench), usedE = activeRigMods.reduce((s, m) => s + (S.RIG_MODS[m] ? S.RIG_MODS[m].cost : 0), 0);
   const nextBench = S.ENERGY_LEVELS[bench + 1], nextPlate = S.PLATING[plate];
   const commit = () => { saveStash(); syncRigToRoom(); pickBuild(build); openWorkshop(wsTab); };
-  const actMode = on => () => { useStash = on; commit(); };
+  const actMode = on => () => {
+    if (on && !hasStashLoadout()) { openWorkshop('stash'); return; }
+    setUseStash(on); openWorkshop(wsTab);
+  };
   const actUnequip = sl => () => { loadout[sl] = ''; if (!SLOTS.some(s => loadout[s])) useStash = false; commit(); };
   const actEquip = uid => () => {
     const it = lockerByUid(uid); if (!it) return;
@@ -2058,15 +2098,15 @@ function openWorkshop(tab = wsTab) {
 
   let body;
   if (wsTab === 'loadout') {
-    const ac = activeCarry();
+    const hasStash = hasStashLoadout(), stashOn = useStash && hasStash;
     body = html`
       <div class="sec">LAUNCH LOADOUT</div>
-      <div class="card${useStash && ac.kit ? ' on' : ''}">
-        <b>${useStash && ac.kit ? 'STASH LOADOUT ACTIVE (0 SALVAGE LAUNCH)' : 'FRAME BUILD KIT ACTIVE'}</b>
-        <i>${useStash && ac.kit ? 'Bringing Locker gear in. Lost on death; returned to Locker on extraction. Your Frame Aspect still applies.' : 'Using your selected Frame starter kit. Equip items from your Stash to risk custom/upgraded gear.'}</i>
+      <div class="card${stashOn ? ' on' : ''}">
+        <b>${stashOn ? 'STASH LOADOUT ACTIVE (0 SALVAGE LAUNCH)' : 'FREE / BUILD KIT ACTIVE'}</b>
+        <i>${stashOn ? 'Bringing Locker gear in. Lost on death; returned to Locker on extraction. Your Frame Aspect still applies.' : 'Using your selected Frame starter kit. Equip items from your Stash to risk custom/upgraded gear.'}</i>
         <div class="row">
-          <button class="${!useStash || !ac.kit ? 'ok' : 'alt'}" @click=${actMode(false)}>BUILD KIT</button>
-          <button class="${useStash && ac.kit ? 'ok' : 'alt'}" ?disabled=${!SLOTS.some(sl => loadout[sl])} @click=${actMode(true)}>STASH LOADOUT</button>
+          <button class="${!stashOn ? 'ok' : 'alt'}" @click=${actMode(false)}>FREE / BUILD KIT</button>
+          <button class="${stashOn ? 'ok' : 'alt'}" ?disabled=${!hasStash && !locker.length} @click=${actMode(true)}>${hasStash ? 'STASH LOADOUT' : locker.length ? 'PICK STASH GEAR' : 'STASH LOADOUT'}</button>
         </div>
         ${SLOTS.map(sl => {
           const it = lockerByUid(loadout[sl]), g = it && GEAR[it.id];
