@@ -499,7 +499,7 @@ function renderBuilds() {
         ${held.length > 1 ? html`<button class="fence" @pointerdown=${tap(() => fenceCarry('all'))}>SELL ALL +${totalFence}</button>` : nothing}
       </div>` : nothing}
     </div>` : nothing}
-    <div class="sec-lbl">PICK MATCH MISSION<span>Bonus salvage · auto-launches at 0</span></div>
+    <div class="sec-lbl">PICK A MISSION<span>Bonus salvage when done</span></div>
     <div class="jobs">
       ${offered.map(b => {
         const t = S.TIERS[b.tier] || S.TIERS[0];
@@ -755,7 +755,7 @@ function openModBench(slotIdx = 0) {
     modPick.splice(benchSlot, 1); modPick = S.cleanMods(modPick); saveStash(); pickBuild(build); openModBench(benchSlot);
   };
   render(html`
-    <button class="x" @pointerdown=${tap(() => { benchEl.style.display = 'none'; })}>✕</button>
+    <button class="x" aria-label="Close" @pointerdown=${tap(() => { benchEl.style.display = 'none'; })}>✕ DONE</button>
     <h2>BEA'S BENCH</h2>
     <p>Every gun carries two standard mounts. Fit salvage attachments from the post's rack before launching, or strip loose ones inside Carrow. Stash: ${stash} salvage (launch cost: ${buildLaunchCost(build) + modLaunchCost(modPick)}).</p>
     <div class="gunbox">
@@ -1517,7 +1517,7 @@ class Battle {
     };
     const placedLabels = [];
     const edgeLabel = (str, mx, y, col) => {
-      const cx = Math.max(X0 + 18, Math.min(X1 - 18, mx)), tw = clean(str).length * 4;
+      const tw = clean(str).length * 4 - 1, cx = Math.max(X0 + tw / 2 + 4, Math.min(X1 - tw / 2 - 4, mx));
       let ly = y;
       // Keep top-right labels clear of minimap + killfeed
       if (cx > X1 - 68 && ly < 64) ly = Math.max(ly, 64);
@@ -1632,9 +1632,9 @@ class Battle {
     const bandTop = st.phase === 'over' ? '44px' : 'max(48px, 14vh)';
     if (st.phase === 'lobby') {
       banner = html`<div class="banner" style="top:${bandTop}">
-        <div style="font-size:17px;color:#e8b830">PICK YOUR MISSION</div>
-        <div style="font-size:13px;color:#ffd27a">AUTO-LAUNCH IN ${st.next}S</div>
-        <div style="font-size:10px;color:#bfe8ff">SALVAGE: ${stash} · ARCHIVE: ${archive.length}/${S.RELICS.length}</div>
+        <div style="font-size:10px;color:#a89f8e;letter-spacing:1.4px">LAUNCH IN</div>
+        <div class="count" style="color:${st.next <= 3 && blink ? '#fff3cf' : '#ffd27a'}">${st.next}</div>
+        <div style="font-size:10px;color:#bfe8ff">SALVAGE ${stash} · ARCHIVE ${archive.length}/${S.RELICS.length}</div>
       </div>`;
     } else if (st.phase === 'over') {
       const ranked = players.filter(p => p.place).sort((a, b) => b.score - a.score || a.place - b.place);
@@ -1700,7 +1700,7 @@ class Battle {
             ${myMods.length ? html`<div class="mods">MOD: ${myMods.map(id => S.MODS[id].name).join(' + ')}</div>` : nothing}
             ${activeTraits.length ? html`<div class="tr">${activeTraits.map(t => t.tag).join('  ')}</div>` : nothing}
           </div>
-          <div style="font-size:9px;color:${isFull ? '#ff9f1c' : '#a89f8e'}">BAG ${usedBag}/${cap}</div>
+          <div class="bagl" style="color:${isFull ? '#ff9f1c' : '#a89f8e'}">BAG ${usedBag}/${cap}</div>
           <div class="bag-row">${Array.from({ length: cap }, (_, i) => {
             if (i < self.relics) return html`<span class="slot relic ${i === 0 ? 'safe' : ''}"><i></i></span>`;
             if (i < self.relics + matsN) return html`<span class="slot mat ${i === 0 ? 'safe' : ''}"><i></i></span>`;
@@ -1728,7 +1728,7 @@ class Battle {
 const STICK_R = 56, STICK_IN = 24, STICK_UP = 40, DASH_R = 26;
 const stickAt = (w, h) => {
   const lx = STICK_IN + STICK_R, rx = w - STICK_IN - STICK_R, y = h - STICK_UP - STICK_R;
-  return { lx, rx, y, top: h - STICK_UP - 2 * STICK_R, dx: Math.max(lx + 80, rx - 80), dy: y - 40 };
+  return { lx, rx, y, top: Math.min(h - STICK_UP - 2 * STICK_R, y - 40 - DASH_R), dx: Math.max(lx + 80, rx - 80), dy: y - 40 };
 };
 
 class Sticks {
@@ -1739,7 +1739,7 @@ class Sticks {
     this.rlBg = this.rEl.querySelector('.bg'); this.rlFg = this.rEl.querySelector('.fg');
     this.lblL = this.lEl.querySelector('.lbl'); this.lblR = this.rEl.querySelector('.lbl');
     this.visible = false; this.rlKey = '';
-    const mk = (zone, color) => nipplejs.create({ zone, mode: 'static', position: { left: '50%', top: '50%' }, size: STICK_R * 2, color, restOpacity: 0.45, fadeTime: 0 });
+    const mk = (zone, color) => nipplejs.create({ zone, mode: 'static', position: { left: '50%', top: '50%' }, size: STICK_R * 2, color: { back: `${color}1f`, front: color }, restOpacity: 0.75, fadeTime: 0 });
     this.move = mk(this.lEl, '#e8b830');
     this.move.on('move', (_, d) => {
       const f = Math.min(1, d.force || 0);
@@ -2097,10 +2097,10 @@ function openWorkshop(tab = wsTab) {
   }
 
   render(html`<div class="ws-inner">
-    <div class="ws-head"><h2>WORKSHOP</h2><button class="x" aria-label="Close" @click=${() => { workshopEl.style.display = 'none'; }}>✕</button></div>
-    <div class="res">SALVAGE <b>${stash}</b> · SEAL CORES <b class="c">${cores}</b> · LOCKER <b>${locker.length}/${S.STASH_MAX}</b> · ENERGY <b class="c">${usedE}/${capE}E</b></div>
+    <div class="ws-head"><h2>WORKSHOP</h2><button class="x" aria-label="Close" @click=${() => { workshopEl.style.display = 'none'; }}>✕ DONE</button></div>
+    <div class="res"><span>SALVAGE <b>${stash}</b></span><span>CORES <b class="c">${cores}</b></span><span>LOCKER <b>${locker.length}/${S.STASH_MAX}</b></span><span>ENERGY <b class="c">${usedE}/${capE}E</b></span></div>
     <div class="tabs">
-      <button class="${wsTab === 'loadout' ? 'on' : ''}" @click=${() => openWorkshop('loadout')}>LOADOUT &amp; MODS</button>
+      <button class="${wsTab === 'loadout' ? 'on' : ''}" @click=${() => openWorkshop('loadout')}>LOADOUT</button>
       <button class="${wsTab === 'stash' ? 'on' : ''}" @click=${() => openWorkshop('stash')}>STASH (${locker.length})</button>
       <button class="${wsTab === 'craft' ? 'on' : ''}" @click=${() => openWorkshop('craft')}>CRAFT</button>
     </div>
