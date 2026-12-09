@@ -128,6 +128,22 @@ const RELIC_NOTES = {
  "A SEED CASE": {
   "side": "visitor",
   "story": "A tray of four hundred cells, each sized to hold a single pioneer seed, its outer rim scorched black along one edge. Every brass catch stands open. It rode on the machine that planted the first fields."
+ },
+ "A BIRTH SCALE": {
+  "side": "human",
+  "story": "A brass spring scale with a canvas sling, its dial in kilograms and a grease-pencil line drawn across it just under two. Nine's first midwife weighed every child born at Nine on it for nine years, and wrote a name in her book only for those above the line. The sling has been patched with a square cut from an east-wall pilot's coat."
+ },
+ "A COLD COUNT": {
+  "side": "visitor",
+  "story": "A short cord from the tenders on Deck Four, tying how many eggs the cold store can keep on the amps the air-plants spare it. The first number is tied plain; beside it, in the knot-form for a correction, a smaller one, and beside that a smaller one again. The last knot is tied in a different hand, and tighter."
+ },
+ "A PATROL CARD": {
+  "side": "human",
+  "story": "A laminated card from Carrow's civil-defense office giving one security unit its route: forty-one blocks, in order, with no leave to stray but for an alarm. It sat in a city clerk's deposit box with his pay slips. Across the bottom, in pencil from a later year, someone has traced the route a yellow one actually walked, and it is not the one printed."
+ },
+ "A WATCHER TALLY": {
+  "side": "visitor",
+  "story": "A cord a pilot tied in a rig through the eighth year of the war, one knot each time a yellow watcher came round a corner, faced the rig, and went on without firing. There are thirty-one knots, and beside the last a correction knot, the form used for a thing counted wrongly. It was found tied to the inside of a vault door, on the side the watchers guard."
  }
 };
 // operator logs on the launch screen: your own side's, and now and then a line that reads either way
@@ -966,8 +982,7 @@ const DOCUMENTS = [
   },
   {
     id: "cookhouse-tally",
-    set: null,
-    minRelics: 16,
+    set: "THE SHIFT",
     side: "human",
     title: "Cookhouse tally, Exit Nine (unsigned)",
     note: "kept behind the cookhouse door",
@@ -979,7 +994,7 @@ const DOCUMENTS = [
   },
   {
     id: "cold-store-log",
-    set: "THE SKY",
+    set: "THE SHIFT",
     side: "visitor",
     title: "Cold store log, Deck Four",
     note: "knotted by a tender who has never held a link",

@@ -138,7 +138,9 @@ const OLD_SETS = { scout: ['A FAMILY PHOTO', 'A WEDDING RING', "A CHILD'S DRAWIN
   quick: ['A VISITOR LETTER', 'A COLD STAR-LAMP', 'A WOVEN NAME', 'A WORN AIR FILTER', 'A SLEEPING EGG'], pockets: ['A STAR CHART', 'A MOON ROCK', 'A RED KITE', 'A WEATHER VANE'] };
 try { if (localStorage.rrelicv !== '2') {
   const old = JSON.parse(localStorage.rarchive || '[]'); archive = [];
+  const migrated = new Set();   // OLD_SETS is keyed by reward; a later set reusing a reward (THE SHIFT) had no old relics
   for (const set of S.ARCHIVE) {
+    if (migrated.has(set.reward)) continue; migrated.add(set.reward);
     const n = Math.min(4, new Set(old.filter(r => OLD_SETS[set.reward].includes(r))).size);
     archive.push(...[...set.relics].sort((a, b) => old.includes(b) - old.includes(a)).slice(0, n));
   }

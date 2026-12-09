@@ -158,7 +158,7 @@ const PRINTABLE = Object.keys(S.GEAR).filter(id => S.patternNeed(id)).length;
 export function cohort(meas, { players = 300, perDay = 6, days = 30, seed = 7 } = {}) {
   const rnd = S.seeded(seed), lives = meas.lives, bias = G.TUNE.VAULT_BIAS, out = [];
   for (let n = 0; n < players; n++) {
-    const left = sinks(), have = new Set(), archive = new Set(), sets = new Set(), log = [], patterns = {}, prints = new Set(S.STARTER_BLUEPRINTS);
+    const left = sinks(), have = new Set(), archive = new Set(), sets = new Set(), setsDone = new Set(), log = [], patterns = {}, prints = new Set(S.STARTER_BLUEPRINTS);
     let stash = START_STASH, cores = 0, rep = 0, m = 0;
     const afford = () => left.filter(s => (!s.after || have.has(s.after)) && s.salvage <= stash && s.cores <= cores);
     // how many runs of this player's average income the next purchase is away (0: affordable now)
@@ -179,7 +179,7 @@ export function cohort(meas, { players = 300, perDay = 6, days = 30, seed = 7 } 
           if (archive.has(name)) pay += S.DUPE_PAY;
           else {
             archive.add(name); day.relicsNew++;
-            for (const set of S.ARCHIVE) if (!sets.has(set.reward) && set.relics.every(x => archive.has(x))) { sets.add(set.reward); day.sets++; log.push({ m, d, kind: 'set', id: set.reward }); }
+            for (const set of S.ARCHIVE) if (!setsDone.has(set.name) && set.relics.every(x => archive.has(x))) { setsDone.add(set.name); sets.add(set.reward); day.sets++; log.push({ m, d, kind: 'set', id: set.reward }); }
           }
         }
         if (l.outcome === 'out') for (const id of l.carry || []) {   // extracting gear you can't craft yet adds a pattern
@@ -198,7 +198,7 @@ export function cohort(meas, { players = 300, perDay = 6, days = 30, seed = 7 } 
       day.away = nextAway();   // at the end of the session
       log.push({ d, kind: 'day', ...day });
     }
-    out.push({ log, days: log.filter(e => e.kind === 'day'), sets: sets.size, archive: archive.size, bought: have.size, prints: prints.size });
+    out.push({ log, days: log.filter(e => e.kind === 'day'), sets: setsDone.size, archive: archive.size, bought: have.size, prints: prints.size });
   }
   const P = out, frac = f => P.filter(f).length / P.length, med = a => pct(a, 0.5);
   const firstOf = (p, f) => { const e = p.log.find(f); return e ? e.m : Infinity; };

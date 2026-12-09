@@ -100,6 +100,7 @@ export const ARCHIVE = [   // each set: two human relics and their Visitor twins
   { name: 'THE ROAD', reward: 'trickshot', relics: ['A ROAD ATLAS', 'A VOYAGE MAP', 'A FIELD NOTE', 'A LANDING LAMP'] },
   { name: 'THE WAR', reward: 'quick', relics: ['A CEASEFIRE FLAG', 'A WHITE RAG', 'A HEADSET', 'A COLD STAR-LAMP'] },
   { name: 'THE SKY', reward: 'pockets', relics: ['A RED KITE', 'A SIGNAL MIRROR', 'A WEATHER VANE', 'A SEED CASE'] },
+  { name: 'THE SHIFT', reward: 'quick', relics: ['A BIRTH SCALE', 'A COLD COUNT', 'A PATROL CARD', 'A WATCHER TALLY'] },   // reuses QUICK HANDS (THE WAR's perk)
 ];
 export const RELICS = ARCHIVE.flatMap(s => s.relics);
 // rewards that aren't builds: QUICK HANDS (crates and vaults open faster), DEEP POCKETS (extracting pays more)

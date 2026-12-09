@@ -633,7 +633,7 @@ The game opens this question through the archive's mast files (at 16 and 24 reli
 
 ## Documents
 
-*Longer pieces, copied verbatim into `shared/lore.js` for the archive. Completing each relic set of four opens its paired files: **HOME** (Exit Nine card, What every Visitor child is told), **SIGNALS** (Decoded transmission, The count, The small knot), **THE SEA** (Juno's log, Thessa's log), **THE NIGHT** (Last broadcast, Council memo, Ixil's testimony), **THE CITY** (Maintenance notice, Schedule change, Relay anomaly note), **THE ROAD** (Exit Four field note, Landing Day play, School exercise book, The landing party), **THE WAR** (War order, Council minutes Exit Nine ninth year, The shed board, Field log ninth year), **THE SKY** (Field report: Visitor wreck, Soil card, Field log fifth year, What Ili asked, Cold store log). Reaching 16 relics opens `Cookhouse tally, Exit Nine`. Reaching 24 relics also opens `North mast logbook, extracts` and `Midwife's book, Exit Nine`. Keep each brief enough to read on a phone.*
+*Longer pieces, copied verbatim into `shared/lore.js` for the archive. Completing each relic set of four opens its paired files: **HOME** (Exit Nine card, What every Visitor child is told), **SIGNALS** (Decoded transmission, The count, The small knot), **THE SEA** (Juno's log, Thessa's log), **THE NIGHT** (Last broadcast, Council memo, Ixil's testimony), **THE CITY** (Maintenance notice, Schedule change, Relay anomaly note), **THE ROAD** (Exit Four field note, Landing Day play, School exercise book, The landing party), **THE WAR** (War order, Council minutes Exit Nine ninth year, The shed board, Field log ninth year), **THE SKY** (Field report: Visitor wreck, Soil card, Field log fifth year, What Ili asked), **THE SHIFT** (Cookhouse tally, Cold store log). Reaching 24 relics also opens `North mast logbook, extracts` and `Midwife's book, Exit Nine`. Keep each brief enough to read on a phone.*
 
 ### The humans
 
@@ -735,7 +735,7 @@ The game opens this question through the archive's mast files (at 16 and 24 reli
 >
 > Pencil, in a child's hand: If there are thousands of them behind the east wall, why did the truck from Twelve say they only buy enough oil for four crawlers? Amos saw me write this and did not rub it out.
 
-**Cookhouse tally, Exit Nine (unsigned)** (opens in the archive at 16 relics; kept behind the cookhouse door)
+**Cookhouse tally, Exit Nine (unsigned)** (kept behind the cookhouse door)
 
 > Tuesday. Forty-two kilos dried beans, soaked in second-draw from Unit 2. Grit heavy again—soil crew says the new bed is cleaner, but the wash water isn't.
 >
@@ -841,7 +841,7 @@ The game opens this question through the archive's mast files (at 16 and 24 reli
 
 ## Relics
 
-The archive holds 32 relics in 8 sets of 4. Each relic is one real object with one true story, belonging to one people: 16 are human things and 16 are Visitor things. Only its owners know what a relic is. Bring a Visitor object home to Nine and they will pay for it as salvage, yet no one at Nine can name it; the same holds in reverse.
+The archive holds 36 relics in 9 sets of 4. Each relic is one real object with one true story, belonging to one people: 18 are human things and 18 are Visitor things. Only its owners know what a relic is. Bring a Visitor object home to Nine and they will pay for it as salvage, yet no one at Nine can name it; the same holds in reverse.
 
 Every relic has a twin on the other side: the other half of the same event. Each set holds two pairs. A player who reads both halves of a pair sees what neither people can.
 
@@ -958,6 +958,20 @@ A relic story is what its owners can tell you of the thing in your hand, and own
 
 **A SEED CASE** (Visitor)
 - A tray of four hundred cells, each sized to hold a single pioneer seed, its outer rim scorched black along one edge. Every brass catch stands open. It rode on the machine that planted the first fields.
+
+### THE SHIFT
+
+**A BIRTH SCALE** (human)
+- A brass spring scale with a canvas sling, its dial in kilograms and a grease-pencil line drawn across it just under two. Nine's first midwife weighed every child born at Nine on it for nine years, and wrote a name in her book only for those above the line. The sling has been patched with a square cut from an east-wall pilot's coat.
+
+**A COLD COUNT** (Visitor)
+- A short cord from the tenders on Deck Four, tying how many eggs the cold store can keep on the amps the air-plants spare it. The first number is tied plain; beside it, in the knot-form for a correction, a smaller one, and beside that a smaller one again. The last knot is tied in a different hand, and tighter.
+
+**A PATROL CARD** (human)
+- A laminated card from Carrow's civil-defense office giving one security unit its route: forty-one blocks, in order, with no leave to stray but for an alarm. It sat in a city clerk's deposit box with his pay slips. Across the bottom, in pencil from a later year, someone has traced the route a yellow one actually walked, and it is not the one printed.
+
+**A WATCHER TALLY** (Visitor)
+- A cord a pilot tied in a rig through the eighth year of the war, one knot each time a yellow watcher came round a corner, faced the rig, and went on without firing. There are thirty-one knots, and beside the last a correction knot, the form used for a thing counted wrongly. It was found tied to the inside of a vault door, on the side the watchers guard.
 
 ---
 
@@ -1558,12 +1572,12 @@ After a life ends, the next launch screen's operator log keys to what just occur
 
 ## Progression and the long arc
 
-The game moves at the **player's own pace** through the 32-relic archive, with optional seasons expanding Acts III–V later. Every 8 relics, the two clocks step down in the launch logs and deeper files surface:
+The game moves at the **player's own pace** through the 36-relic archive, with optional seasons expanding Acts III–V later. Every 8 relics, the two clocks step down in the launch logs and deeper files surface:
 
 1. **Stage 0 (0–7 relics):** Three public wall files open. Purifiers 61%, air-plant 58%.
 2. **Stage 1 (8–15 relics):** Purifiers 59%, air-plant 56%. Exit Four rigs appear in the south run with dead radios.
-3. **Stage 2 (16–23 relics):** Purifiers 57%, air-plant 54%. `Schedule change` opens in the archive, pointing toward the north mast, and `Cookhouse tally, Exit Nine` opens beside it.
-4. **Stage 3 (24–32 relics):** Purifiers 54%, air-plant 51%. Deck Seven seals, east-valley soil turns, and `North mast logbook` opens in the archive.
+3. **Stage 2 (16–23 relics):** Purifiers 57%, air-plant 54%. `Schedule change` opens in the archive, pointing toward the north mast.
+4. **Stage 3 (24–36 relics):** Purifiers 54%, air-plant 51%. Deck Seven seals, east-valley soil turns, and `North mast logbook` opens in the archive.
 
 Future seasons each add one four-relic set (two paired twins), new bounties, logs, and lines, one tick down on both clocks, and one step along an open thread—never resolving a mystery in a single sentence. The story stays small: nothing else is coming out of the sky; what grows is how much each people knows, and how little clean ground remains.
 
@@ -1593,7 +1607,7 @@ Future seasons each add one four-relic set (two paired twins), new bounties, log
 | Act | Scope | Question | New place | True when it ends |
 |---|---|---|---|---|
 | I. The wall | Archive 0–15 | What happened on the Night? | Carrow, sector by sector | Layer one stands in the archive. Hale reads the launch records and broadcasts again; Ridgeline veterans march; Hale is exposed for hiring Visitor crews. Kade goes home, says what he knows in the bus, and is told it is wall talk. Tomas reaches his line. The split runs through families. |
-| II. The mast | Archive 16–32 | Who cut the windows? | Relay rooms, gallery, sealed gates | Ines is named; the logbook is read, and Oren says what is not in it; the keeper knows their origin and what the cut cost. Nell reads the book of births aloud to the council. Ixil's letter to the hill deed-holders reaches Nine unanswered. Pell dies without explaining herself, and her funeral gathers Nine around her story. |
+| II. The mast | Archive 16–36 | Who cut the windows? | Relay rooms, gallery, sealed gates | Ines is named; the logbook is read, and Oren says what is not in it; the keeper knows their origin and what the cut cost. Nell reads the book of births aloud to the council. Ixil's letter to the hill deed-holders reaches Nine unanswered. Pell dies without explaining herself, and her funeral gathers Nine around her story. |
 | III. The road | Expansion | Who else is out there? | A Union-built walled city | Nine meets the third story; Union towns use Hale's broadcast against Nine in trade. Someone burns a flower field and pays for it. The first formal exchange at the north mast fails. Sef tells both sides what he left out. Juno and Thessa meet knowing who they are, and make a crossing outside. Kade brings his one thread to the east wall. |
 | IV. The ship | Expansion | What did they leave behind? | The camp, the hills, the Ember | Tavi reads the count aloud and hands the cord to Hesh, who ties Seven; the camp votes not to send that knot over the wall. An egg is warmed with no lamp hung, and the camp draws the lot. Marit offers tenancy on her deed, is disowned, and goes up to her slope to live. A lander flies up, strips what spares it can, and comes back damaged—buying months, not years. Ixil dies. |
 | V. The same hills | Finale | How do you live on ground no one will give up? | The hills | Purifiers fail. Nine marches into the hills expecting a depot, finds the camp, and splits over what to do: the east-wall veterans want to take the slope, Seven's people and Nell refuse to burn the only clean earth left. Wyn and Thessa cut the first field together while both sides watch with rigs powered up. Someone drafts joint terms at the north mast. Nobody signs the whole thing. Some clauses are kept in practice; others are ignored. The clocks slow down; they do not stop. |
@@ -1684,20 +1698,6 @@ Lines held back for Acts III–V:
     LOG: SOMEONE ON DECK FOUR WARMED AN EGG WITHOUT A LAMP HUNG. THE CORRIDOR WENT QUIET.
     LOG: AUTUMN SEED BLEW CLEAR OVER THE NORTH WALL AGAIN. THE GUNS NEVER TRACKED IT.
     LOG: KADE WAS HOME FOR NINE DAYS. HE IS BACK ON THE WEST WALL.
-
-**Next season's set: THE SHIFT** (drafted, not yet in the game; reward undecided). One pair is about who gets counted, kept by people who never hold a link; the other is about the yellow ones, and does not decide what they are doing.
-
-**A BIRTH SCALE** (human)
-- A brass spring scale with a canvas sling, its dial in kilograms and a grease-pencil line drawn across it just under two. Nine's first midwife weighed every child born at Nine on it for nine years, and wrote a name in her book only for those above the line. The sling has been patched with a square cut from an east-wall pilot's coat.
-
-**A COLD COUNT** (Visitor)
-- A short cord from the tenders on Deck Four, tying how many eggs the cold store can keep on the amps the air-plants spare it. The first number is tied plain; beside it, in the knot-form for a correction, a smaller one, and beside that a smaller one again. The last knot is tied in a different hand, and tighter.
-
-**A PATROL CARD** (human)
-- A laminated card from Carrow's civil-defense office giving one security unit its route: forty-one blocks, in order, with no leave to stray but for an alarm. It sat in a city clerk's deposit box with his pay slips. Across the bottom, in pencil from a later year, someone has traced the route a yellow one actually walked, and it is not the one printed.
-
-**A WATCHER TALLY** (Visitor)
-- A cord a pilot tied in a rig through the eighth year of the war, one knot each time a yellow watcher came round a corner, faced the rig, and went on without firing. There are thirty-one knots, and beside the last a correction knot, the form used for a thing counted wrongly. It was found tied to the inside of a vault door, on the side the watchers guard.
 
 ### Never answered
 
