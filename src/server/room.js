@@ -2,7 +2,7 @@
 import { createHistogram } from 'node:perf_hooks';
 import { Room, validate, ServerError } from 'colyseus';
 import { StateView } from '@colyseus/schema';
-import { createMatch, createCityPool, TICK } from './match/index.js';
+import { createMatch, createCityPool, TICK, RAIDERS } from './match/index.js';
 import { navPool } from './nav-worker.js';
 import {
   State, Wall, District, MoveInput, Equip, Name, Build, Side, Job, Mods, Have, Perf, Away, Plate, Bench, RigMods, Carry, JoinOptions,
@@ -27,7 +27,7 @@ const halt = (m, p) => { if (p) { m.input(p, 'input', { dx: 0, dy: 0, a: 0, aimi
 const eyeOf = (m, p) => (m.phase === 'live' && p && p.state === 'in' ? p : null);
 
 export class BattleRoom extends Room {
-  maxClients = 8;
+  maxClients = Math.max(8, RAIDERS);
 
   inputs = this.defineInput(MoveInput);
 

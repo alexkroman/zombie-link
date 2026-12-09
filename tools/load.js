@@ -9,6 +9,7 @@
 //
 //   node tools/load.js                                   # 0.5 CPU, 512 MB; 2, 4, 6 ... games, 120 s each
 //   node tools/load.js --cpu 1 --mem 2048 --games 4,8,12,16,20 --hold 90 --people 2
+//   node tools/load.js --cpu 1 --mem 1024 --raiders 64 --map 12000 --people 64 --games 1 --hold 120   # one big world: 64 phones in a 12k map
 //   node tools/load.js --url https://braking-light.onrender.com --games 2,4 --hold 120
 import { spawn } from 'node:child_process';
 import { parseArgs } from 'node:util';
@@ -19,10 +20,10 @@ import { Client } from '@colyseus/sdk';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const { values: cli } = parseArgs({
   options: { cpu: { type: 'string', default: '0.5' }, mem: { type: 'string', default: '512' }, hold: { type: 'string', default: '120' },
-    people: { type: 'string', default: '1' }, port: { type: 'string', default: '3471' }, games: { type: 'string', default: '2,4,6,8,10,12,14,16' }, url: { type: 'string', default: '' } },
+    people: { type: 'string', default: '1' }, raiders: { type: 'string', default: '' }, map: { type: 'string', default: '' }, port: { type: 'string', default: '3471' }, games: { type: 'string', default: '2,4,6,8,10,12,14,16' }, url: { type: 'string', default: '' } },
   strict: false,
 });
-const CPU = +cli.cpu, MEM = +cli.mem, HOLD = +cli.hold, PEOPLE = +cli.people, PORT = +cli.port;
+const CPU = +cli.cpu, MEM = +cli.mem, HOLD = +cli.hold, PEOPLE = +cli.people, PORT = +cli.port, RAIDERS = cli.raiders, MAP = cli.map;
 const GAMES = cli.games.split(',').map(Number), URL = cli.url;
 const cg = n => `/sys/fs/cgroup/${n}/brakinglight-load`;
 
@@ -32,7 +33,7 @@ function startServer() {
   fs.writeFileSync(cg('cpu') + '/cpu.cfs_quota_us', String(Math.round(CPU * 100000)));
   fs.writeFileSync(cg('memory') + '/memory.limit_in_bytes', String(MEM * 1048576));
   const sh = `echo $$ > ${cg('cpu')}/cgroup.procs && echo $$ > ${cg('memory')}/cgroup.procs && exec node src/server/index.js`;
-  const srv = spawn('sh', ['-c', sh], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT, LOAD_SECS: 10 } });
+  const srv = spawn('sh', ['-c', sh], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT, LOAD_SECS: 10, ...(RAIDERS && { RAIDERS }), ...(MAP && { MAP_SIZE: MAP }) } });
   return new Promise(ok => { let buf = '';
     srv.stdout.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); line(l); if (/running on|listening/i.test(l)) ok(srv); } });
     srv.stderr.on('data', d => process.stderr.write(d)); srv.on('exit', c => { console.log(`server exited (${c})${c === 137 || c === null ? ': out of memory?' : ''}`); });

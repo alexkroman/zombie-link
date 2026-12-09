@@ -68,7 +68,8 @@ export const PICKUP_R = 64;
 export const GRAB = 72;
 export const RAIDERS = +process.env.RAIDERS || 8;
 export const asBot = t => t.bot && !T.PEOPLE;
-export const sizeFor = n => Math.min(4100, 1900 + 250 * Math.max(RAIDERS, n));
+export const MAP_SIZE = +process.env.MAP_SIZE || 0;   // a fixed map size for every match (load tests of one big world); 0: by player count
+export const sizeFor = n => MAP_SIZE || Math.min(4100, 1900 + 250 * Math.max(RAIDERS, n));
 export const COLORS = ['#4da6ff', '#ff5c5c', '#ffd23f', '#c77dff', '#3ddbd9', '#ff9f1c', '#ff6fb5', '#8ce36a', '#e8e0c8'];
 export const BOT_NAMES = ['Rook', 'Vex', 'Kade', 'Juno', 'Pike', 'Moss', 'Wren', 'Sable', 'Ash', 'Ixil', 'Oro', 'Thessa', 'Quill', 'Ume', 'Hesh'];
 // the navigation mesh's settings (nav-worker.js builds with the same ones)
