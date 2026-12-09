@@ -238,19 +238,19 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   }
   // drop in somewhere in the city, away from everyone else and out of the Seal's sight
   function deploy(p) {
-    const lim = half * 0.92;
+    const lim = half * 0.92, CLEAR = p.bot ? 900 : Math.min(T.SPAWN_CLEAR, size / 4);   // (bots keep the spacing the balance tools were tuned on; a small test city can't keep the full distance)
     let best = null, bestD = -1;
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < (p.bot ? 24 : 40); i++) {
       const s = freeSpot(rand(-lim, lim), rand(-lim, lim), 20);
-      let d = 900;
-      near(s.x, s.y, 900, o => {
+      let d = CLEAR;
+      near(s.x, s.y, CLEAR, o => {
         if (o === p) return false;
         const r = o.sentry ? cfgOf(o).sight + 150 : 0, od = dist(o, s);
         if (o.sentry ? od < r : true) d = Math.min(d, o.sentry ? od - 1e5 : od);
         return false;
       });
       if (!best || d > bestD) { bestD = d; best = s; }   // (the least bad spot, if every one is in a sentry's sight)
-      if (d >= 900) break;   // nobody near: good enough
+      if (d >= CLEAR) break;   // nobody near: good enough
     }
     if (p.bot) {   // a bot stands in for a player some days into the game, with what they'd own (ladder.js)
       const pr = botProfile(random);

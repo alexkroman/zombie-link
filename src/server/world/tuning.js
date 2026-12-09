@@ -7,6 +7,7 @@ export const T = {
   RIGS: 40,             // rigs bots keep in a simulated city (the balance tools and tests; the live city has none unless WORLD_RIGS is set)
   BOT_BACK: [6, 16],    // seconds before a bot that went down or got out launches again (if it's still wanted)
   BOT_LIFE: [600, 900], // a bot heads for a pad after this long in the city, whatever it carries
+  SPAWN_CLEAR: 1800,    // a launch lands this far from every other rig where it can (over two screens: nobody sees you arrive), else as far as it finds
   RELAUNCH: 2,          // a person can launch again this long after going down or getting out
   CRATE_BACK: [90, 180], VAULT_BACK: [240, 420],   // an opened crate (vault) fills up again this long after (once nobody is near)
   ITEM_LIFE: 150,       // loot left on the ground is gone after this long

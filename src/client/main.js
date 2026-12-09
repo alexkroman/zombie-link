@@ -497,7 +497,7 @@ function renderBuilds() {
     <div class="front">
       <input .value=${pilotName()} maxlength="12" placeholder="Callsign" aria-label="Your callsign" spellcheck="false" autocomplete="off"
         @focus=${e => e.target.select()} @change=${e => setName(e.target.value)} @keydown=${e => { if (e.key === 'Enter') e.target.blur(); }}>
-      <button class="roll" aria-label="Pick another random callsign" @pointerdown=${tap(() => setName(S.randomPilotName(pilotName())))}>↻</button>
+      <button class="roll" aria-label="Pick another random callsign" @pointerdown=${tap(() => setName(S.randomPilotName(pilotName())))}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12v12H2z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 4.5h2v2h-2zM9.5 4.5h2v2h-2zM7 7h2v2H7zM4.5 9.5h2v2h-2zM9.5 9.5h2v2h-2z" fill="currentColor"/></svg></button>
       <button class="watch" @pointerdown=${tap(nextWatch)}><b>${watchName() ? `WATCHING ${watchName()}` : 'WATCHING THE CITY'}</b><span>NEXT RIG ›</span></button>
     </div>
     <button class="launch" @pointerdown=${tap(launch)}>${launching ? 'LAUNCHING...' : 'LAUNCH INTO THE CITY'}<span>${cur.name} · ${pickedJob.name} · ${curCostTxt}</span></button>
@@ -674,9 +674,16 @@ function modColNew(weaponKey, mods, modId) {
 }
 function pickLoot(i) { lootPick = lootIds[(i + lootIds.length) % lootIds.length] || 0; cardKey = ''; }
 function hush(swap) { hushed = { ids: new Set(lootIds), until: swap ? performance.now() + 800 : 0 }; card.style.display = 'none'; cardKey = ''; }
+// what a swap puts down (your old gun, armor, gadget or mod) isn't offered back while you stand there: only once
+// you've walked out of its reach and come back to it
+const putDown = { ids: new Set(), was: new Set(), had: new Set(), until: 0 };
 function equipLoot(slot) {
   if (!room || !lootPick) return;
-  const taken = lootPick, rest = lootIds.filter(id => id !== taken);
+  const taken = lootPick, rest = lootIds.filter(id => id !== taken), self = meState();
+  if (self) {
+    putDown.was = new Set([...[self.weapon, self.armor, self.gadget].filter(Boolean).map(v => `g${v}`), ...S.cleanMods(self.mods || '').map(v => `d${v}`)]);
+    putDown.had = new Set(room.state.items.keys()); putDown.until = performance.now() + 2500;
+  }
   room.send('equip', slot === undefined ? { id: taken } : { id: taken, slot });
   if (rest.length) { lootPick = rest[0]; cardKey = ''; }
   else hush(true);
@@ -705,7 +712,10 @@ function updateLoot(self, st, at) {
   const myMods = S.cleanMods(modsStr);
   if (moved > 4 || st.items.size !== lootScanAt.n || sig !== lootScanAt.sig || now - lootScanAt.t > 100) {
     near = [];
+    const still = new Set();
     st.items.forEach((it, id) => {
+      const lying = Math.hypot(it.x - at.x, it.y - at.y) < REACH + 12;
+      if (putDown.ids.has(id) ? lying : lying && now < putDown.until && !putDown.had.has(id) && putDown.was.has(it.k + it.v)) { still.add(id); return; }
       const g = it.k === 'g' ? GEAR[it.v] : null;
       const slIdx = g ? SLOTS.indexOf(g.slot) : -1;
       const betterOrDiff = g && (it.v !== kit[slIdx] || S.clampTier(it.t) > tiers[slIdx]);
@@ -714,6 +724,7 @@ function updateLoot(self, st, at) {
       const d = Math.hypot(it.x - at.x, it.y - at.y);
       if (d < REACH && !(phys && S.lineBlocked(phys, at, it))) near.push({ id: +id, k: it.k, v: it.v, t: it.t || 1, d });
     });
+    putDown.ids = still;
     near.sort((a, b) => a.d - b.d);
     lootScanAt = { x: at.x, y: at.y, t: now, n: st.items.size, near, sig };
   }
@@ -1734,7 +1745,7 @@ class Battle {
     render(html`
       ${live ? html`
         <div class="plate top-c">
-          <div class="rigs">${st.alive} RIGS · ${st.people} ONLINE</div>
+          <div class="rigs">${st.alive} ${st.alive === 1 ? 'RIG' : 'RIGS'} IN THE CITY</div>
           <div class="dir" style="color:${dirCol}">${dirTxt}</div>
         </div>
         <div class="plate top-r">KILLS ${self.kills || 0}</div>
@@ -1799,17 +1810,20 @@ class Sticks {
     this.visible = false; this.rlKey = '';
     const mk = (zone, color) => nipplejs.create({ zone, mode: 'static', position: { left: '50%', top: '50%' }, size: STICK_R * 2, color: { back: `${color}1f`, front: color }, restOpacity: 0.75, fadeTime: 0 });
     this.move = mk(this.lEl, '#e8b830');
+    // a thumb resting on the aim stick (not pushed yet) aims the way you're walking, and follows as you turn
+    const aimAhead = () => { aimA = S.faceOf(mv.dx, mv.dy, aimA ?? facing()); };
     this.move.on('move', ({ data: d }) => {   // nipplejs 1.x hands one {type, target, data} event
       const f = Math.min(1, d.force || 0);
       mv.dx = Math.cos(d.angle.radian) * f; mv.dy = -Math.sin(d.angle.radian) * f;
+      if (this.resting) aimAhead();
     });
     this.move.on('end', () => { mv.dx = mv.dy = 0; });
     this.aim = mk(this.rEl, '#ff5a3a');
-    this.aim.on('start', () => { aiming = false; });
+    this.aim.on('start', () => { aiming = true; this.resting = true; aimAhead(); });
     this.aim.on('move', ({ data: d }) => {
-      if (d.distance >= STICK_R * DEAD) { aiming = true; aimA = Math.atan2(-Math.sin(d.angle.radian), Math.cos(d.angle.radian)); }
+      if (d.distance >= STICK_R * DEAD) { aiming = true; this.resting = false; aimA = Math.atan2(-Math.sin(d.angle.radian), Math.cos(d.angle.radian)); }
     });
-    this.aim.on('end', () => { if (aiming) facing(); aiming = false; aimA = null; });
+    this.aim.on('end', () => { if (aiming) facing(); aiming = false; this.resting = false; aimA = null; });
     this.dashEl.addEventListener('pointerdown', e => { e.preventDefault(); const self = meState(); if (self && self.s === 'in') dashQueued = true; });
     this.place();
   }
@@ -1825,7 +1839,7 @@ class Sticks {
     const self = meState(), on = !!(self && self.s === 'in');
     if (this.visible !== on) {
       this.visible = on; sticksEl.style.display = on ? 'block' : 'none';
-      if (!on) { mv.dx = mv.dy = 0; aimA = null; aiming = false; autoFire = false; dashQueued = false; this.rlKey = ''; }
+      if (!on) { mv.dx = mv.dy = 0; aimA = null; aiming = false; this.resting = false; autoFire = false; dashQueued = false; this.rlKey = ''; }
     }
     if (!on) return;
     this.lblL.style.display = !mv.dx && !mv.dy ? 'block' : 'none';
