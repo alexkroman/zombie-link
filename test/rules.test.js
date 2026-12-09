@@ -81,7 +81,7 @@ run(G.BETWEEN + 0.5);
 ok(g.phase === 'lobby' && [a, b, c].every(p => p.state === 'spec'), 'after the results, matchmaking: nobody is in the field');
 g.input(a, 'build', { id: 'brawler' }); g.input(b, 'build', { id: 'scout' }); g.input(c, 'build', { id: 'nope' });
 run(G.LOBBY + 0.5);
-ok(g.phase === 'live' && a.state === 'in' && a.kit.weapon === 'scatter' && b.kit.armor === 'rig' && b.ar === 35 && c.kit.weapon === 'pistol',
+ok(g.phase === 'live' && a.state === 'in' && a.kit.weapon === 'scatter' && b.kit.weapon === 'smg' && b.ar === 0 && c.kit.weapon === 'pistol',
   'when the countdown ends everyone drops in with the build they picked');
 const early = g.addPlayer('F', false);
 ok(early.state === 'in' && g.phase === 'live', 'joining early in a match drops you straight in');
@@ -186,7 +186,7 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   A.build = 'scout';
   g4.newMatch();
   const launched = g4.events.find(e => e[0] === 'l' && e[1] === A.id);
-  ok(launched && launched[2] === 'scout' && A.kit.armor === 'rig', 'launching with a build is announced to the phone, which pays for it from its salvage stash');
+  ok(launched && launched[2] === 'scout' && A.kit.weapon === 'smg', 'launching with a build is announced to the phone, which pays for it from its salvage stash');
   g4.walls = []; g4.crates = []; g4.items = [];
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
   const step = (s, f) => { for (let i = 0; i < 30 * s; i++) { f(); g4.update(); } };
@@ -381,7 +381,7 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
 
 { // carrying gear in: what you got out with is your next launch's kit (the build fills the rest, free); going down loses it
   const g = G.createMatch(), A = g.addPlayer('A', false), B = g.addPlayer('B', false);
-  A.build = 'scout'; B.build = '';
+  A.build = 'brawler'; B.build = '';
   g.newMatch(); g.walls = []; g.items = []; g.crates = [];
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
   const step = (s, f) => { for (let i = 0; i < 30 * s; i++) { f(); g.update(); } };
@@ -392,7 +392,7 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
     'extracting keeps the gear you got out with (and tells the phone)');
   g.newMatch();
   const l = g.events.find(e => e[0] === 'l' && e[1] === A.id);
-  ok(A.kit.weapon === 'rail' && A.kit.gadget === 'stim' && A.kit.armor === 'rig' && l && l[3] === 1 && !A.carry,
+  ok(A.kit.weapon === 'rail' && A.kit.gadget === 'stim' && A.kit.armor === 'vest' && l && l[3] === 1 && !A.carry,
     'the next launch carries it in, the build fills the empty slot, and the launch is free');
   g.damageRaider(A, 999, B); g.update();
   ok(!A.carry, 'going down loses it: nothing is kept for the launch after');
@@ -407,7 +407,7 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   const g = G.createMatch(), A = g.addPlayer('A', false), B = g.addPlayer('B', false);
   g.input(A, 'side', { id: 'visitor' }); A.build = 'scout'; B.build = '';
   g.newMatch(); g.walls = []; g.items = []; g.crates = [];
-  ok(A.build === 'drifter' && A.kit.weapon === 'swarm' && A.kit.armor === 'veil', 'a Visitor who picks a human build launches with its Visitor twin');
+  ok(A.build === 'drifter' && A.kit.weapon === 'swarm' && A.kit.armor === '', 'a Visitor who picks a human build launches with its Visitor twin');
   ok(B.kit.weapon === 'pistol', 'a human with no build has the arm pistol');
   A.build = ''; g.newMatch(); g.walls = []; g.items = []; g.crates = [];
   ok(A.kit.weapon === 'thorn', 'a Visitor with no build has the thorn spitter');
@@ -817,19 +817,19 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
 
   // 1. Visible traits promote existing gear twists and stack cleanly with mods
   ok(Object.keys(S.TRAITS).length === 7 && ['drain', 'shred', 'pierce', 'bounce', 'blast', 'regrow', 'blastproof'].every(k => S.TRAITS[k]), 'all seven gear twists are visible traits');
-  ok(S.traitsOf('thorn').some(t => t.id === 'drain' && t.tag === 'DRAIN 25%'), 'thorn spitter exposes DRAIN trait');
+  ok(S.traitsOf('thorn').some(t => t.id === 'drain' && t.tag === 'DRAIN 15%'), 'thorn spitter exposes DRAIN trait');
   ok(S.traitsOf('chorus').some(t => t.id === 'shred' && t.val === S.GEAR.chorus.shred), 'hull stitcher exposes SHRED trait');
   ok(S.traitsOf('echo').map(t => t.id).sort().join(',') === 'bounce,drain', 'graft sling exposes both RICOCHET and DRAIN');
   ok(S.traitsOf('husk').some(t => t.id === 'regrow') && S.traitsOf('carapace').some(t => t.id === 'blastproof'), 'Visitor armor exposes REGROW and BLASTPROOF traits');
   ok(S.traitsOf('rifle', ['shred_tip', 'siphon_tap']).map(t => t.id).sort().join(',') === 'drain,shred', 'trait mods graft SHRED and DRAIN onto a plain pulse rifle');
-  ok(S.traitsOf('thorn', ['siphon_tap']).find(t => t.id === 'drain').tag === 'DRAIN 45%', 'SIPHON LINE stacks drain on thorn spitter (25% -> 45%)');
+  ok(S.traitsOf('thorn', ['siphon_tap']).find(t => t.id === 'drain').tag === 'DRAIN 35%', 'SIPHON LINE stacks drain on thorn spitter (15% -> 35%)');
   ok(S.traitsOf('nailer', ['bore_rail']).find(t => t.id === 'pierce').tag === 'PIERCE X2', 'OVERDRIVE RAIL stacks pierce on nail driver (x1 -> x2)');
   ok(S.traitsOf('bouncer', ['bank_choke']).find(t => t.id === 'bounce').tag === 'RICOCHET X3', 'DEFLECTOR CHOKE stacks ricochet on ricochet gun (x2 -> x3)');
 
   // 2. cleanMods deduplication, 2-slot cap, weaponStats and speedOf integration
   ok(S.cleanMods(['shred_tip', 'shred_tip', 'drum_mag', 'long_barrel', 'bogus']).join(',') === 'shred_tip,drum_mag', 'cleanMods deduplicates, drops invalid ids, and caps at 2 slots');
   const modRifle = S.weaponStats('rifle', ['long_barrel', 'drum_mag']);
-  ok(modRifle.range > S.GEAR.rifle.range && modRifle.spread < S.GEAR.rifle.spread && modRifle.mag === 45 && modRifle.reload > S.GEAR.rifle.reload, 'LONG BARREL + EXTENDED MAG reshape range, spread, magazine and reload');
+  ok(modRifle.range > S.GEAR.rifle.range && modRifle.spread < S.GEAR.rifle.spread && modRifle.mag === Math.round(30 * S.MODS.drum_mag.magMul) && modRifle.reload === S.GEAR.rifle.reload, 'LONG BARREL + EXTENDED MAG reshape range, spread and magazine');
   const modFrag = S.weaponStats('frag', ['heavy_charge', 'bank_choke']);
   ok(modFrag.dmg > S.GEAR.frag.dmg && modFrag.blast === S.GEAR.frag.blast + 15 && modFrag.bounce === 1, 'HOT LOAD + DEFLECTOR CHOKE boost frag damage, blast radius, and wall bounce');
   const baseSpd = S.speedOf({ weapon: 'rail', armor: '', gadget: '', mods: [] }, false, true);
@@ -1018,8 +1018,8 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
 {
   const mk1 = S.gearStats('rifle', 1), mk2 = S.gearStats('rifle', 2), mk3 = S.gearStats('rifle', 3);
   ok(mk2.dmg > mk1.dmg && mk3.dmg > mk2.dmg && mk3.mag > mk1.mag && mk3.reload < mk1.reload && mk3.masterwork, 'gear tiers (Mk I / II / III Masterwork) scale weapon stats');
-  ok(S.gearStats('vest', 3).ar === S.GEAR.vest.ar + 30 && S.gearStats('vest', 3).flinchResist === 0.2, 'Masterwork armor grants +30 armor and flinch resistance');
-  ok(S.craftCost('rail').cores === 6 && S.upgradeCost(1).cores === 4 && S.upgradeCost(2).cores === 12 && !S.upgradeCost(3), 'workshop craft and upgrade costs scale steeply by tier');
+  ok(S.gearStats('vest', 3).ar === S.GEAR.vest.ar + S.TIER_FX[3].armor.ar && S.gearStats('vest', 3).flinchResist === S.TIER_FX[3].armor.flinch, `Masterwork armor grants +${S.TIER_FX[3].armor.ar} armor and flinch resistance`);
+  ok(S.craftCost('rail').cores === 6 && S.upgradeCost(1).cores === 5 && S.upgradeCost(2).cores === 14 && !S.upgradeCost(3), 'workshop craft and upgrade costs scale steeply by tier');
   ok(S.patternNeed('rifle') === 3 && S.patternNeed('rail') === 5 && S.patternNeed('seal_carbine') === 5, 'blueprint patterns require multiple extractions (3 normal, 5 exotic/boss)');
   ok(S.dismantleOf('rifle', 3).salvage === 350 && S.dismantleOf('rifle', 3).cores === 3, 'dismantling upgraded gear refunds partial salvage and Seal Cores');
   ok(Object.values(S.BUILDS).every(b => !!b.trait), 'every rig frame build has a distinct passive Aspect trait');
@@ -1043,7 +1043,7 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   const B = g.addPlayer('B', false);
   g.newMatch(); g.walls = []; g.crates = []; g.items = [];
   ok(A.kit.weapon === 'rifle' && A.tiers.weapon === 3 && A.kit.armor === 'vest' && A.tiers.armor === 2, 'custom stash loadout carries gear and tiers into the match');
-  ok(G.armorOf(A) === S.GEAR.vest.ar + 15 + 20, `Mk II armor (+15) + Reinforced Chassis mod (+20) combine (${G.armorOf(A)})`);
+  ok(G.armorOf(A) === S.GEAR.vest.ar + S.TIER_FX[2].armor.ar + S.RIG_MODS.heavy_plate.ar, `Mk II armor + Reinforced Chassis mod combine (${G.armorOf(A)})`);
   ok(S.bagCap(A.rigMods) === S.BAG + 2, 'Smuggler Rig mod expands bag capacity to 10 slots');
 
   // Killing the Warden drops Seal Cores and triggers on-kill perks (Vanguard + Masterwork + Siphon)

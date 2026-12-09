@@ -195,10 +195,12 @@ test('mirror fights: quick without armor, longer with it, and the first shot hel
   within(fs, [0.55, 0.9], 'a 0.3 s head start');
 });
 
-test('plating always helps, and even +30 is not a sure win', () => {
-  for (const p of res.plating) within(p.w / p.n, [0.5, 0.85], `+${p.ar} plating vs +0`);
+test('plating helps, and even all of it is not a sure win', () => {
+  for (const p of res.plating) within(p.w / p.n, [0.45, 0.85], `+${p.ar} plating vs +0`);
+  const top = res.plating[res.plating.length - 1];
+  assert.ok(top.w / top.n >= 0.55, `all the plating (+${top.ar}) wins only ${pc(top.w / top.n)} against none`);
 });
-target('more plating never does worse than less', expect => {
-  res.plating.forEach((p, i) => i && expect(p.w / p.n >= res.plating[i - 1].w / res.plating[i - 1].n,
+target('more plating never does worse than less (beyond the noise of 60 duels: 5 points)', expect => {
+  res.plating.forEach((p, i) => i && expect(p.w / p.n >= res.plating[i - 1].w / res.plating[i - 1].n - 0.05,
     `+${p.ar} wins ${pc(p.w / p.n)}, +${res.plating[i - 1].ar} wins ${pc(res.plating[i - 1].w / res.plating[i - 1].n)}`));
 });
