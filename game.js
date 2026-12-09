@@ -138,6 +138,23 @@ const weaponOf = p => {
   return p._w;
 };
 const armorOf = p => ((S.gearStats(p.kit.armor, p.tiers && p.tiers.armor) || {}).ar || 0) + S.platingAr(p.plate || 0) + ((p.rigModFx && p.rigModFx.ar) || 0);   // armor gear + plating + Reinforced Chassis mod
+// per-player cached movement speed, recoil kick, and regen stats (invalidated when kit/tiers/build/mods change)
+function moveStatsOf(p) {
+  const wt = (p.tiers && p.tiers.weapon) || 1, at = (p.tiers && p.tiers.armor) || 1, gt = (p.tiers && p.tiers.gadget) || 1;
+  const rm = (p.rigMods || []).join(',');
+  const k = `${p.kit.weapon}:${wt}|${p.kit.armor}:${at}|${p.kit.gadget}:${gt}|${S.modKey(p.kit.mods)}|${p.build || ''}|${rm}|${p.plate || 0}|${S.REGEN.delay}`;
+  if (p._msKey !== k) {
+    p._msKey = k;
+    const W = weaponOf(p);
+    const b = BUILDS[p.build], me = p.rigModFx;
+    const move = ((W || {}).move || 0) + ((S.gearStats(p.kit.armor, at) || {}).move || 0) + ((GEAR[p.kit.gadget] || {}).move || 0)
+      + (b && b.move ? b.move : 0) + (me ? me.move : 0);
+    let kick = (W || {}).kick || 1;
+    if (b && b.kickBonus) kick = Math.min(1, kick + (1 - kick) * b.kickBonus);
+    p._ms = { base: SPEED * (1 + move), kick, regen: S.regenOf(p.kit, gt, p.build, at), arMax: armorOf(p) };
+  }
+  return p._ms;
+}
 const worth = (p, key, tier = 1) => (key ? GEAR[key].score + (S.clampTier(tier) - 1) * 1.5 + ((p.likes && p.likes[key]) || 0) : 0);   // bots each have their own taste in gear (and value higher tiers)
 const better = (p, key, tier = 1) => worth(p, key, tier) > worth(p, p.kit[GEAR[key].slot], p.tiers && p.tiers[GEAR[key].slot]);
 const modWorth = (p, id) => (S.MODS[id] ? S.MODS[id].score + ((p.modLikes && p.modLikes[id]) || 0) : 0);
@@ -182,17 +199,70 @@ const { seeded } = S;
 // the navigation mesh's settings (navworker.js builds with the same ones)
 const NAV = { cs: 6, ch: 2, walkableRadius: 2 /* cells: 12 units, just over a drone's radius (10) */, walkableHeight: 5, walkableClimb: 1, walkableSlopeAngle: 45,
   maxEdgeLen: 200, maxSimplificationError: 1.3, minRegionArea: 4, mergeRegionArea: 20, maxVertsPerPoly: 6, detailSampleDist: 6, detailSampleMaxError: 1 };
+// shared pool of pre-built cities (walls + districts + read-only Recast NavMesh/NavMeshQuery):
+// caps total Recast WASM memory across unlimited rooms and eliminates repeat 100 ms navmesh builds
+function createCityPool({ maxPerSize = 8, buildNav = null } = {}) {
+  const buckets = new Map();
+  let nextSlotId = 1;
+  return {
+    get(mapSize, prevId, makeCity, navGeoFor) {
+      let list = buckets.get(mapSize);
+      if (!list) buckets.set(mapSize, list = []);
+      if (list.length >= maxPerSize) {
+        const pool = list.filter(e => e.ready && e.id !== prevId);
+        if (pool.length) return { hit: pool[Math.floor(Math.random() * pool.length)] };
+        const anyReady = list.find(e => e.ready);
+        if (anyReady) return { hit: anyReady };
+      }
+      const { walls, districts } = makeCity();
+      const entry = { id: nextSlotId++, walls, districts, navMesh: null, nav: null, ready: false };
+      list.push(entry);
+      if (buildNav) {
+        const { pos, idx } = navGeoFor(walls, mapSize);
+        const done = buildNav(pos, idx, NAV).then(bytes => {
+          entry.navMesh = Recast.importNavMesh(bytes).navMesh;
+          entry.nav = new Recast.NavMeshQuery(entry.navMesh);
+          entry.ready = true;
+          return entry;
+        }, err => {
+          console.error('navmesh worker:', err.message || err);
+          const r = Recast.generateSoloNavMesh(pos, idx, NAV);
+          if (!r.success) throw new Error('navmesh: ' + r.error);
+          entry.navMesh = r.navMesh;
+          entry.nav = new Recast.NavMeshQuery(entry.navMesh);
+          entry.ready = true;
+          return entry;
+        });
+        return { entry, done };
+      }
+      const { pos, idx } = navGeoFor(walls, mapSize);
+      const r = Recast.generateSoloNavMesh(pos, idx, NAV);
+      if (!r.success) throw new Error('navmesh: ' + r.error);
+      entry.navMesh = r.navMesh;
+      entry.nav = new Recast.NavMeshQuery(entry.navMesh);
+      entry.ready = true;
+      return { hit: entry };
+    },
+    dispose() {
+      for (const list of buckets.values()) for (const e of list) { if (e.nav) e.nav.destroy(); if (e.navMesh) e.navMesh.destroy(); }
+      buckets.clear();
+    },
+  };
+}
 // buildNav: (pos, idx, NAV) => Promise<Uint8Array>, a navigation mesh built off this thread (navworker.js); without it the mesh is built here
-function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 0, withSeal = true, buildNav = null } = {}) {   // withSeal: false, a city with no sentries (the rules tests)
+// cityPool: optional shared pool from createCityPool() to reuse Recast NavMesh instances across rooms
+function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 0, withSeal = true, buildNav = null, cityPool = null } = {}) {   // withSeal: false, a city with no sentries (the rules tests)
   let random = seeded(seed), matchSeed = seed, lootBag = null, modBag = null;
   const deal = Math.imul(seed, 0x85ebca6b) >>> 16;   // where this room starts in the bounty draw (and the voices' lines): rooms differ, so a new room doesn't offer the same jobs as the last
   let nextItem = 1;
+  const ver = { items: 0, crates: 0, pads: 0, feed: 0 };   // dirty counters so server.js mirror() skips unchanged collections
   // loot lands on open ground: anything that would fall inside a wall is moved just clear of it
   const addItem = (x, y, k, v, srcOrTier = '', tierArg = 1) => {
     const s = inWall(x, y, 12) ? freeSpot(x, y, 12, size / 2) : { x, y };
     const src = typeof srcOrTier === 'string' ? srcOrTier : '';
     const t = k === 'g' ? S.clampTier(typeof srcOrTier === 'number' ? srcOrTier : tierArg) : 1;
     items.push({ id: nextItem++, x: s.x, y: s.y, k, v, t, ...(src ? { src } : {}) });
+    ver.items++;
   };
   const salvageLabel = (pt, src) => pick(S.SALVAGE_NAMES[src] || S.SALVAGE_NAMES[districtAt(pt)] || S.SALVAGE_NAMES.downtown);
   let players = {}, bullets = [], items = [], crates = [], walls = [], pads = [], sentries = [];
@@ -234,19 +304,20 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (!target || target.sentry) return true;
     if (isRetaliating(attacker, target)) return true;   // gets priority; pruneAttackers yields a bystander's slot if over cap
     let count = 0;
-    for (const b of raiders()) if (b.bot && b !== attacker && (b.foe === target || b.tgt === target)) count++;
-    for (const q of seal()) if (q !== attacker && q.tgt === target) count++;
-    return count < pace.budget;
+    for (const k in players) { const b = players[k]; if (b.state === 'in' && b.bot && b !== attacker && (b.foe === target || b.tgt === target)) { if (++count >= pace.budget) return false; } }
+    for (let i = 0; i < sentries.length; i++) { const q = sentries[i]; if (q.state === 'in' && q !== attacker && q.tgt === target) { if (++count >= pace.budget) return false; } }
+    return true;
   }
   function pruneAttackers(rs) {
     const cap = pace.budget;
-    for (const target of rs) {
+    for (let ti = 0; ti < rs.length; ti++) {
+      const target = rs[ti];
       const atk = [];
-      for (const b of rs) if (b.bot && (b.foe === target || b.tgt === target)) atk.push(b);
-      for (const q of seal()) if (q.tgt === target) atk.push(q);
+      for (let i = 0; i < rs.length; i++) { const b = rs[i]; if (b.bot && (b.foe === target || b.tgt === target)) atk.push(b); }
+      for (let i = 0; i < sentries.length; i++) { const q = sentries[i]; if (q.state === 'in' && q.tgt === target) atk.push(q); }
       if (atk.length <= cap) continue;
       // retaliators and closest attackers keep the cap slots; excess units yield their slot
-      atk.sort((a, b) => (isRetaliating(b, target) - isRetaliating(a, target)) || dist(a, target) - dist(b, target));
+      atk.sort((a, b) => (isRetaliating(b, target) - isRetaliating(a, target)) || dist2(a, target) - dist2(b, target));
       for (let i = cap; i < atk.length; i++) {
         const u = atk[i];
         if (u.foe === target) u.foe = null;
@@ -255,11 +326,12 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     }
   }
   const rand = (a, b) => a + random() * (b - a);
+  const dist2 = (a, b) => { const dx = a.x - b.x, dy = a.y - b.y; return dx * dx + dy * dy; };
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const pick = a => a[Math.floor(random() * a.length)];
   const lerp = (a, b, t) => a + (b - a) * t;
-  const say = text => feed.push({ text, t: time, match: matchNo });
+  const say = text => { feed.push({ text, t: time, match: matchNo }); ver.feed++; };
 
   // ---------- the city: districts, each built from its own pieces ----------
   // pieces (k): gutted blocks (b), brick walls (w), burnt-out cars (c), sandbags (s), tank hulks (t) and chain-link
@@ -359,15 +431,15 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     return out;
   }
   const inWall = (x, y, pad = 0) => walls.some(w => x > w.x - pad && x < w.x + w.w + pad && y > w.y - pad && y < w.y + w.h + pad);
-  // ---------- collision (Rapier) and navigation (Recast), rebuilt for each new city ----------
-  let phys = null, nav = null, navMesh = null, building = null;   // building: a new city waiting for its navigation mesh
+  // ---------- collision (pure-JS spatial grid) and navigation (Recast), rebuilt for each new city ----------
+  let phys = null, nav = null, navMesh = null, sharedNav = false, lastCityId = 0, building = null;   // building: a new city waiting for its navigation mesh
   const blocked = (a, b) => S.lineBlocked(phys, a, b);   // can a see b, or is a wall in the way?
   // the navigation mesh's input: the city as 3D boxes standing on a floor (map x, y is Recast's x, z)
-  function navGeometry() {
-    const half = Math.max(size / 2, ...walls.map(w => Math.max(Math.abs(w.x), Math.abs(w.y), Math.abs(w.x + w.w), Math.abs(w.y + w.h))));
+  function navGeometry(ws = walls, mapSize = size) {
+    const half = Math.max(mapSize / 2, ...ws.map(w => Math.max(Math.abs(w.x), Math.abs(w.y), Math.abs(w.x + w.w), Math.abs(w.y + w.h))));
     const pos = [], idx = [], H = 40;
     pos.push(-half, 0, -half, half, 0, -half, half, 0, half, -half, 0, half); idx.push(0, 2, 1, 0, 3, 2);
-    for (const w of walls) {
+    for (const w of ws) {
       const x0 = w.x, z0 = w.y, x1 = w.x + w.w, z1 = w.y + w.h, b = pos.length / 3;
       pos.push(x0, 0, z0, x1, 0, z0, x1, 0, z1, x0, 0, z1, x0, H, z0, x1, H, z0, x1, H, z1, x0, H, z1);
       idx.push(b + 4, b + 6, b + 5, b + 4, b + 7, b + 6, b, b + 1, b + 5, b, b + 5, b + 4, b + 1, b + 2, b + 6, b + 1, b + 6, b + 5,
@@ -375,19 +447,24 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     }
     return { pos, idx };
   }
-  // bytes: the mesh already built (exported) by a worker; without them it's built here (about 100 ms for a city)
-  function buildWorld(bytes) {
+  // bytes: the mesh already built (exported) by a worker; shared: pre-built { navMesh, nav } from cityPool
+  function buildWorld(bytes, shared = null) {
     if (phys) phys.world.free();
     phys = S.makeWorld(walls);
     for (const p of [...Object.values(players), ...sentries]) p.col = p.state === 'in' ? S.addDrone(phys, p.x, p.y, p) : null;
-    if (nav) { nav.destroy(); navMesh.destroy(); }
-    if (bytes) navMesh = Recast.importNavMesh(bytes).navMesh;
-    else {
-      const { pos, idx } = navGeometry(), r = Recast.generateSoloNavMesh(pos, idx, NAV);
-      if (!r.success) throw new Error('navmesh: ' + r.error);
-      navMesh = r.navMesh;
+    if (nav && !sharedNav) { nav.destroy(); navMesh.destroy(); }
+    if (shared) {
+      navMesh = shared.navMesh; nav = shared.nav; sharedNav = true;
+    } else {
+      sharedNav = false;
+      if (bytes) navMesh = Recast.importNavMesh(bytes).navMesh;
+      else {
+        const { pos, idx } = navGeometry(), r = Recast.generateSoloNavMesh(pos, idx, NAV);
+        if (!r.success) throw new Error('navmesh: ' + r.error);
+        navMesh = r.navMesh;
+      }
+      nav = new Recast.NavMeshQuery(navMesh);
     }
-    nav = new Recast.NavMeshQuery(navMesh);
   }
   // the corners of a walkable path from a to b (empty if there's none)
   function pathTo(a, b) {
@@ -714,9 +791,21 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     size = sizeFor(Object.keys(players).length);
     const half = size / 2;
     sentries = [];   // (the old city's sentries go with its physics world)
+    if (cityPool) {
+      const res = cityPool.get(size, lastCityId, () => { const ws = makeWalls(half); return { walls: ws, districts: districtsOf }; }, navGeometry);
+      if (res.hit) {
+        walls = res.hit.walls; districtsOf = res.hit.districts; lastCityId = res.hit.id;
+        finishMatch(null, res.hit);
+        return;
+      }
+      walls = res.entry.walls; districtsOf = res.entry.districts; lastCityId = res.entry.id;
+      const b = building = { bytes: null, shared: null, failed: false };
+      b.done = res.done.then(entry => { b.shared = entry; }, () => { b.failed = true; });
+      return;
+    }
     walls = makeWalls(half);
     if (offThread && buildNav) {   // the mesh is built on another thread; update() finishes the match on the step after it's back,
-      const b = building = { bytes: null, failed: false };   // so a new city doesn't stall every other room on this server
+      const b = building = { bytes: null, shared: null, failed: false };   // so a new city doesn't stall every other room on this server
       const { pos, idx } = navGeometry();
       b.done = buildNav(pos, idx, NAV).then(bytes => { b.bytes = bytes; }, err => { console.error('navmesh worker:', err.message || err); b.failed = true; });
       return;
@@ -729,11 +818,11 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (!building) return;
     await building.done;
     const b = building; if (!b) return;   // (disposed meanwhile)
-    building = null; finishMatch(b.bytes);
+    building = null; finishMatch(b.bytes, b.shared);
   }
-  function finishMatch(bytes) {
+  function finishMatch(bytes, shared = null) {
     const half = size / 2;
-    buildWorld(bytes);
+    buildWorld(bytes, shared);
     crates = [];
     const nC = Math.round((half * half) / CRATE_AREA), solid = walls.filter(w => !S.seeThrough(w)), bs = [...solid, ...walls.filter(w => w.k === 'b')];   // crates stand against anything solid, most often a block
     for (let i = 0; i < nC * 6 && crates.length < nC; i++) {
@@ -748,6 +837,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const wardenIdx = nS >= 2 ? 1 : 0;   // one vault sentry is the sector's named Warden (kept off index 0 so regular sentries stay first)
     for (let i = 0; i < nS; i++) sentries.push(makeSentry(i, half, null, undefined, i === wardenIdx));   // (each takes a post: vaults first, then crates spread out)
     bullets = []; items = []; pads = []; noise = []; time = 0; phase = 'live'; overT = 0; doneT = null; resetPace();
+    ver.items++; ver.crates++; ver.pads++; ver.feed++;
     onWalls(walls, districtsOf);   // (the districts: each phone paints its ground to match)
     for (const p of Object.values(players)) if (!p.dropped) deploy(p);   // a phone that's dropped (server.js) sits this one out: no rig without a phone
   }
@@ -994,14 +1084,14 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   function navTo(b, goal) {
     if (!goal) { b.dx = b.dy = 0; return; }
     let tgt = goal;
-    if (dist(b, goal) > 30 || S.walkBlocked(phys, b, goal)) {   // walk the Recast path (always, so the bot never flips between path and beeline)
-      // a new path when the goal moves, every 2 s, or when we've stopped getting closer to the next corner
+    if (dist2(b, goal) > 900 || S.walkBlocked(phys, b, goal)) {   // walk the Recast path (always, so the bot never flips between path and beeline)
+      // a new path when the goal moves, when stuck, or periodically if the path ran dry
       const stuck = b.path && time - b.progT > 0.6;
-      if (!b.path || dist(b.pathGoal, goal) > 40 || time - b.pathT > 2 || stuck) {
+      if (!b.path || dist2(b.pathGoal, goal) > 1600 || (time - b.pathT > 4 && !b.path.length) || stuck) {
         b.path = pathTo(b, goal); b.pathGoal = { x: goal.x, y: goal.y }; b.pathT = time; b.progT = time; b.best = Infinity;
         if (stuck) b.path.unshift({ x: b.x + rand(-30, 30), y: b.y + rand(-30, 30) });   // shake loose first
       }
-      while (b.path.length && dist(b, b.path[0]) < 12) { b.path.shift(); b.best = Infinity; b.progT = time; }   // reached this corner
+      while (b.path.length && dist2(b, b.path[0]) < 144) { b.path.shift(); b.best = Infinity; b.progT = time; }   // reached this corner
       tgt = b.path[0] || goal;
       const d = dist(b, tgt);
       if (d < b.best - 3) { b.best = d; b.progT = time; }
@@ -1027,17 +1117,36 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     b.think = time + 0.25;
     const keep = b.foe && b.foe.state === 'in' && (time - b.hurtT < 3 || b.seen?.who === b.foe && time - b.seen.t < 1.5) && slotOpen(b, b.foe) ? b.foe : null;   // whoever just shot us (or slipped out of sight a moment ago) stays the target
     const sight = time < b.calm ? CALM.sight : HUNT.sight * (PACE.sight[pace.phase] ?? 1);
-    b.foe = keep; let fd = keep ? dist(b, keep) : Infinity;
-    for (const o of raiders()) if (o !== b && dist(b, o) < (asBot(o) || time >= b.calm ? sight : VS_HUMAN.calmSight) && dist(b, o) < fd && slotOpen(b, o) && !blocked(b, o)) { b.foe = o; fd = dist(b, o); }
-    for (const o of seal()) if ((o.tgt === b || dist(b, o) < ((b.st?.sentries || (b.st?.warden && o.elite)) && !b.jobDone ? sight : 200)) && dist(b, o) < fd && !blocked(b, o)) { b.foe = o; fd = dist(b, o); }   // a sentry: only one that's close, or on to us
+    const sight2 = sight * sight, calmHuman2 = VS_HUMAN.calmSight * VS_HUMAN.calmSight;
+    b.foe = keep; let fd2 = keep ? dist2(b, keep) : Infinity, sawFoe = false;
+    for (const k in players) {
+      const o = players[k];
+      if (o.state !== 'in' || o === b) continue;
+      const d2 = dist2(b, o), lim2 = asBot(o) || time >= b.calm ? sight2 : calmHuman2;
+      if (d2 < lim2 && d2 < fd2 && slotOpen(b, o) && !blocked(b, o)) { b.foe = o; fd2 = d2; sawFoe = true; }
+    }
+    for (let i = 0; i < sentries.length; i++) {
+      const o = sentries[i];
+      if (o.state !== 'in') continue;
+      const d2 = dist2(b, o);
+      if (d2 >= fd2) continue;
+      const sLim = ((b.st?.sentries || (b.st?.warden && o.elite)) && !b.jobDone ? sight : 200);
+      if ((o.tgt === b || d2 < sLim * sLim) && !blocked(b, o)) { b.foe = o; fd2 = d2; sawFoe = true; }
+    }
     if (random() < 0.15) b.strafe = -b.strafe;
     // memory: where the rig we're after was last seen; and once hunting, a gunshot within earshot is worth a look
     const st = b.st || STYLES.looter;
     const baseHear = pace.crescendo && !st.pacifist ? Math.max(st.hear, 350) : st.hear;
-    if (b.foe && !blocked(b, b.foe)) b.seen = { x: b.foe.x, y: b.foe.y, t: time, who: b.foe };
+    if (b.foe && (sawFoe || !blocked(b, b.foe))) b.seen = { x: b.foe.x, y: b.foe.y, t: time, who: b.foe };
     else if ((baseHear || S.does(b.kit.gadget) === 'ear') && (!b.seen || time - b.seen.t > 2)) {   // (while calm, only a bot's shots: a person new to it isn't run down)
-      const ear = (S.does(b.kit.gadget) === 'ear' ? Math.max(500, baseHear * 2) : baseHear) * (PACE.hear[pace.phase] ?? 1);   // a hull mic hears twice as far; scaled by director phase
-      const shot = noise.filter(n => n.who && n.who !== b && n.who.state === 'in' && (time >= b.calm || asBot(n.who)) && time - n.t < 1 && dist(n, b) < ear && slotOpen(b, n.who)).sort((x, y) => dist(b, x) - dist(b, y))[0];
+      const ear = (S.does(b.kit.gadget) === 'ear' ? Math.max(500, baseHear * 2) : baseHear) * (PACE.hear[pace.phase] ?? 1), ear2 = ear * ear;
+      let shot = null, sd2 = ear2;
+      for (let i = 0; i < noise.length; i++) {
+        const n = noise[i];
+        if (!n.who || n.who === b || n.who.state !== 'in' || (time < b.calm && !asBot(n.who)) || time - n.t >= 1) continue;
+        const d2 = dist2(n, b);
+        if (d2 < sd2 && slotOpen(b, n.who)) { sd2 = d2; shot = n; }
+      }
       if (shot) b.seen = { x: shot.x, y: shot.y, t: time, who: shot.who };
     }
     return true;
@@ -1254,7 +1363,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       const m = S.MODS[it.v]; if (!m) return;
       const cur = p.kit.mods || (p.kit.mods = []);
       if (cur.includes(it.v)) return;
-      items.splice(items.indexOf(it), 1);
+      const idx = items.indexOf(it); if (idx >= 0) items.splice(idx, 1); it._gone = true; ver.items++;
       let old = '';
       if (Number.isInteger(slot) && slot >= 0 && slot < cur.length) { old = cur[slot]; cur[slot] = it.v; }
       else if (cur.length < S.MOD_SLOTS) { cur.push(it.v); }
@@ -1269,7 +1378,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const g = GEAR[it.v], old = p.kit[g.slot], oldT = (p.tiers && p.tiers[g.slot]) || 1, newT = S.clampTier(it.t);
     p.kit[g.slot] = it.v; (p.tiers ||= { weapon: 1, armor: 1, gadget: 1 })[g.slot] = newT; p._wKey = '';
     if (p.log) { p.log.equips++; p.log.firstEquip ??= +(time - p.log.t0).toFixed(1); }
-    items.splice(items.indexOf(it), 1);
+    const idx = items.indexOf(it); if (idx >= 0) items.splice(idx, 1); it._gone = true; ver.items++;
     if (old) { addItem(it.x, it.y, 'g', old, oldT); p.ignore = items[items.length - 1]; }   // don't offer back what you just put down
     if (g.slot === 'armor') p.ar = armorOf(p);
     if (g.slot === 'weapon') { p.tgt = null; p.cool = 0.3; p.magOf = null; }
@@ -1297,9 +1406,9 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   function update() {
     events = [];
     if (building) {   // a new city's navigation mesh is still being built: nothing moves until it's back (a few steps)
-      if (!building.bytes && !building.failed) return;
+      if (!building.bytes && !building.shared && !building.failed) return;
       const b = building; building = null;
-      finishMatch(b.bytes);   // (a failed build makes it here instead)
+      finishMatch(b.bytes, b.shared);   // (a failed build makes it here instead)
     } else {
       tick++;
       if (noise.length) noise = noise.filter(n => time - n.t < 2);
@@ -1399,14 +1508,15 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       }
     }
     // movement
-    for (const b of rs) if (b.bot) botThink(b, half);
-    for (const p of rs) {   // the same step the phone predicts for its own drone (shared/sim.js)
-      const x0 = p.x, y0 = p.y;
+    for (let i = 0; i < rs.length; i++) { const b = rs[i]; if (b.bot && ((tick + b.id) % 2 === 0 || !b.act)) botThink(b, half); }
+    for (let i = 0; i < rs.length; i++) {   // the same step the phone predicts for its own drone (shared/sim.js)
+      const p = rs[i], x0 = p.x, y0 = p.y;
       if (p.dashReq) { startDash(p); p.dashReq = false; }
-      const dashing = p.dashN > 0;
-      Object.assign(p, dashing
+      const dashing = p.dashN > 0, ms = moveStatsOf(p);
+      const r = dashing
         ? S.moveDrone(phys, p.col, p.x, p.y, p.dashDx, p.dashDy, S.DASH.speed, DT, half)
-        : S.moveDrone(phys, p.col, p.x, p.y, p.dx, p.dy, S.speedOf(p.kit, p.stimT > 0, p.recoilN > 0, { tiers: p.tiers, rigMods: p.rigMods, build: p.build }), DT, half));
+        : S.moveDrone(phys, p.col, p.x, p.y, p.dx, p.dy, ms.base * (p.stimT > 0 ? 1.5 : 1) * (p.recoilN > 0 ? ms.kick : 1), DT, half);
+      p.x = r.x; p.y = r.y;
       if (p.dashN > 0) p.dashN--;
       if (p.dashCd > 0) p.dashCd--;
       p.stimT -= DT; p.stimCd -= DT; p.recoilN--;
@@ -1414,19 +1524,27 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         p.log.walked += Math.hypot(p.x - x0, p.y - y0);
         if (p.log.seen === null && tick % 6 === 0 && rs.some(o => o !== p && Math.abs(o.x - p.x) < S.VIEW.short / 2 && Math.abs(o.y - p.y) < S.VIEW.short / 2)) p.log.seen = time - p.log.t0;   // first rig surely on screen
       }
-      { const R = S.regenOf(p.kit, p.tiers && p.tiers.gadget, p.build, p.tiers && p.tiers.armor), dt = time - p.hurtT, arMax = armorOf(p);
+      if (p.hp < 100 || p.ar < ms.arMax) {
+        const R = ms.regen, dt = time - p.hurtT;
         if (p.hp < 100) { if (dt > R.delay) p.hp = Math.min(100, p.hp + R.rate * DT); }   // stage 1: health comes back out of the fight
-        else if (p.ar < arMax && dt > R.delay + R.arStagger) p.ar = Math.min(arMax, p.ar + R.arRate * DT); }   // stage 2: once health is full and the shield stagger has passed, armor trickles back (husk: sooner and faster)
+        else if (p.ar < ms.arMax && dt > R.delay + R.arStagger) p.ar = Math.min(ms.arMax, p.ar + R.arRate * DT);   // stage 2: once health is full and the shield stagger has passed, armor trickles back (husk: sooner and faster)
+      }
     }
-    if (phase === 'live') for (const t of sentries) sentryThink(t, half);
+    if (phase === 'live') for (let i = 0; i < sentries.length; i++) sentryThink(sentries[i], half);
+    const pushR2 = (RAIDER_R * 2) * (RAIDER_R * 2);
     for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {   // drones don't overlap: nudge apart, still sliding on walls
-      const a = rs[i], b = rs[j], a0 = { x: a.x, y: a.y };
-      if (dist(a, b) < RAIDER_R * 2) { Object.assign(a, S.pushApart(phys, a.col, a, b, DT, half)); Object.assign(b, S.pushApart(phys, b.col, b, a0, DT, half)); }
+      const a = rs[i], b = rs[j];
+      if (dist2(a, b) < pushR2) {
+        const a0 = { x: a.x, y: a.y };
+        const ra = S.pushApart(phys, a.col, a, b, DT, half), rb = S.pushApart(phys, b.col, b, a0, DT, half);
+        a.x = ra.x; a.y = ra.y; b.x = rb.x; b.y = rb.y;
+      }
     }
     S.syncQueries(phys);   // shots and sight see where everyone now is
     if (phase === 'live') pruneAttackers(rs);
-    for (const p of rs) (p.bot ? botFire : playerFire)(p);
-    for (const t of [...rs, ...sentries]) { t.lx = t.x; t.ly = t.y; }
+    for (let i = 0; i < rs.length; i++) (rs[i].bot ? botFire : playerFire)(rs[i]);
+    for (let i = 0; i < rs.length; i++) { rs[i].lx = rs[i].x; rs[i].ly = rs[i].y; }
+    for (let i = 0; i < sentries.length; i++) { sentries[i].lx = sentries[i].x; sentries[i].ly = sentries[i].y; }
 
     // bullets
     bullets = bullets.filter(b => {
@@ -1473,18 +1591,32 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     // crates: stand at one for a second to search it
     // (t: how far through, 0 to 1; a vault takes longer, and QUICK HANDS is faster)
     // (a rig searches only its nearest crate in reach: crates can stand 100 apart, so from between two it would search both)
-    const searching = new Map();
-    for (const p of rs) { let best = null, bd = SEARCH_R; for (const c of crates) if (!c.open) { const d = dist(p, c); if (d < bd && !blocked(p, c)) { bd = d; best = c; } } if (best) searching.set(p, best); }
-    for (const c of crates) {
+    const searchedBy = new Map(), searchR2 = SEARCH_R * SEARCH_R;
+    for (let pi = 0; pi < rs.length; pi++) {
+      const p = rs[pi];
+      let best = null, bd2 = searchR2;
+      for (let ci = 0; ci < crates.length; ci++) {
+        const c = crates[ci];
+        if (c.open) continue;
+        const d2 = dist2(p, c);
+        if (d2 < bd2 && !blocked(p, c)) { bd2 = d2; best = c; }
+      }
+      if (best && !searchedBy.has(best)) searchedBy.set(best, p);
+    }
+    for (let ci = 0; ci < crates.length; ci++) {
+      const c = crates[ci];
       if (c.open) continue;
-      const by = rs.find(p => searching.get(p) === c), base = c.vault ? VAULT_TIME : SEARCH_TIME;
+      const by = searchedBy.get(c), base = c.vault ? VAULT_TIME : SEARCH_TIME;
+      if (!by && c.t === 0) { c.loud = false; continue; }
+      const prevT = c.t;
       const searchMult = by ? (by.perks && by.perks.has('quick') ? PERKS.quick.search : 1) * ((BUILDS[by.build] && BUILDS[by.build].search) || 1) * ((by.rigModFx && by.rigModFx.search) || 1) : 1;
       c.t = by ? c.t + DT / (base * searchMult) : Math.max(0, c.t - DT / base);
+      if (c.t !== prevT) ver.crates++;
       if (by && c.vault && !c.loud) { c.loud = true; if (time - (c.saidT ?? -99) > 10) { c.saidT = time; say(`${by.name} IS CRACKING A VAULT`); } }   // everyone hears it (and sees it on the map); the feed says so once, not each time it steps back in
       if (by && c.vault && tick % 15 === 0) noise.push({ x: c.x, y: c.y, t: time, who: by, loud: SEAL.vault });   // and so does the Seal
       if (!by) c.loud = false;
       if (by && c.t >= 1) {
-        c.open = true; c.by = by;
+        c.open = true; c.by = by; ver.crates++;
         const sv = Math.round(rand(...(c.vault ? VAULT_SALVAGE : CRATE_SALVAGE)) * ((BUILDS[by.build] || {}).scrounge || 1) * ((by.rigModFx && by.rigModFx.salvage) || 1)), fit = Math.min(sv, bagRoom(by)); by.salvage += fit; if (by.log) { by.log.crates++; by.log.firstCrate ??= +(time - by.log.t0).toFixed(1); if (c.vault) by.log.vaults++; by.log.spilled += sv - fit; filled(by); } bountyCheck(by, 'loot');   // (SCROUNGER + SALVAGE FINDER)
         if (by.bot) {
           if (by.salvage >= calmSalvage(by) && !sidearm(by.kit.weapon) && by.kit.armor) shaveCalm(by, 0, true);
@@ -1499,7 +1631,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         if (c.vault || random() < MAT_CHANCE) got.push(['m', pick(S.CRATE_MATS), 1]);   // rare named material (buyer-preferred)
         if (c.vault || random() < MOD_CHANCE) got.push(['d', modBag.next(), 1]);   // weapon attachment (vaults always drop one)
         if (random() < 0.35) got.push(['g', lootBag.next(), rollTier()]);
-        // laid out in a row on the crate's open side (away from the nearest solid wall via Rapier's QBVH)
+        // laid out in a row on the crate's open side (away from the nearest solid wall)
         const nearWall = S.projectWall(phys, c.x, c.y);
         let ux = 0, uy = 1;
         if (nearWall && !nearWall.inside) {
@@ -1511,34 +1643,42 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     }
     // walk over salvage, relics and named materials to take them. Gear is a choice: players get an offer to equip it,
     // bots take it if it's better than what they have.
-    for (const p of rs) { p.offer = null; if (p.ignore && (!items.includes(p.ignore) || dist(p, p.ignore) > GRAB + 10)) p.ignore = null; }
-    for (const it of [...items]) {
-      for (const p of rs) {
-        if (!items.includes(it) || dist(p, it) > (it.k === 'g' || it.k === 'd' ? GRAB : PICKUP_R) || blocked(p, it)) continue;   // (not through a wall)
+    const grabOut2 = (GRAB + 10) * (GRAB + 10), grab2 = GRAB * GRAB, pick2 = PICKUP_R * PICKUP_R;
+    for (let pi = 0; pi < rs.length; pi++) { const p = rs[pi]; p.offer = null; if (p.ignore && (p.ignore._gone || dist2(p, p.ignore) > grabOut2)) p.ignore = null; }
+    const snap = items.slice();
+    let removedItems = false;
+    for (let ii = 0; ii < snap.length; ii++) {
+      const it = snap[ii];
+      if (it._gone) continue;
+      const r2 = it.k === 'g' || it.k === 'd' ? grab2 : pick2;
+      for (let pi = 0; pi < rs.length; pi++) {
+        if (it._gone) break;
+        const p = rs[pi];
+        if (dist2(p, it) > r2 || blocked(p, it)) continue;   // (not through a wall)
         if (((it.k === 'r' || it.k === 'm') && bagUsed(p) >= bagCapOf(p)) || (it.k === 's' && !bagRoom(p))) {   // no room in the bag: it stays where it is
           if (!p.bot && time - (p.fullT || -9) > 2) { p.fullT = time; events.push(['p', p.id, 'BAG FULL', '#ff9f1c']); }
           continue;
         }
         if (it.k === 'r') {
           const name = it.v === '?' ? relicFor(p) : it.v, fresh = p.have && !p.have.includes(name) && !p.relics.includes(name);
-          p.relics.push(name); filled(p); shaveCalm(p, 0, true); events.push(['p', p.id, `RELIC: ${name}${fresh ? ' (NEW)' : ''}`, '#bfe8ff']); items.splice(items.indexOf(it), 1);
+          p.relics.push(name); filled(p); shaveCalm(p, 0, true); events.push(['p', p.id, `RELIC: ${name}${fresh ? ' (NEW)' : ''}`, '#bfe8ff']); it._gone = true; removedItems = true;
         }
         else if (it.k === 'm') {
           const mat = S.MATERIALS[it.v];
           (p.mats ||= []).push(it.v); filled(p);
           const bonus = mat && mat.buyer === p.side ? ` (+${mat.bonus} ${S.BUYERS[p.side].name})` : '';
-          events.push(['p', p.id, `${mat ? mat.name : it.v}${bonus}`, mat ? mat.color : '#ffae42']); items.splice(items.indexOf(it), 1);
+          events.push(['p', p.id, `${mat ? mat.name : it.v}${bonus}`, mat ? mat.color : '#ffae42']); it._gone = true; removedItems = true;
         }
         else if (it.k === 'c') {
           const n = Math.max(1, +it.v || 1);
           p.cores = (p.cores || 0) + n;
           events.push(['p', p.id, `+${n} SEAL CORE${n > 1 ? 'S' : ''}`, '#7fe0ff']);
-          items.splice(items.indexOf(it), 1);
+          it._gone = true; removedItems = true;
         }
         else if (it.k === 's') {   // as much as fits; the rest stays on the ground
           const take = Math.min(it.v, bagRoom(p)); p.salvage += take; if (p.log) p.log.looted += take; filled(p);
           events.push(['p', p.id, `+${take} ${salvageLabel(it, it.src)}${take < it.v ? ' (BAG FULL)' : ''}`, '#e8b830']);
-          if (take < it.v) { it.v -= take; it.id = nextItem++; } else items.splice(items.indexOf(it), 1);   // (a new id: the phones redraw it with its new amount)
+          if (take < it.v) { it.v -= take; it.id = nextItem++; ver.items++; } else { it._gone = true; removedItems = true; }   // (a new id: the phones redraw it with its new amount)
         }
         else if (it.k === 'g' && (it.v !== p.kit[GEAR[it.v].slot] || S.clampTier(it.t) > ((p.tiers && p.tiers[GEAR[it.v].slot]) || 1))) {
           if (!p.bot) { if (it !== p.ignore) p.offer = p.offer || it; }
@@ -1550,6 +1690,7 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         }
       }
     }
+    if (removedItems) { items = items.filter(x => !x._gone); ver.items++; }
 
     // extraction: standing on an open pad
     if (phase === 'live') {
@@ -1569,7 +1710,11 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       else doneT = null;
     }
 
-    feed = feed.filter(f => f.match === matchNo && time - f.t < 6);
+    if (feed.length) {
+      const before = feed.length;
+      feed = feed.filter(f => f.match === matchNo && time - f.t < 6);
+      if (feed.length !== before) ver.feed++;
+    }
   }
 
   // what a player sends: the move stick, the aim stick and trigger, taking gear, their name
@@ -1605,8 +1750,8 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (type === 'rigmods') p.rigMods = S.validRigMods(d.mods, p.bench || 0);
     if (type === 'name') { const name = String(d.name).trim().slice(0, 12); const reserved = ['THE STORM', 'THE GATES', 'A SENTRY', 'WARDEN', 'THE WARDEN', ...S.WARDEN_NAMES, ...BOT_NAMES].some(n => n.slice(0, 12).toUpperCase() === name.toUpperCase()); p.name = name && !reserved ? name : 'Raider'; }
   }
-  // free the WebAssembly memory (Rapier's world, Recast's mesh) when the room closes: the garbage collector can't
-  function dispose() { building = null; if (phys) phys.world.free(); if (nav) { nav.destroy(); navMesh.destroy(); } phys = nav = navMesh = null; }
+  // free the WebAssembly memory (Recast's mesh, unless shared via cityPool) when the room closes: the garbage collector can't
+  function dispose() { building = null; if (phys) phys.world.free(); if (nav && !sharedNav) { nav.destroy(); navMesh.destroy(); } phys = nav = navMesh = null; sharedNav = false; }
   function removePlayer(p) { if (p.state === 'in' && phase === 'live') endLife(p, 'left'); dropDrone(p); delete players[p.id]; syncBots(); }
   // the numbers the HUD needs that aren't stored anywhere
   const info = () => ({
@@ -1615,12 +1760,12 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   });
 
   return {
-    get players() { return players; }, get items() { return items; }, set items(v) { items = v; }, get crates() { return crates; }, set crates(v) { crates = v; },
-    get pads() { return pads; }, get sentries() { return sentries; }, set sentries(v) { for (const t of sentries) if (!v.includes(t)) dropDrone(t); sentries = v; }, get warden() { return sentries.find(t => t.elite && t.state === 'in') || null; }, get walls() { return walls; }, set walls(w) { walls = w; buildWorld(); }, get gates() { return gatesLeft(); }, districtAt, get bullets() { return bullets; },
+    get players() { return players; }, get items() { return items; }, set items(v) { items = v; ver.items++; }, get crates() { return crates; }, set crates(v) { crates = v; ver.crates++; },
+    get pads() { return pads; }, get ver() { return ver; }, get sentries() { return sentries; }, set sentries(v) { for (const t of sentries) if (!v.includes(t)) dropDrone(t); sentries = v; }, get warden() { return sentries.find(t => t.elite && t.state === 'in') || null; }, get walls() { return walls; }, set walls(w) { walls = w; buildWorld(); }, get gates() { return gatesLeft(); }, districtAt, get bullets() { return bullets; },
     get seed() { return matchSeed; }, get deal() { return deal; }, get time() { return time; }, set time(t) { time = t; }, get phase() { return phase; }, get feed() { return feed; }, get size() { return size; },
     get events() { return events; }, get pace() { return pace; }, takeLives() { const l = lives; lives = []; return l; }, takeMatches() { const m = matches; matches = []; return m; }, takeCalls() { const c = calls; calls = []; return c; }, get phys() { return phys; }, humans,
     addPlayer, removePlayer, dispose, syncBots, newMatch: () => newMatch(), newMatchOffThread, startLobby, endMatch, update, deploy, damageRaider, equip, input, info, extract,
   };
 }
 
-module.exports = { init, createMatch, TUNE: T, JOIN_WINDOW, LATE_JOIN, EXTRACT, CALL_ARM, PADS, PAD_R, RAIDERS, GEAR, SLOTS, STARTER, BUILDS, LOOT, GATES, LOBBY, BETWEEN, TICK, armorOf };
+module.exports = { init, createMatch, createCityPool, TUNE: T, JOIN_WINDOW, LATE_JOIN, EXTRACT, CALL_ARM, PADS, PAD_R, RAIDERS, GEAR, SLOTS, STARTER, BUILDS, LOOT, GATES, LOBBY, BETWEEN, TICK, armorOf, weaponOf };

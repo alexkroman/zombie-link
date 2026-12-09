@@ -3,6 +3,6 @@ services:
     name: braking-light
     runtime: node
     plan: free
-    buildCommand: npm install
+    buildCommand: npm install && npm run build
     startCommand: node server.js
     maxShutdownDelaySeconds: 300   # a deploy lets the match being played finish (DRAIN_SECS in server.js) before the old server stops

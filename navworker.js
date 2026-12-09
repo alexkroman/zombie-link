@@ -19,20 +19,45 @@ if (!isMainThread) {
   });
 }
 
-// a pool of n workers (made the first time one is asked for); returns the buildNav that createMatch takes
-function navPool(n) {
-  const workers = [], waiting = new Map(); let next = 0, ids = 0;
+// a pool of n workers (made the first time one is asked for); returns the buildNav that createMatch takes.
+// Idle workers terminate after idleMs (default 15 s) to reclaim their ~100 MB V8/WASM heap between bursts.
+function navPool(n, idleMs = 15000) {
+  const workers = [], busy = [], timers = [], waiting = new Map(); let next = 0, ids = 0;
+  const armIdle = i => {
+    if (timers[i]) { clearTimeout(timers[i]); timers[i] = null; }
+    if (idleMs > 0 && busy[i] === 0 && workers[i]) {
+      timers[i] = setTimeout(() => {
+        timers[i] = null;
+        if (busy[i] === 0 && workers[i]) { const w = workers[i]; workers[i] = null; w.terminate().catch(() => {}); }
+      }, idleMs);
+      timers[i].unref();
+    }
+  };
   const spawn = i => {
     const w = new Worker(__filename);
-    w.on('message', ({ id, bytes, error }) => { const k = waiting.get(id); if (!k) return; waiting.delete(id); error ? k.reject(new Error(error)) : k.resolve(bytes); });
-    w.on('error', err => { for (const [id, k] of waiting) if (k.w === w) { waiting.delete(id); k.reject(err); } workers[i] = null; });
+    busy[i] = 0;
+    w.on('message', ({ id, bytes, error }) => {
+      const k = waiting.get(id); if (!k) return;
+      waiting.delete(id);
+      busy[k.slot] = Math.max(0, (busy[k.slot] || 1) - 1);
+      armIdle(k.slot);
+      error ? k.reject(new Error(error)) : k.resolve(bytes);
+    });
+    w.on('error', err => {
+      if (timers[i]) { clearTimeout(timers[i]); timers[i] = null; }
+      busy[i] = 0;
+      for (const [id, k] of waiting) if (k.w === w) { waiting.delete(id); k.reject(err); }
+      workers[i] = null;
+    });
     w.unref();   // a worker doesn't keep the server (or a tool) running
     return (workers[i] = w);
   };
   return (pos, idx, cfg) => new Promise((resolve, reject) => {
-    if (!workers.length) for (let i = 0; i < n; i++) spawn(i);
-    const slot = next++ % n, w = workers[slot] || spawn(slot), id = ++ids;
-    waiting.set(id, { resolve, reject, w });
+    const slot = next++ % n;
+    if (timers[slot]) { clearTimeout(timers[slot]); timers[slot] = null; }
+    const w = workers[slot] || spawn(slot), id = ++ids;
+    busy[slot] = (busy[slot] || 0) + 1;
+    waiting.set(id, { resolve, reject, w, slot });
     w.postMessage({ id, pos: new Float32Array(pos), idx: new Uint32Array(idx), cfg });
   });
 }

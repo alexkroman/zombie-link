@@ -224,13 +224,16 @@
   /* ---------- Workshop overlay (Stash, Blueprints, Gear Tiers & Rig Mods) ---------- */
   #workshop { z-index: 5; position: fixed; inset: 0; display: none; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; -webkit-overflow-scrolling: touch;
     background: #110e0bfc; color: #d8c8a8;
-    padding: max(14px, env(safe-area-inset-top)) 14px max(24px, env(safe-area-inset-bottom)); box-sizing: border-box; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; }
+    padding: 0 14px max(24px, env(safe-area-inset-bottom)); box-sizing: border-box; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; }
   #workshop * { touch-action: pan-y; }
-  #workshop h2 { margin: 0 0 6px; font-size: 16px; letter-spacing: 1.6px; color: #7fe0ff; }
-  #workshop p { margin: 0 0 6px; max-width: 460px; color: #c4b89e; font-size: 11px; }
-  #workshop .x { position: sticky; top: 0; float: right; min-width: 44px; min-height: 40px; padding: 0 12px; font: bold 13px ui-monospace, Menlo, Consolas, monospace;
+  #workshop .ws-inner { max-width: 520px; width: 100%; margin: 0 auto; }
+  #workshop .ws-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: #110e0bfc; padding: max(12px, env(safe-area-inset-top)) 0 8px; border-bottom: 2px solid #3a2c1c; margin-bottom: 8px; }
+  #workshop h2 { margin: 0; font-size: 16px; letter-spacing: 1.6px; color: #7fe0ff; }
+  #workshop p { margin: 0 0 6px; color: #c4b89e; font-size: 11px; }
+  #workshop .x { min-width: 44px; min-height: 40px; padding: 0 12px; font: bold 13px ui-monospace, Menlo, Consolas, monospace;
     border: 2px solid #4a3822; box-shadow: 2px 2px 0 #000; border-radius: 0; background: #1a140e; color: #e8b830; }
-  #workshop .card { margin: 8px 0; padding: 8px; max-width: 440px; border: 2px solid #3a2c1c; background: #16110c; }
+  #workshop .card { margin: 8px 0; padding: 8px; border: 2px solid #3a2c1c; background: #16110c; }
   #workshop .card.on { border-color: #8ce36a; }
   #workshop .card.mw { border-color: #ffd23f; }
   #workshop .card.mk2 { border-color: #4da6ff; }
@@ -240,7 +243,7 @@
   #workshop button { font: bold 12px ui-monospace, Menlo, Consolas, monospace; border: 2px solid #0c0a08; box-shadow: 2px 2px 0 #000; border-radius: 0;
     background: repeating-linear-gradient(-45deg, #e8b830 0 12px, #d6a520 12px 24px); color: #1a1205; min-height: 36px; padding: 0 10px; cursor: pointer; }
   #workshop button:disabled { opacity: 0.35; cursor: default; }
-  #workshop .tabs { display: flex; gap: 6px; margin: 10px 0; max-width: 440px; flex-wrap: wrap; }
+  #workshop .tabs { display: flex; gap: 6px; margin: 10px 0; flex-wrap: wrap; }
   #workshop .tabs button { flex: 1; background: #16110c; color: #a89f8e; border: 2px solid #3a2c1c; min-height: 36px; }
   #workshop .tabs button.on { background: #2a1f10; color: #fff3cf; border-color: #e8b830; }
   #workshop .res { color: #bfe8ff; font-size: 12px; margin-bottom: 8px; }
@@ -250,7 +253,7 @@
   #workshop button.danger { background: #2a1210; color: #ff8a7a; border-color: #6a2a22; }
   #workshop button.ok { background: #142614; color: #8ce36a; border-color: #4a8a4a; }
   #workshop .tag { display: inline-block; font-size: 10px; padding: 1px 5px; margin-left: 6px; border: 1px solid currentColor; vertical-align: middle; }
-  #workshop .ebar { display: flex; gap: 3px; margin: 6px 0 8px; max-width: 440px; }
+  #workshop .ebar { display: flex; gap: 3px; margin: 6px 0 8px; }
   #workshop .ebar span { flex: 1; height: 8px; background: #221c16; border: 1px solid #3a2c1c; }
   #workshop .ebar span.on { background: #7fe0ff; border-color: #bfe8ff; }
   #workshop .sec { color: #a89f8e; font-size: 11px; letter-spacing: 1px; margin: 12px 0 4px; text-transform: uppercase; }
