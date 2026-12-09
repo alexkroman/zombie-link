@@ -420,10 +420,15 @@ function createMatch({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const sp = Math.hypot(b.vx, b.vy) || 1, off = Math.abs((r.x - b.x) * b.vy - (r.y - b.y) * b.vx) / sp;
     return off <= S.CRIT.core && (!b.own.bot || r.sentry || asBot(r) || random() < VS_HUMAN.crit);
   }
-  // a fresh relic out of a vault: usually one this person is still missing, so a collection doesn't stall on the last few
+  // a fresh relic out of a vault: usually one this person is still missing, from the set they're closest to finishing,
+  // so sets (each unlocks a build or a perk) finish one after another instead of all at once near the end
   function relicFor(p, sure = false) {   // sure: always a missing one, if any are (a hard bounty's relic)
-    const missing = p.have ? RELICS.filter(r => !p.have.includes(r) && !p.relics.includes(r)) : [];
-    return missing.length && (sure || random() < VAULT_BIAS) ? pick(missing) : pick(RELICS);
+    const owned = r => p.have.includes(r) || p.relics.includes(r);
+    const missing = p.have ? RELICS.filter(r => !owned(r)) : [];
+    if (!missing.length || !(sure || random() < VAULT_BIAS)) return pick(RELICS);
+    const got = set => set.relics.filter(owned).length, open = S.ARCHIVE.filter(set => got(set) < set.relics.length);
+    const best = Math.max(...open.map(got));
+    return pick(open.filter(set => got(set) === best).flatMap(set => set.relics.filter(r => !owned(r))));
   }
   // a few of the crates are vaults, spread out: each as far as it can be from the others
   function pickVaults(half) {

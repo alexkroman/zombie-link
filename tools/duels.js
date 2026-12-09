@@ -269,10 +269,10 @@ function runDuels({ rounds = 2, seed = 101 } = {}) {
     }
   }
 
-  // 6. Mirror duels: TTK, first-strike advantage (0.3s jump), and permanent plating (+10/+20/+30 vs 0)
+  // 6. Mirror duels: TTK, first-strike advantage (0.3s jump), and permanent plating (+6/+18/+30 vs 0)
   const mirrorNoAr = [], mirrorAr = [];
   let firstStrikeW = 0, firstStrikeN = 0;
-  const plating = [1, 2, 3].map(lvl => ({ lvl, ar: S.platingAr(lvl), w: 0, n: 0 }));
+  const plating = [2, 6, 10].map(lvl => ({ lvl, ar: S.platingAr(lvl), w: 0, n: 0 }));
   const mirrorRounds = Math.max(2, rounds);
   for (const weapon of LOOT_WEAPONS) {
     for (const range of RANGES) {

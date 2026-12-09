@@ -110,13 +110,14 @@ export const wantedOn = day => {
 };
 
 // plating: bought with salvage, for good. Each level is armor your rig always starts with (on top of any armor gear)
-export const PLATING = [
-  { cost: 500,  ar: 6 },
-  { cost: 1100, ar: 12 },
-  { cost: 2000, ar: 18 },
-  { cost: 3600, ar: 24 },
-  { cost: 6000, ar: 30 },
+export const PLATING = [   // ten small steps (each +3), so the late game keeps handing out something to buy; every other step lands where the old five did
+  { cost: 200,  ar: 3 },  { cost: 300,  ar: 6 },
+  { cost: 500,  ar: 9 },  { cost: 600,  ar: 12 },
+  { cost: 900,  ar: 15 }, { cost: 1100, ar: 18 },
+  { cost: 1600, ar: 21 }, { cost: 2000, ar: 24 },
+  { cost: 2700, ar: 27 }, { cost: 3300, ar: 30 },
 ];
+export const PLATING_V = 2;   // the save format of a phone's plating level: v1 had five steps of +6, so a v1 level doubles
 export const platingAr = lvl => lvl > 0 ? PLATING[Math.min(lvl, PLATING.length) - 1].ar : 0;
 
 export const STASH_MAX = 16;

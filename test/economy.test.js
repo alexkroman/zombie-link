@@ -9,6 +9,8 @@ import * as E from '../tools/economy.js';
 
 const meas = await E.measure({ matches: 20, seed: 1 });
 const loop = E.progress(meas);
+// two kinds of player, a session a day: regular (6 matches, ~20 minutes) and casual (3 matches, ~10 minutes)
+const regular = E.cohort(meas, { perDay: 6 }), casual = E.cohort(meas, { perDay: 3 });
 console.log(E.economyReport(meas, '# ').join('\n'));
 
 const R5 = S.STANDING_RANKS[S.STANDING_RANKS.length - 1].need;   // the best standing: the best fence pay, the biggest discount
@@ -146,4 +148,48 @@ test('salvage still matters once everything is bought, without inflating', () =>
   const eg = E.endgame(meas);
   assert.ok(eg.share >= 0.2 && eg.share <= 0.8, `a launch costs ${eg.cost.toFixed(0)} of a ${eg.income.toFixed(0)} match (${(100 * eg.share).toFixed(0)}%, target 20-80%)`);
   assert.ok(eg.income <= 2.5 * meas.perLife.salvage, `endgame pays ${eg.income.toFixed(0)} a match against ${meas.perLife.salvage.toFixed(0)} for a new operator: perks shouldn't inflate it past 2.5x`);
+});
+
+// ---------- retention: what a player feels, session by session (E.cohort) ----------
+test('retention: the first session hooks', () => {
+  for (const [who, c] of [['regular', regular], ['casual', casual]]) {
+    const fb = [...c.firstBuy].sort((a, b) => a - b);
+    assert.ok(fb[fb.length >> 1] <= 2 && fb[Math.floor(fb.length * 0.9)] <= 4, `${who}: first permanent upgrade at match ${fb[fb.length >> 1]} (90% by ${fb[Math.floor(fb.length * 0.9)]}); target by match 2 (90% by 4)`);
+    assert.ok(c.session1Buys >= 3, `${who}: ${c.session1Buys} upgrades in the first session (target 3 or more)`);
+  }
+});
+
+test('retention: a new build within the first few days', () => {
+  assert.ok(regular.firstSetDay <= 3, `regular: first archive set (a new build) on day ${regular.firstSetDay} (target by day 3)`);
+  assert.ok(casual.firstSetDay <= 6, `casual: first archive set on day ${casual.firstSetDay} (target by day 6)`);
+});
+
+test('retention: nearly every day of the first week brings something', () => {
+  assert.ok(regular.week1Rewarded >= 0.85, `regular: ${(100 * regular.week1Rewarded).toFixed(0)}% of first-week days bring an upgrade, set or blueprint (target 85%)`);
+  assert.ok(casual.week1Rewarded >= 0.75, `casual: ${(100 * casual.week1Rewarded).toFixed(0)}% of first-week days (target 75%)`);
+});
+
+test('retention: sessions end with the next reward in reach ("one more match")', () => {
+  for (const [who, c] of [['regular', regular], ['casual', casual]])
+    assert.ok(c.pull >= 0.4, `${who}: ${(100 * c.pull).toFixed(0)}% of the first two weeks' sessions end within half a session of the next upgrade (target 40%)`);
+});
+
+test('retention: few sessions are empty or a bust', () => {
+  for (const [who, c] of [['regular', regular], ['casual', casual]])
+    assert.ok(c.dry <= 0.25, `${who}: ${(100 * c.dry).toFixed(0)}% of sessions bring nothing new in 30 days (target 25% or less)`);
+  assert.ok(regular.bust <= 0.08, `regular: ${(100 * regular.bust).toFixed(0)}% of sessions pay under a quarter of the usual (target 8% or less)`);
+  assert.ok(casual.bust <= 0.2, `casual: ${(100 * casual.bust).toFixed(0)}% of sessions pay under a quarter of the usual (target 20% or less)`);
+});
+
+test('retention: big wins come often enough to chase', () => {
+  assert.ok(regular.jackpot >= 0.1 && regular.jackpot <= 0.35, `${(100 * regular.jackpot).toFixed(0)}% of lives pay 3x the median (target 10%-35%)`);
+});
+
+test('retention: content lasts past the first month without being burned in the first weeks', () => {
+  for (const [who, c] of [['regular', regular], ['casual', casual]]) {
+    assert.ok(c.weekly[3] >= 0.4, `${who}: ${(100 * c.weekly[3]).toFixed(0)}% of week-4 days still bring a reward (target 40%)`);
+    assert.ok(c.stillGoing >= 0.5, `${who}: only ${(100 * c.stillGoing).toFixed(0)}% still have something to chase on day 30`);
+  }
+  assert.ok(regular.setsBy(7) <= 4 && regular.setsBy(14) < S.ARCHIVE.length, `regular: ${regular.setsBy(7)} sets by day 7, ${regular.setsBy(14)} by day 14: the archive shouldn't be done in two weeks`);
+  assert.ok(regular.boughtBy(7) < 0.75 * E.sinks().length, `regular: ${regular.boughtBy(7)} of ${E.sinks().length} upgrades in the first week`);
 });
