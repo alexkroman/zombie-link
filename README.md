@@ -4,7 +4,7 @@ Tiny multiplayer 8-bit extraction shooter for phones.
 
 It's 2209, twenty-three years after the Night of Two Suns—the night the Visitors' ship reached orbit and Earth's cities burned. Humans scrape by in small settlements; the Visitors came down when their ship's air ran out and live sealed in, because they can't breathe Earth's air. After twelve years of war fought by machines, both sides ran out.
 
-Now crews of human and Visitor pilots live in the old maintenance posts along the outside of a sealed dead city's wall, working for whoever pays most. Nobody can walk inside and live, so crews send leftover war rigs in by remote during brief stand-down windows before the wall guns come back on. Loot better gear and salvage, crack vaults for relics, and ride an extraction lift out before the gates shut—or be the last rig standing.
+Now crews of human and Visitor pilots live in the old maintenance posts along the outside of a sealed dead city's wall, working for whoever pays most. Nobody can walk inside and live, so crews send leftover war rigs in by remote during brief stand-down windows before the wall guns come back on. Fill a bag with salvage, crack vaults for relics, and ride an extraction lift out with what you can carry: the load is what the people waiting on it are paying for.
 
 Both sides tell the story of that night, and their stories don't agree: see [LORE.md](LORE.md).
 
