@@ -506,7 +506,7 @@ Every gun carries two standard mounts, and no two copies of the same attachment 
 - **Tavi** (Visitor). Keeps Deck One, and the cords in which the camp's decisions are tied, including the count. Tavi was young at the vote, and tied the knots as the holds went up. Tavi has argued against Thessa every time, because hiding has kept three hundred people alive, and has never once told a child an untrue thing—only fewer things. Tavi has never taught a child the old knot-forms the count is tied in, and has never tied what Seven was.
 - **Marit** (human). Oldest of the hill families, and holder of the deed to the ground where the camp's first shelters stand. She has meant to go home for twenty-three years. She is seventy-two, among the last who worked that ground with their own hands, and the only person at Nine who can still say what grew on which slope. She does not appear in the game before Act III.
 
-**Away from the link.** People who have never held one, or will not again. None of them is in the game yet. They are here so that when a log, a relic, or a document needs someone who is not a pilot, there is someone to be.
+**Away from the link.** People who have never held one, or will not again. None of them speaks on the link. Players meet them in the archive's documents, in operator logs, and in what Hale, Ixil, and the crew say of them.
 
 - **Nell** (human). Nine's midwife, the second to keep the book. Near sixty, short of patience, owed a favor by nearly every household in Nine and inclined to collect. The book records every birth and stillbirth at Nine by year, and she is the only person who reads it end to end. It has one entry that is not Nine's: in the fifth year she rode the truck to the north bay, walked the gallery in a borrowed suit, and delivered a child at the north mast. She wrote it down. The council does not count that child, and Nell has never said the name of the mother to anyone who asked.
 - **Wyn** (human). From Seven. She was ten when the purifiers broke and remembers the walk. She tests soil for the haul, which means she decides which earth goes on Nine's beds, and she is better at it than anyone the council has. She has no seat and draws water last. She is the one who asks, every year on the day of the Night, in front of everyone, why no one sent Seven a purifier.
@@ -585,7 +585,7 @@ The game opens this question through the archive's mast files (at 16 and 24 reli
 
 ## Documents
 
-*Longer pieces, copied verbatim into `shared/lore.js` for the archive. Completing each relic set of four opens its paired files: **HOME** (Exit Nine card, What every Visitor child is told), **SIGNALS** (Decoded transmission, The count), **THE SEA** (Juno's log, Thessa's log), **THE NIGHT** (Last broadcast, Council memo, Ixil's testimony), **THE CITY** (Maintenance notice, Schedule change), **THE ROAD** (Exit Four field note, The landing party), **THE WAR** (War order, Council minutes Exit Nine ninth year, Field log ninth year), **THE SKY** (Field report: Visitor wreck, Field log fifth year). Reaching 24 relics also opens `North mast logbook, extracts`. Keep each brief enough to read on a phone.*
+*Longer pieces, copied verbatim into `shared/lore.js` for the archive. Completing each relic set of four opens its paired files: **HOME** (Exit Nine card, What every Visitor child is told), **SIGNALS** (Decoded transmission, The count, The small knot), **THE SEA** (Juno's log, Thessa's log), **THE NIGHT** (Last broadcast, Council memo, Ixil's testimony), **THE CITY** (Maintenance notice, Schedule change), **THE ROAD** (Exit Four field note, Landing Day play, The landing party), **THE WAR** (War order, Council minutes Exit Nine ninth year, The shed board, Field log ninth year), **THE SKY** (Field report: Visitor wreck, Soil card, Field log fifth year, What Ili asked). Reaching 24 relics also opens `North mast logbook, extracts` and `Midwife's book, Exit Nine`. Keep each brief enough to read on a phone.*
 
 ### The humans
 
@@ -655,6 +655,40 @@ The game opens this question through the archive's mast files (at 16 and 24 reli
 >
 > Later: found a Visitor wreck in the ruins with a strip of their thread-writing tied to it. Someone on the east run read it to me over the channel, one knot at a time, while I held it. They did not ask why. It is my call sign. It sits beside theirs.
 
+**The shed board, ninth year (Dov)** (copied off the purifier shed, clipped to a carbon of the minutes)
+
+> Four units. Unit 4 at half. 1,040 heads. Today: 3.1 liters a head.
+>
+> Lend one to Seven: 2.2 a head through the summer. A child under five needs 2.5.
+>
+> I voted no. I would again. Nobody has asked me to show this.
+
+**Soil card, east valley (Wyn)**
+
+> Sample 14, east valley, crater rim. Lead: clean. Cadmium: clean. Ran it again. Clean.
+>
+> Pale flowers were cut here, years back. The stems are not in the ground I dug. Somebody carried them off and buried them deep. It was not us.
+>
+> I am from Seven and I draw water last. I am telling the council this ground is good.
+
+**Landing Day play, last page (Amos)** (a school script, typed, with pencil in the margin)
+
+> (The HORN sounds from behind the depot. The CHILDREN OF FOUR stand at the mill.)
+>
+> FIRST CHILD: We did not wait to ask.
+>
+> (The horn stops. Hold the silence. Count twenty.)
+>
+> In pencil, the twenty crossed out: thirty. Then: forty. Then: as long as they will stand it.
+
+**Midwife's book, Exit Nine (Nell)** (opens in the archive at 24 relics; kept by the midwife, not by the council)
+
+> Year 2. Born living, 31. Still, 9. Three of the nine were carried on the wall. I have told the council to bring them home sooner.
+>
+> Year 5. Born living, 22. Still, 6. And one that is not ours: the north mast, by truck and gallery, in a borrowed suit. Living. The council does not count it. I do.
+>
+> Year 23. Born living, 11. Still, 5.
+
 ### The Visitors
 
 **What every Visitor child is told**
@@ -694,6 +728,22 @@ The game opens this question through the archive's mast files (at 16 and 24 reli
 > Today a human rig passed me in the ruins carrying a music box. It halted and looked at me. I did not fire. It did not fire. Then a third rig came round the corner and we all fired.
 >
 > The human rig still held the music box when it fell. I went back and looked.
+
+**The small knot (Yeth)** (tied beside the count, where anyone may draw it through)
+
+> I voted for the long way. Eleven more years, and three thousand of us who would not see the ground. I was willing to be one of the three thousand.
+>
+> I am here, and eleven thousand are not.
+>
+> Tavi asks me to speak fewer things. This is one thing. I will not speak fewer than one.
+
+**What Ili asked** (a cord kept by a row on Deck Four)
+
+> The small one asked why the light that crosses is called the Ember when it is not burning. We said it was our home. The small one said: then why is no one in it.
+>
+> The small one asked why we do not look up. We said the sky has no rail. The small one said: you do not need a rail to look.
+>
+> The small one has a name for the creek. We asked what it is. The small one said it is not for the count.
 
 ### The Seal
 
@@ -909,6 +959,8 @@ These lines are copied verbatim into `shared/lore.js`, like the logs.
     HALE: THAT RIG FOUGHT TWELVE YEARS. BRING IT BACK.
     HALE: CHECK THE VAULTS. FOLKS PUT HALF THEIR LIVES IN BOXES THAT YEAR.
     HALE: MARSH'S SCALE RUNS LIGHT AT THE NORTH BAY. WATCH YOUR WEIGHT.
+    HALE: NELL NEEDS A PUMP SEAL FOR THE BIRTH ROOM. SHE ASKED ME TWICE.
+    HALE: DOV SAYS PURIFIER 4 WANTS COPPER. DOV ALWAYS SAYS THAT. HE'S RIGHT.
 
 *Home*
 
@@ -918,6 +970,8 @@ These lines are copied verbatim into `shared/lore.js`, like the logs.
     HALE: THE COUNCIL SAYS THANKS. SO DO I.
     HALE: SEVEN'S ROWS GET FIRST DRAW OFF THIS ONE. GOOD WORK.
     HALE: LOAD'S ON THE TRUCK. TELL BEA THE PUMP FITS.
+    HALE: WYN WILL TEST THE WASH WATER HERSELF. SHE TRUSTS NOBODY. GOOD.
+    HALE: AMOS HAS THE KIDS CHALKING YOUR LOAD. SPELLING'S GETTING BETTER.
 
 *Down*
 
@@ -944,6 +998,8 @@ These lines are copied verbatim into `shared/lore.js`, like the logs.
     IXIL: THEY HAVE TWO EYES. THESSA SAYS YOU NEVER KNOW WHICH ONE IS LOOKING.
     IXIL: I HEARD A COASTAL WEATHER VOICE FOR TEN YEARS. SHE NEVER KNEW.
     IXIL: HESH'S RIG IS OUT TODAY. DO NOT WAIT FOR IT TO HOLD FIRE.
+    IXIL: YETH SAYS DECK FOUR'S PLANT NEEDS CATALYST. YETH IS NOT OFTEN WRONG.
+    IXIL: THE SMALL ONE ASKED WHAT A KEEPER KEEPS. I SAID I WOULD ASK.
 
 *Home*
 
@@ -953,6 +1009,7 @@ These lines are copied verbatim into `shared/lore.js`, like the logs.
     IXIL: IT IS ALL HERE. WE WILL USE ALL OF IT.
     IXIL: COPPER GOES TO DECK FOUR'S SCRUBBER. WE WILL USE ALL OF IT.
     IXIL: THE COLD STORE HOLDS ANOTHER CYCLE. THE LOAD IS COUNTED.
+    IXIL: THE FILTERS GO TO THE ROW THAT RAISES ILI. THEY WILL BE USED.
 
 *Down*
 
@@ -977,6 +1034,7 @@ Between launches—after a keeper's first run—the north mast crew speaks on th
     OREN: FOURTEEN MINUTES TO NEXT PASS. DON'T CUT IT CLOSE.
     TOMAS: SUIT'S PATCHED. GET IT ON THE PAD AND I'LL HAUL IT.
     SEF: POST FILTERS HOLD TWO MORE CYCLES. BRING COPPER.
+    SEF: POST 12 READ THE FORECAST. I UNDERSTAND IT IS A JOKE NOW.
 
 *Home*
 
@@ -984,6 +1042,7 @@ Between launches—after a keeper's first run—the north mast crew speaks on th
     OREN: LIFT CLEARED THE WALL. SUPPER'S STILL WARM.
     TOMAS: HAULED YOUR LOAD TO THE BAY. HEAVY ONE TODAY.
     SEF: THE LOAD IS WASHED. WE EAT WHEN YOU ARE OUT OF THE CHAIR.
+    OREN: TOMAS SAW NELL AT THE BAY. SHE ASKED IF YOU WERE EATING.
 
 *Down*
 
@@ -1037,6 +1096,13 @@ One line each, shown on the launch screen: entries from the private logs pilots 
     LOG: VISITOR RIG FROZE DEAD IN THE STREET. THOUGHT IT WAS AIMING. IT WASN'T.
     LOG: TOMAS MARKED ANOTHER LINE BY HIS BUNK. HIS SISTER THINKS HE WORKS BOARD.
     LOG: BEA CLAMPED A VISITOR GIMBAL ONTO MY RAIL LANCE. ONLY TOOK TWO BOLTS.
+    LOG: NELL SAYS ELEVEN BORN LIVE LAST YEAR. SHE SAID IT TWICE.
+    LOG: WYN TESTS THE SOIL FOR NINE'S BEDS. SHE DRAWS WATER LAST.
+    LOG: DOV CHALKED THE OLD NUMBERS ON THE SHED AGAIN. NOBODY ASKED HIM TO.
+    LOG: AMOS BLEW THE TRUCK HORN FOR LANDING DAY. THE QUIET AFTER RAN LONG.
+    LOG: WE PUT MY AUNT IN THE LONG BED. HILL FAMILY. SHE WANTED THE HILLS.
+    LOG: POST 12 READ THE CARROW FORECAST. STREETS DRY, SENTRIES CERTAIN.
+    LOG: SIX SAYS THE SHIP IS EMPTY AND SO IS THE EAST WALL. BEA DOESN'T ARGUE.
 
 **Visitors**
 
@@ -1072,6 +1138,13 @@ One line each, shown on the launch screen: entries from the private logs pilots 
     LOG: THE EAST RUN CALLS ITSELF THE ROW NOW. TAVI DOES NOT LIKE THE WORD.
     LOG: HESH REFUSED A WHITE-RAG JOB AGAIN. TOOK THE SENTRY RUN INSTEAD.
     LOG: FITTED A HUMAN RIOT COLLAR ONTO A SEED BLOOM. THEIR GAUGES MATCH OURS.
+    LOG: YETH TIED THE SMALL KNOT AGAIN TODAY. IN THE OPEN CORRIDOR.
+    LOG: THE SMALL ONE HAS A NAME FOR THE CREEK. WILL NOT TELL TAVI.
+    LOG: ILI LOOKED UP AT THE PASS TONIGHT. THE WHOLE ROW LOOKED AT ILI.
+    LOG: YETH MENDED DECK FOUR'S AIR PLANT. SHE DID NOT USE FEWER WORDS.
+    LOG: A SLIP-KNOT ON THE STORES CORD. IT READ COPPER, THEN BEANS. ILI'S WORK.
+    LOG: I HELD THE COLD STORE CASING A WHILE. NO WAY TO KNOW WHICH ARE MINE.
+    LOG: THE WEATHER VOICE AT POST 12 IS A JOKE. NINE YEARS, AND WE JUST LEARNED.
 
 **Either side**
 
@@ -1090,6 +1163,8 @@ One line each, shown on the launch screen: entries from the private logs pilots 
     LOG: SEF FEELS THE WALL GUNS THROUGH THE FLOOR BEFORE THE SIRENS START.
     LOG: DRAGGED OUR DOWNED FRAME OUT AT STAND-DOWN. STRIPPED, STILL STANDS.
     LOG: STRIP-BAY BENCH HAD A NAIL DRIVER RAIL TAPED TO A HULL STITCHER. IT RAN.
+    LOG: TWELVE SOLD FUEL TO A SEALED CRAWLER AGAIN. WEIGHED IT. ASKED NOTHING.
+    LOG: FOX IN THE YARD AGAIN. THE SENTRY WATCHED IT AND DID NOT FIRE.
 
 **Archive milestone logs**
 
@@ -1101,6 +1176,7 @@ As a player fills the archive (stages 1, 2, and 3 at 8, 16, and 24 relics), the 
     LOG: AIR PLANT AT 56 PERCENT. LAST YEAR, 58.
     LOG: RIG MARKED EXIT FOUR CAME OUT OF THE SOUTH RUN. ITS RADIO STAYED DEAD.
     LOG: SOMEONE AGES BUS PASSES IN TEA. NINE BOUGHT THE FIRST CRANE THREE TIMES.
+    LOG: WYN ASKED AGAIN WHY NO ONE SENT SEVEN A PURIFIER. THE BUS WENT QUIET.
 
 *Stage 2 (16+ relics)*
 
@@ -1109,6 +1185,7 @@ As a player fills the archive (stages 1, 2, and 3 at 8, 16, and 24 relics), the 
     LOG: FOUND A SCHEDULE CARD IN LIFT NINE. DATED ELEVEN YEARS AFTER THE NIGHT.
     LOG: OREN KEEPS THE OLD LOGBOOK ON THE HIGH SHELF. HE WIPES THE DUST OFF IT.
     LOG: NINE'S ACTING CLERK FILED TWELVE LOOTING FINES THIS MONTH. SAME STAMP.
+    LOG: MIDWIFE'S BOOK HAS A BIRTH IN IT THAT ISN'T NINE'S. YEAR FIVE.
 
 *Stage 3 (24+ relics)*
 
@@ -1116,7 +1193,10 @@ As a player fills the archive (stages 1, 2, and 3 at 8, 16, and 24 relics), the 
     LOG: AIR PLANT AT 51 PERCENT. LAST YEAR, 54.
     LOG: DECK SEVEN SEALED THIS MORNING. THESSA MOVED HER RAIL TO DECK FOUR.
     LOG: CLEAN SOIL FROM THE EAST VALLEY GREW BEANS TWICE AS HIGH THIS SPRING.
+    LOG: WYN TESTED THE EAST VALLEY SOIL TWICE. DIDN'T BELIEVE THE FIRST ONE.
+    LOG: OREN SAID A NAME AT SUPPER. INES. NOBODY PUT DOWN A SPOON.
     LOG: ASKED HESH WHAT THE YARD AT SEVEN BUILT. HESH SAID A DEPOT, AND LEFT.
+    LOG: A CHILD ASKED YETH ABOUT THE SMALL KNOT. YETH ANSWERED. TAVI HEARD.
 
 ### Reactive logs
 
@@ -1579,13 +1659,6 @@ Lines held back for Acts III–V:
     LOG: NINE'S COUNCIL CALLED THE LIGHTS IN THE HILLS A DEPOT. NOBODY VOLUNTEERED TO SCOUT IT.
     LOG: SOMEONE ON DECK FOUR WARMED AN EGG WITHOUT A LAMP HUNG. THE CORRIDOR WENT QUIET.
     LOG: AUTUMN SEED BLEW CLEAR OVER THE NORTH WALL AGAIN. THE GUNS NEVER TRACKED IT.
-    LOG: WYN TESTED THE EAST VALLEY SOIL TWICE. DIDN'T BELIEVE THE FIRST ONE.
-    LOG: MIDWIFE'S BOOK HAS A BIRTH IN IT THAT ISN'T NINE'S. YEAR FIVE.
-    LOG: DOV CHALKED THE OLD NUMBERS ON THE SHED AGAIN. NOBODY ASKED HIM TO.
-    LOG: THE SMALL ONE ON DECK FOUR HAS A NAME FOR THE CREEK. WILL NOT TELL TAVI.
-    LOG: YETH TIED THE SMALL KNOT AGAIN TODAY. IN THE OPEN CORRIDOR.
-    LOG: TWELVE SOLD FUEL TO A SEALED CRAWLER AGAIN. NOBODY AT NINE ASKED TWELVE.
-    LOG: POST 12 READ THE CARROW FORECAST. THE EAST RUN LAUGHED THIS TIME.
     LOG: KADE WAS HOME FOR NINE DAYS. HE IS BACK ON THE WEST WALL.
 
 ### Never answered
