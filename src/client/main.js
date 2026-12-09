@@ -283,7 +283,7 @@ function bindInput(canvas) {
       if (!room || e.button !== 0) return;
       mouseAim = true; mousePos.x = e.clientX; mousePos.y = e.clientY; mousePos.has = true;
       aimA = Math.atan2(e.clientY - selfAt.y, e.clientX - selfAt.x);
-      mouseFire = true;
+      mouseFire = true; pull = true;
     });
     addEventListener('pointerup', e => { if (e.button === 0) mouseFire = false; });
   }

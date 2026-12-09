@@ -184,7 +184,7 @@ button:disabled { cursor: default; }
 #builds .lo-drawer.open { display: grid; }
 
 /* ---------- Bea's mod bench overlay ---------- */
-#modbench { z-index: 5; position: fixed; inset: 0; display: none; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+#modbench { z-index: 6; position: fixed; inset: 0; display: none; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; -webkit-overflow-scrolling: touch;
   background: #110e0bfc; color: #d8c8a8;
   padding: max(14px, env(safe-area-inset-top)) 14px max(24px, env(safe-area-inset-bottom)); font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; }
 #modbench * { touch-action: pan-y; }
