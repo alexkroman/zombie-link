@@ -6,25 +6,25 @@
 // Run: npm install && node server.js   then open http://localhost:3000
 const path = require('path');
 const fs = require('fs');
-const zlib = require('zlib');
 const { createHistogram, monitorEventLoopDelay } = require('perf_hooks');
-const esbuild = require('esbuild');
 const { z } = require('zod');
 const { Server, Room, validate, ServerError } = require('colyseus');
 const { WebSocketTransport } = require('@colyseus/ws-transport');
 const { schema, t, StateView } = require('@colyseus/schema');
-const { init, createMatch, TICK, EXTRACT, armorOf, weaponOf, GEAR } = require('./game');
+const { init, createMatch, createCityPool, TICK, EXTRACT, armorOf, weaponOf, GEAR } = require('./game');
 const { BUILDS, PLATING, BOUNTY_IDS, MOD_IDS, MOD_SLOTS, modKey, DASH, ENERGY_LEVELS, RIG_MOD_IDS, MAX_RIG_MODS } = require('./shared/sim');
 const { navPool } = require('./navworker');
 // every room's new cities get their navigation mesh from these workers, so building one doesn't stall the others
-// (NAV_WORKERS=0 builds on the game's thread, as the tools and tests do). One by default: a build takes about 100 ms, so one
-// keeps up with many rooms, and each worker costs about 100 MB (its own heap and WebAssembly), which on a 512 MB plan is
-// the difference between 16 games and 20 (tools/load.js)
+// (NAV_WORKERS=0 builds on the game's thread, as the tools and tests do). Workers auto-terminate after 15 s idle
+// to reclaim their ~100 MB V8/WASM heap, and CITY_POOL shares read-only Recast navmeshes across rooms.
 const NAV_WORKERS = process.env.NAV_WORKERS !== undefined ? +process.env.NAV_WORKERS : 1;
 const buildNav = NAV_WORKERS > 0 ? navPool(NAV_WORKERS) : null;
-// MAX_GAMES: the most rooms one server runs. The load test (tools/load.js) on 0.5 CPU / 512 MB held full speed to 20 games
-// and slowed at 24, so 18 leaves room. Past it a new room is refused, and the phone waits and tries again.
-const MAX_GAMES = +process.env.MAX_GAMES || 18;
+const CITY_POOL = process.env.CITY_POOL !== undefined ? +process.env.CITY_POOL : (process.env.SEED ? 0 : 8);
+const cityPool = CITY_POOL > 0 ? createCityPool({ maxPerSize: CITY_POOL, buildNav }) : null;
+// PATCH_HZ: network state patch rate (simulation & client prediction stay at 30 Hz; client lerps with 80 ms buffer)
+const PATCH_HZ = +process.env.PATCH_HZ || 20;
+// MAX_GAMES: the most rooms one server runs. Past it a new room is refused, and the phone waits and tries again.
+const MAX_GAMES = +process.env.MAX_GAMES || 36;
 let games = 0;
 
 const PORT = +process.env.PORT || 3000;
@@ -113,7 +113,7 @@ const PLAYER = {
   wt: p => (p.tiers && p.tiers.weapon) || 1, at: p => (p.tiers && p.tiers.armor) || 1, gt: p => (p.tiers && p.tiers.gadget) || 1,
   kills: p => p.kills, score: p => (p.bounty || 0) + (p.banked || 0), place: p => p.place,   // score: bounties plus what you got out
    killer: p => p.killer || '', killerId: p => p.killerId || 0, build: p => p.build, side: p => p.side, bot: p => !!p.bot,
-  ammo: p => Math.max(0, p.ammo ?? 0), rl: p => { const W = weaponOf(p); return p.reloadT > 0 && W && W.reload ? Math.max(1, Math.min(100, Math.round(100 * (1 - p.reloadT / W.reload)))) : 0; },
+  ammo: p => Math.max(0, p.ammo ?? 0), rl: p => { if (!(p.reloadT > 0)) return 0; const W = weaponOf(p); return W && W.reload ? Math.max(1, Math.min(100, Math.round(100 * (1 - p.reloadT / W.reload)))) : 0; },
   salvage: p => Math.min(65535, p.salvage || 0), cores: p => Math.min(255, p.cores || 0), relics: p => Math.min(255, (p.relics || []).length), mats: p => Math.min(255, (p.mats || []).length), ext: p => Math.min(100, Math.round(100 * (p.ext || 0) / EXTRACT)),
 };
 const ITEM = { x: it => it.x | 0, y: it => it.y | 0, k: it => it.k, v: it => String(it.v), t: it => it.t || 1 };   // loot never moves: set once
@@ -125,64 +125,106 @@ const SENTRY = { x: q => q.x, y: q => q.y, a: q => Math.round(q.aim * 50) / 50, 
   hp: q => Math.min(65535, Math.max(0, Math.ceil(q.hp))), hpMax: q => q.hpMax || 280, e: q => !!q.elite, name: q => q.name || 'SENTRY' };
 const WALL = { x: w => w.x, y: w => w.y, w: w => w.w, h: w => w.h, k: w => w.k };
 const STATE = {   // the room's own fields (walls and the collections are filled below)
-  phase: m => m.phase, deal: m => m.deal, t: m => m.time | 0, size: m => m.size, alive: m => m.info().alive, join: m => m.info().join,
-  next: m => Math.max(0, m.info().next), over: m => m.info().over, gates: m => Math.ceil(m.gates),
-  wx: m => m.warden ? (m.warden.x | 0) : 0, wy: m => m.warden ? (m.warden.y | 0) : 0,
-  wup: m => !!m.warden, wname: m => m.warden ? m.warden.name : '',
-  whot: m => !!(m.warden && (m.warden.tgt || m.time - m.warden.hitT < 3)),
+  phase: ({ m }) => m.phase, deal: ({ m }) => m.deal, t: ({ m }) => m.time | 0, size: ({ m }) => m.size,
+  alive: ({ info }) => info.alive, join: ({ info }) => info.join, next: ({ info }) => Math.max(0, info.next), over: ({ info }) => info.over,
+  gates: ({ m }) => Math.ceil(m.gates),
+  wx: ({ warden }) => warden ? (warden.x | 0) : 0, wy: ({ warden }) => warden ? (warden.y | 0) : 0,
+  wup: ({ warden }) => !!warden, wname: ({ warden }) => warden ? warden.name : '',
+  whot: ({ m, warden }) => !!(warden && (warden.tgt || m.time - warden.hitT < 3)),
 };
 for (const [S, table, own] of [[Sentry, SENTRY], [Player, PLAYER], [Item, ITEM], [Crate, CRATE], [Vault, VAULT], [Pad, PAD], [Wall, WALL],
   [State, STATE, ['players', 'items', 'crates', 'sentries', 'pads', 'vaults', 'feed', 'walls', 'districts', 'match']]]) {
   const missing = Object.keys(new S().toJSON()).filter(k => !(k in table) && !(own || []).includes(k));
   if (missing.length) throw new Error(`server.js: no sync rule for ${S.name || 'a schema'} field(s) ${missing.join(', ')}`);
 }
-function mirror(m, st) {
-  copy(st, STATE, m);
+function unsee(clients, obj) {
+  if (!clients || !obj) return;
+  for (let i = 0; i < clients.length; i++) {
+    const u = clients[i].userData;
+    if (u && u.seen) u.seen.delete(obj);
+  }
+}
+function mirror(m, st, clients) {
+  const ctx = { m, info: m.info(), warden: m.warden };
+  copy(st, STATE, ctx);
 
   const ps = m.players;
-  for (const key of [...st.players.keys()]) if (!ps[key]) st.players.delete(key);
-  for (const p of Object.values(ps)) {
-    let s = st.players.get(String(p.id));
-    if (!s) { s = new Player(); st.players.set(String(p.id), s); }
+  st.players.forEach((s, key) => { if (!ps[key]) { st.players.delete(key); unsee(clients, s); } });
+  for (const key in ps) {
+    const p = ps[key];
+    let s = st.players.get(key);
+    if (!s) { s = new Player(); st.players.set(key, s); }
     copy(s, PLAYER, p, m);
   }
 
-  const up = m.sentries.filter(q => q.state === 'in'), sids = new Set(up.map(q => String(q.id)));   // a downed sentry leaves the map (a new one comes later)
-  for (const key of [...st.sentries.keys()]) if (!sids.has(key)) st.sentries.delete(key);
-  for (const q of up) {
-    let s = st.sentries.get(String(q.id));
-    if (!s) { s = new Sentry(); st.sentries.set(String(q.id), s); }
+  const sents = m.sentries;
+  let activeSents = 0;
+  for (let i = 0; i < sents.length; i++) {
+    const q = sents[i];
+    const key = String(q.id);
+    if (q.state !== 'in') {
+      const old = st.sentries.get(key);
+      if (old) { st.sentries.delete(key); unsee(clients, old); }
+      continue;
+    }
+    activeSents++;
+    let s = st.sentries.get(key);
+    if (!s) { s = new Sentry(); st.sentries.set(key, s); }
     copy(s, SENTRY, q, m);
   }
+  if (st.sentries.size !== activeSents) {
+    const liveIds = new Set();
+    for (let i = 0; i < sents.length; i++) if (sents[i].state === 'in') liveIds.add(String(sents[i].id));
+    st.sentries.forEach((s, key) => { if (!liveIds.has(key)) { st.sentries.delete(key); unsee(clients, s); } });
+  }
 
-  const ids = new Set(m.items.map(it => String(it.id)));
-  for (const key of [...st.items.keys()]) if (!ids.has(key)) st.items.delete(key);
-  for (const it of m.items) if (!st.items.has(String(it.id))) { const s = new Item(); copy(s, ITEM, it, m); st.items.set(String(it.id), s); }
+  const ver = m.ver;
+  if (st._itemsVer !== ver.items || st.items.size !== m.items.length) {
+    st._itemsVer = ver.items;
+    const ids = new Set();
+    for (let i = 0; i < m.items.length; i++) ids.add(String(m.items[i].id));
+    st.items.forEach((s, key) => { if (!ids.has(key)) { st.items.delete(key); unsee(clients, s); } });
+    for (let i = 0; i < m.items.length; i++) {
+      const it = m.items[i], key = String(it.id);
+      if (!st.items.has(key)) { const s = new Item(); copy(s, ITEM, it, m); st.items.set(key, s); }
+    }
+  }
 
-  if (st.crates.size !== m.crates.length) st.crates.clear();
-  m.crates.forEach((c, i) => {
-    let s = st.crates.get(String(i));
-    if (!s) { s = new Crate(); st.crates.set(String(i), s); }
-    copy(s, CRATE, c, m);
-  });
+  if (st._cratesVer !== ver.crates || st.crates.size !== m.crates.length) {
+    st._cratesVer = ver.crates;
+    if (st.crates.size !== m.crates.length) { st.crates.forEach(s => unsee(clients, s)); st.crates.clear(); }
+    let vi = 0;
+    for (let i = 0; i < m.crates.length; i++) {
+      const c = m.crates[i], key = String(i);
+      let s = st.crates.get(key);
+      if (!s) { s = new Crate(); st.crates.set(key, s); }
+      copy(s, CRATE, c, m);
+      if (c.vault) {
+        let vs = st.vaults[vi];
+        if (!vs) { vs = new Vault(); st.vaults.push(vs); }
+        copy(vs, VAULT, c, m);
+        vi++;
+      }
+    }
+    while (st.vaults.length > vi) st.vaults.pop();
+  }
 
-  const vs = m.crates.filter(c => c.vault);
-  if (st.vaults.length !== vs.length) st.vaults.clear();
-  vs.forEach((c, i) => {
-    let s = st.vaults[i];
-    if (!s) { s = new Vault(); st.vaults.push(s); }
-    copy(s, VAULT, c, m);
-  });
+  const sec = m.time | 0;
+  if (st.pads.length !== m.pads.length || st._padSec !== sec || st._padsVer !== ver.pads) {
+    st._padSec = sec; st._padsVer = ver.pads;
+    if (st.pads.length !== m.pads.length) st.pads.clear();
+    for (let i = 0; i < m.pads.length; i++) {
+      let s = st.pads[i];
+      if (!s) { s = new Pad(); st.pads.push(s); }
+      copy(s, PAD, m.pads[i], m);
+    }
+  }
 
-  if (st.pads.length !== m.pads.length) st.pads.clear();
-  m.pads.forEach((d, i) => {
-    let s = st.pads[i];
-    if (!s) { s = new Pad(); st.pads.push(s); }
-    copy(s, PAD, d, m);
-  });
-
-  const feed = m.feed.map(f => f.text);
-  if (feed.join('\n') !== st.feed.join('\n')) { st.feed.clear(); for (const f of feed) st.feed.push(f); }
+  if (st._feedVer !== ver.feed) {
+    st._feedVer = ver.feed;
+    st.feed.clear();
+    for (let i = 0; i < m.feed.length; i++) st.feed.push(m.feed[i].text);
+  }
 }
 
 // how far from its drone a screen can see: every screen shows the same 800 x 1280 world units (shared/sim.js
@@ -228,7 +270,7 @@ class BattleRoom extends Room {
     games++; this.counted = true;
     this.state = new State();
     // SEED=<n> starts the room on that seed: a match the log names replays, as far as bots go (people never play the same twice)
-    this.match = createMatch({ seed: process.env.SEED ? +process.env.SEED >>> 0 : undefined, buildNav, onWalls: (walls, districts = []) => {
+    this.match = createMatch({ seed: process.env.SEED ? +process.env.SEED >>> 0 : undefined, buildNav, cityPool, onWalls: (walls, districts = []) => {
       const sw = this.state.walls; sw.clear();
       for (const w of walls) { const s = new Wall(); copy(s, WALL, w); sw.push(s); }
       const sd = this.state.districts; sd.clear();
@@ -239,8 +281,10 @@ class BattleRoom extends Room {
     this.match.syncBots();
     await this.match.newMatchOffThread();     // a city to show behind the first matchmaking countdown (built off the game's thread: a room opening doesn't stall the others)
     this.match.startLobby();
-    this.setPatchRate(TICK);
+    this.setPatchRate(1000 / PATCH_HZ);
     this.tickHist = createHistogram(); this.tickCount = 0; this.tickOver = 0;   // step duration in 0.01 ms units (O(1) memory)
+    this.syncTick = 0; this.lastPhase = this.match.phase;
+    const VIEW_OUT2 = VIEW_OUT * VIEW_OUT;
     this.setFixedTimestep(() => {
       const t0 = performance.now();
       // one buffered stick input per phone per step (if one is late, the drone keeps its last heading)
@@ -257,15 +301,25 @@ class BattleRoom extends Room {
         h.reset(); this.tickCount = 0; this.tickOver = 0;
       }   // a match with people in it: was its loot found?
       for (const c of this.match.takeCalls()) if (c.people) stat('lift', { room: this.roomId, ...c });   // a lift a person held: was it a fight?
-      mirror(this.match, this.state);
-      this.views();
+      const stTick = ++this.syncTick, phaseChanged = this.match.phase !== this.lastPhase;
+      this.lastPhase = this.match.phase;
+      if (this.match.phase === 'live' || phaseChanged || stTick % 3 === 0) {
+        mirror(this.match, this.state, this.clients);
+      }
+      // views: 10 Hz in live play (VIEW/VIEW_OUT has a 150-unit hysteresis buffer), immediate on phase change
+      if (phaseChanged || (this.match.phase === 'live' ? stTick % 3 === 0 : stTick % 15 === 0)) {
+        this.views();
+      }
       // shots, hits and deaths go out as one-off events: each phone draws its own tracers and sparks.
       // Like the state, each phone only hears about what happens near it (and everything about its own drone).
       const evs = this.match.events;
       if (evs.length) for (const client of this.clients) {
         const p = client.userData && client.userData.p, eye = eyeOf(this.match, p); if (!p) continue;
-        const mine = eye ? evs.filter(e => (PLACED.has(e[0]) ? Math.hypot(e[1] - eye.x, e[2] - eye.y) < VIEW_OUT || involves(e, p.id) : e[1] === p.id))
-          : evs.filter(e => PLACED.has(e[0]) || e[1] === p.id);
+        const mine = eye ? evs.filter(e => {
+          if (!PLACED.has(e[0])) return e[1] === p.id;
+          const dx = e[1] - eye.x, dy = e[2] - eye.y;
+          return dx * dx + dy * dy < VIEW_OUT2 || involves(e, p.id);
+        }) : evs.filter(e => PLACED.has(e[0]) || e[1] === p.id);
         if (mine.length) client.send('ev', mine);
       }
       const ms = performance.now() - t0, centi = Math.max(1, Math.round(ms * 100));
@@ -317,7 +371,7 @@ class BattleRoom extends Room {
     client.userData = { p, seen: new Set(), at: Date.now() };
     client.view = new StateView();
     client.send('you', { id: p.id });
-    mirror(this.match, this.state);
+    mirror(this.match, this.state, this.clients);
     this.views();
   }
 
@@ -386,32 +440,47 @@ setInterval(() => {
   load.steps = 0; load.hist.reset(); loop.reset();
 }, LOAD_SECS * 1000).unref();
 
-// the phone's code: client.js and what it imports (the Colyseus SDK, Rapier, Rex's joystick, ZzFX), bundled by
-// esbuild when the server starts. Phaser itself is loaded by its own script tag.
-function bundle() {
-  return esbuild.build({
-    entryPoints: [path.join(__dirname, 'client.js')], bundle: true, write: false, format: 'iife', platform: 'browser',
-    target: 'es2022', minify: true, sourcemap: false, logLevel: 'warning',
-    alias: { phaser: path.join(__dirname, 'shared/phaser-global.js') },   // Rex's plugins import Phaser; use the page's copy
-  }).then(r => r.outputFiles[0].contents);
+// Load pre-built compressed scripts from dist/ (built at deploy time by tools/build.js) so production
+// never loads esbuild or runs level-9 Brotli at runtime; falls back to building in dev if dist/ is missing or stale.
+async function loadScripts() {
+  const distDir = path.join(__dirname, 'dist');
+  const manifestPath = path.join(distDir, 'manifest.json');
+  const srcFiles = ['client.js', 'shared/sim.js', 'shared/lore.js'].map(f => path.join(__dirname, f));
+  let fresh = fs.existsSync(manifestPath);
+  if (fresh) {
+    const mtime = fs.statSync(manifestPath).mtimeMs;
+    fresh = srcFiles.every(f => fs.statSync(f).mtimeMs <= mtime);
+  }
+  const manifest = fresh ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : await require('./tools/build').buildAll();
+  const scripts = {};
+  for (const [url, info] of Object.entries(manifest)) {
+    scripts[url] = {
+      hash: info.hash,
+      rawPath: path.join(distDir, info.raw),
+      br: fs.readFileSync(path.join(distDir, info.br)),
+      gzip: fs.readFileSync(path.join(distDir, info.gz)),
+    };
+  }
+  return scripts;
 }
 
 async function main() {
-  await init();   // Rapier, Recast and the behavior tree load WebAssembly / ES modules
-  // the two scripts are big (the bundle is mostly Rapier's WebAssembly), so they're compressed once here
-  const packed = buf => ({ raw: buf, br: zlib.brotliCompressSync(buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }), gzip: zlib.gzipSync(buf, { level: 9 }) });
-  const scripts = { '/bundle.js': packed(Buffer.from(await bundle())), '/phaser.min.js': packed(fs.readFileSync(path.join(__dirname, 'node_modules/phaser/dist/phaser.min.js'))) };
+  await init();   // Recast and the behavior tree load WebAssembly / ES modules
+  const scripts = await loadScripts();
+  const indexHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8')
+    .replace('src="/phaser.min.js"', `src="/phaser.min.js?v=${scripts['/phaser.min.js'].hash}"`)
+    .replace('src="/bundle.js"', `src="/bundle.js?v=${scripts['/bundle.js'].hash}"`);
   const gameServer = new Server({
     greet: false,
     transport: new WebSocketTransport(),
     express: app => {
-      const file = (url, f) => app.get(url, (req, res) => res.sendFile(f, { root: __dirname }));
-      file('/', 'index.html');
+      app.get('/', (req, res) => res.type('html').set('Cache-Control', 'no-cache').send(indexHtml));
       for (const [url, s] of Object.entries(scripts)) app.get(url, (req, res) => {
         const enc = req.acceptsEncodings('br', 'gzip');
         res.type('js').set('Vary', 'Accept-Encoding');
-        if (enc) res.set('Content-Encoding', enc);
-        res.send(s[enc || 'raw']);
+        res.set('Cache-Control', req.query.v === s.hash ? 'public, max-age=31536000, immutable' : 'no-cache');
+        if (enc) { res.set('Content-Encoding', enc).send(s[enc]); }
+        else res.sendFile(s.rawPath);
       });
     },
   });
