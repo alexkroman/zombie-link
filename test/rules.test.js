@@ -502,7 +502,7 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   Object.assign(t, { x: 850, y: 0, lx: 850, ly: 0, home: { x: 850, y: 0 }, tgt: null, alert: null }); t.col.setTranslation({ x: 850, y: 0 });
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
   g.pads.push(openPad(0, 0));
-  for (let i = 0; i < 45; i++) { at(A, 0, 0); g.update(); }
+  for (let i = 0; i < 60; i++) { at(A, 0, 0); g.update(); }   // (a second to call it, then the walk back from wherever its round had it)
   ok(t.alert && Math.hypot(t.alert.x, t.alert.y) < 30 && t.x < 850, `the Seal hears a called lift from far off, and comes (sentry at ${t.x | 0})`);
   g.dispose();
 }
@@ -1071,6 +1071,165 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   for (let i = 0; i < 30 * 5; i++) w.update();
   ok(bots().length === 4 && bots().every(b => b.state === 'in'), 'when the person leaves, a bot takes their place again');
   w.dispose();
+}
+
+// every gun crits its own way (CRIT_RULES), and a Visitor gun the way its human counterpart does
+{
+  const gm = world({ seed: 21 }), x = gm.addPlayer('X', false), y = gm.addPlayer('Y', false);
+  for (const p of [x, y]) p.build = '';
+  arena(gm, x, y);
+  const guns = Object.values(G.GEAR).filter(g => g.slot === 'weapon');
+  ok(guns.every(g => g.crit && S.CRIT_RULES[g.crit.on] && g.crit.mult > 1 && S.critRule(g).tag.startsWith('CRIT: ')), 'every gun has a crit rule of its own');
+  ok(guns.filter(g => g.like).every(g => g.crit.on === G.GEAR[g.like].crit.on), 'a Visitor gun crits the way its human counterpart does');
+  ok(new Set(guns.filter(g => !g.like).map(g => g.crit.on)).size === guns.filter(g => !g.like).length, 'no two human guns crit the same way');
+  const hold = (tx = 100, ty = 0, aim = Math.PI) => { Object.assign(x, { x: 0, y: 0, dx: 0, dy: 0, lx: 0, ly: 0, trig: false, pull: false, aimA: null }); Object.assign(y, { x: tx, y: ty, dx: 0, dy: 0, lx: tx, ly: ty, aim, aimA: aim, face: aim }); };
+  // one round of gun k, fired by X from `from` units short of Y (who stands at (tx, ty), looking back at X unless told otherwise)
+  const shoot = (k, { from = 40, o = {}, tx = 100, ty = 0, aim = Math.PI, ar = 0 } = {}) => {
+    const W = G.GEAR[k];
+    hold(tx, ty, aim); y.hp = 100; y.ar = ar; x.streak = o.streak || null; gm.update(); hold(tx, ty, aim);
+    gm.bullets.push({ x: tx - from, y: ty, vx: W.speed, vy: 0, dmg: 1, own: x, life: (from + 40) / W.speed, far: from + 40, W, bounce: 0, blast: W.blast || 0, pierce: 0, drain: 0, shred: 1, hit: null, banked: 0, thru: 0, ...o });
+    for (let i = 0; i < 4; i++) { hold(tx, ty, aim); gm.update(); const h = gm.events.find(e => e[0] === 'h' && e[4] === y.id); if (h) return !!(h[6] & S.HIT.CRIT); }
+    return null;
+  };
+  ok(shoot('scatter', { aim: 0 }) === true && shoot('scatter', { aim: Math.PI }) === false && shoot('scatter', { aim: Math.PI / 2 }) === false,
+    'scatter cannon: a hit from behind crits, one from the front or the side does not');
+  ok(shoot('smg', { from: 60 }) === true && shoot('smg', { from: 60, o: { far: 400, life: 100 / G.GEAR.smg.speed } }) === false, 'rivet SMG: a hit from point blank crits, one that flew far does not');
+  ok(shoot('rail', { from: 60, o: { far: 400, life: 100 / G.GEAR.rail.speed } }) === true && shoot('rail', { from: 60 }) === false, 'rail lance: a long shot crits, a close one does not');
+  ok(shoot('bouncer', { o: { banked: 1 } }) === true && shoot('bouncer') === false, 'ricochet gun: a shot that has banked off a wall crits');
+  ok(shoot('seal_carbine') === true && shoot('seal_carbine', { ar: 50 }) === false, 'Warden repeater: crits a target with no armor left');
+  ok(shoot('frag') === true, 'frag tube: a shell that strikes a rig itself crits it');
+  { // (the blast alone, landing beside the rig, does not)
+    hold(); y.hp = 100; gm.update(); hold();
+    gm.bullets.push({ x: 60, y: 30, vx: 0, vy: 0.001, dmg: 1, own: x, life: 0.01, far: 40, W: G.GEAR.frag, bounce: 0, blast: 88, pierce: 0, drain: 0, shred: 1, hit: null });
+    let h = null; for (let i = 0; i < 3 && !h; i++) { hold(); gm.update(); h = gm.events.find(e => e[0] === 'h' && e[4] === y.id); }
+    ok(h && !(h[6] & S.HIT.CRIT), 'frag tube: a blast beside a rig is no crit');
+  }
+  ok(shoot('rifle', { o: { streak: { id: y.id, n: S.CRIT_AT.sustain.hits - 1, t: gm.time } } }) === true && shoot('rifle') === false
+    && shoot('rifle', { o: { streak: { id: y.id, n: 9, t: gm.time - 5 } } }) === false, 'pulse rifle: the 4th hit in a row on one target crits; a gap starts the count again');
+  ok(shoot('nailer') === false, 'nail driver: a rig in the open is not pinned');
+  gm.walls = [{ x: 115, y: -60, w: 30, h: 120, k: 'w' }];   // a wall just behind Y
+  ok(shoot('nailer') === true, 'nail driver: a rig up against a wall is pinned, and the hit crits');
+  gm.walls = [];
+  // what the HUD can tell before the shot (the yellow brackets)
+  const me = { x: 0, y: 0 };
+  ok(S.critReady(me, 0, G.GEAR.smg, { x: 100, y: 0 }) && !S.critReady(me, 0, G.GEAR.smg, { x: 300, y: 0 }) && S.critReady(me, 0, G.GEAR.rail, { x: 300, y: 0 })
+    && S.critReady(me, 0, G.GEAR.scatter, { x: 100, y: 0, aim: 0 }) && !S.critReady(me, 0, G.GEAR.scatter, { x: 100, y: 0, aim: Math.PI })
+    && S.critReady(me, 0, G.GEAR.pistol, { x: 100, y: 0 }) && !S.critReady(me, 0, G.GEAR.bouncer, { x: 100, y: 0 }),
+    'the HUD shows a crit is on when the gun\'s rule already holds (range, the target\'s back, a precision lock)');
+  gm.dispose();
+}
+// combos: two traits on one gun work on each other
+{
+  const names = (k, mods) => S.combosOf(k, mods || []).map(c => c.id).sort().join(',');
+  ok(names('echo') === 'backwash' && names('rifle') === '' && names('rifle', ['shred_tip', 'siphon_tap']) === 'transfuse' && names('swarm', ['bank_choke']) === 'pinball'
+    && names('frag', ['bank_choke']) === 'airburst' && names('chorus', ['bore_rail']) === 'breach' && names('bouncer', ['shred_tip']) === 'spall' && names('thorn', ['bore_rail']) === 'thread',
+    'a gun with two traits (its own, and its mods\') has their combo');
+  ok(Object.values(S.COMBOS).every(c => c.needs.length === 2 && c.needs.every(t => S.TRAITS[t]) && c.desc), 'every combo is two traits and says what it does');
+  const gm = world({ seed: 22 }), x = gm.addPlayer('X', false), y = gm.addPlayer('Y', false);
+  for (const p of [x, y]) p.build = '';
+  arena(gm, x, y);
+  const hold = () => { Object.assign(x, { x: 0, y: 0, dx: 0, dy: 0, lx: 0, ly: 0, trig: false, pull: false, aimA: null }); Object.assign(y, { x: 100, y: 0, dx: 0, dy: 0, lx: 100, ly: 0 }); };
+  const W = G.GEAR.pistol;
+  const round = o => ({ x: 60, y: 9, vx: W.speed, vy: 0, dmg: 20, own: x, life: 0.2, far: 400, W, bounce: 0, blast: 0, pierce: 0, drain: 0, shred: 1, hit: null, banked: 0, thru: 0, ...o });
+  const land = (o, pre) => { hold(); y.hp = 100; y.ar = 0; pre && pre(); gm.update(); hold(); pre && pre(); const b = round(o); gm.bullets.push(b); for (let i = 0; i < 3; i++) { hold(); gm.update(); } return b; };
+  // TRANSFUSE: drain past full health mends armor
+  x.kit.armor = 'vest'; x.hp = 100; x.ar = 10;
+  land({ drain: 0.5, cx: { transfuse: true } }, () => { x.hp = 100; x.ar = 10; x.hurtT = gm.time; });
+  ok(Math.abs(x.ar - (10 + 20 * 0.5 * S.COMBO.mend)) < 0.5, `TRANSFUSE: healing past full health mends armor (armor ${x.ar.toFixed(1)})`);
+  land({ drain: 0.5 }, () => { x.hp = 100; x.ar = 10; x.hurtT = gm.time; });
+  ok(Math.abs(x.ar - 10) < 0.5, 'without it, drain at full health is wasted');
+  x.kit.armor = '';
+  // a banked shot is charged: with SPALL it tears armor faster, with PINBALL it picks up a pierce
+  gm.walls = [{ x: 200, y: -100, w: 30, h: 200, k: 'w' }];
+  const bank = cx => { hold(); Object.assign(y, { x: 900, y: 900, lx: 900, ly: 900 }); gm.update(); const b = round({ x: 150, y: 0, bounce: 1, shred: 2, cx, life: 0.1 }); gm.bullets.push(b); for (let i = 0; i < 2; i++) { Object.assign(y, { x: 900, y: 900 }); gm.update(); } return b; };
+  const b1 = bank({ spall: true, pinball: true }), b2 = bank(null);
+  ok(b1.banked === 1 && b1.shred === 2 * S.COMBO.boost && b1.pierce === 1 && b2.banked === 1 && b2.shred === 2 && b2.pierce === 0, 'a shot that banks off a wall is charged by its combos (SPALL: more shred; PINBALL: a pierce), once');
+  gm.dispose();
+}
+// the Seal's patterns: every kind fights its own way, and the Warden's fight has three phases
+{
+  const g = world({ seed: 5, withSeal: true }), A = g.addPlayer('A', false);
+  g.deploy(A); g.walls = []; g.crates = []; g.items = []; g.pads = [];
+  const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
+  const proto = g.sentries[0];
+  // one sentry of a kind at the middle, awake, and A standing `d` off: step the world and gather what the sentry did
+  const one = (kind, elite = false) => {
+    const t = g.sentries.find(q => (elite ? q.elite : q.kind === kind && !q.elite)) || proto;
+    g.sentries = [t];
+    Object.assign(t, { kind: elite ? 'watcher' : kind, elite, state: 'in', x: 0, y: 0, lx: 0, ly: 0, home: { x: 0, y: 0 }, tgt: null, alert: null, awake: true, cool: 0, acq: 0, chargeT: 0, act: null, lungeN: 0,
+      pounceT: undefined, patT: 0, patN: 0, phase: 1, called: false, slamT: 0, holdT: 0, burstN: 0, bursts: 0, salvo: 0, lobT: 0, magOf: null, think: 0 });
+    const cfg = elite ? G.TUNE.WARDEN : { ...G.TUNE.SEAL, ...G.TUNE.SENTRIES[kind] };
+    t.hp = t.hpMax = cfg.hp; t.W = elite ? cfg.W : { ...G.TUNE.SEAL.W, ...(cfg.W || {}) };
+    if (!t.col) t.col = S.addDrone(g.phys, 0, 0, t); t.col.setTranslation({ x: 0, y: 0 });
+    return t;
+  };
+  const watch = (t, d, secs, each) => {
+    const log = { shots: [], shells: [], acts: new Set(), feed: [] };
+    for (let i = 0; i < 30 * secs; i++) {
+      at(A, d, 0); A.hp = 100; A.ar = 0; A.state = 'in';
+      each && each(i);
+      g.update();
+      for (const e of g.events) { if (e[0] === 'b' && e[6] === t.id) log.shots.push(g.time); if (e[0] === 'm') log.shells.push({ t: g.time, x: e[1], y: e[2], r: e[4], by: e[5] }); if (e[0] === 'f') log.feed.push(e[3]); }
+      if (t.act) log.acts.add(t.act); if (t.lungeN > 0) log.acts.add('lunge');
+    }
+    return log;
+  };
+  { // watcher: bursts with a rest between, and a fan of bolts now and then
+    const t = one('watcher'), B = G.TUNE.SENTRIES.watcher.burst, F = G.TUNE.SENTRIES.watcher.fan, L = watch(t, 180, 12);
+    const gaps = L.shots.slice(1).map((v, i) => v - L.shots[i]).filter(v => v > 0.01);
+    ok(gaps.some(v => v < B.gap + 0.08) && gaps.some(v => v > 0.8), `a watcher fires in bursts with a rest between (${gaps.slice(0, 6).map(v => v.toFixed(2)).join(' ')})`);
+    const volleys = Object.values(L.shots.reduce((m, v) => { m[v.toFixed(3)] = (m[v.toFixed(3)] || 0) + 1; return m; }, {}));
+    ok(L.acts.has('fan') && volleys.includes(F.n), `after a few bursts it winds up and sweeps a fan of ${F.n} bolts`);
+  }
+  { // hound: it shows its lunge, then takes it
+    const t = one('hound'); t.pack = 77;
+    const x0 = [];
+    const L = watch(t, 150, 8, () => { if (t.lungeN > 0 && !x0.length) x0.push(Math.hypot(t.x - 150, t.y)); });
+    ok(L.acts.has('pounce') && L.acts.has('lunge'), 'a hound crouches (its line shows), then lunges down it');
+    const t2 = one('hound'), mate = { ...t2, id: 1, pack: 78, col: null, x: 5000, y: 5000, home: { x: 5000, y: 5000 } };   // its packmate, far off and mid-lunge
+    t2.pack = 78; g.sentries = [t2, mate];
+    const L2 = watch(t2, 150, 4, () => Object.assign(mate, { state: 'in', awake: false, act: 'pounce', tgt: null }));
+    ok(!L2.acts.has('pounce'), 'only one of a pack lunges at a time');
+  }
+  { // lancer: a wound-up shot down its beam
+    const t = one('lancer'), L = watch(t, 300, 6);
+    ok(L.acts.has('shot') && L.shots.length >= 1, 'a lancer winds up its shot where you can see it, then fires');
+  }
+  { // mortar: its salvos go round: one shell, two, a line of three
+    const t = one('mortar'), L = watch(t, 400, 16, () => { t.seen = { x: 400, y: 0, t: g.time }; });   // (it heard A, out past its sight)
+    const sizes = Object.values(L.shells.reduce((m, v) => { const k = v.t.toFixed(3); m[k] = (m[k] || 0) + 1; return m; }, {}));
+    ok([1, 2, 3].every(n => sizes.includes(n)), `a mortar's salvos go round: one shell, then two, then a line of three (${sizes.join(' ')})`);
+  }
+  { // the Warden: the lance, then (hurt) the barrage, then the cage and its hounds; and a slam for whoever comes close
+    const P = G.TUNE.WARDEN.pattern;
+    let t = one('watcher', true), L = watch(t, 260, 10);
+    ok(L.acts.has('lance') && !L.shells.length && !L.feed.length, 'the Warden, unhurt, takes turns at its lance (a beam that shows first) between bursts of its gun');
+    t = one('watcher', true); t.hp = t.hpMax * (P.phases[0] - 0.05); L = watch(t, 260, 12);
+    const line = L.shells.filter(k => k.r === P.barrage.r);
+    ok(L.feed.some(f => /BARRAGE/.test(f)) && line.length >= P.barrage.n && line.length % P.barrage.n === 0 && g.sentries.length === 1,
+      `hurt past its first third, it says so and walks a barrage of ${P.barrage.n} shells through you (${line.length})`);
+    t = one('watcher', true); t.hp = t.hpMax * (P.phases[1] - 0.05); L = watch(t, 260, 24);
+    const hounds = g.sentries.filter(q => q !== t && q.kind === 'hound');
+    ok(L.feed.some(f => /LOCKDOWN/.test(f)) && hounds.length === P.hounds.n && hounds.every(h => h.until > g.time), `in its last third it locks down and calls ${P.hounds.n} hounds, once`);
+    ok(L.shells.filter(k => k.r === P.cage.r).length >= P.cage.n && L.shells.some(k => k.r === P.cage.mid.r), 'and cages you: a ring of shells round you, then one in the middle');
+    for (const h of hounds) h.state = 'gone';
+    t = one('watcher', true); L = watch(t, 60, 3);
+    ok(L.shells.some(k => k.r === P.slam.r && k.by === t.id) && t.hp === t.hpMax, 'come close and it slams the ground round itself (which never hurts the Seal)');
+  }
+  { // sentries don't grind along a wall in a fight: with a wall on its strafe side it goes the other way
+    const t = one('watcher');
+    g.walls = [{ x: -400, y: 14, w: 800, h: 40, k: 'w' }];   // a long wall just south of it
+    t.strafe = 1;
+    let want = 0, stuck = 0;
+    for (let i = 0; i < 30 * 5; i++) {
+      at(A, 200, -20); A.hp = 100; A.state = 'in';
+      const x0 = t.x, y0 = t.y; g.update();
+      if (Math.hypot(t.mx || 0, t.my || 0) > 0.3) { want++; if (Math.hypot(t.x - x0, t.y - y0) < 0.5) stuck++; }
+    }
+    ok(want > 20 && stuck / want < 0.1, `a sentry fighting beside a wall keeps moving, it doesn't push into it (${stuck}/${want} steps stuck)`);
+    g.walls = [];
+  }
+  g.dispose();
 }
 
 test('starting callsigns: none is reserved, all fit, and a reroll never repeats the current one', async () => {

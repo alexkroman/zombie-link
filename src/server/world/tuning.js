@@ -35,21 +35,39 @@ export const T = {
   DMG: 3,
   BOT_GREED: [900, 1200],
   SEAL: { per: 0.7, hp: 280, speed: 0.62, patrol: 0.6, sight: 300, hear: 650, vault: 900, call: 1300, respond: 0.3, acquire: 0.5, guard: 140, leash: 450,
-    W: { range: 280, dmg: 6, rate: 1.6, spread: 0.06, speed: 650, hold: 0.6, mag: 8, reload: 2.2 }, salvage: [45, 75], respawn: 45, coreChance: 0.3, answer: 60, link: 650, rally: 4, retreat: 0.35 },
+    W: { range: 280, dmg: 5.5, rate: 1.6, spread: 0.06, speed: 650, hold: 0.6, mag: 8, reload: 2.2 }, salvage: [45, 75], respawn: 45, coreChance: 0.3, answer: 60, link: 650, rally: 4, retreat: 0.35 },
   // the Seal's kinds (SENTRY_KINDS): each overrides SEAL's numbers (and its gun's). w: share of the Seal's posts; pack: how many hold a post.
-  // A sentry that sees a rig calls the others within SEAL.link; a hurt one backs off toward its post
+  // A sentry that sees a rig calls the others within SEAL.link; a hurt one backs off toward its post.
+  // Each kind has a pattern of its own, and every big move shows before it lands (a beam, a cone, a ring):
+  //   watcher: bursts of `burst.n` with a rest between; after every `fan.every` bursts it stops and sweeps a fan of slow bolts
+  //   hound: one of a pack at a time crouches (`pounce.charge`), lunges down the line it showed and fires at the end of it
+  //   lancer: after a shot it sidesteps to a new angle; `double.p` of the time a quick, weaker second shot follows
+  //   mortar: its salvos go round: one shell, then one on you and one where you're heading, then a line of them walking through you
   SENTRIES: {
-    watcher: { w: 5, pack: [1, 1] },
+    watcher: { w: 5, pack: [1, 1], burst: { n: 3, gap: 0.15, rest: 1.5 },
+      fan: { every: 3, charge: 0.7, turn: 2.2, n: 5, gap: 0.16, rest: 1.2, W: { range: 300, dmg: 4, rate: 1, spread: 0.01, speed: 520 } } },
     hound: { w: 2, pack: [2, 3], hp: 110, speed: 0.95, patrol: 0.7, sight: 280, hear: 550, acquire: 0.25, guard: 110, leash: 650, flank: 95,
-      W: { range: 150, dmg: 4, pellets: 4, rate: 1.1, spread: 0.2, speed: 620, hold: 0.5, mag: 3, reload: 1.8 }, salvage: [18, 32], coreChance: 0.12 },
+      pounce: { within: 200, min: 70, charge: 0.45, turn: 0.8, speed: 3.2, steps: 9, cd: [5, 8] },
+      W: { range: 150, dmg: 3.5, pellets: 4, rate: 1.1, spread: 0.2, speed: 620, hold: 0.5, mag: 3, reload: 1.8 }, salvage: [18, 32], coreChance: 0.12 },
     lancer: { w: 2, pack: [1, 1], hp: 170, speed: 0.5, sight: 390, hear: 600, acquire: 0.2, guard: 70, leash: 380, keep: 230, charge: 0.9, turn: 1.6,
-      W: { range: 380, dmg: 24, rate: 0.45, spread: 0.006, speed: 1400, hold: 0.85, mag: 1, reload: 1.4 }, salvage: [55, 85], coreChance: 0.4 },
+      double: { p: 0.3, charge: 0.4, dmg: 0.45, rest: 0.8 }, shift: 1.1,
+      W: { range: 380, dmg: 22, rate: 0.45, spread: 0.006, speed: 1400, hold: 0.85, mag: 1, reload: 1.4 }, salvage: [55, 85], coreChance: 0.4 },
     mortar: { w: 1, pack: [1, 1], hp: 380, speed: 0.3, patrol: 0.4, sight: 300, hear: 900, acquire: 0.3, guard: 50, leash: 280,
-      lob: { range: 560, min: 150, r: 70, dmg: 16, delay: 1.4, every: 3.4, memory: 6, scatter: 45 },
+      lob: { range: 560, min: 150, r: 70, dmg: 16, delay: 1.4, every: 3.4, memory: 6, scatter: 45, salvo: 1.3, pair: 0.25, line: { n: 3, step: 80, gap: 0.3 } },
       W: { range: 170, dmg: 5, rate: 1.4, spread: 0.08, speed: 600, hold: 0.8, mag: 6, reload: 2.4 }, salvage: [70, 110], coreChance: 0.55 },
   },
   WARDEN: { hp: 520, speed: 0.48, patrol: 0.55, sight: 340, hear: 750, vault: 1100, call: 1000, acquire: 0.45, guard: 160, leash: 520,
-    W: { range: 310, dmg: 7, pellets: 2, rate: 1.15, spread: 0.08, speed: 620, hold: 0.65, mag: 6, reload: 2.5 }, salvage: [60, 90] },
+    W: { range: 310, dmg: 7, pellets: 2, rate: 1.15, spread: 0.08, speed: 620, hold: 0.65, mag: 6, reload: 2.5 }, salvage: [60, 90],
+    // the Warden's fight, in three phases by its health (phases: the shares where the next begins). On top of its gun it
+    // takes a turn at a pattern every `every` seconds (x rage in the last phase): 1 the lance, a charged beam that goes
+    // through rigs; 2 and a barrage, a line of shells walking through where you stand; 3 and a cage, a ring of shells
+    // round you with one more in the middle after, and its hounds, once. Come within slam.within and it slams the ground
+    pattern: { phases: [0.66, 0.33], first: 2.5, every: [5.5, 7.5], rage: 0.7,
+      lance: { charge: 1.1, turn: 1.3, W: { range: 400, dmg: 19, rate: 1, spread: 0.004, speed: 1500, pierce: 3 } },
+      barrage: { n: 5, step: 75, gap: 0.3, r: 60, dmg: 12, delay: 1.2 },
+      cage: { n: 6, ring: 105, r: 56, dmg: 12, delay: 1.2, mid: { r: 70, dmg: 16, after: 0.7 } },
+      slam: { within: 105, r: 125, dmg: 16, delay: 0.95, cd: 5 },
+      hounds: { n: 2, life: 75 } } },
   BOT_LADDER: [   // bots launch as players some days in, with what they'd own (ladder.js); w: share of launches
     {day: 1, w: 0.125, plate: 0, energy: 0, rig: 0, mk: 0, builds: 0, sets: 0, carry: 0.15, mods: 0},
     {day: 2, w: 0.05, plate: 4, energy: 1, rig: 2, mk: 0, builds: 0, sets: 0, carry: 0.35, mods: 0.5},

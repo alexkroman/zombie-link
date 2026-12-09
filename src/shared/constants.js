@@ -12,6 +12,10 @@ export const RELOAD_IDLE = 1.5;
 // a bad lead or a strafe turn them into body shots. Pellets and blasts never crit (they're position guns), nor does
 // the Seal. A pistol downs an unarmored rig in 3 crits (0.77 s) or 5 body shots (1.5 s)
 export const CRIT = { mult: 1.6, core: 5 };
+// every gun crits its own way (its rule is in gear.js, CRIT_RULES); these are the rules' numbers. sustain: that many hits
+// in a row on one target, no longer than gap apart; close and far: how far the shot flew; pinned: the target is that
+// near a wall; flank: the shot comes from the rear arc (the cosine of half of it)
+export const CRIT_AT = { sustain: { hits: 4, gap: 0.6 }, close: 160, far: 250, pinned: 20, flank: 0.5 };
 // flinch: a hit throws your aim off, up to FLINCH.spread more spread, gone FLINCH.time seconds later
 export const FLINCH = { spread: 0.085, time: 0.45 };
 
