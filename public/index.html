@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Braking Light</title>
 <link rel="stylesheet" href="/styles.css">
@@ -34,7 +35,10 @@
     <div class="stash" id="stash"></div>
     <div class="pre-loadout">
       <label class="field-lbl" for="name">1. YOUR CALLSIGN</label>
-      <input id="name" placeholder="Enter name (e.g. Kade)" maxlength="12" autocomplete="off">
+      <div class="name-row">
+        <input id="name" placeholder="Enter a callsign" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Your callsign">
+        <button id="name-roll" type="button" aria-label="Pick another random callsign" title="Random callsign">↻</button>
+      </div>
       <div class="field-lbl">2. PICK SIDE <span>Changes rig look &amp; gear</span></div>
       <div class="join-sides" id="join-sides"></div>
       <div class="field-lbl">3. STARTING RIG <span id="join-rig-hint">Free starter rig</span></div>

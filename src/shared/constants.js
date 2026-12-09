@@ -13,7 +13,7 @@ export const RELOAD_IDLE = 1.5;
 // the Seal. A pistol downs an unarmored rig in 3 crits (0.77 s) or 5 body shots (1.5 s)
 export const CRIT = { mult: 1.6, core: 5 };
 // flinch: a hit throws your aim off, up to FLINCH.spread more spread, gone FLINCH.time seconds later
-export const FLINCH = { spread: 0.12, time: 0.5 };
+export const FLINCH = { spread: 0.085, time: 0.45 };
 
 // extraction: stand on an open pad and the lift is called; everyone is told, and every rig still on the pad EXTRACT
 // seconds later leaves the city (a hit doesn't stop it: hold the pad)
@@ -37,6 +37,17 @@ export const SALVAGE_NAMES = {
   sentry:   ['SENTRY SERVOS'],
   rig:      ['RIG SALVAGE'],
 };
+// callsigns a new pilot starts with (they can change it on the join screen). None is a bot's name (the server turns those
+// into 'Raider'), a crew or buyer name from LORE.md, or longer than the 12 a name may be.
+export const PILOT_NAMES = ['Cinder', 'Flint', 'Brindle', 'Sparrow', 'Tamsin', 'Corvo', 'Marlow', 'Briar', 'Dace', 'Lark',
+  'Nico', 'Rhett', 'Soren', 'Talon', 'Vesper', 'Yara', 'Zeke', 'Bram', 'Cass', 'Dune', 'Fenn', 'Holt', 'Iver', 'Jett',
+  'Kestrel', 'Mako', 'Nyx', 'Onyx', 'Pax', 'Rue', 'Tarn', 'Vale', 'Wolfe', 'Petra', 'Linus', 'Odile', 'Calder', 'Remy',
+  'Sasha', 'Tove', 'Bastian', 'Mira', 'Esko', 'Harlan', 'Juniper', 'Lio', 'Noor', 'Ossie', 'Rafe', 'Signe', 'Teo', 'Uma',
+  'Vito', 'Wynn'];
+export const randomPilotName = (not = '', rnd = Math.random) => {
+  const pool = PILOT_NAMES.filter(n => n.toUpperCase() !== String(not).trim().toUpperCase());
+  return pool[Math.floor(rnd() * pool.length)];
+};
 // named elite Seal targets (one per sector, guards a vault, drops WARDEN CORE + boss-only Seal gear)
 export const WARDEN_NAMES = ['WARDEN-04', 'WARDEN-07', 'WARDEN-11', 'WARDEN-14'];
 // a kill pays this much salvage at once, kept even if you go down later: a downed rig is the richest salvage in the
@@ -46,11 +57,11 @@ export const KILL_BOUNTY = 100;
 // standing with each buyer (Hale for Nine, Ixil for the camp): independent per buyer ("nobody asks who you fly for").
 // Extracting, finishing bounties, and delivering buyer-wanted materials raise standing; higher ranks pay more and cut build costs
 export const STANDING_RANKS = [
-  { level: 1, name: 'NEW',        need: 0,   pay: 1,    discount: 0 },
-  { level: 2, name: 'KNOWN',      need: 40,  pay: 1.1,  discount: 0 },
-  { level: 3, name: 'TRUSTED',    need: 120, pay: 1.15, discount: 0.15 },
-  { level: 4, name: 'FAVORED',    need: 250, pay: 1.2,  discount: 0.25 },
-  { level: 5, name: 'FIRST CALL', need: 450, pay: 1.25, discount: 0.35 },
+  { level: 1, name: 'NEW',        need: 0,    pay: 1,    discount: 0 },
+  { level: 2, name: 'KNOWN',      need: 150,  pay: 1.05, discount: 0.05 },
+  { level: 3, name: 'TRUSTED',    need: 450,  pay: 1.1,  discount: 0.12 },
+  { level: 4, name: 'FAVORED',    need: 1000, pay: 1.18, discount: 0.22 },
+  { level: 5, name: 'FIRST CALL', need: 2000, pay: 1.25, discount: 0.35 },
 ];
 export const STANDING_REP = { extract: 10, bounty: [15, 25, 40] };
 export function standingRank(pts = 0) {
@@ -99,15 +110,25 @@ export const wantedOn = day => {
 };
 
 // plating: bought with salvage, for good. Each level is armor your rig always starts with (on top of any armor gear)
-export const PLATING = [{ cost: 300, ar: 10 }, { cost: 700, ar: 20 }, { cost: 1500, ar: 30 }];
+export const PLATING = [   // ten small steps (each +2), the later ones dear, so plating keeps arriving through the first month
+  { cost: 250,  ar: 2 },  { cost: 400,  ar: 4 },
+  { cost: 600,  ar: 6 },  { cost: 900,  ar: 8 },
+  { cost: 1300, ar: 10 }, { cost: 1800, ar: 12 },
+  { cost: 2400, ar: 14 }, { cost: 3100, ar: 16 },
+  { cost: 3900, ar: 18 }, { cost: 4800, ar: 20 },
+];
+export const PLATING_V = 2;   // the save format of a phone's plating level: v1 had five steps of +6, so a v1 level doubles
 export const platingAr = lvl => lvl > 0 ? PLATING[Math.min(lvl, PLATING.length) - 1].ar : 0;
 
 export const STASH_MAX = 16;
-// Rig Energy Capacity (upgraded permanently in Workshop) & Combat Mods (Destiny 2 style)
+// Rig Energy Capacity (upgraded permanently in Workshop, 5E -> 10E step-by-step like Destiny 2 armor energy) & Combat Mods
 export const ENERGY_LEVELS = [
-  { cap: 6, salvage: 0, cores: 0 },
-  { cap: 8, salvage: 250, cores: 2 },
-  { cap: 10, salvage: 500, cores: 4 },
+  { cap: 5,  salvage: 0,    cores: 0 },
+  { cap: 6,  salvage: 400,  cores: 2 },
+  { cap: 7,  salvage: 800,  cores: 4 },
+  { cap: 8,  salvage: 1500, cores: 7 },
+  { cap: 9,  salvage: 2500, cores: 10 },
+  { cap: 10, salvage: 4000, cores: 13 },
 ];
 export const energyOf = lvl => ENERGY_LEVELS[Math.max(0, Math.min(ENERGY_LEVELS.length - 1, Math.floor(+lvl) || 0))].cap;
 export const MAX_RIG_MODS = 3;
@@ -139,6 +160,6 @@ export const REACH = 400;
 export const FAR = { spread: 0.22, dmg: 0.5 };   // (dmg: the falloff floor of a gun with none of its own)
 export const ASSIST = { width: 85, cone: 0.9, sticky: { width: 110, cone: 1.1 }, tap: { width: 140, cone: 0.9 } };
 // precision lock (Destiny-style sweet spot): actively tracking dead-center within your gun's range tightens spread and crits
-export const PRECISION = { width: 22, cone: 0.24, spread: 0.6 };
+export const PRECISION = { width: 13, cone: 0.16, spread: 0.6 };
 // hit event flags (bitmask on 'h' event index 6): crit, broke armor, hit health (no armor left), downed it
 export const HIT = { CRIT: 1, BREAK: 2, HEALTH: 4, KILL: 8 };

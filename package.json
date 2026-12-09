@@ -10,7 +10,9 @@
     "test": "node --test",
     "balance": "node tools/balance.js",
     "duels": "node tools/duels.js",
+    "economy": "node tools/economy.js",
     "playtest": "node tools/playtest.js",
+    "progression": "node tools/progression.js",
     "logs": "node tools/logs.js"
   },
   "license": "ISC",

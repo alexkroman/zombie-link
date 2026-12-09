@@ -57,8 +57,11 @@ function inWall(walls, x, y, pad) {
 // Reset a fighter in place without rebuilding the physics world or scanning spawn points.
 function placeFighter(g, p, kit, plate, x, y, aim) {
   Object.assign(p, {
-    kit: { weapon: kit.weapon || 'pistol', armor: kit.armor || '', gadget: kit.gadget || '' },
-    plate: plate || 0,
+    kit: { weapon: kit.weapon || 'pistol', armor: kit.armor || '', gadget: kit.gadget || '', mods: S.cleanMods(kit.mods) },
+    build: kit.build || '',   // a build's aspect (Strider, Vanguard...) applies only with its name
+    tiers: { weapon: S.clampTier(kit.tiers?.weapon), armor: S.clampTier(kit.tiers?.armor), gadget: S.clampTier(kit.tiers?.gadget) },   // Mk I-III
+    rigMods: kit.rigMods || [], rigModFx: S.rigModEffects(kit.rigMods || []),   // Workshop combat mods
+    plate: plate || kit.plate || 0,
     hp: 100, ar: 0, x, y, lx: x, ly: y, dx: 0, dy: 0,
     state: 'in', place: 0, kills: 0, salvage: 0, relics: [], ext: 0, banked: 0, bankedRelics: 0,
     bounty: 0, sentriesDowned: 0, alone: false, stimT: 0, stimCd: 0, offer: null,
@@ -236,7 +239,7 @@ function runDuels({ rounds = 2, seed = 101 } = {}) {
 
   // 4. Combat gadgets (stim vs medic vs none, same gun + vest)
   const gadgetRounds = Math.max(4, rounds * 2);
-  const gStats = Object.fromEntries(GADGETS.map(g => [g || 'none', { w: 0, n: 0, ttk: [] }]));
+  const gStats = Object.fromEntries(GADGETS.map(g => [g || 'none', { w: 0, n: 0, ttk: [], vsNone: { w: 0, n: 0, ttk: [] } }]));
   for (let i = 0; i < GADGETS.length; i++) {
     for (let j = i + 1; j < GADGETS.length; j++) {
       const ga = GADGETS[i], gb = GADGETS[j];
@@ -247,6 +250,8 @@ function runDuels({ rounds = 2, seed = 101 } = {}) {
             const aWin = res.winner === 'A', draw = res.winner === 'draw';
             tally(gStats[ga || 'none'], aWin, draw, res.ttk);
             tally(gStats[gb || 'none'], !aWin, draw, res.ttk);
+            if (!ga) tally(gStats[gb].vsNone, !aWin, draw, res.ttk);   // head to head with no gadget
+            if (!gb) tally(gStats[ga].vsNone, aWin, draw, res.ttk);
           }
         }
       }
@@ -260,7 +265,7 @@ function runDuels({ rounds = 2, seed = 101 } = {}) {
       const ba = BUILDS[i], bb = BUILDS[j];
       for (const range of RANGES) {
         for (let r = 0; r < rounds; r++) {
-          const res = fightDuel(arenas[(r + i) % 2], G.BUILDS[ba].kit, G.BUILDS[bb].kit, { range, swap: (r + i + j) % 2 === 1, rand });
+          const res = fightDuel(arenas[(r + i) % 2], { ...G.BUILDS[ba].kit, build: ba }, { ...G.BUILDS[bb].kit, build: bb }, { range, swap: (r + i + j) % 2 === 1, rand });
           const aWin = res.winner === 'A', draw = res.winner === 'draw';
           tally(bStats[ba], aWin, draw, res.ttk);
           tally(bStats[bb], !aWin, draw, res.ttk);
@@ -269,10 +274,10 @@ function runDuels({ rounds = 2, seed = 101 } = {}) {
     }
   }
 
-  // 6. Mirror duels: TTK, first-strike advantage (0.3s jump), and permanent plating (+10/+20/+30 vs 0)
+  // 6. Mirror duels: TTK, first-strike advantage (0.3s jump), and permanent plating (levels 4/7/10 vs 0)
   const mirrorNoAr = [], mirrorAr = [];
   let firstStrikeW = 0, firstStrikeN = 0;
-  const plating = [1, 2, 3].map(lvl => ({ lvl, ar: S.platingAr(lvl), w: 0, n: 0 }));
+  const plating = [4, 7, 10].map(lvl => ({ lvl, ar: S.platingAr(lvl), w: 0, n: 0 }));   // a third, two thirds and all of it
   const mirrorRounds = Math.max(2, rounds);
   for (const weapon of LOOT_WEAPONS) {
     for (const range of RANGES) {
@@ -300,6 +305,24 @@ function runDuels({ rounds = 2, seed = 101 } = {}) {
     }
   }
 
+  // 7. Weapon mods: a gun with one mod against the same gun bare, across ranges, open and cover (cover gives ricochet walls), with and without armor
+  const modGuns = ['pistol', 'rifle', 'smg', 'scatter', 'rail', 'bouncer'];
+  const modRounds = Math.max(2, rounds * 2);
+  const mStats = Object.fromEntries(S.MOD_IDS.map(m => [m, { w: 0, n: 0, ttk: [], byGun: Object.fromEntries(modGuns.map(w => [w, { w: 0, n: 0, ttk: [] }])) }]));
+  for (const mod of S.MOD_IDS) {
+    for (const weapon of modGuns) {
+      for (const range of RANGES) {
+        for (let r = 0; r < modRounds; r++) {
+          const armor = r % 2 ? 'vest' : '';   // with and without armor: shred and magazine mods only show against armor
+          const res = fightDuel(arenas[(r >> 1) % 2], { weapon, armor, mods: [mod] }, { weapon, armor }, { range, swap: (r >> 1) % 2 === 1, rand });
+          const aWin = res.winner === 'A', draw = res.winner === 'draw';
+          tally(mStats[mod], aWin, draw, res.ttk);
+          tally(mStats[mod].byGun[weapon], aWin, draw, res.ttk);
+        }
+      }
+    }
+  }
+
   open.g.dispose();
   cover.g.dispose();
 
@@ -308,6 +331,7 @@ function runDuels({ rounds = 2, seed = 101 } = {}) {
     weaponTwins,
     armors: aStats,
     gadgets: gStats,
+    mods: mStats,
     builds: bStats,
     mirror: { noAr: mirrorNoAr, withAr: mirrorAr },
     firstStrike: { w: firstStrikeW, n: firstStrikeN },
@@ -357,7 +381,14 @@ function duelReport(res, indent = '  ') {
 
   lines.push(`${indent}combat gadgets (1v1 win % with vest):`);
   for (const [k, s] of Object.entries(res.gadgets).sort((a, b) => b[1].w / b[1].n - a[1].w / a[1].n)) {
-    lines.push(`${indent}  ${k.padEnd(10)} ${pc(s.w, s.n).padStart(4)}   (${s.n} duels)`);
+    lines.push(`${indent}  ${k.padEnd(10)} ${pc(s.w, s.n).padStart(4)}   (${s.n} duels)${k !== 'none' ? `   vs no gadget ${pc(s.vsNone.w, s.vsNone.n)}` : ''}`);
+  }
+
+  lines.push(`${indent}weapon mods (1v1 win % of gun+mod vs the same gun bare, target 50%-70%; best gun):`);
+  for (const [k, s] of Object.entries(res.mods).sort((a, b) => b[1].w / b[1].n - a[1].w / a[1].n)) {
+    const r = s.w / s.n, [bg, bs] = Object.entries(s.byGun).sort((a, b) => b[1].w / b[1].n - a[1].w / a[1].n)[0];
+    const mark = r < 0.5 ? '  LOW' : r > 0.7 ? '  HIGH' : '';
+    lines.push(`${indent}  ${S.MODS[k].name.padEnd(16)} ${pc(s.w, s.n).padStart(4)}   best on ${bg} ${pc(bs.w, bs.n)}   (${s.n} duels)${mark}`);
   }
 
   lines.push(`${indent}starter builds (1v1 win % right off the drop):`);

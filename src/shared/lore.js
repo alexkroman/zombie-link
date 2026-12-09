@@ -3,131 +3,131 @@
 const RELIC_NOTES = {
  "A FAMILY PHOTO": {
   "side": "human",
-  "story": "Five people on a porch, squinting into the sun, the youngest looking at something off to the left. It was in a safe-deposit box with the deed to a house on a street nobody at Nine can place. Someone wrote five names on the back, and later crossed one out."
+  "story": "Five people stand on a wooden porch, squinting against a bright afternoon, the smallest child turned toward something beyond the frame's left edge. It lay inside a safe-deposit box beside the deed to a house on a street no one at Nine can locate. Someone wrote five names in ink across the back, and later drew a single steady line through one of them."
  },
  "A FAMILY CORD": {
   "side": "visitor",
-  "story": "A cord with one knot for each of a lamp-line since home, thirty-six of them, the last tied the year we arrived. That line kept a cabin on Deck Three. There is room on the cord for forty more."
+  "story": "A length of braided fiber bearing thirty-six knots, one for each generation of a lamp-line since home, the final knot drawn tight the year of arrival. That line kept a cabin on Deck Three for nine hundred years. Enough unknotted thread remains at the tail for forty generations more."
  },
  "A MUSIC BOX": {
   "side": "human",
-  "story": "It plays eleven notes, then catches. A jeweler kept it in his own safe-deposit box, with a note: \"For Ana, when she's old enough.\" Hale played it over Nine's radio every night of the war, for the children."
+  "story": "Its brass comb plays eleven clear notes, then catches on a bent tooth and waits. A jeweler placed it in his own safe-deposit box with a folded slip: For Ana, when she is old enough. Hale played it over Nine's radio every evening of the war, so the children would have an hour to mark bedtime by."
  },
  "A KNOTTED SONG": {
   "side": "visitor",
-  "story": "A lullaby tied in thread, so it can ride in a rig. It's eleven notes long, and we learned it off their radio in the war. Whoever raises a child ties it into the child's first rig, and our children think the stop is part of the song."
+  "story": "A lullaby worked into fine thread so a pilot might carry it inside a rig. It runs eleven notes, taken from human radio during the war years. Whoever raises a child ties it to the rail of the child's first frame, and the shore-born believe the sudden silence is part of the tune."
  },
  "A POCKET RADIO": {
   "side": "human",
-  "story": "A pocket radio with the dial taped at the emergency band, and a strap that has been mended twice. The woman who carried it sat at the shelter doors with it at the same hour every day of the first year, writing in a notebook. Nine has the radio, and has never found the notebook."
+  "story": "A small receiver with its tuning dial taped across the emergency band and a cloth strap mended twice with fishing line. The woman who owned it sat beside the shelter doors at the same hour every day of the first year, copying into a spiral notebook. Nine kept the radio, though the notebook was left behind in the move."
  },
  "A VISITOR LETTER": {
   "side": "visitor",
-  "story": "The letter we sent after the Night: who we are, why our drive pointed at them, and that we never fired. We read it on their emergency band at the same hour every day for a year. This copy rode in a rig through the war, and its first knots are worn smooth from checking."
+  "story": "The message we sent after the Night: who we were, why our drive had pointed toward the shore, and that we had fired no weapon. We read it aloud on their emergency band at the same hour every day for a full year. This copy rode inside a rig through the war, its opening knots worn smooth by fingers checking the thread."
  },
  "A PAPER CRANE": {
   "side": "human",
-  "story": "A bird folded from a page of evacuation instructions; you can still read step four on one wing. Nine has made four hundred and twelve of them since, and stopped keeping the reason. This is the first, and one of its folds goes the wrong way."
+  "story": "A bird folded from a yellow sheet of civil-defense evacuation orders; step four remains legible along the underside of one wing. Nine has folded four hundred and twelve cranes since, and long ago stopped naming the occasion. This is the first one made, and its left wing turns backward where the folder's thumb slipped."
  },
  "A THREAD CRANE": {
   "side": "visitor",
-  "story": "A paper bird copied in thread by an operator who found one in a wreck. She got one wing wrong, and every copy since has kept the mistake. We don't know what the humans use them for; ours hang by the air plant and turn when it is working."
+  "story": "A paper bird copied in stiffened cord by a pilot who pulled the original from a burned wreck. She reversed the fold of one wing, and every bird tied in the camp since has preserved her error. We do not know what purpose the humans keep them for; ours hang beside the air-plant intakes and turn while the fans draw."
  },
  "A GLASS FEATHER": {
   "side": "human",
-  "story": "Beach sand melted into the shape of a feather, clear at the quill and smoked at the tip. Nine says a warhead meant for the port fell short and did it. A diver sold the pieces as charms through the war, and kept the best one."
+  "story": "Pale beach sand fused into the shape of a gull's primary feather, clear at the quill and smoked gray toward the tip. Nine teaches that a warhead bound for the port fell short and vitrified the shore. A diver gathered the pieces to sell as charms through the war, and kept the cleanest one for himself."
  },
  "A HULL TILE": {
   "side": "visitor",
-  "story": "A tile from the Ember's skin, with glass fused to one face. The section it came from burned up on the way down, with fourteen aboard, and never reached the ground: we watched it go. One of our rigs found this a long way inland, and we cannot say how it got there."
+  "story": "A ceramic plate from the Ember's outer skin, one face glazed with melted silica. The hull section it belonged to broke apart in upper air with fourteen people aboard, and we watched it burn before it could reach the ground. One of our rigs lifted this from dry earth far inland, and we cannot account for the distance."
  },
  "A MESSAGE BOTTLE": {
   "side": "human",
-  "story": "The note inside says the water is still good at the north pier, and to tell everyone. It washed up in the first spring, and the pier's water had gone bad by the time anyone went. Nine kept the bottle, and corked it again."
+  "story": "The folded slip inside reads that the water at the north pier still runs sweet, and asks the finder to pass word along the coast. It came ashore during the first spring, though by the time anyone walked to the pier the well had already turned bitter. Nine kept the bottle and pressed the cork back in."
  },
  "A MESSAGE FLOAT": {
   "side": "visitor",
-  "story": "A sealed float the size of a fist, with the letter tied inside. We dropped forty into their sea in the first year. This one was opened once, carefully, and closed again by someone with different hands."
+  "story": "A sealed buoy the size of a closed hold, with our letter knotted inside its hollow core. We dropped forty into their coastal waters during the first year. This one was unsealed once with care, and closed again by hands that did not know our twist."
  },
  "A DOG TAG": {
   "side": "human",
-  "story": "A name, a number, a blood type. Scratched into the back, with something not made for scratching: IT WASN'T THEM. The chain was cut, not broken."
+  "story": "A stamped name, a service number, and a blood type on thin steel. Scratched across the reverse with the point of a nail or a knife: IT WASN'T THEM. The beaded chain was severed cleanly with wire cutters, not snapped."
  },
  "A WOVEN NAME": {
   "side": "visitor",
-  "story": "A human's name, tied in thread, copied letter by letter by someone who couldn't read it. In the fourth year a human walked toward one of our rigs by the river with empty hands, and did not reach it. We tie the names of our dead into our rigs, and this was the first that wasn't ours."
+  "story": "A human name knotted in cord, copied stroke by stroke by a pilot who could not read the letters. In the fourth year a human walked toward one of our rigs by the river with both hands held open and empty, and fell before reaching it. We tie the names of our dead into our frames, and this was the first name that did not belong to a lamp-line."
  },
  "A BENT MEDAL": {
   "side": "human",
-  "story": "For Valor in the Defense of the Upper Districts. Every crew at one battery got one in the first year, and most are still worn at Nine on the day of the Night. This one is bent double, and it took a vise to do it."
+  "story": "For Valor in the Defense of the Upper Districts, cast in heavy bronze on a faded ribbon. Every crew member at one Ridgeline battery received one in the first year, and most still pin it to their coats on the day of the Night. This one has been folded nearly double, with the jaw-marks of a bench vise bitten into the rim."
  },
  "A WATCH LOG": {
   "side": "visitor",
-  "story": "Ixil's watch log for the Night, tied as it happened. The knots get closer together as it goes, and every span ends in the same short one. Ixil had a copy tied into every rig in the war, in case a human ever asked what it says."
+  "story": "Ixil's watch record for the Night, knotted as the hours passed. The knots crowd tighter together toward the end, and every span closes on the same short mark for hull breach. Ixil had a copy tied into every rig during the war, in case a human ever asked what had been seen from above."
  },
  "A BUS PASS": {
   "side": "human",
-  "story": "Good for the month of the Night, on Route 9. That night the last Route 9 bus went past the end of its line with forty people on board, and stopped under the interchange at Exit Nine. The driver has never asked for the pass back."
+  "story": "A laminated card valid for the month of the Night on Route 9. That evening the final Route 9 bus drove past the end of its line with forty passengers aboard and came to rest beneath the concrete interchange at Exit Nine. The driver has never asked for the pass back."
  },
  "A SHUTTLE LIST": {
   "side": "visitor",
-  "story": "Forty names for the first shuttle down, chosen by lot. No shuttle flew. Thessa is the lamp of one of the forty, and tied the list into her rig so the names would be on the ground."
+  "story": "Forty names chosen by lot for the first crewed shuttle down to the shore. No shuttle ever left the bay. Thessa carries the lamp of one of the forty, and tied the list into her rig so their names would at least touch the ground."
  },
  "A DOOR KEY": {
   "side": "human",
-  "story": "To apartment 4C, 31 Alder Street, which isn't standing anymore. Its owner left a spare in a safe-deposit box before going to stay with a sister for a week, the week of the Night. Operators try it in doors anyway."
+  "story": "A brass key to Apartment 4C, 31 Alder Street, a building that fell in the first week of fires. Its owner left the spare in a safe-deposit box before traveling to stay with a sister for a week—the week of the Night. Pilots still try it in intact apartment locks when they pass one."
  },
  "A DECK THREE KEY": {
   "side": "visitor",
-  "story": "The Ember was built without locks. When Deck Three's air began to fail, we sealed it and made a key, the first in nine hundred years, so nobody would go back for their things. Someone who had lived there carried a copy in their rig."
+  "story": "The Ember was built without locks, for on a ship every door belongs to the whole hull. When Deck Three's air began to fail, we sealed the bulkhead and cut a key—the first in nine hundred years—so no one would slip back for what they had left behind. Someone who had slept on that deck carried a copy in their rig."
  },
  "A ROAD ATLAS": {
   "side": "human",
-  "story": "A route highlighted in yellow to Lake Ellery, and a coffee ring on page 40. The first interchange out of the city is circled in pen, and the atlas numbers it Exit 31. A family meant to drive that way the morning after the Night."
+  "story": "A highway map with a route to Lake Ellery traced in yellow marker, and a pale coffee ring drying across page forty. The first interchange outside Carrow is circled in ballpoint pen, where the print numbers it Exit 31. A family meant to take that road the morning after the Night."
  },
  "A VOYAGE MAP": {
   "side": "visitor",
-  "story": "The Ember's route, nine hundred years long, tied on one cord: you read it by pulling it through your hold, and it takes most of a day. Near the end there are two knots for the landing, side by side, and only the second is true. We tied a copy into the first rigs we built."
+  "story": "The Ember's nine-hundred-year passage knotted along one continuous cord; drawn through a hold from end to end, it takes most of a day to read. Near the final span sit two knots for the landing, side by side, and only the second one is true. We tied a copy into the first rigs we sent down."
  },
  "A FIELD NOTE": {
   "side": "human",
-  "story": "One page, folded small enough for a boot: \"Six of them, blowing a horn over and over, like they wanted us to hear.\" The rest of the notebook is still at Four."
+  "story": "A single ruled page folded small enough to ride inside a boot: \"Six of them, blowing a horn over and over, like they wanted us to hear.\" The rest of the notebook remains at Exit Four."
  },
  "A LANDING LAMP": {
   "side": "visitor",
-  "story": "A cabin lamp with a carrying loop tied on, and the wick burned almost to nothing. The six took it down with them at Four, lit. It is the only thing of theirs that has come back to us."
+  "story": "A cabin lamp fitted with a braided carrying loop, its wick burned down to the brass collar. The six carried it down with them at Four, lit against the dawn. It is the only thing they brought that has returned to us."
  },
  "A CEASEFIRE FLAG": {
   "side": "human",
-  "story": "A white sheet on a pipe, with two holes burned through it. In the fifth year a Nine operator walked a rig toward a Visitor rig by the river carrying it, and the Visitor rig fired. Nine's crews pulled it out of the wreck themselves."
+  "story": "A cotton bedsheet lashed to a length of copper pipe, with two blackened holes burned through its center. In the fifth year a Nine pilot walked a rig toward a Visitor frame by the river holding it upright, and the Visitor frame opened fire. Nine's crews dragged it back out of the wreckage themselves."
  },
  "A WHITE RAG": {
   "side": "visitor",
-  "story": "A strip of white cloth, knotted to tie on a limb. In the fifth year a human rig came at one of ours by the river behind a white sheet, and fired from behind it; when we learned what white cloth is supposed to mean to them, we gave every rig a strip. The oldest strips were all cut from one sheet."
+  "story": "A narrow strip of white cloth, knotted at one end to tie around a rig's limb. In the fifth year a human rig advanced on one of ours by the river behind a white sheet and fired from its cover; once we learned what white cloth is meant to signify among them, we issued a strip to every frame. The oldest strips in the camp were all cut from a single sheet."
  },
  "A HEADSET": {
   "side": "human",
-  "story": "An operator's headset, the foam on the left ear worn through. The rig it drove has been walking on its own for nine years, caching what it loots in one vault, under a war order nobody cancelled. This was in the vault, with the cord cut."
+  "story": "A pilot's headset, the foam cushion over the left ear worn down to the plastic shell. The rig it once guided has walked Carrow alone for nine years, caching its salvage in one bank vault under a war order no one rescinded. This lay inside that vault, its cable cleanly severed."
  },
  "A COLD STAR-LAMP": {
   "side": "visitor",
-  "story": "A cabin lamp, never lit on the shore. Its operator sent it down in their rig, and the rig kept working for a year after they died, caching what it found the way it was told to. There is a place kept for it in the corridor."
+  "story": "A cabin lamp whose wick has never been lit on the shore. Its pilot sent it down inside their rig, and the frame went on working for a year after the pilot died, caching what it gathered as it had been instructed. A hook remains open for it in the camp's corridor."
  },
  "A RED KITE": {
   "side": "human",
-  "story": "A twelve-year-old flew it off a roof in the first spring, while the sky was still brown, so anyone alive would see where people were. She flew it every clear day for a month. The family carried it to Nine with the string knotted to a chair leg."
+  "story": "A twelve-year-old flew it from a flat roof during the first spring, while the sky hung brown with ash, so anyone left alive would see where people were. She sent it up every clear afternoon for a month. Her family brought it with them to Nine, the twine still knotted to a wooden chair leg."
  },
  "A SIGNAL MIRROR": {
   "side": "visitor",
-  "story": "A hand mirror from a cabin on the Ember. In the first spring someone held it to a window on every pass for a month, flashing at one red speck on a brown coast. There are twenty-nine scratches on the back."
+  "story": "A small hand mirror from a cabin aboard the Ember. During the first spring someone held it to a viewport on every pass for a month, flashing sunlight toward one red speck on a brown coast. Twenty-nine tally marks are scratched into the silvering on the back."
  },
  "A WEATHER VANE": {
   "side": "human",
-  "story": "An iron rooster with a deed number stamped under one foot. A family took it down from their farm in the hills east of the city in the first year, meaning to put it back up. Their grandchildren at Nine can point to the ridge from the overpass."
+  "story": "A cast-iron rooster with a county deed number stamped beneath one claw. A family unbolted it from their barn in the hills east of Carrow during the first year, intending to set it back up when the rain cleared. Their grandchildren at Nine can still point out the ridge from the overpass."
  },
  "A SEED CASE": {
   "side": "visitor",
-  "story": "Four hundred cells, each the size of a seed, scorched down one side. Every catch is open. It rode on the first machine we sent to the hills."
+  "story": "A tray of four hundred cells, each sized to hold a single pioneer seed, its outer rim scorched black along one edge. Every brass catch stands open. It rode on the first planting machine we lowered into the east hills."
  }
 };
 // operator logs on the launch screen: your own side's, and now and then a line that reads either way
@@ -396,7 +396,7 @@ const BOUNTIES = {
    "pay": 400,
    "goal": "kills",
    "n": 2,
-   "why": "Fewer rigs in the city means more left for Nine's next window."
+   "why": "Fewer rigs in the city leave more for Nine's next window."
   },
   {
    "id": "three",
@@ -405,7 +405,7 @@ const BOUNTIES = {
    "pay": 400,
    "goal": "kills",
    "n": 3,
-   "why": "Nine pays most for a city with nobody else in it."
+   "why": "Nine pays most for a city with no one else in it."
   },
   {
    "id": "council",
@@ -414,7 +414,7 @@ const BOUNTIES = {
    "pay": 200,
    "goal": "relics",
    "n": 1,
-   "why": "The council pays for relics, and nobody at Nine asks why."
+   "why": "The council pays for relics, and no one at Nine asks why."
   },
   {
    "id": "bank",
@@ -423,7 +423,7 @@ const BOUNTIES = {
    "pay": 200,
    "goal": "vaults",
    "n": 1,
-   "why": "Bank vaults hold what the war cached, and Nine wants it before the Visitors get it."
+   "why": "Bank vaults hold what the war cached, and Nine wants it before the Visitors reach it."
   },
   {
    "id": "sweep",
@@ -441,7 +441,7 @@ const BOUNTIES = {
    "pay": 100,
    "goal": "sentries",
    "n": 1,
-   "why": "A sentry is a security robot full of good parts."
+   "why": "A sentry is a security robot full of sound parts."
   },
   {
    "id": "quick",
@@ -451,7 +451,7 @@ const BOUNTIES = {
    "goal": "fast",
    "n": 90,
    "min": 100,
-   "why": "Nine pays more for a load that gets out before the fighting starts."
+   "why": "Nine pays more for a load that clears the wall before the fighting starts."
   },
   {
    "id": "scratch",
@@ -460,7 +460,7 @@ const BOUNTIES = {
    "pay": 400,
    "goal": "unhurt",
    "n": 100,
-   "why": "A rig that comes home whole costs Nine nothing to fix."
+   "why": "A rig that comes home whole costs Nine nothing to mend."
   },
   {
    "id": "hold",
@@ -488,7 +488,7 @@ const BOUNTIES = {
    "pay": 200,
    "goal": "banked",
    "n": 200,
-   "why": "The air plants need filters, pumps and copper, every week."
+   "why": "The air-plants need filters, pumps, and copper every week."
   },
   {
    "id": "catalyst",
@@ -496,7 +496,7 @@ const BOUNTIES = {
    "desc": "GET OUT WITH A FULL BAG",
    "pay": 200,
    "goal": "full",
-   "why": "The air plants' catalyst comes out of old cars' exhausts, a little from each."
+   "why": "The air-plants' catalyst comes out of old cars' exhausts, a pinch from each."
   },
   {
    "id": "rag",
@@ -514,7 +514,7 @@ const BOUNTIES = {
    "pay": 400,
    "goal": "unhurt",
    "n": 150,
-   "why": "A rig that comes back without a scratch needs no parts, and the camp has none to spare."
+   "why": "A rig that returns unmarked needs no parts, and the camp has none to spare."
   },
   {
    "id": "watchers",
@@ -541,7 +541,7 @@ const BOUNTIES = {
    "pay": 200,
    "goal": "relics",
    "n": 1,
-   "why": "The camp studies every human thing it can get, to understand the people it lives beside."
+   "why": "The camp studies every human thing it can obtain, to understand the people it lives beside."
   },
   {
    "id": "vaults",
@@ -550,7 +550,7 @@ const BOUNTIES = {
    "pay": 400,
    "goal": "vaults",
    "n": 2,
-   "why": "Some of the vaults hold what the camp's own rigs cached in the war."
+   "why": "Some vaults hold what the camp's own rigs cached during the war."
   },
   {
    "id": "glean",
@@ -559,7 +559,7 @@ const BOUNTIES = {
    "pay": 100,
    "goal": "crates",
    "n": 8,
-   "why": "The Visitors' rigs were built to work a field row by row, and that is how the camp wants a block worked."
+   "why": "Visitor rigs were built to work a field row by row, and that is how the camp wants a block worked."
   },
   {
    "id": "guns",
@@ -569,7 +569,7 @@ const BOUNTIES = {
    "goal": "fast",
    "n": 120,
    "min": 150,
-   "why": "The camp would rather have a small load early than lose a big one late."
+   "why": "The camp would rather have a small load early than lose a large one late."
   },
   {
    "id": "deep",
@@ -579,7 +579,7 @@ const BOUNTIES = {
    "goal": "late",
    "n": 30,
    "min": 100,
-   "why": "In the last half-minute the other crews have gone, and a careful rig works uncontested."
+   "why": "In the final half-minute the other crews have gone, and a careful rig works uncontested."
   },
   {
    "id": "last",
@@ -587,7 +587,7 @@ const BOUNTIES = {
    "desc": "BE THE LAST RIG STANDING",
    "pay": 400,
    "goal": "last",
-   "why": "When no other rig is left in the sector, every part on the ground goes to the air plants."
+   "why": "When no other rig remains in the sector, every part on the ground goes to the air-plants."
   },
   {
    "id": "heavy",
@@ -607,18 +607,18 @@ const BUYERS = {
 };
 // gun and attachment origins, taken word for word from LORE.md (Guns and attachments)
 const GUN_NOTES = {
-  pistol:   "The standard Compact forearm sidearm, bolted into every surplus humanoid frame before it left the factory. Short, reliable, and stamped in the hundreds of thousands for quiet-war patrols.",
+  pistol:   "The standard Compact forearm sidearm, bolted into every surplus humanoid frame before it left the factory. Short, reliable, stamped by the hundreds of thousands for quiet-war patrols.",
   rifle:    "The quiet wars' line rifle, stamped by the tens of thousands in Compact and Union depots. Built to trade fire down depot lanes at mid range and keep cycling in dust.",
   scatter:  "A close-quarters breach gun built for factory-floor and stairwell fights in the border wars. Heavy recoil, short reach, six heavy shot per cycle.",
-  smg:      "Not a weapon at all—a high-speed steel-decking riveter from Carrow's high-rise sites, with the contact safety wired down so it sprays fasteners down a street.",
-  bouncer:  "Carrow municipal riot-control gear, built to skip hard composite slugs round street corners and behind barricades. The city's precinct lockers were still full of them when the gates shut.",
-  frag:     "A Compact squad-support launcher built to lob slow, high-explosive shells over low walls and into sandbag bunkers. Heavy enough that a rig braces hard before it fires.",
+  smg:      "Not a weapon at all—a high-speed steel-decking riveter from Carrow's high-rise sites, its contact safety wired down so it sprays fasteners down a street.",
+  bouncer:  "Carrow municipal riot-control gear, built to skip hard composite slugs around street corners and behind barricades. The city's precinct lockers were still full of them when the gates shut.",
+  frag:     "A Compact squad-support launcher built to lob slow, high-explosive shells over low walls and into sandbag bunkers. Heavy enough that a rig braces hard before firing.",
   nailer:   "A framing driver from the port and rail yards, wound to sink steel spikes through hardwood and I-beam webs. Straight, flat, and built to punch clean through one frame into the next.",
   rail:     "The quiet wars' anti-rig rifle. Slow to charge and heavy on the leg servos, built to drop another machine across an open yard in two shots before it could duck behind a wall.",
   thorn:    "A light seed-injector built to drive pioneer seed into packed dirt and gravel without a rig having to kneel. Every Visitor frame starts with one on its lower rail.",
   chorus:   "A rapid-cycling hull-repair riveter from the Ember's maintenance decks, built to stitch patch plate over micrometeorite scars. High rate, sharp bite against metal plating.",
-  bloom:    "A wide-bore broadcast planter built to puff six coated pioneer seeds at once across broken rock. The hard seed hulls skip off flat stone before they settle.",
-  swarm:    "A fine-bore root-aerator and nutrient injector pulled from the ship's hydroponics bays, with the depth stop ground off so its needles fly fast and straight through thin casing.",
+  bloom:    "A wide-bore broadcast planter built to puff six coated pioneer seeds at once across broken rock. The hard seed hulls skip off flat stone before settling.",
+  swarm:    "A fine-bore root-aerator and nutrient injector pulled from the ship's hydroponics bays, its depth stop ground off so its needles fly fast and straight through thin casing.",
   echo:     "A long-arm sealant and splice launcher from the Ember's cargo trusses, built to bank a patch plug off a girder into a joint a straight line could not reach.",
   pod:      "A heavy pioneer-pod launcher built to lob a whole soil-binder cluster from a ridge onto a crater floor. Slow in the air, wide when it bursts.",
   spear:    "A focused cutting laser from the Ember's shipwright bays, built to slice structural ribs clean through in vacuum. It hums instead of banging and leaves no brass on the asphalt.",
@@ -649,10 +649,10 @@ const DOCUMENTS = [
     note: '',
     body: [
       'WELCOME TO EXIT NINE',
-      "On the Night of Two Suns, the ship arrived with its fire pointed at us, and the cities burned. We call them the Visitors because we never learned what they call themselves. Their ship was crippled that night. It's still up there, empty: you can watch it cross the sky. What's left of them came down at the east wall, and Nine's rigs kept them there.",
-      "If you go to work on the wall: you will hear them on the wall channel. Don't answer.",
-      'Do not go into the cities. The dust will kill you. The Seal will kill you sooner. Do not drink from the ground. Drink from the purifiers. The purifiers work because operators bring back parts.',
-      'You will hear a lot of stories. Remember this one: we did not start it.',
+      "On the Night of Two Suns, the ship arrived with its fire turned toward us, and the cities burned. We call them the Visitors because we never learned what they call themselves. Their ship was crippled that night. It still crosses the sky, empty: you can watch it at dusk. What was left of them came down beneath the east wall, and Nine's rigs held them there.",
+      'If you go to work on the wall: you will hear them on the wall channel. Do not answer.',
+      'Do not enter the cities. The dust will kill you. The Seal will kill you sooner. Do not drink from the ground. Drink from the purifiers. The purifiers run because operators bring back parts.',
+      'You will hear many stories. Keep this one: we did not start it.',
     ],
   },
   {
@@ -662,7 +662,7 @@ const DOCUMENTS = [
     title: 'What every Visitor child is told',
     note: '',
     body: [
-      "The ones who raised you were born on the Ember. You were born on the shore, and you cannot breathe it. We made our home dark, and we left it. We came nine hundred years to the shore. We told them who we were. Their fire reached us an hour before we did. When the Ember's air ran out, we came down beside their dead city, because they would not come there. There are fewer of us every year. The air plants are old, and we seal another room. We fought them for twelve years with machines, and never saw one. Now they live along the same wall, and we still have not. We go into their city for what we need. They go in for the same. That is all there is between us.",
+      "Those who raised you were born on the Ember. You were born on the shore, and you cannot breathe it. We made our home dark, and we left it. We crossed nine hundred years to reach the shore. We told them who we were. Their fire reached us an hour before we arrived. When the Ember's air failed, we came down beside their dead city, because they would not come there. There are fewer of us each year. The air-plants are old, and we seal another room. We fought them for twelve years with machines, and never saw one. Now they live along the same wall, and still we have not. We go into their city for what we need. They go in for the same. That is all that stands between us.",
     ],
   },
   {
@@ -672,9 +672,9 @@ const DOCUMENTS = [
     title: 'Decoded transmission, classified',
     note: 'a printout from a bank vault, stamped and initialed',
     body: [
-      'WE ARE TWELVE THOUSAND PEOPLE. WE HAVE NO WEAPONS. WE HAVE TO SLOW DOWN, AND WHILE WE DO, OUR FIRE WILL POINT AT YOU. WE ARE SORRY. WE WILL TURN IT AWAY FROM YOUR CITIES AS SOON AS WE CAN.',
-      'Assessment: consistent with a genuine message. Also consistent with deception. Do not release.',
-      "(In another hand, initialed:) I think it's true. Do not release.",
+      'WE ARE TWELVE THOUSAND PEOPLE. WE HAVE NO WEAPONS. WE MUST SLOW DOWN, AND WHILE WE DO, OUR FIRE WILL POINT AT YOU. WE ARE SORRY. WE WILL TURN IT AWAY FROM YOUR CITIES AS SOON AS WE CAN.',
+      'Assessment: consistent with a genuine message. Equally consistent with deception. Do not release.',
+      '(In another hand, initialed:) I believe it is true. Do not release.',
     ],
   },
   {
@@ -682,9 +682,9 @@ const DOCUMENTS = [
     set: 'SIGNALS',
     side: 'visitor',
     title: 'The count',
-    note: 'a cord that hangs in the open on Deck One with every other decision, in knot-forms nobody has taught the children to read',
+    note: 'a cord hanging in the open on Deck One with every other decision, in knot-forms no one has taught the children to read',
     body: [
-      'The long way: eleven more years, and our fire never on them. The count says three thousand of us do not see the ground. The short way: one year, and our fire on them at the end. We tell them first, and we ask. Of those old enough: for the short way, five thousand two hundred. For the long way, three thousand and some. We told them. We did not wait to hear what they would say.',
+      'The long way: eleven more years, and our fire never turned on them. The count says three thousand of us do not see the ground. The short way: one year, and our fire on them at the end. We tell them first, and we ask. Of those old enough: for the short way, five thousand two hundred. For the long way, three thousand and some. We told them. We did not wait to hear what they would say.',
     ],
   },
   {
@@ -694,9 +694,9 @@ const DOCUMENTS = [
     title: "Juno's log",
     note: '',
     body: [
-      "The Visitor rig by the river again. It didn't shoot. It hung over the water, low, and looked at the far bank, where the pale flowers are. It stayed there a long time.",
-      "Next launch, a Visitor rig shot me down by the overpass. Maybe it wasn't the same one. I can't tell them apart.",
-      "Later: found a Visitor wreck in the ruins with a strip of their thread-writing on it. Someone on the east run talked me through it on the channel, one knot at a time, while I held it. They didn't ask why. It's my call sign. It's next to theirs.",
+      'The Visitor rig by the river again. It did not fire. It hung low over the water and watched the far bank, where the pale flowers grow. It stayed there a long time.',
+      'Next launch, a Visitor rig shot me down by the overpass. Perhaps it was not the same one. I cannot tell them apart.',
+      'Later: found a Visitor wreck in the ruins with a strip of their thread-writing tied to it. Someone on the east run read it to me over the channel, one knot at a time, while I held it. They did not ask why. It is my call sign. It sits beside theirs.',
     ],
   },
   {
@@ -706,9 +706,9 @@ const DOCUMENTS = [
     title: "Thessa's log",
     note: '',
     body: [
-      "Deck Seven's air is thinner than last cycle, and I'm on the wall three shifts in four. Three more of us couldn't breathe it. The air plant needs filters and copper. The city has both.",
-      "Today a human rig passed me in the ruins carrying a music box. It stopped and looked at me. I didn't shoot. It didn't shoot. Then a third rig came and we all shot.",
-      'The human rig still had the music box when it went down. I went back and looked.',
+      "Deck Seven's air is thinner than last cycle, and I am on the wall three shifts in four. Three more of us could not breathe it. The air-plant needs filters and copper. The city holds both.",
+      'Today a human rig passed me in the ruins carrying a music box. It halted and looked at me. I did not fire. It did not fire. Then a third rig came round the corner and we all fired.',
+      'The human rig still held the music box when it fell. I went back and looked.',
     ],
   },
   {
@@ -718,7 +718,7 @@ const DOCUMENTS = [
     title: 'Last broadcast, WKRL 88.1, the Night of Two Suns',
     note: '',
     body: [
-      "—on every channel now. They're saying launches. They're saying it's not a drill. They're saying — they don't know whose. If you can hear this, get below ground. Get below ground now. We're getting reports from the— [static]",
+      '—on every band now. They are saying launches. They are saying it is not a drill. They are saying—they do not know whose. If you can hear my voice, get below ground. Get below ground now. We are getting word from the— [static]',
     ],
   },
   {
@@ -729,8 +729,8 @@ const DOCUMENTS = [
     note: '',
     body: [
       'To the Council of Exit Nine. Not for posting.',
-      'The launch records from the Ridgeline site are decrypted and filed. They do not match the school text.',
-      'This office recommends the file remain sealed until Purifier 4 is back at capacity, and reviewed then.',
+      'The launch records from the Ridgeline site have been decrypted and filed. They do not agree with the school text.',
+      'This office recommends the file remain sealed until Purifier 4 returns to full capacity, and be reviewed then.',
       'Read and sealed. Pell, for the Council.',
     ],
   },
@@ -741,9 +741,9 @@ const DOCUMENTS = [
     title: "Ixil's testimony",
     note: '',
     body: [
-      'I was on watch when it came. We had been listening to them for thirty years, and talking to them for one. That night every voice on their radio was frightened, and then they stopped, one city at a time.',
-      'Then a light, and the ship was open in a hundred places.',
-      'People ask me what the humans are like. I have heard ten thousand of their songs. I have never met one. I have only met their fire.',
+      'I was on watch when it came. We had listened to them for thirty years, and spoken to them for one. That night every voice on their radio was afraid, and then they ceased, one city at a time.',
+      'Then a light, and the ship stood open in a hundred places.',
+      'People ask me what the humans are like. I have heard ten thousand of their songs. I have never met one. I have met only their fire.',
     ],
   },
   {
@@ -761,7 +761,7 @@ const DOCUMENTS = [
     set: 'THE CITY',
     side: 'seal',
     title: 'Schedule change',
-    note: 'on a newer card, under the notice, in one lift out of many, dated the eleventh year after the Night',
+    note: 'on a newer card beneath the notice, in one lift out of many, dated the eleventh year after the Night',
     body: [
       'STAND-DOWN REDUCED TO THREE MINUTES. SECURITY UNITS TO PROTECT DEPOSIT VAULTS FIRST. AUTHORIZED: RELAY MAST, NORTH WALL.',
     ],
@@ -773,7 +773,7 @@ const DOCUMENTS = [
     title: 'Exit Four field note, second year',
     note: '',
     body: [
-      "Their ship came down past the mill at dawn, sounding something like a siren. We'd seen what the last one did to the cities. We didn't wait to find out what this one wanted.",
+      'Their craft came down past the mill at dawn, sounding something like a siren. We had seen what the last one did to the cities. We did not wait to ask what this one wanted.',
     ],
   },
   {
@@ -783,8 +783,8 @@ const DOCUMENTS = [
     title: 'The landing party',
     note: '',
     body: [
-      'Six of us went down in the second year, in a cargo lander we had fitted with seats and air. We sounded the greeting ahead of us, as loud as the horn would go. We heard it reach the ground.',
-      'Then we heard nothing. There are six lamps for them in the corridor.',
+      'Six of us went down in the second year, in a cargo lander fitted with seats and air. We sounded the greeting ahead of us, as loud as the horn would carry. We heard it reach the ground.',
+      'Then we heard nothing. Six lamps hang for them in the corridor.',
     ],
   },
   {
@@ -816,7 +816,7 @@ const DOCUMENTS = [
     title: 'Field log, ninth year',
     note: '',
     body: [
-      "We broke the machine yard at the seventh exit. Four big machines under a roof, built from the city's parts, guarded day and night. No rigs have come out of it since. We still do not know what it built.",
+      "We broke the machine yard at the seventh exit. Four large machines under a roof, built from the city's parts, guarded day and night. No rigs have come out of it since. We still do not know what it made.",
     ],
   },
   {
@@ -826,9 +826,9 @@ const DOCUMENTS = [
     title: 'Field report: Visitor wreck, the yard (Kade)',
     note: '',
     body: [
-      'A cargo pod. It came down with the debris on the Night and buried itself in the yard. Opened the belly. No weapons, no mounts, no racks for any. Hundreds of sealed cells, each one made to hold something about the size of a seed.',
-      'All the cells were open. Empty. Whatever was in them is out.',
-      "Assessment: it wasn't built for war. I don't know what it was built for.",
+      'A cargo pod. Came down with the debris on the Night and buried itself in the yard. Opened the belly. No weapons, no mounts, no racks for any. Hundreds of sealed cells, each sized to hold something about the measure of a seed.',
+      'Every cell stood open. Empty. Whatever was inside is out.',
+      'Assessment: it was not built for war. I do not know what it was built for.',
     ],
   },
   {
@@ -838,7 +838,7 @@ const DOCUMENTS = [
     title: 'Field log, fifth year',
     note: '',
     body: [
-      'The humans burned the east valley again. That was three seasons of planting. We will plant again, further up. We are fitting the cutters to keep their machines off the fields.',
+      'The humans burned the east valley again. Three seasons of planting gone. We will sow again, higher up. We are fitting the cutters to keep their machines off the fields.',
     ],
   },
   {
@@ -847,10 +847,10 @@ const DOCUMENTS = [
     minRelics: 24,
     side: 'human',
     title: 'North mast logbook, extracts',
-    note: 'on the high shelf by the board, in one steady hand',
+    note: 'on the high shelf beside the board, in one steady hand',
     body: [
       'NIGHT +14. Inside phone at West Gate rang six times. Act forbids manual lift release during core containment. Logged, unanswered.',
-      'NIGHT +29. Inside phones quiet since 0400. East and south crews gone. Holding the board.',
+      'NIGHT +29. Inside phones silent since 0400. East and south crews gone. Holding the board.',
       'YEAR 11, DAY 190. Stand-down cut from 60m to 3m, vaults prioritized. Entered with relay override. Ines asked so Carrow would last for the child. Keyed it in. —O.',
     ],
   },
