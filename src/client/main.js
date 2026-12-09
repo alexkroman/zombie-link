@@ -493,7 +493,7 @@ function renderBuilds() {
     <div class="front">
       <input .value=${pilotName()} maxlength="12" placeholder="Callsign" aria-label="Your callsign" spellcheck="false" autocomplete="off"
         @focus=${e => e.target.select()} @change=${e => setName(e.target.value)} @keydown=${e => { if (e.key === 'Enter') e.target.blur(); }}>
-      <button class="roll" aria-label="Pick another random callsign" @pointerdown=${tap(() => setName(S.randomPilotName(pilotName())))}>↻</button>
+      <button class="roll" aria-label="Pick another random callsign" @pointerdown=${tap(() => setName(S.randomPilotName(pilotName())))}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12v12H2z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 4.5h2v2h-2zM9.5 4.5h2v2h-2zM7 7h2v2H7zM4.5 9.5h2v2h-2zM9.5 9.5h2v2h-2z" fill="currentColor"/></svg></button>
       <button class="watch" @pointerdown=${tap(nextWatch)}><b>${watchName() ? `WATCHING ${watchName()}` : 'WATCHING THE CITY'}</b><span>NEXT RIG ›</span></button>
     </div>
     <button class="launch" @pointerdown=${tap(launch)}>${launching ? 'LAUNCHING...' : 'LAUNCH INTO THE CITY'}<span>${cur.name} · ${pickedJob.name} · ${curCostTxt}</span></button>
@@ -1730,7 +1730,7 @@ class Battle {
     render(html`
       ${live ? html`
         <div class="plate top-c">
-          <div class="rigs">${st.alive} RIGS · ${st.people} ONLINE</div>
+          <div class="rigs">${st.alive} ${st.alive === 1 ? 'RIG' : 'RIGS'} IN THE CITY</div>
           <div class="dir" style="color:${dirCol}">${dirTxt}</div>
         </div>
         <div class="plate top-r">KILLS ${self.kills || 0}</div>

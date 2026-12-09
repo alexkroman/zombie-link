@@ -22,7 +22,8 @@ button:disabled { cursor: default; }
 #builds .front input { flex: 1; min-width: 0; min-height: 36px; padding: 0 10px; font: bold 13px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1px;
   background: #ded0b2; color: #15110c; border: 2px solid #3a2c1c; box-shadow: 2px 2px 0 #000; text-align: center; touch-action: manipulation; user-select: text; -webkit-user-select: text; }
 #builds .front button { grid-column: auto; min-height: 36px; width: auto; padding: 0 10px; text-align: center; }
-#builds .front button.roll { font-size: 16px; }
+#builds .front button.roll { flex: none; width: 36px; padding: 0; display: grid; place-items: center; color: #e8b830; }
+#builds .front button.roll svg { width: 18px; height: 18px; shape-rendering: crispEdges; }
 #builds .front button.watch b { font-size: 10px; color: #bfe8ff; }
 #builds .front button.watch span { font-size: 9px; color: #8a8070; }
 
