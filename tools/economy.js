@@ -102,7 +102,8 @@ export function progress(meas, { perDay = 8, cap = 5000 } = {}) {
   const pl = meas.perLife, ext = meas.income.extracted;
   const repPer = ext * S.STANDING_REP.extract + Object.values(meas.jobs).reduce((t, j, i) => t + j.rate * (j.took / Math.max(1, meas.lives.length)) * S.STANDING_REP.bounty[i], 0);
   let archiveDone = null;
-  while (left.length && m < cap) {
+  let done = null;
+  while ((left.length || archiveDone === null) && m < cap) {   // until everything is bought and the archive is full
     m++;
     const rk = S.standingRank(rep), pockets = archiveDone !== null ? S.PERKS.pockets.pay : 1;   // DEEP POCKETS: counted once the archive is full (its set could finish sooner)
     let pay = pl.salvage * rk.pay * pockets;
@@ -118,9 +119,10 @@ export function progress(meas, { perDay = 8, cap = 5000 } = {}) {
       if (!ok.length) break;
       const s = ok[0]; stash -= s.salvage; cores -= s.cores; have.add(s.id); left.splice(left.indexOf(s), 1); buys.push({ ...s, match: m });
     }
+    if (!left.length && done === null) done = m;
   }
   const gaps = buys.map((b, i) => b.match - (i ? buys[i - 1].match : 0));
-  return { buys, gaps, done: left.length ? null : m, left: left.map(s => s.id), rank: S.standingRank(rep), archiveDone, relics };
+  return { buys, gaps, done, left: left.map(s => s.id), rank: S.standingRank(rep), archiveDone, relics };
 }
 
 // how many matches of average income each sink costs, by its scarcer currency
