@@ -34,7 +34,7 @@ export async function measure({ matches = 20, seed = 1 } = {}) {
   const drops = { crates: 0, cratesOpened: 0, vaults: 0, vaultsOpened: 0, sentries: 0, wardens: 0, relicsOut: 0, coresOut: 0, matsOut: 0, gearOut: 0 };
   for (let m = 0; m < matches; m++) {
     const g = G.createMatch({ seed: seed + m }); g.syncBots(); g.newMatch();
-    const life = {}, L = id => (life[id] ??= { salvage: 0, mats: 0, bounty: 0, kills: 0, relics: 0, cores: 0, gear: 0, pocket: 0, outcome: 'down', side: g.players[id]?.side, build: g.players[id]?.build });
+    const life = {}, L = id => (life[id] ??= { salvage: 0, mats: 0, bounty: 0, kills: 0, relics: 0, cores: 0, gear: 0, pocket: 0, outcome: 'down', side: g.players[id]?.side, build: g.players[id]?.build, day: g.players[id]?.day ?? 0 });
     for (const p of Object.values(g.players)) { L(p.id); if (p.job) jobs[p.job.tier].took++; }
     drops.crates += g.crates.filter(c => !c.vault).length; drops.vaults += g.crates.filter(c => c.vault).length;
     while (g.phase === 'live' && g.time < G.GATES + 5) {
@@ -194,7 +194,7 @@ export function cohort(meas, { players = 300, perDay = 6, days = 30, seed = 7 } 
   const dayRange = (a, b) => P.flatMap(p => p.days.slice(a - 1, b));
   const rewarded = dy => dy.buys > 0 || dy.sets > 0 || dy.prints > 0;   // a permanent upgrade, a finished set (a new build or perk) or a new blueprint
   return {
-    players: P.length, perDay, days,
+    players: P.length, perDay, days, roster: P,   // roster: every player's log (buys, sets, blueprints, day by day)
     firstBuy: P.map(p => firstOf(p, e => e.kind === 'buy')),                       // matches until the first permanent upgrade
     session1Buys: med(P.map(p => p.days[0].buys)),                                   // upgrades in the first session
     firstSetDay: med(P.map(p => { const e = p.log.find(e => e.kind === 'set'); return e ? e.d : Infinity; })),   // the first new build
