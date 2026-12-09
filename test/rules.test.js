@@ -924,8 +924,8 @@ ok(g.phase === 'live' && solo.state === 'in', 'joining early in a match only bot
   const setNames = new Set(S.ARCHIVE.map(a => a.name));
 
   // every long document in shared/lore.js maps to a valid set (or relic milestone), every set unlocks >= 2 files, and every paragraph matches LORE.md verbatim
-  ok(L.DOCUMENTS.length === 19 && L.DOCUMENTS.every(d => d.id && (d.minRelics ? d.set === null : setNames.has(d.set)) && ['human', 'visitor', 'seal'].includes(d.side) && d.title && d.body.length > 0),
-    `all 19 long documents map to valid archive sets or milestones (${L.DOCUMENTS.length})`);
+  ok(L.DOCUMENTS.length === 25 && L.DOCUMENTS.every(d => d.id && (d.minRelics ? d.set === null : setNames.has(d.set)) && ['human', 'visitor', 'seal'].includes(d.side) && d.title && d.body.length > 0),
+    `all 25 long documents map to valid archive sets or milestones (${L.DOCUMENTS.length})`);
   ok(S.ARCHIVE.every(a => L.docsForSet(a.name).length >= 2), 'every relic set unlocks at least two long archive documents');
   ok(L.DOCUMENTS.every(d => loreMd.includes(`**${d.title}**`) && d.body.every(p => loreMd.includes(p))),
     'every archive document title and paragraph matches LORE.md verbatim');

@@ -169,7 +169,16 @@ const LOGS = {
     "LOG: SEVEN'S PEOPLE WORK THE BEAN BEDS. TWO HUNDRED OF THEM, ZERO SEATS.",
     "LOG: VISITOR RIG FROZE DEAD IN THE STREET. THOUGHT IT WAS AIMING. IT WASN'T.",
     "LOG: TOMAS MARKED ANOTHER LINE BY HIS BUNK. HIS SISTER THINKS HE WORKS BOARD.",
-    "LOG: BEA CLAMPED A VISITOR GIMBAL ONTO MY RAIL LANCE. ONLY TOOK TWO BOLTS."
+    "LOG: BEA CLAMPED A VISITOR GIMBAL ONTO MY RAIL LANCE. ONLY TOOK TWO BOLTS.",
+    "LOG: NELL SAYS ELEVEN BORN LIVE LAST YEAR. SHE SAID IT TWICE.",
+    "LOG: WYN TESTS THE SOIL FOR NINE'S BEDS. SHE DRAWS WATER LAST.",
+    "LOG: DOV CHALKED THE OLD NUMBERS ON THE SHED AGAIN. NOBODY ASKED HIM TO.",
+    "LOG: AMOS BLEW THE TRUCK HORN FOR LANDING DAY. THE QUIET AFTER RAN LONG.",
+    "LOG: WE PUT MY AUNT IN THE LONG BED. HILL FAMILY. SHE WANTED THE HILLS.",
+    "LOG: POST 12 READ THE CARROW FORECAST. STREETS DRY, SENTRIES CERTAIN.",
+    "LOG: SIX SAYS THE SHIP IS EMPTY AND SO IS THE EAST WALL. BEA DOESN'T ARGUE.",
+    "LOG: WALKED THE WIRE WITH AN EAST POST CALLING THE FAULT. THEY FELT IT FIRST.",
+    "LOG: WEST RUN VOTED NO ON THE AIR PLANT MONEY. WE PAID IN ANYWAY."
   ],
   "visitor": [
     "LOG: A HUMAN RIG AND I WANTED THE SAME PUMP. IT GOT THERE FIRST.",
@@ -203,7 +212,16 @@ const LOGS = {
     "LOG: HUMAN VOICE KEPT DRIFTING OFF THE WIRE. HARD TO TELL IF THEY ATTENDED.",
     "LOG: THE EAST RUN CALLS ITSELF THE ROW NOW. TAVI DOES NOT LIKE THE WORD.",
     "LOG: HESH REFUSED A WHITE-RAG JOB AGAIN. TOOK THE SENTRY RUN INSTEAD.",
-    "LOG: FITTED A HUMAN RIOT COLLAR ONTO A SEED BLOOM. THEIR GAUGES MATCH OURS."
+    "LOG: FITTED A HUMAN RIOT COLLAR ONTO A SEED BLOOM. THEIR GAUGES MATCH OURS.",
+    "LOG: YETH TIED THE SMALL KNOT AGAIN TODAY. IN THE OPEN CORRIDOR.",
+    "LOG: THE SMALL ONE HAS A NAME FOR THE CREEK. WILL NOT TELL TAVI.",
+    "LOG: ILI LOOKED UP AT THE PASS TONIGHT. THE WHOLE ROW LOOKED AT ILI.",
+    "LOG: YETH MENDED DECK FOUR'S AIR PLANT. SHE DID NOT USE FEWER WORDS.",
+    "LOG: A SLIP-KNOT ON THE STORES CORD. IT READ COPPER, THEN BEANS. ILI'S WORK.",
+    "LOG: I HELD THE COLD STORE CASING A WHILE. NO WAY TO KNOW WHICH ARE MINE.",
+    "LOG: THE WEATHER VOICE AT POST 12 IS A JOKE. NINE YEARS, AND WE JUST LEARNED.",
+    "LOG: LISE CLEARED OUR LIFT TODAY. SHE KEEPS ONE HAND ON THE WIRE NOW.",
+    "LOG: HELD THE WIRE FOR A HUMAN WALKER. FURTHER. FURTHER. THERE."
   ],
   "either": [
     "LOG: FLOWERS GROW BEST IN THE CRATERS.",
@@ -220,7 +238,10 @@ const LOGS = {
     "LOG: LIFT PRINTED ANOTHER LOOTING FINE FOR MY FRAME. WE PAPERED THE DOOR.",
     "LOG: SEF FEELS THE WALL GUNS THROUGH THE FLOOR BEFORE THE SIRENS START.",
     "LOG: DRAGGED OUR DOWNED FRAME OUT AT STAND-DOWN. STRIPPED, STILL STANDS.",
-    "LOG: STRIP-BAY BENCH HAD A NAIL DRIVER RAIL TAPED TO A HULL STITCHER. IT RAN."
+    "LOG: STRIP-BAY BENCH HAD A NAIL DRIVER RAIL TAPED TO A HULL STITCHER. IT RAN.",
+    "LOG: TWELVE SOLD FUEL TO A SEALED CRAWLER AGAIN. WEIGHED IT. ASKED NOTHING.",
+    "LOG: FOX IN THE YARD AGAIN. THE SENTRY WATCHED IT AND DID NOT FIRE.",
+    "LOG: A RIG STOOD AT THE SEAM POST'S LIFT DOOR WITH ITS TRANSPONDER LIT."
   ]
 };
 // the voices on the link: Hale (Nine) and Ixil (the camp) give the keeper jobs. The first launch line is a new player's first
@@ -236,7 +257,9 @@ const VOICES = {
       "HALE: KADE'S RIG IS OUT TODAY. I CAN'T TELL YOU WHICH ONE.",
       "HALE: THAT RIG FOUGHT TWELVE YEARS. BRING IT BACK.",
       "HALE: CHECK THE VAULTS. FOLKS PUT HALF THEIR LIVES IN BOXES THAT YEAR.",
-      "HALE: MARSH'S SCALE RUNS LIGHT AT THE NORTH BAY. WATCH YOUR WEIGHT."
+      "HALE: MARSH'S SCALE RUNS LIGHT AT THE NORTH BAY. WATCH YOUR WEIGHT.",
+    "HALE: NELL NEEDS A PUMP SEAL FOR THE BIRTH ROOM. SHE ASKED ME TWICE.",
+    "HALE: DOV SAYS PURIFIER 4 WANTS COPPER. DOV ALWAYS SAYS THAT. HE'S RIGHT."
     ],
     "home": [
       "HALE: LOAD'S IN. THAT'S A WEEK OF CLEAN WATER.",
@@ -244,7 +267,9 @@ const VOICES = {
       "HALE: GOOD. SAME TIME TOMORROW.",
       "HALE: THE COUNCIL SAYS THANKS. SO DO I.",
       "HALE: SEVEN'S ROWS GET FIRST DRAW OFF THIS ONE. GOOD WORK.",
-      "HALE: LOAD'S ON THE TRUCK. TELL BEA THE PUMP FITS."
+      "HALE: LOAD'S ON THE TRUCK. TELL BEA THE PUMP FITS.",
+    "HALE: WYN WILL TEST THE WASH WATER HERSELF. SHE TRUSTS NOBODY. GOOD.",
+    "HALE: AMOS HAS THE KIDS CHALKING YOUR LOAD. SPELLING'S GETTING BETTER."
     ],
     "down": [
       "HALE: RIG'S DOWN. BEA ALREADY KNOWS.",
@@ -268,7 +293,9 @@ const VOICES = {
       "IXIL: THESSA'S RIG IS OUT TODAY. YOU WILL NOT KNOW WHICH ONE.",
       "IXIL: THEY HAVE TWO EYES. THESSA SAYS YOU NEVER KNOW WHICH ONE IS LOOKING.",
       "IXIL: I HEARD A COASTAL WEATHER VOICE FOR TEN YEARS. SHE NEVER KNEW.",
-      "IXIL: HESH'S RIG IS OUT TODAY. DO NOT WAIT FOR IT TO HOLD FIRE."
+      "IXIL: HESH'S RIG IS OUT TODAY. DO NOT WAIT FOR IT TO HOLD FIRE.",
+    "IXIL: YETH SAYS DECK FOUR'S PLANT NEEDS CATALYST. YETH IS NOT OFTEN WRONG.",
+    "IXIL: THE SMALL ONE ASKED WHAT A KEEPER KEEPS. I SAID I WOULD ASK."
     ],
     "home": [
       "IXIL: THE LOAD IS HERE. IT IS COUNTED.",
@@ -276,7 +303,8 @@ const VOICES = {
       "IXIL: THESSA ASKED WHICH POST IT CAME FROM. WE TOLD HER.",
       "IXIL: IT IS ALL HERE. WE WILL USE ALL OF IT.",
       "IXIL: COPPER GOES TO DECK FOUR'S SCRUBBER. WE WILL USE ALL OF IT.",
-      "IXIL: THE COLD STORE HOLDS ANOTHER CYCLE. THE LOAD IS COUNTED."
+      "IXIL: THE COLD STORE HOLDS ANOTHER CYCLE. THE LOAD IS COUNTED.",
+    "IXIL: THE FILTERS GO TO THE ROW THAT RAISES ILI. THEY WILL BE USED."
     ],
     "down": [
       "IXIL: THE LINK IS DOWN. WE WILL HAUL THE FRAME FURTHER ALONG.",
@@ -298,13 +326,15 @@ const CREW = {
     "BEA: GOOD FRAME, THIS ONE. KEEP IT OFF THE PLAZA.",
     "OREN: FOURTEEN MINUTES TO NEXT PASS. DON'T CUT IT CLOSE.",
     "TOMAS: SUIT'S PATCHED. GET IT ON THE PAD AND I'LL HAUL IT.",
-    "SEF: POST FILTERS HOLD TWO MORE CYCLES. BRING COPPER."
+    "SEF: POST FILTERS HOLD TWO MORE CYCLES. BRING COPPER.",
+    "SEF: POST 12 READ THE FORECAST. I UNDERSTAND IT IS A JOKE NOW."
   ],
   "home": [
     "BEA: STILL IN ONE PIECE. I'LL WASH THE DUST OFF IN THE BAY.",
     "OREN: LIFT CLEARED THE WALL. SUPPER'S STILL WARM.",
     "TOMAS: HAULED YOUR LOAD TO THE BAY. HEAVY ONE TODAY.",
-    "SEF: THE LOAD IS WASHED. WE EAT WHEN YOU ARE OUT OF THE CHAIR."
+    "SEF: THE LOAD IS WASHED. WE EAT WHEN YOU ARE OUT OF THE CHAIR.",
+    "OREN: TOMAS SAW NELL AT THE BAY. SHE ASKED IF YOU WERE EATING."
   ],
   "down": [
     "BEA: LINK'S DEAD. WE'LL DRAG THE HULL OUT NEXT WINDOW AND WELD IT.",
@@ -322,7 +352,8 @@ const MILESTONE_LOGS = [
       "visitor": "LOG: AIR PLANT AT 56 PERCENT. LAST YEAR, 58."
     },
     "human": [
-      "LOG: SOMEONE AGES BUS PASSES IN TEA. NINE BOUGHT THE FIRST CRANE THREE TIMES."
+      "LOG: SOMEONE AGES BUS PASSES IN TEA. NINE BOUGHT THE FIRST CRANE THREE TIMES.",
+    "LOG: WYN ASKED AGAIN WHY NO ONE SENT SEVEN A PURIFIER. THE BUS WENT QUIET."
     ],
     "visitor": [],
     "either": [
@@ -336,7 +367,8 @@ const MILESTONE_LOGS = [
       "visitor": "LOG: AIR PLANT AT 54 PERCENT. LAST YEAR, 56."
     },
     "human": [
-      "LOG: NINE'S ACTING CLERK FILED TWELVE LOOTING FINES THIS MONTH. SAME STAMP."
+      "LOG: NINE'S ACTING CLERK FILED TWELVE LOOTING FINES THIS MONTH. SAME STAMP.",
+    "LOG: MIDWIFE'S BOOK HAS A BIRTH IN IT THAT ISN'T NINE'S. YEAR FIVE."
     ],
     "visitor": [],
     "either": [
@@ -351,11 +383,14 @@ const MILESTONE_LOGS = [
       "visitor": "LOG: AIR PLANT AT 51 PERCENT. LAST YEAR, 54."
     },
     "human": [
-      "LOG: CLEAN SOIL FROM THE EAST VALLEY GREW BEANS TWICE AS HIGH THIS SPRING."
+      "LOG: CLEAN SOIL FROM THE EAST VALLEY GREW BEANS TWICE AS HIGH THIS SPRING.",
+    "LOG: WYN TESTED THE EAST VALLEY SOIL TWICE. DIDN'T BELIEVE THE FIRST ONE.",
+    "LOG: OREN SAID A NAME AT SUPPER. INES. NOBODY PUT DOWN A SPOON."
     ],
     "visitor": [
       "LOG: DECK SEVEN SEALED THIS MORNING. THESSA MOVED HER RAIL TO DECK FOUR.",
-      "LOG: ASKED HESH WHAT THE YARD AT SEVEN BUILT. HESH SAID A DEPOT, AND LEFT."
+      "LOG: ASKED HESH WHAT THE YARD AT SEVEN BUILT. HESH SAID A DEPOT, AND LEFT.",
+    "LOG: A CHILD ASKED YETH ABOUT THE SMALL KNOT. YETH ANSWERED. TAVI HEARD."
     ],
     "either": []
   }
@@ -852,6 +887,80 @@ const DOCUMENTS = [
       'NIGHT +14. Inside phone at West Gate rang six times. Act forbids manual lift release during core containment. Logged, unanswered.',
       'NIGHT +29. Inside phones silent since 0400. East and south crews gone. Holding the board.',
       'YEAR 11, DAY 190. Stand-down cut from 60m to 3m, vaults prioritized. Entered with relay override. Ines asked so Carrow would last for the child. Keyed it in. —O.',
+    ],
+  },
+  {
+    id: "shed-board",
+    set: "THE WAR",
+    side: "human",
+    title: "The shed board, ninth year (Dov)",
+    note: "copied off the purifier shed, clipped to a carbon of the minutes",
+    body: [
+      "Four units. Unit 4 at half. 1,040 heads. Today: 3.1 liters a head.",
+      "Lend one to Seven: 2.2 a head through the summer. A child under five needs 2.5.",
+      "I voted no. I would again. Nobody has asked me to show this.",
+    ],
+  },
+  {
+    id: "soil-card",
+    set: "THE SKY",
+    side: "human",
+    title: "Soil card, east valley (Wyn)",
+    note: "",
+    body: [
+      "Sample 14, east valley, crater rim. Lead: clean. Cadmium: clean. Ran it again. Clean.",
+      "Pale flowers were cut here, years back. The stems are not in the ground I dug. Somebody carried them off and buried them deep. It was not us.",
+      "I am from Seven and I draw water last. I am telling the council this ground is good.",
+    ],
+  },
+  {
+    id: "landing-day-play",
+    set: "THE ROAD",
+    side: "human",
+    title: "Landing Day play, last page (Amos)",
+    note: "a school script, typed, with pencil in the margin",
+    body: [
+      "(The HORN sounds from behind the depot. The CHILDREN OF FOUR stand at the mill.)",
+      "FIRST CHILD: We did not wait to ask.",
+      "(The horn stops. Hold the silence. Count twenty.)",
+      "In pencil, the twenty crossed out: thirty. Then: forty. Then: as long as they will stand it.",
+    ],
+  },
+  {
+    id: "midwifes-book",
+    set: null,
+    minRelics: 24,
+    side: "human",
+    title: "Midwife's book, Exit Nine (Nell)",
+    note: "kept by the midwife, not by the council",
+    body: [
+      "Year 2. Born living, 31. Still, 9. Three of the nine were carried on the wall. I have told the council to bring them home sooner.",
+      "Year 5. Born living, 22. Still, 6. And one that is not ours: the north mast, by truck and gallery, in a borrowed suit. Living. The council does not count it. I do.",
+      "Year 23. Born living, 11. Still, 5.",
+    ],
+  },
+  {
+    id: "small-knot",
+    set: "SIGNALS",
+    side: "visitor",
+    title: "The small knot (Yeth)",
+    note: "tied beside the count, where anyone may draw it through",
+    body: [
+      "I voted for the long way. Eleven more years, and three thousand of us who would not see the ground. I was willing to be one of the three thousand.",
+      "I am here, and eleven thousand are not.",
+      "Tavi asks me to speak fewer things. This is one thing. I will not speak fewer than one.",
+    ],
+  },
+  {
+    id: "what-ili-asked",
+    set: "THE SKY",
+    side: "visitor",
+    title: "What Ili asked",
+    note: "a cord kept by a row on Deck Four",
+    body: [
+      "The small one asked why the light that crosses is called the Ember when it is not burning. We said it was our home. The small one said: then why is no one in it.",
+      "The small one asked why we do not look up. We said the sky has no rail. The small one said: you do not need a rail to look.",
+      "The small one has a name for the creek. We asked what it is. The small one said it is not for the count.",
     ],
   },
 ];
