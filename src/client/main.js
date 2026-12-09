@@ -1795,17 +1795,20 @@ class Sticks {
     this.visible = false; this.rlKey = '';
     const mk = (zone, color) => nipplejs.create({ zone, mode: 'static', position: { left: '50%', top: '50%' }, size: STICK_R * 2, color: { back: `${color}1f`, front: color }, restOpacity: 0.75, fadeTime: 0 });
     this.move = mk(this.lEl, '#e8b830');
+    // a thumb resting on the aim stick (not pushed yet) aims the way you're walking, and follows as you turn
+    const aimAhead = () => { aimA = S.faceOf(mv.dx, mv.dy, aimA ?? facing()); };
     this.move.on('move', ({ data: d }) => {   // nipplejs 1.x hands one {type, target, data} event
       const f = Math.min(1, d.force || 0);
       mv.dx = Math.cos(d.angle.radian) * f; mv.dy = -Math.sin(d.angle.radian) * f;
+      if (this.resting) aimAhead();
     });
     this.move.on('end', () => { mv.dx = mv.dy = 0; });
     this.aim = mk(this.rEl, '#ff5a3a');
-    this.aim.on('start', () => { aiming = false; });
+    this.aim.on('start', () => { aiming = true; this.resting = true; aimAhead(); });
     this.aim.on('move', ({ data: d }) => {
-      if (d.distance >= STICK_R * DEAD) { aiming = true; aimA = Math.atan2(-Math.sin(d.angle.radian), Math.cos(d.angle.radian)); }
+      if (d.distance >= STICK_R * DEAD) { aiming = true; this.resting = false; aimA = Math.atan2(-Math.sin(d.angle.radian), Math.cos(d.angle.radian)); }
     });
-    this.aim.on('end', () => { if (aiming) facing(); aiming = false; aimA = null; });
+    this.aim.on('end', () => { if (aiming) facing(); aiming = false; this.resting = false; aimA = null; });
     this.dashEl.addEventListener('pointerdown', e => { e.preventDefault(); const self = meState(); if (self && self.s === 'in') dashQueued = true; });
     this.place();
   }
@@ -1821,7 +1824,7 @@ class Sticks {
     const self = meState(), on = !!(self && self.s === 'in');
     if (this.visible !== on) {
       this.visible = on; sticksEl.style.display = on ? 'block' : 'none';
-      if (!on) { mv.dx = mv.dy = 0; aimA = null; aiming = false; autoFire = false; dashQueued = false; this.rlKey = ''; }
+      if (!on) { mv.dx = mv.dy = 0; aimA = null; aiming = false; this.resting = false; autoFire = false; dashQueued = false; this.rlKey = ''; }
     }
     if (!on) return;
     this.lblL.style.display = !mv.dx && !mv.dy ? 'block' : 'none';
