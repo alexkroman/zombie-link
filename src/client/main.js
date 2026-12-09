@@ -10,7 +10,7 @@ import * as L from '../shared/lore.js';   // the world's words, from LORE.md
 import { clean, compact, canvasText, fade } from './render/font.js';
 import { SHAKE, SND, raiderSpr, sentrySpr, wardenSpr, crateSpr, vaultSpr, ITEMS } from './render/sprites.js';
 import { wallCanvas, groundCanvas } from './render/ruins.js';
-import { ZZFX, sfx } from './audio.js';
+import { ZZFX, SFX, sfx } from './audio.js';
 const PX = 3;                                    // screen px per art pixel
 const MINI = 84, MINI_Y = 28;                     // the minimap: its side and top, in screen px (top right, under KILLS)
 const { GEAR, SLOTS, PAD_R, EXTRACT } = S;   // the gear table and extraction sizes are shared with the server
