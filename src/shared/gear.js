@@ -1,5 +1,5 @@
 // Gear catalog, traits, weapon attachments (mods), builds, tiers, rig combat mods, materials, and bounties.
-import { BOUNTIES, BUYERS } from './lore.js';
+import { BOUNTIES, BUYERS, CONTRACTS, CARGO } from './lore.js';
 import {
   ARCHIVE,
   CRIT,
@@ -17,7 +17,7 @@ import {
   SLOTS,
 } from './constants.js';
 
-export { BOUNTIES, BUYERS };
+export { BOUNTIES, BUYERS, CONTRACTS, CARGO };
 
 // gear: three slots, and every piece is a trade-off (balanced with npm run balance: each gun's and each armor's
 // average place within about 4-5 of 8, the rail slow so it can still down a rig in two)
@@ -360,7 +360,24 @@ export function bountiesOn(n, side) {
 }
 export const bountyFor = (id, side, n) => { const ls = bountiesOn(n, side); return ls.find(b => b.id === id) || ls[0]; };
 export const BOUNTY_IDS = Object.values(BOUNTIES).flat().map(b => b.id);
-export const bountyById = id => Object.values(BOUNTIES).flat().find(b => b.id === id);
+// contracts (LORE.md: Contracts): each step is taken like a bounty (and pays like one of its tier), one step a launch
+for (const c of CONTRACTS) c.steps.forEach((s, i) => Object.assign(s, { tier: Math.max(0, TIERS.findIndex(t => t.pay === s.pay)), contract: c.id, step: i, of: c.steps.length, side: c.side, giver: c.giver, cname: c.name }));
+export const CONTRACT_STEPS = CONTRACTS.flatMap(c => c.steps);
+export const contractStep = id => CONTRACT_STEPS.find(s => s.id === id) || null;
+export const contractById = id => CONTRACTS.find(c => c.id === id) || null;
+export const forSide = (s, side) => s.side === 'both' || s.side === side;
+// a step a person on that side may take: the phone keeps how far along each chain they are (as it keeps the archive)
+export const stepFor = (id, side) => { const s = contractStep(id); return s && forSide(s, side) ? s : null; };
+// the board's contracts for a side: each one's next step (done: a chain finished; locked: the archive isn't far enough along)
+export function contractsOn(side, prog = {}, relics = 0) {
+  return CONTRACTS.filter(c => forSide(c, side)).map(c => {
+    const done = Math.max(0, Math.floor(+prog[c.id] || 0)), step = c.repeat ? c.steps[done % c.steps.length] : c.steps[done] || null;
+    return { c, step, done: !step, locked: relics < (c.from || 0) };
+  });
+}
+export const cargoSlots = cargo => (Array.isArray(cargo) ? cargo.reduce((n, k) => n + ((CARGO[k] && CARGO[k].slots) || 1), 0) : 0);
+export const JOB_IDS = [...Object.values(BOUNTIES).flat().map(b => b.id), ...CONTRACT_STEPS.map(s => s.id)];
+export const bountyById = id => Object.values(BOUNTIES).flat().find(b => b.id === id) || contractStep(id);
 
 // Workshop crafting & dismantling (Destiny 2 pattern resonance + ARC Raiders stash)
 export const STARTER_BLUEPRINTS = ['rifle', 'chorus'];
