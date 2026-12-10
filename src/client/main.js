@@ -1818,7 +1818,8 @@ class Battle {
     let banner = nothing;
     const bandTop = 'calc(env(safe-area-inset-top, 0px) + 6px)';
     if (self.s === 'dead') {   // just the wreck: a downed rig on its side, its salvage spilled across the street
-      banner = html`<div class="banner wrecked" style="top:${bandTop}" role="img" aria-label="Rig destroyed">${WRECK_GLYPH}</div>`;
+      const rigName = (S.BUILDS[self.build] || S.BUILDS[build] || {}).name || 'RIG';   // the wreck is named for the rig you lost
+      banner = html`<div class="banner wrecked" style="top:${bandTop}" role="img" aria-label=${`${rigName} destroyed`}>${WRECK_GLYPH}<div class="wreck-name">${rigName}</div></div>`;
     } else if (self.s === 'out') {
       const notes = payout ? payout.notes : [];
       banner = html`<div class="banner" style="top:${bandTop}">
