@@ -226,6 +226,23 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   ok(S.EXTRACT <= 15, 'extraction: a called lift comes within 15 seconds');
   g6.dispose();
 }
+{ // revenge: the rig that downs a person is their rival, and downing it later (another run too) pays REVENGE_PAY on top
+  const g = world({ seed: 6 }), A = g.addPlayer('A', false), B = g.addPlayer('B', false), C = g.addPlayer('C', false); arena(g, A, B, C);
+  g.damageRaider(A, 999, B);
+  ok(A.rival === B && !B.rival, 'whoever downs you is your rival (not the other way round)');
+  arena(g, A); g.damageRaider(C, 999, A);
+  ok(A.bounty === S.KILL_BOUNTY && A.rival === B, 'downing someone else is a plain kill');
+  g.damageRaider(B, 999, A);
+  const x = g.events.find(e => e[0] === 'x' && e[3] === A.id && e[4] === B.id);
+  ok(A.bounty === 2 * S.KILL_BOUNTY + S.REVENGE_PAY && x && x[5] === 1 && g.events.some(e => e[0] === 'p' && e[1] === A.id && /REVENGE/.test(e[2])), 'downing your rival pays the bounty and REVENGE_PAY, and says so');
+  ok(A.rival === null && B.rival === A, 'the score is settled: no rival left, and now you are theirs');
+  g.removePlayer(A);
+  ok(B.rival === null, 'a rig that leaves is nobody\'s rival');
+  const H = g.addPlayer('H', false), bot = g.addPlayer('Bot', true); arena(g, H, bot);
+  g.damageRaider(bot, 999, H);
+  ok(!bot.rival, 'bots keep no rivals (the bot-only economy runs are unchanged)');
+  g.dispose();
+}
 { // bounties: each side has its own pool; every shift the buyers offer a fresh three of them, and doing yours pays at once
   ok(S.BOUNTIES.human.length >= 10 && S.BOUNTIES.visitor.length >= 10 && new Set(S.BOUNTY_IDS).size === S.BOUNTY_IDS.length, 'each side has a big pool of its own bounties');
   const offers = n => S.bountiesOn(n, 'human').map(b => b.id).join();
@@ -398,7 +415,7 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   for (let i = 0; i < 30 * 1.5; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
   ok(A.ar > 30 && A.ar < 55, `then armor trickles back at ${S.REGEN.arRate}/s (ar ${A.ar.toFixed(1)})`);
   for (let i = 0; i < 30 * 3; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
-  ok(A.ar === 55, `and fills back to max armor (ar ${A.ar})`);
+  ok(A.ar === S.GEAR.vest.ar, `and fills back to max armor (ar ${A.ar})`);
   // armor waits until health is full even past the stagger
   A.hp = 20; A.ar = 0; g.damageRaider(A, 1, null);
   for (let i = 0; i < Math.floor(30 * (S.REGEN.delay + 2.0)); i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
@@ -1052,7 +1069,7 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   ok(d1.open && w.pads[0] === d1, 'and opens again in its new place');
   w.dispose();
 }
-{ // bots keep the city at its count: a downed bot comes back, and a person's place is a bot's
+{ // bots keep the field at its count: a downed bot comes back, and a person in the field takes a bot's place
   const w = world({ seed: 45, bots: 4 });
   const bots = () => Object.values(w.players).filter(p => p.bot);
   for (let i = 0; i < 30 * 3.5; i++) w.update();   // (they drop in over the first few seconds)
@@ -1063,13 +1080,20 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   for (let i = 0; i < 30 * (G.TUNE.BOT_BACK[1] + 2); i++) w.update();
   ok(bots().length === 4 && bots().filter(b => b.state === 'in').length === 4, `bots that left the field are back within BOT_BACK (${bots().filter(b => b.state === 'in').length} of 4 in)`);
   const H = w.addPlayer('H', false); w.update();
-  ok(bots().length === 4, 'a person joining does not pull a bot out of the field');
   w.damageRaider(bots()[0], 999, null);
   for (let i = 0; i < 40; i++) w.update();
+  ok(bots().length === 4, 'a person on the launch screen does not keep a bot out (only people in the field count)');
+  for (let i = 0; i < 30 * (G.TUNE.BOT_BACK[1] + 2); i++) w.update();
+  w.deploy(H); w.update();
+  ok(H.state === 'in' && bots().length === 4, 'a person launching does not pull a bot out of the field');
+  w.damageRaider(bots().find(b => b.state === 'in'), 999, null);
+  for (let i = 0; i < 40; i++) w.update();
   ok(bots().length === 3, 'but the next bot out of the field makes room for them');
+  const had = new Set(bots());
   w.removePlayer(H);
   for (let i = 0; i < 30 * 5; i++) w.update();
-  ok(bots().length === 4 && bots().every(b => b.state === 'in'), 'when the person leaves, a bot takes their place again');
+  const fresh = bots().filter(b => !had.has(b));
+  ok(bots().length === 4 && fresh.length === 1 && fresh[0].state === 'in', 'when the person leaves, a bot takes their place again');
   w.dispose();
 }
 

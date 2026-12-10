@@ -173,7 +173,7 @@ else {
   tip(getOut < 0.2, `only ${(100 * getOut).toFixed(0)}% get out (target 25-50%): looting feels pointless`, 'more pads (PADS.area lower) or pads open longer (PADS)');
   tip(getOut > 0.6, `${(100 * getOut).toFixed(0)}% get out (target 25-50%): little risk`, 'fewer pads (PADS.area higher), or bots greedier for pads (BOT_GREED lower: they camp them sooner)');
   const seenMed = pct(has(lives, 'seen'), 0.5);
-  tip(rate(lives, l => l.seen === null) > 0.25 || seenMed > 40, `first rig seen at median ${fmt(seenMed)}, ${(100 * rate(lives, l => l.seen === null)).toFixed(0)}% never see one (target 0:15-0:30, under 25%): the city is empty`, 'a smaller city (SIZE) or more bots (RIGS)');
+  tip(rate(lives, l => l.seen === null) > 0.25 || seenMed > 40, `first rig seen at median ${fmt(seenMed)}, ${(100 * rate(lives, l => l.seen === null)).toFixed(0)}% never see one (target 0:15-0:30, under 25%): the city is empty`, 'a smaller city (SIZE) or a higher bot floor (LIVE_RIGS)');
   tip(seenMed < 10, `first rig seen at median ${fmt(seenMed)} (target 0:15-0:30): no quiet time to loot`, 'a bigger city (SIZE) or spawns farther apart (deploy)');
   tip(pct(has(lives, 'firstCrate'), 0.5) > 20, `first crate at median ${fmt(pct(has(lives, 'firstCrate'), 0.5))} (target under 0:20)`, 'more crates (CRATE_AREA lower)');
   tip(rate(lives, l => !l.equips) > 0.5, `${(100 * rate(lives, l => !l.equips)).toFixed(0)}% never swap gear (target under 50%): loot doesn't matter`, 'more crates (CRATE_AREA lower) or better gear in them (LOOT in world/index.js)');

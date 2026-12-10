@@ -404,6 +404,17 @@ const jobs = { human: '', visitor: '' }; try { Object.assign(jobs, obj(localStor
 let jobsOf = 0;   // the buyers' shift (state.shift): their offers change every few minutes
 let deal = 0;   // the world's start in the bounty draw (state.deal): offers are for deal + jobsOf
 const job = () => S.bountyFor(jobs[side], side, deal + jobsOf);
+// your rival (the rig that last downed you: down it for REVENGE_PAY) and your wreck (where you went down: your dropped
+// loot lies there for ITEM_LIFE, and your next run marks it)
+let rival = null, wreck = null, watchRival = false;
+const isRival = p => !!(rival && p && p.id === rival.id && p.name === rival.name);
+// seconds your wreck's loot has left while you're out on another run (0: none, gone, or you've reached it)
+const wreckLeft = self => {
+  if (!wreck || self.s !== 'in') return 0;
+  const left = S.ITEM_LIFE - (performance.now() - wreck.t) / 1000;
+  if (left <= 0 || Math.hypot(wreck.x - self.x, wreck.y - self.y) < 70) { wreck = null; return 0; }
+  return left;
+};
 let jobDone = false, launchedJob = null;   // this life's bounty (as the server set it at launch), and whether it's done
 const buildLaunchCost = id => (carriedGear() ? 0 : S.buildCost(id, standing[side]));
 const modLaunchCost = (ms = modPick) => S.cleanMods(ms).reduce((s, id) => s + (carriedMods().includes(id) ? 0 : (S.MODS[id]?.cost || 0)), 0);
@@ -480,7 +491,7 @@ function renderBuilds() {
       <input .value=${pilotName()} maxlength="12" placeholder="Callsign" aria-label="Your callsign" spellcheck="false" autocomplete="off"
         @focus=${e => e.target.select()} @change=${e => setName(e.target.value)} @keydown=${e => { if (e.key === 'Enter') e.target.blur(); }}>
       <button class="roll" aria-label="Pick another random callsign" @pointerdown=${tap(() => setName(S.randomPilotName(pilotName())))}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12v12H2z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 4.5h2v2h-2zM9.5 4.5h2v2h-2zM7 7h2v2H7zM4.5 9.5h2v2h-2zM9.5 9.5h2v2h-2z" fill="currentColor"/></svg></button>
-      <button class="watch" @pointerdown=${tap(nextWatch)}><b>${watchName() ? `WATCHING ${watchName()}` : 'WATCHING THE CITY'}</b><span>NEXT RIG ›</span></button>
+      <button class="watch" @pointerdown=${tap(nextWatch)}><b>${watchName() ? `${watchRival ? 'YOUR KILLER:' : 'WATCHING'} ${watchName()}` : 'WATCHING THE CITY'}</b><span>NEXT RIG ›</span></button>
       <button class="hide" aria-label="Hide the menus and just watch" title="Hide UI (H)" @pointerdown=${tap(() => setUiOff(true))}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8h2V6h2V5h6v1h2v2h2v1h-2v2h-2v1H5v-1H3V9H1z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 6.5h3v3h-3z" fill="currentColor"/></svg></button>
     </div>
     <button class="arch-btn crew-btn" @pointerdown=${tap(shareCrew)}>
@@ -1081,7 +1092,12 @@ class Battle {
         this.splat(x, y, 10, 22); this.decals.push({ x, y, k: 'w' });
         if (e[3] === me) this.kick(Math.random() - 0.5, Math.random() - 0.5, 3, 200);
         if (near(x, y)) { sfx('wreck', 0.8); this.shockwave(x, y); }
-        if (e[3] === me) { this.floater('RIG DOWN', '#ff5a3a'); stash += S.KILL_BOUNTY; saveStash(); pickBuild(build); }
+        if (e[3] === me) { this.floater('RIG DOWN', '#ff5a3a'); stash += S.KILL_BOUNTY + (e[5] ? S.REVENGE_PAY : 0); if (e[5]) rival = null; saveStash(); pickBuild(build); }
+        if (e[4] === me) {   // you: mark the wreck, and whoever did it is your rival
+          wreck = e[6] ? { x, y, t: performance.now() } : null;   // (nothing dropped: nothing to go back for)
+          const by = e[3] && room.state.players.get(String(e[3]));
+          if (by) rival = { id: by.id, name: by.name };
+        }
         if (e[4] === me) this.kickFrom(e[3], 4, 320);
       } else if (k === 'J' && e[1] === me) {
         const flew = (meState() || {}).side || side, pay = Math.round(e[2] * S.standingRank(standing[flew]).pay);
@@ -1608,7 +1624,8 @@ class Battle {
         c.fillStyle = '#8ce36a';
         for (let i = 0; i < 24 * p.ext / 100; i++) { const a = -Math.PI / 2 + (i / 24) * Math.PI * 2; c.fillRect(Math.round(X + Math.cos(a) * 9), Math.round(Y - 2 + Math.sin(a) * 9), 1, 1); }
       }
-      canvasText(c, p.name, X, Y - 22, 1, p.id === me ? '#ffffff' : crewmate(p) ? CREW_COL : p.color, 'center');
+      const riv = p.id !== me && isRival(p);
+      canvasText(c, riv ? `${p.name} RIVAL` : p.name, X, Y - 22, 1, p.id === me ? '#ffffff' : crewmate(p) ? CREW_COL : riv ? (blink ? '#ff3a2a' : '#ff8a6a') : p.color, 'center');
       if (crewmate(p)) { fillR(c, X - 1, Y - 28, 3, 3, '#0b0a08'); fillR(c, X, Y - 27, 1, 1, CREW_COL); }
       fillR(c, X - 7, Y - 16, 15, 4, '#0b0a08'); fillR(c, X - 6, Y - 15, 13, 2, '#3a0c10');
       fillR(c, X - 6, Y - 15, Math.max(1, Math.round(13 * p.hp / 100)), 2, p.hp < 30 && blink ? '#ff8a8a' : '#d8232e');
@@ -1693,6 +1710,16 @@ class Battle {
         fillR(c, mx - 3, my - 3, 7, 7, '#0b0a08'); fillR(c, mx - 2, my - 2, 5, 5, CREW_COL); fillR(c, mx - 1, my - 1, 3, 3, p.color);
         edgeLabel(`${clean(p.name)} ${Math.round(Math.hypot(p.x - self.x, p.y - self.y) / 100) * 100}M`, mx, my < LH / 2 ? my + 6 : my - 10, CREW_COL);
       }
+      const wk = wreckLeft(self);
+      if (wk) {   // your wreck from last time: your dropped loot, until it's gone
+        const at7 = edge(P(wreck.x) + ox, P(wreck.y) + oy, 6, 7);
+        if (at7) {
+          const [mx, my] = at7;
+          fillR(c, mx - 4, my - 4, 9, 9, '#0b0a08'); fillR(c, mx - 3, my - 3, 7, 7, wk < 30 && blink ? '#ff3a2a' : '#ff9a5a');
+          fillR(c, mx - 2, my - 2, 1, 1, '#0b0a08'); fillR(c, mx + 2, my - 2, 1, 1, '#0b0a08'); fillR(c, mx - 1, my - 1, 3, 3, '#0b0a08'); fillR(c, mx - 2, my + 2, 1, 1, '#0b0a08'); fillR(c, mx + 2, my + 2, 1, 1, '#0b0a08');
+          edgeLabel(`YOUR WRECK ${Math.round(Math.hypot(wreck.x - self.x, wreck.y - self.y) / 100) * 100}M ${Math.floor(wk / 60)}:${String(Math.floor(wk % 60)).padStart(2, '0')}`, mx, my < LH / 2 ? my + 7 : my - 11, '#ff9a5a');
+        }
+      }
       const scanR = (GEAR[self.gadget] || {}).scan || 700;
       if (S.does(self.gadget) === 'scanner') for (const p of players) {
         if (p.s !== 'in' || p.id === me || Math.hypot(p.x - self.x, p.y - self.y) > scanR * S.sensorMult(self.gt)) continue;
@@ -1731,6 +1758,7 @@ class Battle {
       const scanR = (GEAR[self.gadget] || {}).scan || 700;
       if (S.does(self.gadget) === 'scanner') for (const p of players) if (p.s === 'in' && p.id !== me && Math.hypot(p.x - self.x, p.y - self.y) <= scanR * S.sensorMult(self.gt)) dot(p.x, p.y, 1, blink ? '#ff3a2a' : '#7a1a10');
       for (const p of players) if (p.s === 'in' && crewmate(p)) { dot(p.x, p.y, 2, '#0b0a08', 1, true); dot(p.x, p.y, 1, CREW_COL, 1, true); }
+      if (wreckLeft(self)) { dot(wreck.x, wreck.y, 2, '#0b0a08', 1, true); dot(wreck.x, wreck.y, 1, blink ? '#ff3a2a' : '#ff9a5a', 1, true); }
       dot(sp.rx, sp.ry, 2, '#0b0a08'); dot(sp.rx, sp.ry, 1, '#fff');
       if (aimA !== null) { const [X, Y] = mm(sp.rx, sp.ry); fillR(mc, X + Math.round(Math.cos(aimA) * 3), Y + Math.round(Math.sin(aimA) * 3), 1, 1, '#fff', 0.8); }
       mc.globalAlpha = 1;
@@ -1782,6 +1810,8 @@ class Battle {
         <div style="font-size:20px;color:#ff5a3a">RIG DESTROYED</div>
         <div style="font-size:13px;color:#ffd27a">SCORE ${self.score} · ${self.kills} ${self.kills === 1 ? 'KILL' : 'KILLS'}</div>
         <div style="font-size:12px;color:#e8dcc0">DOWNED BY ${clean(self.killer)}</div>
+        ${rival && self.killerId === rival.id ? html`<div style="font-size:10px;color:#ff8a6a">${clean(rival.name)} IS YOUR RIVAL: DOWN THEM FOR +${S.REVENGE_PAY}</div>` : nothing}
+        ${wreck ? html`<div style="font-size:10px;color:#ff9a5a">YOUR WRECK STAYS MARKED ${Math.floor(S.ITEM_LIFE / 60)}:${String(S.ITEM_LIFE % 60).padStart(2, '0')}: GO BACK FOR IT</div>` : nothing}
         <div style="font-size:10px;color:#a89f8e">DROPPED SALVAGE LOST (SAFE POCKET KEPT)</div>
         ${this.pocket ? html`<div style="font-size:10px;color:#8ce36a">${this.pocket}</div>` : nothing}${next}
       </div>`;
@@ -2336,7 +2366,7 @@ addEventListener('pointerdown', () => ZZFX.audioContext.resume(), { once: true }
   }
   const scene = () => battle;
   room.onMessage('you', d => { me = d.id; });
-  room.onMessage('watch', d => { watchId = d.id; renderBuilds(); });
+  room.onMessage('watch', d => { watchId = d.id; watchRival = !!d.rival; renderBuilds(); });
   // a deploy: your run plays on, then the room sends 'move' and the phone rejoins the new server by itself
   room.onMessage('update', () => { updating = true; });
   room.onMessage('move', () => { leaving = true; location.reload(); });

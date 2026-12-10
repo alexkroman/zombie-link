@@ -64,7 +64,7 @@ export class WorldRoom extends Room {
     this.state = new State();
     this.world = createWorld({
       seed: process.env.SEED ? +process.env.SEED >>> 0 : undefined,
-      bots: process.env.WORLD_RIGS ? TUNE.RIGS : 0,   // the live city is people only; WORLD_RIGS fills it with bots (load and play tests)
+      bots: process.env.WORLD_RIGS ? TUNE.RIGS : TUNE.LIVE_RIGS,   // bots keep the live city from running empty; WORLD_RIGS sets the count (load and play tests)
       buildNav,
       onWalls: (walls, districts = []) => {
         const sw = this.state.walls; sw.clear();
@@ -115,6 +115,14 @@ export class WorldRoom extends Room {
   watch(client, next = false) {
     const u = client.userData, p = u.p, ps = this.world.players;
     if (p.state === 'in' || this.world.time - p.endT < 4) { if (u.watch) { u.watch = 0; client.send('watch', { id: 0 }); } return p; }   // (your own wreck or lift-off, a moment)
+    // downed: follow whoever did it (your rival) while they're still out there, until NEXT RIG skips them
+    const riv = p.state === 'dead' && p.rival && ps[p.rival.id] === p.rival && p.rival.state === 'in' ? p.rival : null;
+    if (next && riv && u.watch === riv.id) { u.skip = riv; u.skipEnd = p.endT; }
+    if (riv && (u.skip !== riv || u.skipEnd !== p.endT)) {   // (skipped for that downing only)
+      u.lost = 0;
+      if (u.watch !== riv.id) { u.watch = riv.id; client.send('watch', { id: riv.id, rival: 1 }); }
+      u.ex = riv.x; u.ey = riv.y; return riv;
+    }
     const cur = u.watch && ps[u.watch];
     if (cur && !next) {   // (a rig that just went down or out stays on screen a moment)
       if (cur.state === 'in') { u.lost = 0; return cur; }

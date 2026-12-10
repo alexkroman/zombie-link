@@ -17,7 +17,7 @@ export const CRIT = { mult: 1.6, core: 5 };
 // near a wall; flank: the shot comes from the rear arc (the cosine of half of it)
 export const CRIT_AT = { sustain: { hits: 4, gap: 0.6 }, close: 160, far: 250, pinned: 20, flank: 0.5 };
 // flinch: a hit throws your aim off, up to FLINCH.spread more spread, gone FLINCH.time seconds later
-export const FLINCH = { spread: 0.085, time: 0.45 };
+export const FLINCH = { spread: 0.13, time: 0.45 };
 
 // extraction: stand on an open pad and the lift is called; everyone is told, and every rig still on the pad EXTRACT
 // seconds later leaves the city (a hit doesn't stop it: hold the pad)
@@ -63,6 +63,10 @@ export const WARDEN_NAMES = ['WARDEN-04', 'WARDEN-07', 'WARDEN-11', 'WARDEN-14']
 // a kill pays this much salvage at once, kept even if you go down later: a downed rig is the richest salvage in the
 // city (LORE.md). Your match score is your bounties plus what you extract
 export const KILL_BOUNTY = 100;
+// whoever downs a person becomes their rival: downing that rig later (in this run or a later one) pays this on top
+export const REVENGE_PAY = 150;
+// loot left on the ground is gone after this long (the server's ITEM_LIFE; your wreck shows on your next run until then)
+export const ITEM_LIFE = 150;
 
 // standing with each buyer (Hale for Nine, Ixil for the camp): independent per buyer ("nobody asks who you fly for").
 // Extracting, finishing bounties, and delivering buyer-wanted materials raise standing; higher ranks pay more and cut build costs
@@ -122,12 +126,12 @@ export const wantedOn = day => {
 };
 
 // plating: bought with salvage, for good. Each level is armor your rig always starts with (on top of any armor gear)
-export const PLATING = [   // ten small steps (each +2), the later ones dear, so plating keeps arriving through the first month
-  { cost: 250,  ar: 2 },  { cost: 400,  ar: 4 },
-  { cost: 600,  ar: 6 },  { cost: 900,  ar: 8 },
-  { cost: 1300, ar: 10 }, { cost: 1800, ar: 12 },
-  { cost: 2400, ar: 14 }, { cost: 3100, ar: 16 },
-  { cost: 3900, ar: 18 }, { cost: 4800, ar: 20 },
+export const PLATING = [   // ten small steps (each +3), the later ones dear, so plating keeps arriving through the first month
+  { cost: 250,  ar: 3 },  { cost: 400,  ar: 6 },
+  { cost: 600,  ar: 9 },  { cost: 900,  ar: 12 },
+  { cost: 1300, ar: 15 }, { cost: 1800, ar: 18 },
+  { cost: 2400, ar: 21 }, { cost: 3100, ar: 24 },
+  { cost: 3900, ar: 27 }, { cost: 4800, ar: 30 },
 ];
 export const PLATING_V = 2;   // the save format of a phone's plating level: v1 had five steps of +6, so a v1 level doubles
 export const platingAr = lvl => lvl > 0 ? PLATING[Math.min(lvl, PLATING.length) - 1].ar : 0;

@@ -15,7 +15,7 @@ import { botProfile } from './ladder.js';
 
 const { TICK, STEP: DT, EXTRACT, PAD_R, STACK, POCKET, SPEED, RAIDER_R, SLOTS, GEAR, BUILDS, RELICS, PERKS, seeded } = S;
 const {
-  BOT_LEAD, BOT_ACQUIRE, BOT_SPREAD, BOT_CALM, CALM, HUNT, CALM_BREAK, VS_HUMAN, CRATE_SALVAGE, DMG,
+  BOT_LEAD, BOT_ACQUIRE, BOT_SPREAD, BOT_CALM, CALM, HUNT, CALM_BREAK, VS_HUMAN, CRATE_SALVAGE, DMG, SEAL_DMG,
   SEAL, WARDEN, GEAR_CHANCE, MAT_CHANCE, MOD_CHANCE, VAULT_SHARE, VAULT_TIME, VAULT_SALVAGE, VAULT_BIAS, BOT_GREED,
   CRATE_AREA, STYLES, COVER_AT, PADS,
 } = T;
@@ -234,10 +234,10 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     for (const [type, d] of join) input(p, type, d);
     return p;
   }
-  // bots keep the city at `bots` rigs (counting every person connected): they come back a while after going down or
-  // getting out, and the spare ones leave once they're out of the field
+  // bots keep the field at `bots` rigs (counting the people in it: someone on the launch screen doesn't keep a bot out):
+  // they come back a while after going down or getting out, and the spare ones leave once they're out of the field
   function population() {
-    const people = humans().length, want = Math.max(0, bots - people);
+    const people = humans().filter(p => p.state === 'in').length, want = Math.max(0, bots - people);
     const bs = Object.values(players).filter(p => p.bot);
     let spare = bs.length - want;
     for (const b of bs) if (spare > 0 && b.state !== 'in') { removePlayer(b); spare--; }
@@ -444,6 +444,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const keptS = keptR.length || keptM.length ? 0 : Math.min(POCKET, p.salvage);
     p.relics = p.relics.slice(keptR.length); p.salvage -= keptS;
     if (keptR.length || keptM.length || keptS) events.push(['k', p.id, keptS, keptR, keptM]);
+    const before = items.length;
     for (const sl of SLOTS) if (p.kit[sl] && !sidearm(p.kit[sl])) addItem(p.x + rand(-34, 34), p.y + rand(-34, 34), 'g', p.kit[sl], p.tiers && p.tiers[sl]);
     for (const m of p.kit.mods || []) addItem(p.x + rand(-34, 34), p.y + rand(-34, 34), 'd', m);
     if (p.salvage > 0) addItem(p.x + rand(-20, 20), p.y + rand(-20, 20), 's', p.salvage, 'rig');
@@ -451,9 +452,13 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     for (const r of p.relics) addItem(p.x + rand(-24, 24), p.y + rand(-24, 24), 'r', r);
     for (const m of mats) addItem(p.x + rand(-24, 24), p.y + rand(-24, 24), 'm', m);
     p.salvage = 0; p.cores = 0; p.relics = []; p.mats = [];
-    events.push(['x', p.x | 0, p.y | 0, src ? src.id : 0, p.id]);
+    // revenge: a person downing the rig that last downed them (their rival) gets REVENGE_PAY on top of the bounty
+    const revenge = !!(src && !src.sentry && !src.bot && src.rival === p);
+    events.push(['x', p.x | 0, p.y | 0, src ? src.id : 0, p.id, revenge ? 1 : 0, items.length - before]);   // (the last: how much it dropped, for the wreck marker)
     say(`${by} DOWNED ${p.name}`, p);
     if (src && !src.sentry) { src.kills++; src.bounty += S.KILL_BOUNTY; events.push(['p', src.id, `+${S.KILL_BOUNTY} BOUNTY`, '#e8b830']); bountyCheck(src, 'kill'); shaveCalm(src, 0, true); onKillPerks(src); }
+    if (revenge) { src.rival = null; src.bounty += S.REVENGE_PAY; events.push(['p', src.id, `REVENGE +${S.REVENGE_PAY}`, '#ff5a3a']); }
+    if (!p.bot && src && !src.sentry) p.rival = src;   // the rig that downed a person is theirs to get back at (until they do)
     Object.assign(p, { killer: by, killerId: src && !src.sentry ? src.id : 0, ar: 0, hp: 0 });
     offField(p, 'dead');
   }
@@ -715,13 +720,38 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   function makeSentry(post, atSpot = null, elite = false, kind = 'watcher') {
     const id = sentryIds.take(); if (!id) return null;
     const cfg = elite ? WARDEN : KINDS[kind], lim = half * 0.8;
-    const at = atSpot || (post ? freeSpot(post.x + rand(-60, 60), post.y + rand(-60, 60), 20) : freeSpot(rand(-lim, lim), rand(-lim, lim), 20));
+    const at = atSpot || (post ? roomAt(post, elite) : freeSpot(rand(-lim, lim), rand(-lim, lim), 20));
     const name = elite ? S.WARDEN_NAMES[(seed + wardens) % S.WARDEN_NAMES.length] : 'A SENTRY';
     const t = { id, sentry: true, elite, kind: elite ? 'watcher' : kind, flank: random() < 0.5 ? 1 : -1, chargeT: 0, lobT: 0, rallyT: -9, bot: true, name, state: 'in', x: at.x, y: at.y, lx: at.x, ly: at.y, home: { x: at.x, y: at.y }, post,
       hp: cfg.hp, hpMax: cfg.hp, ar: 0, kit: { weapon: '', armor: '', gadget: '' }, W: cfg.W, aim: random() * 6.28, cool: 0, acq: 0, tgt: null, alert: null, goal: null, goalT: 0,
       path: null, think: 0, strafe: 1, hurtT: -9, hitT: -9, lastHurtBy: null, kills: 0, bounty: 0, dx: 0, dy: 0, deadT: 0, awake: false };
     if (phys) t.col = S.addDrone(phys, t.x, t.y, t);
     return t;
+  }
+  // a spot by a post with room: the first at least SPACE.sentry from every sentry (else the roomiest), looking a little
+  // wider each try, so a lone sentry stands where it always did and a second one (a pack, the Warden) steps aside
+  const packMate = (o, post, elite) => !elite && !o.elite && o.post === post;   // a pack holds a post together: closer, but not on top of each other
+  function roomAt(post, elite = false) {
+    let best = null, bd = -1;
+    for (let i = 0; i < 14; i++) {
+      const w = 60 + i * 6, s = freeSpot(post.x + rand(-w, w), post.y + rand(-w, w), 20);
+      let m = Infinity; for (const o of sentries) if (o.state === 'in') m = Math.min(m, dist(o, s) * (packMate(o, post, elite) ? T.SPACE.sentry / T.SPACE.pack : 1));
+      if (m >= T.SPACE.sentry) return s;
+      if (m > bd) { bd = m; best = s; }
+    }
+    return best;
+  }
+  // personal space: a way out from the units within r that `from` says to keep clear of, stronger the closer they are
+  function spread(u, r, from) {
+    let sx = 0, sy = 0;
+    near(u.x, u.y, r, o => {
+      if (o === u || o.state !== 'in' || !from(o)) return;
+      const ox = u.x - o.x, oy = u.y - o.y, d = Math.hypot(ox, oy);
+      if (d >= r) return;
+      if (d < 0.01) { const a = (u.id * 2.4) % 6.28; sx += Math.cos(a); sy += Math.sin(a); return; }
+      const f = 1 - d / r; sx += ox / d * f; sy += oy / d * f;
+    });
+    return [sx, sy];
   }
   function spawnWarden() {
     const vs = crates.filter(c => c.vault && !rigWithin(c, WARDEN.sight + 400));
@@ -805,7 +835,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   // a mortar's shell: the spot shows to the phones near it, then it lands
   // a shell on its way to (x, y): the spot shows to the phones near it (a ring closing in), then it lands
   function strike(own, x, y, delay, r, dmg) {
-    strikes.push({ x, y, t: time + delay, r, dmg: dmg * DMG, own });
+    strikes.push({ x, y, t: time + delay, r, dmg: dmg * (own.sentry ? SEAL_DMG : DMG), own });
     events.push(['m', x | 0, y | 0, Math.round(delay * 10), r, own.id]);
   }
   // a line of n shells from one step short of `at`, walking on away from `from`, each landing gap after the last
@@ -963,6 +993,11 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         }
         if (t.goal) navTo(t, t.goal); else t.dx = t.dy = 0;
       }
+    }
+    if (!lunging && !t.chargeT) {   // room from the other sentries: a pack spreads out, two at one post stand apart
+      let [sx, sy] = spread(t, T.SPACE.sentry, o => o.sentry && !packMate(o, t.post, t.elite));
+      if (t.post && !t.elite) { const [px, py] = spread(t, T.SPACE.pack, o => o.sentry && packMate(o, t.post, false)); sx += px; sy += py; }
+      if (sx || sy) { const l0 = Math.hypot(t.dx, t.dy); t.dx += sx * T.SPACE.w; t.dy += sy * T.SPACE.w; const l = Math.hypot(t.dx, t.dy), cap = Math.max(1, l0); if (l > cap) { t.dx *= cap / l; t.dy *= cap / l; } }
     }
     // it turns into its way a little at a time: no twitch when the path or its mind changes
     t.mx = (t.mx || 0) + (t.dx - (t.mx || 0)) * 0.3; t.my = (t.my || 0) + (t.dy - (t.my || 0)) * 0.3;
@@ -1240,7 +1275,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     for (let i = 0; i < (W.pellets || 1); i++) {
       const aa = a + rand(-spread, spread);
       events.push(['b', (p.x + Math.cos(aa) * 12) | 0, (p.y + Math.sin(aa) * 12) | 0, +aa.toFixed(3), W.speed, fly, p.id, sure ? 1 : 0]);
-      bullets.push({ x: p.x + Math.cos(aa) * 12, y: p.y + Math.sin(aa) * 12, vx: Math.cos(aa) * W.speed, vy: Math.sin(aa) * W.speed, dmg: W.dmg * DMG, own: p, life: fly / W.speed, W,
+      bullets.push({ x: p.x + Math.cos(aa) * 12, y: p.y + Math.sin(aa) * 12, vx: Math.cos(aa) * W.speed, vy: Math.sin(aa) * W.speed, dmg: W.dmg * (p.sentry ? SEAL_DMG : DMG), own: p, life: fly / W.speed, W,
         bounce: W.bounce || 0, blast: W.blast || 0, pierce: typeof W.pierce === 'number' ? W.pierce : (W.pierce ? 1 : 0), drain: W.drain || 0, shred: W.shred || 1, crit: !!sure, hit: null, far: fly, banked: 0, thru: 0, cx });
     }
     p.cool = 1 / W.rate; p.fired = true; p.recoilN = S.RECOIL;
@@ -1458,13 +1493,17 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (dropped) { rs = raiders(); indexUnits(); }
     pruneAttackers();
     for (const b of rs) if (b.bot && ((tick + b.id) % 2 === 0 || !b.act)) botThink(b);
+    for (const b of rs) if (b.bot && (b.dx || b.dy)) {   // a moving bot steers round other rigs close by that it isn't fighting (one standing still, on a pad or at a crate, keeps its place)
+      const [sx, sy] = spread(b, T.SPACE.bot, o => !o.sentry && o !== b.tgt && o.tgt !== b);   // (not a fight: a foe is closed on)
+      if (sx || sy) { const x = b.dx + sx * T.SPACE.w, y = b.dy + sy * T.SPACE.w, k = Math.hypot(b.dx, b.dy) / (Math.hypot(x, y) || 1); b.sdx = x * k; b.sdy = y * k; } else b.sdx = b.sdy = null;   // (its way bent, at its own pace)
+    } else if (b.bot) b.sdx = b.sdy = null;
     for (const p of rs) {   // the same step the phone predicts for its own drone (shared/sim.js)
       const x0 = p.x, y0 = p.y;
       if (p.dashReq) { startDash(p); p.dashReq = false; }
       const dashing = p.dashN > 0, ms = moveStatsOf(p);
       const r = dashing
         ? S.moveDrone(phys, p.col, p.x, p.y, p.dashDx, p.dashDy, S.DASH.speed, DT, half)
-        : S.moveDrone(phys, p.col, p.x, p.y, p.dx, p.dy, ms.base * (p.stimT > 0 ? 1.5 : 1) * (p.recoilN > 0 ? ms.kick : 1), DT, half);
+        : S.moveDrone(phys, p.col, p.x, p.y, p.sdx ?? p.dx, p.sdy ?? p.dy, ms.base * (p.stimT > 0 ? 1.5 : 1) * (p.recoilN > 0 ? ms.kick : 1), DT, half);
       p.x = r.x; p.y = r.y;
       if (p.dashN > 0) p.dashN--;
       if (p.dashCd > 0) p.dashCd--;
@@ -1587,6 +1626,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     dropDrone(p); p.state = 'gone';
     const i = rs.indexOf(p); if (i >= 0) rs.splice(i, 1);
     delete players[p.id]; ids.give(p.id);
+    for (const k in players) if (players[k].rival === p) players[k].rival = null;   // (a rig that's gone is nobody's rival)
     if (p.team && !Object.values(players).some(o => o.team === p.team)) for (const [code, n] of crewIds) if (n === p.team) crewIds.delete(code);
   }
   // the numbers the HUD needs that aren't stored anywhere
