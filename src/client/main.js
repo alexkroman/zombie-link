@@ -8,7 +8,7 @@ import nipplejs from 'nipplejs';
 import * as S from '../shared/sim.js';
 import * as L from '../shared/lore.js';   // the world's words, from LORE.md
 import { clean, compact, canvasText, fade } from './render/font.js';
-import { SHAKE, SND, raiderSpr, sentrySpr, wardenSpr, crateSpr, vaultSpr, ITEMS, rigRows } from './render/sprites.js';
+import { SHAKE, SND, raiderSpr, sentrySpr, wardenSpr, crateSpr, vaultSpr, ITEMS, rigRows, haulerSpr, relaySpr, frameSpr } from './render/sprites.js';
 import { wallCanvas, groundCanvas } from './render/ruins.js';
 import { ZZFX, SFX, sfx } from './audio.js';
 const PX = 3;                                    // screen px per art pixel
@@ -41,6 +41,9 @@ const rng = S.seeded;
 let stash = 100, cores = 0, archive = [], plate = 0, bench = 0, streak = 0, lastDay = '', bonusDay = '', unlocked = new Set(['scavenger']);
 // standing with each buyer (Hale for Nine, Ixil for the camp): independent per buyer
 let standing = { human: 0, visitor: 0 };
+// contracts (LORE.md: Contracts): how far along each chain you are ({ contract: steps done }), who got what a finished one
+// brought out ({ contract: choice }), and what came of the steps you finished (cards on the launch screen, read once)
+let cprog = {}, cchoices = {}, story = [], sharedSeen = null;
 // persistent gear stash & custom loadout (ARC Raiders style) + Rig Combat Mods (Destiny 2 style) + Bea's Bench gun mods
 let locker = [];   // [{ uid, id, tier }] persistent gear stash (max S.STASH_MAX)
 let loadout = { weapon: '', armor: '', gadget: '' };   // locker item UIDs equipped for a Stash Loadout run
@@ -130,7 +133,29 @@ try {
   modPick = S.cleanMods(arr(localStorage.rmods, null) || carriedMods());
   streak = +localStorage.rstreak || 0; lastDay = localStorage.rday || ''; bonusDay = localStorage.rbonus || '';
   for (const id of arr(localStorage.runlocked)) if (S.BUILDS[id]) unlocked.add(id);   // unlocked with relics before the archive: kept
+  for (const [k, v] of Object.entries(obj(localStorage.rcontracts))) if (S.contractById(k)) cprog[k] = Math.max(0, Math.floor(+v) || 0);
+  for (const [k, v] of Object.entries(obj(localStorage.rchoices))) if (S.contractById(k) && typeof v === 'string') cchoices[k] = v;
+  story = arr(localStorage.rstory).filter(x => x && typeof x.title === 'string' && Array.isArray(x.lines)).slice(-4);
 } catch {}
+const saveContracts = () => { try { Object.assign(localStorage, { rcontracts: JSON.stringify(cprog), rchoices: JSON.stringify(cchoices), rstory: JSON.stringify(story) }); } catch {} };
+const tell = (title, lines, choice = null) => { story = [...story, { title, lines: lines.filter(Boolean), choice }].slice(-4); saveContracts(); };
+// a contract step done and got out with: the chain moves on, and its people say what came of it
+function finishStep(step) {
+  cprog[step.contract] = (cprog[step.contract] || 0) + 1;
+  tell(`${step.cname}: ${step.name}`, step.after, step.choice && !cchoices[step.contract] ? step.contract : null);
+}
+// the choice at the end of a contract (who gets the Exit Four recorder): made once, for good
+function choose(cid, opt) {
+  const step = S.CONTRACT_STEPS.find(st => st.contract === cid && st.choice); if (!step || cchoices[cid]) return;
+  const o = step.choice.opts.find(x => x.id === opt); if (!o) return;
+  cchoices[cid] = o.id;
+  for (const [sd, pts] of Object.entries(o.standing || {})) addStanding(sd, pts);
+  if (o.salvage) stash += o.salvage;
+  story = story.filter(x => x.choice !== cid);
+  tell(`${step.cname}: ${o.name}`, o.after);
+  saveStash(); renderBuilds();
+}
+const contractReady = st => S.contractsOn(side, cprog, archive.length).some(x => x.step === st && !x.locked);
 const rewards = () => S.rewardsOf(archive);
 // each relic belongs to one side, and only they know its story (LORE.md): getting it out for them opens it
 const read = new Set(); try { for (const r of arr(localStorage.rread)) if (S.RELICS.includes(r)) read.add(r); } catch {}
@@ -415,6 +440,8 @@ let jobAuto = true; try { if (localStorage.rjobauto === '0') jobAuto = false; } 
 let missionOpen = false;
 const autoTier = () => (plate >= 6 || archive.length >= 16 ? 2 : plate >= 2 || archive.length >= 4 ? 1 : 0);
 const job = () => {
+  const st = !jobAuto && S.stepFor(jobs[side], side);
+  if (st && contractReady(st)) return st;   // a contract step (only ever picked by hand)
   if (!jobAuto) return S.bountyFor(jobs[side], side, deal + jobsOf);
   const ls = S.bountiesOn(deal + jobsOf, side);
   return ls.find(b => b.tier === autoTier()) || ls[0];
@@ -514,6 +541,11 @@ let prefsOpen = false;
 const togLbl = (on, a, b) => html`<i class=${on ? 'on' : ''}>${on ? a : b}</i>`;
 function renderBuilds() {
   const offered = S.bountiesOn(deal + jobsOf, side), pickedJob = job(), pt = S.TIERS[pickedJob.tier] || S.TIERS[0];
+  // the contracts on your side's board: open ones, and the next one still shut (the archive isn't far enough along)
+  const onBoard = S.contractsOn(side, cprog, archive.length).filter(x => !x.done), shut = onBoard.filter(x => x.locked).sort((a, b) => a.c.from - b.c.from)[0];
+  const board = [...onBoard.filter(x => !x.locked), ...(shut ? [shut] : [])];
+  const st0 = room && room.state, sharedLine = c => (c.shared && st0 ? html`<span class="shared">${c.id === 'pump' ? 'PURIFIER 4' : "DECK FOUR'S FANS"}: ${st0[c.id] || 0}/${c.shared.need} BROUGHT IN BY EVERY CREW</span>` : nothing);
+  const card = story[0];
   const sideBuilds = Object.entries(S.BUILDS).filter(([, d]) => d.side === side);
   const openBuilds = sideBuilds.filter(([id]) => isOpen(id));
   const lockedN = sideBuilds.length - openBuilds.length;
@@ -538,6 +570,13 @@ function renderBuilds() {
         <span class="what"><b>KEEPING GUN MODS:</b> ${carryNames()}<i>FREE</i></span>
       `}
     </div>` : nothing}
+    ${card ? html`<div class="story">
+      <b>${card.title}</b>
+      ${card.lines.map(l => html`<p>${l}</p>`)}
+      ${card.choice && !cchoices[card.choice] ? html`<div class="ask">${S.CONTRACT_STEPS.find(x => x.contract === card.choice && x.choice).choice.ask}</div>
+        ${S.CONTRACT_STEPS.find(x => x.contract === card.choice && x.choice).choice.opts.map(o => html`<button class="opt" @pointerdown=${tap(() => choose(card.choice, o.id))}><b>${o.name}</b><span>${o.desc}</span></button>`)}`
+        : html`<button class="ok" @pointerdown=${tap(() => { story = story.slice(1); saveContracts(); renderBuilds(); })}>${story.length > 1 ? 'NEXT ›' : 'OK'}</button>`}
+    </div>` : nothing}
     <div class="front">
       <button class="who ${prefsOpen ? 'on' : ''}" aria-label="Callsign and settings" @pointerdown=${tap(() => { prefsOpen = !prefsOpen; renderBuilds(); })}><b>${pilotName()}</b><span>${prefsOpen ? '▴' : '⚙'}</span></button>
       <button class="watch" @pointerdown=${tap(nextWatch)}><b>${watchName() ? `${watchRival ? 'YOUR KILLER:' : 'WATCHING'} ${watchName()}` : 'WATCHING THE CITY'}</b><span>NEXT RIG ›</span></button>
@@ -559,7 +598,7 @@ function renderBuilds() {
     </button>
     <button class="launch" @pointerdown=${tap(launch)}>${launching ? 'LAUNCHING...' : 'LAUNCH INTO THE CITY'}<span>${cur.name} · ${curCostTxt}</span></button>
     <button class="mission ${missionOpen ? 'on' : ''}" @pointerdown=${tap(() => { missionOpen = !missionOpen; renderBuilds(); })}>
-      <div class="lo-info"><b>MISSION: ${pickedJob.desc}</b>${tierTag(pickedJob)}</div>
+      <div class="lo-info"><b>${pickedJob.contract ? `CONTRACT: ${pickedJob.cname}` : `MISSION: ${pickedJob.desc}`}</b>${tierTag(pickedJob)}</div>
       <span class="lo-act">${missionOpen ? 'DONE ▴' : jobAuto ? 'AUTO ▾' : 'CHANGE ▾'}</span>
     </button>
     ${missionOpen ? html`<div class="jobs">
@@ -567,6 +606,12 @@ function renderBuilds() {
           <b>${b.name}</b>${tierTag(b)}<span>${b.desc}</span>
         </button>`)}
       <button class="job-auto ${jobAuto ? 'on' : ''}" @pointerdown=${tap(() => { setJobAuto(true); missionOpen = false; pickJob(jobs[side]); })}>AUTO-PICK: THE ONE THAT SUITS YOUR RIG, EACH LAUNCH</button>
+      ${board.length ? html`<div class="jobs-head">CONTRACTS</div>` : nothing}
+      ${board.map(({ c, step, locked }) => locked
+        ? html`<div class="job contract locked"><b>${c.name}<i>${c.giver}</i></b><span>OPENS AT ${c.from} RELICS</span></div>`
+        : html`<button class="job contract ${!jobAuto && pickedJob === step ? 'on' : ''}" @pointerdown=${tap(() => { setJobAuto(false); missionOpen = false; pickJob(step.id); })}>
+          <b>${c.name}<i>${c.giver}${step.of > 1 ? ` · STEP ${step.step + 1}/${step.of}` : ''}</i></b>${tierTag(step)}<span>${step.desc}</span>${sharedLine(c)}
+        </button>`)}
     </div>` : nothing}
     <button class="loadout-bar" @pointerdown=${tap(() => { drawerOpen = !drawerOpen; renderBuilds(); })}>
       <div class="lo-info">
@@ -683,7 +728,7 @@ function pickSide(id) {
   pickJob(jobs[id]);   // and its own bounties (renders once for both)
 }
 function pickJob(id) {
-  const b = S.bountyFor(id, side, deal + jobsOf); jobs[side] = b.id; try { localStorage.rjobs = JSON.stringify(jobs); } catch {}
+  const st = S.stepFor(id, side), b = st && contractReady(st) ? st : S.bountyFor(id, side, deal + jobsOf); jobs[side] = b.id; try { localStorage.rjobs = JSON.stringify(jobs); } catch {}
   renderBuilds();
   if (room) room.send('job', { id: job().id });
 }
@@ -780,6 +825,27 @@ function modColNew(weaponKey, mods, modId) {
   `;
 }
 // a short note over the HUD for a few seconds, with an action (UNDO) where there is one
+const HAULER_COST = 100;
+// the marks your contract step is about (and, on the map, the city's: cargo on the move, a relay being held, the hauler)
+const STEP_MARK = { ghost: 'ghost', vault: 'vault', pumps: 'pump', sheds: 'shed', relay: 'relay', wreck: 'wreck', crate: 'crate', hauler: 'hauler' };
+function contractMarks(st, self, map = false) {
+  const j = launchedJob && launchedJob.contract && !jobDone ? launchedJob : null, k = j && STEP_MARK[j.at];
+  const mine = j && j.goal === 'fetch' && self.cargo && self.cargo.split(',').includes(j.cargo);   // (got it: now the lift)
+  const out = [], near = [];
+  for (const m of st.marks) {
+    if (m.k === 'cargo') { if (m.v !== me && (map || Math.hypot(m.x - self.x, m.y - self.y) < 2600)) out.push(m); continue; }
+    if (map && (m.k === 'hauler' || (m.k === 'relay' && m.on))) { out.push(m); continue; }
+    if (k && !mine && m.k === k) near.push(m);
+  }
+  near.sort((a, b) => Math.hypot(a.x - self.x, a.y - self.y) - Math.hypot(b.x - self.x, b.y - self.y));
+  return [...out, ...(k === 'relay' ? near : near.slice(0, 1))];
+}
+const markCol = (m, blink) => (m.k === 'cargo' ? (blink ? '#ffffff' : '#7fe0ff') : m.k === 'hauler' ? (m.on && blink ? '#ff5a3a' : '#7fc8ff')
+  : m.k === 'relay' && m.on ? (blink ? '#ffffff' : '#7fe0ff') : '#bfe8ff');
+// what the ring round your rig is counting (state cp): your contract step's action, or the crate at the east door
+const atMark = (self, k, r) => !!room && [...room.state.marks].some(m => m.k === k && Math.hypot(m.x - self.x, m.y - self.y) < r);
+const cpLabel = (j, self) => (!j || !j.contract || jobDone || atMark(self, 'crate', 60) && !(j.goal === 'leave' && j.at === 'crate') ? 'THE CRATE'
+  : { scan: 'WATCHING', fetch: 'PULLING THE RECORDER', hold: 'HOLDING THE RELAY', leave: j.at === 'crate' ? 'LEAVING THE THREAD' : 'TYING THE CORD' }[j.goal] || 'WORKING');   // standing lost with each buyer for downing a hauler (LORE.md: Contracts)
 let toast = null;   // { text, color, act: { label, fn } | null, until }
 const showToast = (text, color, act = null, ms = 4000) => { toast = { text, color, act, until: performance.now() + ms }; };
 // taken by itself: a gun mod you walk up to goes onto an empty mount (UNDO takes it off and puts it down), and with
@@ -1216,15 +1282,22 @@ class Battle {
       } else if (k === 'J' && e[1] === me) {
         const flew = (meState() || {}).side || side, pay = Math.round(e[2] * S.standingRank(standing[flew]).pay);
         jobDone = e[4] === 'half' ? 'half' : true; stash += pay;
-        const rep = e[4] !== 'rest' ? addStanding(flew, S.STANDING_REP.bounty[e[5] ?? 0] || 15) : null;
+        const rep = e[4] !== 'rest' ? addStanding(flew, (launchedJob && launchedJob.contract && launchedJob.rep) || S.STANDING_REP.bounty[e[5] ?? 0] || 15) : null;
+        if (launchedJob && launchedJob.contract && e[4] !== 'half') finishStep(launchedJob);   // done and out: the chain moves on
         markStashDirty();
         this.floater(e[4] === 'half' ? `BOUNTY DONE +${pay}: GET OUT FOR MORE` : e[4] === 'rest' ? `BOUNTY PAID IN FULL: +${pay}` : `BOUNTY DONE: ${e[3]} +${pay}`, '#ffd27a'); sfx('pickup');
         if (rep && rep.rankedUp) this.floater(`STANDING UP: ${rep.buyer.name} R${rep.rank.level} ${rep.rank.name}`, '#ffbf3f');
       } else if (k === 'p' && e[1] === me) { this.floater(e[2], e[3]); sfx('pickup'); }
+      else if (k === 'T' && e[1] === me) {   // you downed a hauler: both buyers heard
+        for (const sd of ['human', 'visitor']) standing[sd] = Math.max(0, (standing[sd] || 0) - HAULER_COST);
+        this.floater(`YOU DOWNED THE ${e[2]}: BOTH BUYERS HEARD`, '#ff5a3a'); tell(e[2], [L.HAULER_DOWN]); markStashDirty();
+      }
       else if (k === 'f') (this.news ||= []).push({ text: e[3], t: now });   // news from near you: a kill, a lift, a vault
       else if (k === 'l' && e[1] === me) {
         if (shownReactive) { noteSeen(shownReactive); shownReactive = ''; }
-        jobDone = false; declined = new Set(); autoSent.clear(); launchedJob = S.bountyById(e[4]) || null; if (launchedJob) this.floater(`BOUNTY: ${launchedJob.desc}`, '#ffd27a');
+        jobDone = false; declined = new Set(); autoSent.clear(); launchedJob = S.bountyById(e[4]) || null;
+        if (launchedJob && launchedJob.contract) { this.floater(`CONTRACT: ${launchedJob.name}`, '#7fe0ff'); showToast(launchedJob.brief, '#bfe8ff', null, 7000); }
+        else if (launchedJob) this.floater(`BOUNTY: ${launchedJob.desc}`, '#ffd27a');
         if (e[3]) {
           const used = new Set(SLOTS.map(sl => loadout[sl]).filter(Boolean));
           locker = locker.filter(it => !used.has(it.uid));
@@ -1558,6 +1631,36 @@ class Battle {
       const cs = (cr.v ? vaultSpr : crateSpr)(cr.open);
       sortables.push({ y: cr.y / U, fn: () => drawSpr(cs, P(cr.x), P(cr.y) + 3) });
     });
+    // contracts' things (state.marks): the Exit Four rig, the hauler, the relay masts, the old frame, the crate at the east door
+    const inView = m => m.x > vx0 - 60 && m.x < vx1 + 60 && m.y > vy0 - 60 && m.y < vy1 + 60;
+    const tags = [];   // their names, drawn over the world below
+    for (const m of st.marks) {
+      if (!inView(m)) continue;
+      const X = P(m.x), Y = P(m.y), dme = Math.hypot(m.x - self.x, m.y - self.y);
+      if (m.k === 'ghost') {   // a war rig in Exit Four's grey, its eyes dark, walking (or standing) with its arm down
+        const fr = m.on ? 1 + (Math.floor(now / 160) % 4) : 0, flip = Math.cos(m.v / 10) < 0;
+        sortables.push({ y: m.y / U, fn: () => { fillR(c, X - 4, Y + 3, 9, 2, '#000', 0.5); drawSpr(raiderSpr('#5a5a52', fr, flip, false, false, false, false), X, Y + 4); } });
+        if (dme < 420) tags.push([X, Y - 22, 'EXIT FOUR', '#a89f8e']);
+      } else if (m.k === 'hauler') {
+        const water = /WATER/.test(m.n), hurt = m.on && Math.floor(now / 90) % 2 === 0;
+        sortables.push({ y: m.y / U, fn: () => { fillR(c, X - 9, Y + 3, 18, 2, '#000', 0.5); drawSpr(haulerSpr(water, hurt), X, Y + 4); } });
+        tags.push([X, Y - 16, m.n, water ? '#7fc8ff' : '#e8a040']);
+        fillR(c, X - 9, Y - 11, 19, 3, '#0b0a08'); fillR(c, X - 8, Y - 10, Math.max(1, Math.round(17 * m.v / 100)), 1, m.v < 30 ? '#ff5a3a' : '#8ce36a');
+      } else if (m.k === 'relay') {
+        sortables.push({ y: m.y / U, fn: () => drawSpr(relaySpr(m.on && Math.floor(now / 200) % 2 === 0), X, Y + 2) });
+        if (m.on) { c.globalAlpha = 0.5; c.strokeStyle = '#7fe0ff'; c.beginPath(); c.arc(X, Y, 60 / U, 0, 6.283); c.stroke(); c.globalAlpha = 1; }
+        if (dme < 500) tags.push([X, Y - 12, m.on ? 'RELAY ROOM: HELD' : 'RELAY ROOM', m.on ? '#7fe0ff' : '#a8b8c0']);
+      } else if (m.k === 'wreck') {
+        sortables.push({ y: m.y / U, fn: () => drawSpr(frameSpr(m.v), X, Y + 3) });
+        if (dme < 400) tags.push([X, Y - 10, 'THE OLD FRAME', '#c8bca0']);
+      } else if (m.k === 'crate') {
+        sortables.push({ y: m.y / U, fn: () => drawSpr(crateSpr(false), X, Y + 3) });
+        if (dme < 400) tags.push([X, Y - 12, `THE CRATE${m.v ? ` (${m.v})` : ''}`, '#ff9a5a']);
+        if (dme < 60 && self.s === 'in') tags.push([X, Y + 6, m.v ? 'STAND STILL: TAKE WHAT IS IN IT' : 'STAND STILL: LEAVE A RELIC OR MATERIAL', '#c8bca0']);
+      } else if ((m.k === 'pump' || m.k === 'shed' || m.k === 'vault') && dme < 450) tags.push([X, Y - 14, m.n, m.k === 'vault' ? '#bfe8ff' : '#8ce36a']);
+      else if (m.k === 'cargo' && m.v !== me) tags.push([X, Y - 30, `CARRYING ${m.n}`, '#7fe0ff']);
+    }
+    this.markTags = tags;
     this.ghosts = this.ghosts.filter(g => now - g.t0 < 160);
     for (const g of this.ghosts) sortables.push({ y: g.depth - 0.05, fn: () => drawSpr(g.spr, g.X, g.Y, 0.35 * (1 - (now - g.t0) / 160)) });
     for (const p of players) if (p.s === 'in') {
@@ -1747,7 +1850,12 @@ class Battle {
       if (p.id === me && p.rl) { fillR(c, X - 7, Y + 2, 15, 3, '#0b0a08'); fillR(c, X - 6, Y + 3, Math.max(1, Math.round(13 * p.rl / 100)), 1, '#e8dcc0'); }
       const myDashPct = p.id === me ? (dashCd > 0 ? Math.max(1, Math.round(100 * (1 - dashCd / S.DASH.cd))) : p.dashCd) : 0;
       if (myDashPct) { const dy = p.rl ? Y + 6 : Y + 2; fillR(c, X - 7, dy, 15, 3, '#0b0a08'); fillR(c, X - 6, dy + 1, Math.max(1, Math.round(13 * myDashPct / 100)), 1, '#3ddbd9'); }
+      if (p.cp > 0) {   // a contract's action under way (watching, holding a relay, tying the cord): a ring of its own colour
+        c.fillStyle = '#7fe0ff';
+        for (let i = 0; i < 24 * p.cp / 100; i++) { const a = -Math.PI / 2 + (i / 24) * Math.PI * 2; c.fillRect(Math.round(X + Math.cos(a) * 12), Math.round(Y - 2 + Math.sin(a) * 12), 1, 1); }
+      }
     }
+    for (const [X, Y, t, col] of this.markTags || []) canvasText(c, t, X, Y, 1, col, 'center');
     c.restore();
 
     // ---------- screen space (art px) ----------
@@ -1834,6 +1942,13 @@ class Battle {
           edgeLabel(`YOUR WRECK ${Math.round(Math.hypot(wreck.x - self.x, wreck.y - self.y) / 100) * 100}M ${Math.floor(wk / 60)}:${String(Math.floor(wk % 60)).padStart(2, '0')}`, mx, my < LH / 2 ? my + 7 : my - 11, '#ff9a5a');
         }
       }
+      // contracts: where your step is (the nearest, or every relay you still need), and every rig carrying cargo
+      for (const m of contractMarks(st, self)) {
+        const at8 = edge(P(m.x) + ox, P(m.y) + oy, 6, 7); if (!at8) continue;
+        const [mx, my] = at8, col = markCol(m, blink);
+        fillR(c, mx - 4, my - 4, 9, 9, '#0b0a08'); fillR(c, mx - 3, my - 3, 7, 7, col); fillR(c, mx - 1, my - 1, 3, 3, '#0b0a08');
+        edgeLabel(`${m.k === 'cargo' ? `${m.n} CARRIED` : m.n} ${Math.round(Math.hypot(m.x - self.x, m.y - self.y) / 100) * 100}M`, mx, my < LH / 2 ? my + 7 : my - 11, col);
+      }
       const scanR = (GEAR[self.gadget] || {}).scan || 700;
       if (S.does(self.gadget) === 'scanner') for (const p of players) {
         if (p.s !== 'in' || p.id === me || Math.hypot(p.x - self.x, p.y - self.y) > scanR * S.sensorMult(self.gt)) continue;
@@ -1872,6 +1987,7 @@ class Battle {
       const scanR = (GEAR[self.gadget] || {}).scan || 700;
       if (S.does(self.gadget) === 'scanner') for (const p of players) if (p.s === 'in' && p.id !== me && Math.hypot(p.x - self.x, p.y - self.y) <= scanR * S.sensorMult(self.gt)) dot(p.x, p.y, 1, blink ? '#ff3a2a' : '#7a1a10');
       for (const p of players) if (p.s === 'in' && crewmate(p)) { dot(p.x, p.y, 2, '#0b0a08', 1, true); dot(p.x, p.y, 1, CREW_COL, 1, true); }
+      for (const m of contractMarks(st, self, true)) { dot(m.x, m.y, 2, '#0b0a08', 1, true); dot(m.x, m.y, 1, markCol(m, blink), 1, true); }
       if (wreckLeft(self)) { dot(wreck.x, wreck.y, 2, '#0b0a08', 1, true); dot(wreck.x, wreck.y, 1, blink ? '#ff3a2a' : '#ff9a5a', 1, true); }
       dot(sp.rx, sp.ry, 2, '#0b0a08'); dot(sp.rx, sp.ry, 1, '#fff');
       if (aimA !== null) { const [X, Y] = mm(sp.rx, sp.ry); fillR(mc, X + Math.round(Math.cos(aimA) * 3), Y + Math.round(Math.sin(aimA) * 3), 1, 1, '#fff', 0.8); }
@@ -1892,6 +2008,13 @@ class Battle {
 
   renderHud(st, self, players, now, blink) {
     const live = self.s === 'in';
+    // a shared contract's total filled (PURIFIER 4, DECK FOUR'S FANS): the side that posts it hears what came of it
+    const runs = { pump: st.pumpRuns, fans: st.fansRuns };
+    if (sharedSeen && room) for (const id of ['pump', 'fans']) {
+      const c = S.contractById(id);
+      if (runs[id] > sharedSeen[id] && S.forSide(c, side)) tell(c.name, [c.shared.done]);
+    }
+    if (room) sharedSeen = runs;
     this.news = (this.news || []).filter(n => now - n.t < 6000);
     if (toast && now > toast.until) toast = null;
     // the feed: with NEWS FEED: NEAR YOU (the default), the city-wide lines and a Warden's phases are left out unless
@@ -1911,17 +2034,21 @@ class Battle {
     this.hudKey = key;
 
     const feedCol = s => /EXTRACTED/i.test(s) ? '#8ce36a' : /LIFT|PAD/i.test(s) ? '#bff8ff' : /VAULT|WARDEN/i.test(s) ? '#7fe0ff' : /DOWNED/i.test(s) ? '#ff8a6a' : '#d8c8a8';
-    const matsN = live ? (self.mats || 0) : 0, usedBag = live ? S.bagUsed(self.salvage, self.relics, matsN) : 0, cap = S.bagCap(activeRigMods), isFull = usedBag >= cap;
+    const myCargo = live && self.cargo ? self.cargo.split(',').filter(Boolean) : [], cargoN = S.cargoSlots(myCargo);
+    const matsN = live ? (self.mats || 0) : 0, usedBag = live ? S.bagUsed(self.salvage, self.relics, matsN) + cargoN : 0, cap = S.bagCap(activeRigMods), isFull = usedBag >= cap;
     const padFar = pad ? Math.round(Math.hypot(pad.x - self.x, pad.y - self.y) / 100) * 100 : 0;
     // the top box says one thing, and only when it matters: the lift's distance is already on its marker at the screen's edge
     const [dirTxt, dirCol] = self.ext > 0 ? ['HOLD THE PAD!', '#8ce36a'] : isFull ? ['BAG FULL: GO TO A LIFT', blink ? '#ff9f1c' : '#ffd27a']
+      : self.cp > 0 ? [`${cpLabel(launchedJob, self)} ${self.cp}%`, '#7fe0ff']
       : pad && pad.call && padFar <= 900 ? [`LIFT CALLED ${padFar}M AWAY`, '#bff8ff'] : jobDone === 'half' ? ['MISSION DONE: GET OUT FOR THE REST', '#8ce36a']
       : firstRun() ? ['LOOT CRATES, THEN FIND A GREEN PAD', '#d8c8a8'] : ['', ''];
     const myMods = live ? S.cleanMods(self.mods) : [], curW = live ? S.weaponStats(self.weapon, myMods) : null;
     const activeTraits = live ? [...S.traitsOf(self.weapon, myMods), ...S.traitsOf(self.armor), ...S.combosOf(self.weapon, myMods).map(c => ({ tag: c.name }))] : [];   // (a gun's crit rule is on its loot card; the yellow brackets show it in a fight)
     const tierMap = { [self.weapon]: self.wt || 1, [self.armor]: self.at || 1, [self.gadget]: self.gt || 1 }, meFx = S.rigModEffects(activeRigMods);
     const kitRows = live ? [self.weapon, self.armor, self.gadget].filter(v => GEAR[v]) : [];
-    const bountyRaw = launchedJob ? (jobDone === 'half' ? 'MISSION DONE: EXTRACT' : jobDone ? 'MISSION DONE' : `MISSION: ${launchedJob.desc}`) : '';
+    const lj = launchedJob, held = lj && lj.goal === 'hold' && lj.n > 1 ? ` (${self.cn || 0}/${lj.n})` : '';
+    const bountyRaw = lj ? (jobDone === 'half' ? `${lj.contract ? 'CONTRACT' : 'MISSION'} DONE: EXTRACT` : jobDone ? `${lj.contract ? 'CONTRACT' : 'MISSION'} DONE`
+      : lj.contract && lj.goal === 'fetch' && myCargo.includes(lj.cargo) ? `CONTRACT: GET THE ${S.CARGO[lj.cargo].name} OUT` : `${lj.contract ? 'CONTRACT' : 'MISSION'}: ${lj.desc}${held}`) : '';
 
     // what happened to your last rig: a short strip at the very top, so the city (and who's still in it) stays in view
     let banner = nothing;
@@ -1966,12 +2093,14 @@ class Battle {
           <div class="bag-row">${Array.from({ length: cap }, (_, i, _a, safeN = self.relics || matsN ? 1 : Math.ceil(S.POCKET / S.STACK)) => {   // the safe pocket: a relic or material, else its salvage slots
             if (i < self.relics) return html`<span class="slot relic ${i === 0 ? 'safe' : ''}"><i></i></span>`;
             if (i < self.relics + matsN) return html`<span class="slot mat ${i === 0 ? 'safe' : ''}"><i></i></span>`;
+            if (i >= usedBag - cargoN && i < usedBag) return html`<span class="slot cargo"><i></i></span>`;
             if (i < usedBag) { const f = Math.min(1, (self.salvage - (i - self.relics - matsN) * S.STACK) / S.STACK); return html`<span class="slot ${i < safeN ? 'safe' : ''}"><i style="height:${Math.round(f * 100)}%"></i></span>`; }
             return html`<span class="slot ${i < safeN ? 'safe' : ''}"></span>`;
           })}</div>
           <div class="info">
             <span style="color:${isFull ? (blink ? '#ff9f1c' : '#ffd27a') : '#e8b830'}">${isFull ? `SALVAGE ${self.salvage} · BAG FULL!` : `SALVAGE ${self.salvage}`}</span>
             ${self.cores > 0 ? html`<span style="color:#7fe0ff">CORES ${self.cores}</span>` : nothing}
+            ${myCargo.map(v => html`<span style="color:${(S.CARGO[v] || {}).color || '#f0e0b0'}">${(S.CARGO[v] || {}).name || v}</span>`)}
           </div>
           ${bountyRaw ? html`<div class="bounty" style="color:${jobDone ? '#8ce36a' : '#ffd27a'}">${bountyRaw}</div>` : nothing}
         </div>

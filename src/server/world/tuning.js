@@ -40,6 +40,7 @@ export const T = {
   DMG: 4,               // every rig's gun hits this many times its table damage (fights land near Destiny's and Marathon's pace)
   SEAL_DMG: 3,          // the Seal's guns and shells: kept apart, so faster rig fights don't make a sentry a one-shot (a lancer's bolt is 22 x this)
   BOT_GREED: [900, 1200],
+  BOT_CONTRACT: 0.15,   // how often a bot takes a contract step instead of one of the three bounties (each step weighs this much against a bounty's 1)
   SEAL: { per: 0.7, hp: 280, speed: 0.62, patrol: 0.6, sight: 300, hear: 650, vault: 900, call: 1300, respond: 0.3, acquire: 0.5, guard: 140, leash: 450,
     W: { range: 280, dmg: 5.5, rate: 1.6, spread: 0.06, speed: 650, hold: 0.6, mag: 8, reload: 2.2 }, salvage: [29, 49], respawn: 45, coreChance: 0.15, answer: 60, link: 650, rally: 4, retreat: 0.35 },
   // the Seal's kinds (SENTRY_KINDS): each overrides SEAL's numbers (and its gun's). w: share of the Seal's posts; pack: how many hold a post.

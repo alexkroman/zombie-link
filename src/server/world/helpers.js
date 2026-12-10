@@ -79,8 +79,9 @@ export function betterMod(p, id) {
 }
 
 export const bagCapOf = p => S.bagCap(p.rigMods);
-export const bagUsed = p => S.bagUsed(p.salvage, p.relics.length, (p.mats || []).length);
-export const bagRoom = p => S.bagRoom(p.salvage, p.relics.length, (p.mats || []).length, bagCapOf(p));
+// contract cargo (an Exit Four recorder, a manifest, an impeller...) takes whole slots too
+export const bagUsed = p => S.bagUsed(p.salvage, p.relics.length, (p.mats || []).length) + S.cargoSlots(p.cargo);
+export const bagRoom = p => S.bagRoom(p.salvage, p.relics.length, (p.mats || []).length + S.cargoSlots(p.cargo), bagCapOf(p));
 export const bagFull = p => bagUsed(p) >= bagCapOf(p);
 // a relic or a named material takes a whole slot; salvage stacks into whatever room is left
 export const noRoomFor = (p, k) => ((k === 'r' || k === 'm') && bagFull(p)) || (k === 's' && !bagRoom(p));

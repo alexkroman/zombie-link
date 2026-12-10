@@ -1278,4 +1278,100 @@ function pickLog(n, side = 'human', last = null, { first = false, seen = null, r
   const all = [...own, ...LOGS.either];
   return { text: all[idx % all.length], reactive: false, trigger: '' };
 }
-export { RELIC_NOTES, GUN_NOTES, MOD_NOTES, LOGS, MILESTONE_LOGS, VOICES, CREW, BOUNTIES, BUYERS, LORE_SIDES, DOCUMENTS, docsForSet, REACTIVE_LOGS, reactiveTriggers, pickLog };
+// contracts (see Contracts in LORE.md): longer work for one person, about one thing in one place in Carrow. Each is a
+// chain of steps taken from the board like a bounty; side: who posts it ('both': the north mast's own); from: the
+// archive count it opens at; repeat: it can be taken again once done. A step's goal is how it is done (scan, fetch,
+// hold, leave, escort), at: where, cargo: what is carried, n: seconds or times; brief: the line at launch; after:
+// the lines once it's done and you're out. choice: who gets what a finished contract brought out
+const CONTRACTS = [
+ { id: 'exit4', name: 'EXIT FOUR', giver: 'HALE', side: 'human', from: 4, steps: [
+  { id: 'exit4_1', name: 'THE DEAD RADIO', desc: 'FIND THE EXIT FOUR RIG IN THE SOUTH RUN AND STAY WITH IT FOR 8 SECONDS', pay: 200, goal: 'scan', at: 'ghost', n: 8,
+    why: 'Hale has asked every post on the wall to tell him if they see a rig from Exit Four, and he pays for proof that it walks.',
+    brief: 'HALE: SOUTH RUN. A RIG WITH EXIT FOUR ON ITS PLATE. DON\'T SHOOT IT. WATCH IT.',
+    after: ['LOG: THE EXIT FOUR RIG WALKED THE SOUTH RUN ALL WINDOW. IT NEVER RAISED ITS ARM.', 'HALE: IT\'S REAL, THEN. I HOPED SOMEONE WOULD TELL ME I WAS WRONG.'] },
+  { id: 'exit4_2', name: 'THE RECORDER', desc: 'PULL THE EXIT FOUR RIG\'S RECORDER (STAND BESIDE IT 5 SECONDS) AND GET IT OUT', pay: 400, goal: 'fetch', at: 'ghost', cargo: 'recorder', n: 5,
+    why: 'Every war rig logged its orders. Hale wants to know who has given this one orders since Exit Four went quiet.',
+    brief: 'HALE: IT KEEPS A RECORDER UNDER THE PLATE. BRING IT TO ME. ONLY ME.',
+    after: ['LOG: THE RECORDER IS ON THE BENCH. BEA WON\'T TOUCH IT. NINE AND PELL BOTH ASKED.'],
+    choice: { ask: 'WHO GETS THE RECORDER?', opts: [
+      { id: 'hale', name: 'HALE', desc: 'HALE READS IT ON AIR: +60 STANDING WITH NINE', standing: { human: 60 }, after: ['LOG: HALE READ THE RECORDER ON AIR. POSITION FIXES. NO ORDERS. NO NAME.'] },
+      { id: 'pell', name: 'PELL', desc: 'THE COUNCIL PAYS 400 MORE SALVAGE, AND SEALS IT', salvage: 400, after: ['LOG: THE COUNCIL\'S RUNNER TOOK THE RECORDER IN A SEALED BAG. NO RECEIPT.', 'HALE: YOU SOLD IT TO PELL. FAIR. SHE PAYS BETTER. I WON\'T ASK AGAIN.'] },
+    ] } },
+ ] },
+ { id: 'carrow', name: 'CARROW SAVINGS', giver: 'HALE', side: 'human', from: 0, repeat: true, steps: [
+  { id: 'carrow', name: 'CACHE MANIFEST', desc: 'CRACK CARROW SAVINGS AND GET ITS MANIFEST OUT', pay: 400, goal: 'fetch', at: 'vault', cargo: 'manifest',
+    why: 'The war cached Nine\'s spares in Carrow\'s banks, and the manifest says which bank holds what.',
+    brief: 'HALE: CARROW SAVINGS. THE CAMP WANTS THAT MANIFEST TOO. BE FIRST.',
+    after: ['LOG: THE MANIFEST IS TWO LISTS ON ONE PAGE. OURS IN INK. THE CAMP\'S IN KNOTS.'] },
+ ] },
+ { id: 'haul', name: 'THE HAULER', giver: 'HALE', side: 'human', from: 0, repeat: true, steps: [
+  { id: 'haul', name: 'SEE IT THROUGH', desc: 'BE NEAR THE HAULER WHEN IT REACHES THE FAR GATE', pay: 200, goal: 'escort', at: 'hauler',
+    why: 'The birth room at Nine\'s north bay runs on the water the truck carries. Hale pays to see the copper cart through as well: a road safe for one is safe for both.',
+    brief: 'OREN: THE HAULER\'S ON THE ROAD. NOBODY FIRES ON IT. THAT ISN\'T A RULE. YET.',
+    after: ['LOG: THE HAULER MADE THE FAR GATE. NOBODY FIRED ON IT. NOBODY SAID WHY.'] },
+ ] },
+ { id: 'pump', name: 'PURIFIER 4', giver: 'HALE', side: 'human', from: 0, repeat: true, shared: { need: 8, done: 'LOG: PURIFIER 4 RAN TODAY. WYN TESTED THE WATER TWICE.' }, steps: [
+  { id: 'pump', name: 'IMPELLER', desc: 'GET A PUMP IMPELLER OUT OF THE RUINS\' PUMP HOUSES', pay: 200, goal: 'fetch', at: 'pumps', cargo: 'impeller',
+    why: 'Dov\'s shed can true a bent impeller, but not fast enough. Purifier 4 has been down since spring.',
+    brief: 'HALE: PURIFIER 4 NEEDS IMPELLERS. THE RUINS\' PUMP HOUSES STILL HAVE SOME.',
+    after: ['LOG: AN IMPELLER WENT OUT ON THE TRUCK. DOV SIGNED FOR IT WITHOUT LOOKING UP.'] },
+ ] },
+ { id: 'carrow_v', name: 'CARROW SAVINGS', giver: 'IXIL', side: 'visitor', from: 0, repeat: true, steps: [
+  { id: 'carrow_v', name: 'CACHE MANIFEST', desc: 'CRACK CARROW SAVINGS AND GET ITS MANIFEST OUT', pay: 400, goal: 'fetch', at: 'vault', cargo: 'manifest',
+    why: 'The camp\'s rigs cached air-plant parts in Carrow\'s banks in the war\'s last years, and the manifest is the only list of where.',
+    brief: 'IXIL: THE BANK THEY CALL CARROW SAVINGS. NINE HAS POSTED IT AS WELL. BE QUICK.',
+    after: ['LOG: THE MANIFEST IS TWO LISTS ON ONE PAGE. OURS IN CORD-COUNT. NINE\'S IN INK.'] },
+ ] },
+ { id: 'haul_v', name: 'THE HAULER', giver: 'IXIL', side: 'visitor', from: 0, repeat: true, steps: [
+  { id: 'haul_v', name: 'SEE IT THROUGH', desc: 'BE NEAR THE HAULER WHEN IT REACHES THE FAR GATE', pay: 200, goal: 'escort', at: 'hauler',
+    why: 'The cold store\'s copper crosses Carrow in that cart. Ixil pays to see Nine\'s truck through as well: a thing given is a thing used.',
+    brief: 'OREN: THE HAULER\'S ON THE ROAD. NOBODY FIRES ON IT. THAT ISN\'T A RULE. YET.',
+    after: ['LOG: THE HAULER MADE THE FAR GATE. NOBODY FIRED ON IT. NOBODY SAID WHY.'] },
+ ] },
+ { id: 'fans', name: 'DECK FOUR\'S FANS', giver: 'IXIL', side: 'visitor', from: 0, repeat: true, shared: { need: 8, done: 'LOG: DECK FOUR\'S FANS ARE ALL TURNING. ILI COUNTED THEM ALOUD.' }, steps: [
+  { id: 'fans', name: 'FAN MOTOR', desc: 'GET A FAN MOTOR OUT OF THE YARD\'S MOTOR SHEDS', pay: 200, goal: 'fetch', at: 'sheds', cargo: 'motor',
+    why: 'Deck Four took in Deck Seven\'s people. Its fans run day and night, and wear out.',
+    brief: 'IXIL: DECK FOUR\'S FANS ARE WEARING OUT. THE MOTOR SHEDS IN THE YARD HAVE MORE.',
+    after: ['LOG: A FAN MOTOR WENT UP THE HILL. HESH CARRIED IT UP THE RAIL ALONE.'] },
+ ] },
+ { id: 'watch', name: 'THE HEAVY WATCHER\'S WALK', giver: 'IXIL', side: 'visitor', from: 8, repeat: true, steps: [
+  { id: 'watch', name: 'WATCH IT', desc: 'STAY WITHIN SIGHT OF THE WARDEN FOR 20 SECONDS WITHOUT TAKING A HIT', pay: 400, goal: 'scan', at: 'warden', n: 20, unhurt: true,
+    why: 'The camp\'s oldest pilots swear the Warden walks a different way every stand-down. Ixil wants it watched, not downed.',
+    brief: 'IXIL: WATCH THE HEAVY WATCHER. DO NOT FIRE. WE WANT TO KNOW WHERE IT GOES.',
+    after: ['LOG: THE WARDEN WALKED A NEW WAY AFTER WE WATCHED IT. IT MAY HAVE BEEN DUE TO.'] },
+ ] },
+ { id: 'cord', name: 'THE CORD', giver: 'THESSA', side: 'visitor', from: 8, steps: [
+  { id: 'cord', name: 'THE SECOND KNOT', desc: 'CARRY THESSA\'S CORD TO THE OLD FRAME AND TIE IT THERE (4 SECONDS), DOWNING NO RIGS', pay: 100, goal: 'leave', at: 'wreck', cargo: 'cord', n: 4, clean: true, rep: 80,
+    why: 'Thessa has stopped firing by the river. She wants a second knot tied beside the first, on the frame of the pilot it names.',
+    brief: 'IXIL: THESSA ASKS A FAVOR, NOT A JOB. CARRY HER CORD. FIRE AT NO ONE.',
+    after: ['LOG: THESSA\'S CORD IS TIED ON THE OLD FRAME. A SECOND KNOT, BESIDE THE FIRST.'] },
+ ] },
+ { id: 'cut', name: 'THE CUT', giver: 'OREN', side: 'both', from: 16, steps: [
+  { id: 'cut_1', name: 'ONE ROOM', desc: 'HOLD A RELAY ROOM FOR 6 SECONDS', pay: 200, goal: 'hold', at: 'relay', n: 1,
+    why: 'Oren will not say what he wants from the relay rooms. He pays out of his own share.',
+    brief: 'OREN: THERE ARE THREE RELAY ROOMS IN CARROW. STAND IN ONE. TELL ME WHAT IT SAYS.',
+    after: ['LOG: THE RELAY READ BACK THE MAST\'S OWN CALL SIGN. OREN TURNED THE BOARD OFF.'] },
+  { id: 'cut_2', name: 'ALL THREE', desc: 'HOLD ALL THREE RELAY ROOMS IN ONE RUN', pay: 400, goal: 'hold', at: 'relay', n: 3,
+    why: 'The relay rooms answer one at a time, and Oren wants the whole of what they say.',
+    brief: 'OREN: ALL THREE. IN ONE WINDOW. THEY\'LL ALL SEE YOU. I\'M SORRY.',
+    after: ['LOG: ALL THREE RELAYS READ BACK ONE ORDER: WINDOW THREE MINUTES. NO NAME ON IT.', 'LOG: OREN ASKED WHAT THE RELAYS SAID. HE ALREADY KNEW. HE ASKED ANYWAY.'] },
+ ] },
+ { id: 'thread', name: 'THE ONE THREAD', giver: 'KADE', side: 'both', from: 24, steps: [
+  { id: 'thread', name: 'THE EAST DOOR', desc: 'LEAVE KADE\'S THREAD IN THE CRATE AT THE EAST DOOR (3 SECONDS)', pay: 200, goal: 'leave', at: 'crate', cargo: 'thread', n: 3,
+    why: 'Kade asked an east run crew how a person says I\'ll tie it for a cord that was burned, and was told a correction is a second knot. He cannot tie. He can carry.',
+    brief: 'BEA: KADE LEFT THIS ON THE BENCH. ONE THREAD. FOR THE CRATE BY THE EAST DOOR.',
+    after: ['LOG: KADE\'S THREAD IS IN THE CRATE AT THE EAST DOOR. HE DID NOT ASK AGAIN.'] },
+ ] },
+];
+// contract cargo: what it's called on the HUD and how many bag slots it takes
+const CARGO = {
+  recorder: { name: 'EXIT FOUR RECORDER', slots: 4, color: '#c8bca0' },
+  manifest: { name: 'CACHE MANIFEST', slots: 1, color: '#f0e0b0' },
+  impeller: { name: 'PUMP IMPELLER', slots: 2, color: '#7fc8ff' },
+  motor: { name: 'FAN MOTOR', slots: 2, color: '#8ce36a' },
+  cord: { name: 'THESSA\'S CORD', slots: 1, color: '#d8a0ff' },
+  thread: { name: 'KADE\'S THREAD', slots: 1, color: '#ff9a5a' },
+};
+const HAULER_DOWN = 'LOG: SOMEONE DOWNED THE HAULER ON THE ROAD. BOTH BUYERS ASKED WHO.';
+
+export { RELIC_NOTES, GUN_NOTES, MOD_NOTES, LOGS, MILESTONE_LOGS, VOICES, CREW, BOUNTIES, CONTRACTS, CARGO, HAULER_DOWN, BUYERS, LORE_SIDES, DOCUMENTS, docsForSet, REACTIVE_LOGS, reactiveTriggers, pickLog };

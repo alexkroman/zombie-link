@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { schema, t } from '@colyseus/schema';
 import { EXTRACT, armorOf, weaponOf } from './world/index.js';
-import { BUILDS, PLATING, BOUNTY_IDS, MOD_IDS, MOD_SLOTS, modKey, DASH, ENERGY_LEVELS, RIG_MOD_IDS, MAX_RIG_MODS, SENTRY_KINDS } from '../shared/sim.js';
+import { BUILDS, PLATING, JOB_IDS, MOD_IDS, MOD_SLOTS, modKey, DASH, ENERGY_LEVELS, RIG_MOD_IDS, MAX_RIG_MODS, SENTRY_KINDS } from '../shared/sim.js';
 
 // ---------- what every phone sees, kept in sync by Colyseus (only changes are sent) ----------
 export const Player = schema({
@@ -16,6 +16,7 @@ export const Player = schema({
   ammo: t.uint8().default(0), rl: t.uint8().default(0),
   salvage: t.uint16().default(0), cores: t.uint8().default(0), relics: t.uint8().default(0), mats: t.uint8().default(0), ext: t.uint8().default(0),
   team: t.uint16().default(0),   // a crew (everyone who came in on one invite link): 0 for none
+  cargo: t.string().default(''), cp: t.uint8().default(0), cn: t.uint8().default(0),   // contracts: cargo carried (ids), how far along the step's action (0-100), relays held
 }, 'Player');
 
 export const Item = schema({ x: t.int16().default(0), y: t.int16().default(0), k: t.string().default('s'), v: t.string().default(''), t: t.uint8().default(1) }, 'Item');
@@ -31,6 +32,9 @@ export const Sentry = schema({
   k: t.uint8().default(0), ch: t.uint8().default(0),   // k: its kind (SENTRY_KINDS); ch: a lancer's charge, 0-100
 }, 'Sentry');
 
+// what a contract is about (contracts.js marks): a relay room, the hauler, the Exit Four rig, a carrier of cargo...
+export const Mark = schema({ x: t.int16().default(0), y: t.int16().default(0), k: t.string().default(''), n: t.string().default(''), v: t.uint16().default(0), on: t.boolean().default(false) }, 'Mark');
+
 export const District = schema({ x: t.int16().default(0), y: t.int16().default(0), k: t.string().default('') }, 'District');
 export const Wall = schema({ x: t.int16().default(0), y: t.int16().default(0), w: t.int16().default(0), h: t.int16().default(0), k: t.string().default('w') }, 'Wall');
 export const Crate = schema({ x: t.int16().default(0), y: t.int16().default(0), open: t.boolean().default(false), t: t.float32().default(0), v: t.boolean().default(false) }, 'Crate');
@@ -40,7 +44,8 @@ export const State = schema({
   t: t.uint32().default(0), size: t.uint16().default(0), city: t.uint16().default(0), deal: t.uint16().default(0), shift: t.uint16().default(0),
   alive: t.uint16().default(0), people: t.uint16().default(0), evac: t.uint16().default(0), closed: t.boolean().default(false),
   wx: t.int16().default(0), wy: t.int16().default(0), wup: t.boolean().default(false), wname: t.string().default(''), whot: t.boolean().default(false),
-  pads: t.array(Pad), vaults: t.array(Vault), feed: t.array('string'),
+  pads: t.array(Pad), vaults: t.array(Vault), feed: t.array('string'), marks: t.array(Mark),
+  pump: t.uint8().default(0), fans: t.uint8().default(0), pumpRuns: t.uint16().default(0), fansRuns: t.uint16().default(0),
   walls: t.array(Wall), districts: t.array(District),
   players: t.map(Player).view(), items: t.map(Item).view(), crates: t.map(Crate).view(), sentries: t.map(Sentry).view(),
 }, 'State');
@@ -57,7 +62,7 @@ export const Drop = z.object({ mod: z.number().int().min(0).max(MOD_SLOTS - 1) }
 export const Name = z.object({ name: z.string().max(40) });
 export const Build = z.object({ id: z.enum(Object.keys(BUILDS)) });
 export const Side = z.object({ id: z.enum(['human', 'visitor']) });
-export const Job = z.object({ id: z.enum(BOUNTY_IDS) });
+export const Job = z.object({ id: z.enum(JOB_IDS) });
 export const Mods = z.object({ mods: z.array(z.enum(MOD_IDS)).max(MOD_SLOTS) });
 export const Have = z.object({ relics: z.array(z.string().max(40)).max(64) });
 export const Anon = z.object({ anon: z.string().regex(/^[a-z0-9]{8,16}$/), first: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), touch: z.boolean() });
@@ -97,6 +102,7 @@ const PLAYER = {
   ammo: p => Math.max(0, p.ammo ?? 0), rl: p => { if (!(p.reloadT > 0)) return 0; const W = weaponOf(p); return W && W.reload ? Math.max(1, Math.min(100, Math.round(100 * (1 - p.reloadT / W.reload)))) : 0; },
   salvage: p => Math.min(65535, p.salvage || 0), cores: p => Math.min(255, p.cores || 0), relics: p => Math.min(255, (p.relics || []).length), mats: p => Math.min(255, (p.mats || []).length), ext: p => Math.min(100, Math.round(100 * (p.ext || 0) / EXTRACT)),
   team: p => p.team || 0,
+  cargo: p => (p.cargo || []).join(','), cp: p => Math.max(0, Math.min(100, p.cp || 0)), cn: p => Math.min(255, p.cn || 0),
 };
 const ITEM = { x: it => it.x | 0, y: it => it.y | 0, k: it => it.k, v: it => String(it.v), t: it => it.t || 1 };
 const CRATE = { x: c => c.x | 0, y: c => c.y | 0, open: c => c.open, t: c => Math.round(c.t * 20) / 20, v: c => !!c.vault };
@@ -107,17 +113,20 @@ const SENTRY = { x: q => q.x, y: q => q.y, a: q => Math.round(q.aim * 50) / 50, 
   hp: q => Math.min(65535, Math.max(0, Math.ceil(q.hp))), hpMax: q => q.hpMax || 280, e: q => !!q.elite, name: q => q.name || 'SENTRY',
   k: q => Math.max(0, SENTRY_KINDS.indexOf(q.kind)), ch: (q, m) => (q.chargeT ? Math.max(1, Math.min(100, Math.round(100 * (m.time - q.chargeS) / Math.max(0.01, q.chargeT - q.chargeS)))) : 0) };
 export const WALL = { x: w => w.x, y: w => w.y, w: w => w.w, h: w => w.h, k: w => w.k };
+const MARK = { x: k => k.x | 0, y: k => k.y | 0, k: k => k.k, n: k => k.n, v: k => Math.max(0, Math.min(65535, k.v | 0)), on: k => !!k.on };
 const STATE = {
   deal: ({ m }) => m.deal, shift: ({ m }) => m.shift & 0xffff, t: ({ m }) => m.time | 0, size: ({ m }) => m.size,
   alive: ({ info }) => info.alive, people: ({ info }) => info.people, evac: ({ m }) => m.evac, closed: ({ m }) => m.closed,
   wx: ({ warden }) => warden ? (warden.x | 0) : 0, wy: ({ warden }) => warden ? (warden.y | 0) : 0,
   wup: ({ warden }) => !!warden, wname: ({ warden }) => warden ? warden.name : '',
   whot: ({ m, warden }) => !!(warden && (warden.tgt || m.time - warden.hitT < 3)),
+  pump: ({ m }) => m.contracts.shared.pump, fans: ({ m }) => m.contracts.shared.fans,
+  pumpRuns: ({ m }) => m.contracts.shared.pumpRuns & 0xffff, fansRuns: ({ m }) => m.contracts.shared.fansRuns & 0xffff,
 };
 
 // Verify every schema field has a sync rule at startup
-for (const [S, table, own] of [[Sentry, SENTRY], [Player, PLAYER], [Item, ITEM], [Crate, CRATE], [Vault, VAULT], [Pad, PAD], [Wall, WALL],
-  [State, STATE, ['players', 'items', 'crates', 'sentries', 'pads', 'vaults', 'feed', 'walls', 'districts', 'city']]]) {
+for (const [S, table, own] of [[Sentry, SENTRY], [Player, PLAYER], [Item, ITEM], [Crate, CRATE], [Vault, VAULT], [Pad, PAD], [Wall, WALL], [Mark, MARK],
+  [State, STATE, ['players', 'items', 'crates', 'sentries', 'pads', 'vaults', 'feed', 'walls', 'districts', 'city', 'marks']]]) {
   const missing = Object.keys(new S().toJSON()).filter(k => !(k in table) && !(own || []).includes(k));
   if (missing.length) throw new Error(`schema.js: no sync rule for ${S.name || 'a schema'} field(s) ${missing.join(', ')}`);
 }
@@ -195,6 +204,10 @@ export function mirror(m, st, clients) {
       copy(s, PAD, m.pads[i], m);
     }
   }
+
+  const mk = m.marks;   // (a handful, and the moving ones move every step)
+  for (let i = 0; i < mk.length; i++) { let s = st.marks[i]; if (!s) { s = new Mark(); st.marks.push(s); } copy(s, MARK, mk[i], m); }
+  while (st.marks.length > mk.length) st.marks.pop();
 
   if (st._feedVer !== ver.feed) {
     st._feedVer = ver.feed;

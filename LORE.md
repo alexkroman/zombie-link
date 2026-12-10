@@ -1016,6 +1016,113 @@ Each bounty carries a name, what it asks, what it pays, its game rule (`id goal 
 | BEFORE THE GUNS | Get out with 150 salvage within 2:00 | 200 | `guns fast 120 150` | The camp would rather have a small load early than lose a large one late. |
 | THE HEAVY WATCHER | Down the Warden | 400 | `heavy warden 1` | A heavy watcher's drive core keeps Deck Seven's fans turning. |
 
+
+## Contracts
+
+A bounty is a job anyone can do in any window: a count of salvage, crates, or downed rigs. A contract is longer work, for one person who wants one thing, and it always concerns some particular thing in some particular place in Carrow. It may take more than one launch. It often means carrying something other crews would take from you. And when it is done, someone at the post or on the link says something about it.
+
+Contracts sit on the same board as the bounties, under them, and you take one instead of a bounty. Every crew hears every posting, so other crews (and bots) can take the same contract and go after the same thing in the same window. A contract step pays like a bounty of its tier (half when it is done, half when you get out; a hard step also brings home a relic you lack), and the next step opens once you get out with the step done. Some contracts open only after you have recovered enough of the archive. Some can be taken again and again.
+
+The test is the same as for a bounty: every step needs an honest reason. A contract never settles anything on the "Never answered" list below. It can bring a player closer to one of those questions, and stop there.
+
+**How contracts work** (`id goal place [cargo] number [flags]`)
+
+- **scan**: get within sight of a moving thing and stay there for that many seconds. `unhurt`: a hit starts the count over.
+- **fetch**: something named lies at a named place, or comes out of it. Pick it up, carry it out. Contract cargo takes up bag space, falls out of the rig like the rest of its load when the rig goes down, and shows on every rig's map while anyone carries it. Only a rig on the same contract can pick it up.
+- **hold**: stand at a named place for a few seconds, that many times in one run. While you hold it, everyone in the city sees where you are.
+- **leave**: you carry something in, and stand at a named place for that many seconds to leave it there. `clean`: only if you have downed no rig.
+- **escort**: be near a hauler when it reaches the far side of the city.
+- **shared**: every load brought out by every crew counts toward one total, and the total is what the buyer pays attention to.
+
+**The places**
+
+- **The Exit Four rig.** A war rig with Exit Four on its plate that walks the south run with its radio dead. It never raises its arm. Shots do not stop it.
+- **Carrow Savings.** One vault in the city, marked on everyone's map. Whoever cracks it while on the contract shakes out the cache manifest.
+- **The hauler.** Every few minutes a hauler crosses Carrow on the old arterial, on a remote link, slow and loud. Nine's water truck and the camp's copper cart take turns. The river road washed out, and the only flat way from the north bay pumps to Nine, or from the scrap yards to the camp's cold store, runs through the city during a stand-down. Its noise brings the Seal. A rig that downs a hauler gets the salvage it spills (300), and it loses 100 standing with both buyers.
+- **The pump houses** in the ruins, where pump impellers lie. **The motor sheds** in the yard, where fan motors lie.
+- **The relay rooms.** Three, far apart, wired to the wall's gun board.
+- **The old frame.** A human war rig on its back, at the edge of the yard.
+- **The crate at the east door.** An open crate by an east wall lift door. Anyone can leave something in it by standing still beside it, or take what is in it. It holds three things. When someone opens it, the people near it hear.
+
+**Nine**
+
+| Contract | Step | The job | Pays | Rule | Why |
+|---|---|---|---|---|---|
+| EXIT FOUR (Hale, from 4 relics) | THE DEAD RADIO | Find the Exit Four rig in the south run and stay with it for 8 seconds | 200 | `exit4_1 scan ghost 8` | Hale has asked every post on the wall to tell him if they see a rig from Exit Four, and he pays for proof that it walks. |
+| | THE RECORDER | Pull the Exit Four rig's recorder (stand beside it for 5 seconds) and get it out | 400 | `exit4_2 fetch ghost recorder 5` | Every war rig logged its orders. Hale wants to know who has given this one orders since Exit Four went quiet. |
+| CARROW SAVINGS | CACHE MANIFEST | Crack Carrow Savings and get its manifest out | 400 | `carrow fetch vault manifest` | The war cached Nine's spares in Carrow's banks, and the manifest says which bank holds what. |
+| THE HAULER | SEE IT THROUGH | Be near the hauler when it reaches the far gate | 200 | `haul escort hauler` | The birth room at Nine's north bay runs on the water the truck carries. Hale pays to see the copper cart through as well: a road safe for one is safe for both. |
+| PURIFIER 4 (shared) | IMPELLER | Get a pump impeller out of the ruins' pump houses | 200 | `pump fetch pumps impeller shared` | Dov's shed can true a bent impeller, but not fast enough. Purifier 4 has been down since spring. |
+
+**The camp**
+
+| Contract | Step | The job | Pays | Rule | Why |
+|---|---|---|---|---|---|
+| CARROW SAVINGS | CACHE MANIFEST | Crack Carrow Savings and get its manifest out | 400 | `carrow_v fetch vault manifest` | The camp's rigs cached air-plant parts in Carrow's banks in the war's last years, and the manifest is the only list of where. |
+| THE HAULER | SEE IT THROUGH | Be near the hauler when it reaches the far gate | 200 | `haul_v escort hauler` | The cold store's copper crosses Carrow in that cart. Ixil pays to see Nine's truck through as well: a thing given is a thing used. |
+| DECK FOUR'S FANS (shared) | FAN MOTOR | Get a fan motor out of the yard's motor sheds | 200 | `fans fetch sheds motor shared` | Deck Four took in Deck Seven's people. Its fans run day and night, and wear out. |
+| THE HEAVY WATCHER'S WALK (Ixil, from 8 relics) | WATCH IT | Stay within sight of the Warden for 20 seconds without taking a hit | 400 | `watch scan warden 20 unhurt` | The camp's oldest pilots swear the Warden walks a different way every stand-down. Ixil wants it watched, not downed. |
+| THE CORD (Thessa, from 8 relics) | THE SECOND KNOT | Carry Thessa's cord to the old frame and tie it there (4 seconds), downing no rigs | 100 | `cord leave wreck cord 4 clean` | Thessa has stopped firing by the river. She wants a second knot tied beside the first, on the frame of the pilot it names. |
+
+**Either buyer** (the north mast's own work, paid from the crew's shares)
+
+| Contract | Step | The job | Pays | Rule | Why |
+|---|---|---|---|---|---|
+| THE CUT (Oren, from 16 relics) | ONE ROOM | Hold a relay room for 6 seconds | 200 | `cut_1 hold relay 1` | Oren will not say what he wants from the relay rooms. He pays out of his own share. |
+| | ALL THREE | Hold all three relay rooms in one run | 400 | `cut_2 hold relay 3` | The relay rooms answer one at a time, and Oren wants the whole of what they say. |
+| THE ONE THREAD (Kade, from 24 relics) | THE EAST DOOR | Leave Kade's thread in the crate at the east door (3 seconds) | 200 | `thread leave crate thread 3` | Kade asked an east run crew how a person says I'll tie it for a cord that was burned, and was told a correction is a second knot. He cannot tie. He can carry. |
+
+Exit Four's recorder takes four slots of the bag, the manifest one, an impeller or a fan motor two. Thessa's cord and Kade's thread go in with you and take one.
+
+**What they say.** Each step has one line at launch (who asks) and one or two lines when it is done and you are out (what came of it). They are copied verbatim into `shared/lore.js`.
+
+    HALE: SOUTH RUN. A RIG WITH EXIT FOUR ON ITS PLATE. DON'T SHOOT IT. WATCH IT.
+    LOG: THE EXIT FOUR RIG WALKED THE SOUTH RUN ALL WINDOW. IT NEVER RAISED ITS ARM.
+    HALE: IT'S REAL, THEN. I HOPED SOMEONE WOULD TELL ME I WAS WRONG.
+    HALE: IT KEEPS A RECORDER UNDER THE PLATE. BRING IT TO ME. ONLY ME.
+    LOG: THE RECORDER IS ON THE BENCH. BEA WON'T TOUCH IT. NINE AND PELL BOTH ASKED.
+    HALE: CARROW SAVINGS. THE CAMP WANTS THAT MANIFEST TOO. BE FIRST.
+    LOG: THE MANIFEST IS TWO LISTS ON ONE PAGE. OURS IN INK. THE CAMP'S IN KNOTS.
+    IXIL: THE BANK THEY CALL CARROW SAVINGS. NINE HAS POSTED IT AS WELL. BE QUICK.
+    LOG: THE MANIFEST IS TWO LISTS ON ONE PAGE. OURS IN CORD-COUNT. NINE'S IN INK.
+    OREN: THE HAULER'S ON THE ROAD. NOBODY FIRES ON IT. THAT ISN'T A RULE. YET.
+    LOG: THE HAULER MADE THE FAR GATE. NOBODY FIRED ON IT. NOBODY SAID WHY.
+    HALE: PURIFIER 4 NEEDS IMPELLERS. THE RUINS' PUMP HOUSES STILL HAVE SOME.
+    LOG: AN IMPELLER WENT OUT ON THE TRUCK. DOV SIGNED FOR IT WITHOUT LOOKING UP.
+    LOG: PURIFIER 4 RAN TODAY. WYN TESTED THE WATER TWICE.
+    IXIL: DECK FOUR'S FANS ARE WEARING OUT. THE MOTOR SHEDS IN THE YARD HAVE MORE.
+    LOG: A FAN MOTOR WENT UP THE HILL. HESH CARRIED IT UP THE RAIL ALONE.
+    LOG: DECK FOUR'S FANS ARE ALL TURNING. ILI COUNTED THEM ALOUD.
+    IXIL: WATCH THE HEAVY WATCHER. DO NOT FIRE. WE WANT TO KNOW WHERE IT GOES.
+    LOG: THE WARDEN WALKED A NEW WAY AFTER WE WATCHED IT. IT MAY HAVE BEEN DUE TO.
+    IXIL: THESSA ASKS A FAVOR, NOT A JOB. CARRY HER CORD. FIRE AT NO ONE.
+    LOG: THESSA'S CORD IS TIED ON THE OLD FRAME. A SECOND KNOT, BESIDE THE FIRST.
+    OREN: THERE ARE THREE RELAY ROOMS IN CARROW. STAND IN ONE. TELL ME WHAT IT SAYS.
+    LOG: THE RELAY READ BACK THE MAST'S OWN CALL SIGN. OREN TURNED THE BOARD OFF.
+    OREN: ALL THREE. IN ONE WINDOW. THEY'LL ALL SEE YOU. I'M SORRY.
+    LOG: ALL THREE RELAYS READ BACK ONE ORDER: WINDOW THREE MINUTES. NO NAME ON IT.
+    LOG: OREN ASKED WHAT THE RELAYS SAID. HE ALREADY KNEW. HE ASKED ANYWAY.
+    BEA: KADE LEFT THIS ON THE BENCH. ONE THREAD. FOR THE CRATE BY THE EAST DOOR.
+    LOG: KADE'S THREAD IS IN THE CRATE AT THE EAST DOOR. HE DID NOT ASK AGAIN.
+
+**Who gets the recorder.** When Exit Four's recorder comes out, the keeper chooses who gets it, and it cannot be undone.
+
+| Choice | What it does | What follows |
+|---|---|---|
+| HALE | Hale reads it on air: +60 standing with Nine | `LOG: HALE READ THE RECORDER ON AIR. POSITION FIXES. NO ORDERS. NO NAME.` |
+| PELL | The council pays 400 more salvage, and seals it | `LOG: THE COUNCIL'S RUNNER TOOK THE RECORDER IN A SEALED BAG. NO RECEIPT.` |
+
+The Hale choice leaves the oldest question open: a rig with no orders and no name has still been walking. The Pell choice repeats what the council did with the launch records, and Hale knows it: `HALE: YOU SOLD IT TO PELL. FAIR. SHE PAYS BETTER. I WON'T ASK AGAIN.`
+
+**When a hauler goes down.** The rig that downed it hears: `LOG: SOMEONE DOWNED THE HAULER ON THE ROAD. BOTH BUYERS ASKED WHO.` This is how Act V's clause (nobody fires on the birth room's water truck or the cold store's copper run) starts out: as something the pilots already do, before anyone writes it down.
+
+**The crate.** Kade's thread is the first thing in it. After that it belongs to whoever uses it, and writers never say who left what. Whether anything comes back for Kade is not written.
+
+**Held for later seasons.** These are not in the game yet. They open with their acts, and stay unwritten until then.
+
+- **THE LANDER (Act IV).** Rebuilding a lander from Carrow salvage, one rare part at a time, over weeks: a shared fetch whose total both peoples' crews feed, though only the camp's side of the board posts it.
+- **THE GREEN (Act V).** Cutting the crater flowers before leaf-drop and burying the stems deep. It cannot appear before Act V: until then, no one has noticed what the flowers do.
+
 ---
 
 ## The voices
