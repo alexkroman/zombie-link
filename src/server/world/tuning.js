@@ -63,16 +63,16 @@ export const T = {
   // round another rig closer than `bot` that it isn't fighting (w: how hard, against its way at 1). Bodies alone only part at touching
   SPACE: { sentry: 80, pack: 40, w: 0.9 },   // pack: sentries holding the same post (a hound pack) keep this much
   VS_HUMAN: { acquire: 0.75, spread: 0.1, calmSight: 90, crit: 0.6 },
-  CRATE_SALVAGE: [12, 26],
+  CRATE_SALVAGE: [11, 23],
   CRATE_AREA: 160000,
   FILL: 0.16,
   COVER: [240, 5],
-  VAULT_SHARE: 0.08, VAULT_TIME: 4, VAULT_SALVAGE: [26, 52], VAULT_BIAS: 0.5,
+  VAULT_SHARE: 0.065, VAULT_TIME: 4, VAULT_SALVAGE: [26, 52], VAULT_BIAS: 0.5,
   DMG: 4,               // every rig's gun hits this many times its table damage (fights land near Destiny's and Marathon's pace)
   SEAL_DMG: 3,          // the Seal's guns and shells: kept apart, so faster rig fights don't make a sentry a one-shot (a lancer's bolt is 22 x this)
-  BOT_GREED: [900, 1200],
+  BOT_GREED: [1350, 1800],
   SEAL: { per: 0.7, hp: 280, speed: 0.62, patrol: 0.6, sight: 300, hear: 650, vault: 900, call: 1300, respond: 0.3, acquire: 0.5, guard: 140, leash: 450,
-    W: { range: 280, dmg: 5.5, rate: 1.6, spread: 0.06, speed: 650, hold: 0.6, mag: 8, reload: 2.2 }, salvage: [29, 49], respawn: 45, coreChance: 0.15, answer: 60, link: 650, rally: 4, retreat: 0.35 },
+    W: { range: 280, dmg: 5.5, rate: 1.6, spread: 0.06, speed: 650, hold: 0.6, mag: 8, reload: 2.2 }, salvage: [27, 45], respawn: 45, coreChance: 0.105, answer: 60, link: 650, rally: 4, retreat: 0.35 },
   // the Seal's kinds (SENTRY_KINDS): each overrides SEAL's numbers (and its gun's). w: share of the Seal's posts; pack: how many hold a post.
   // A sentry that sees a rig calls the others within SEAL.link; a hurt one backs off toward its post.
   // Each kind has a pattern of its own, and every big move shows before it lands (a beam, a cone, a ring):
@@ -86,14 +86,14 @@ export const T = {
       fan: { every: 3, charge: 0.7, turn: 2.2, n: 5, gap: 0.16, rest: 1.2, W: { range: 300, dmg: 4, rate: 1, spread: 0.01, speed: 520 } } },
     hound: { w: 2, pack: [2, 3], hp: 110, speed: 0.95, patrol: 0.7, sight: 280, hear: 550, acquire: 0.25, guard: 110, leash: 650, flank: 95,
       pounce: { within: 200, min: 70, charge: 0.45, turn: 0.8, speed: 3.2, steps: 9, cd: [5, 8] },
-      W: { range: 150, dmg: 3.5, pellets: 4, rate: 1.1, spread: 0.2, speed: 620, hold: 0.5, mag: 3, reload: 1.8 }, salvage: [12, 21], coreChance: 0.06 },
+      W: { range: 150, dmg: 3.5, pellets: 4, rate: 1.1, spread: 0.2, speed: 620, hold: 0.5, mag: 3, reload: 1.8 }, salvage: [12, 21], coreChance: 0.04 },
     lancer: { w: 2, pack: [1, 1], hp: 170, speed: 0.5, sight: 390, hear: 600, acquire: 0.2, guard: 70, leash: 380, keep: 230, charge: 0.9, turn: 1.6,
       double: { p: 0.3, charge: 0.4, dmg: 0.45, rest: 0.8 }, shift: 1.1,
-      W: { range: 380, dmg: 22, rate: 0.45, spread: 0.006, speed: 1400, hold: 0.85, mag: 1, reload: 1.4 }, salvage: [36, 55], coreChance: 0.2 },
+      W: { range: 380, dmg: 22, rate: 0.45, spread: 0.006, speed: 1400, hold: 0.85, mag: 1, reload: 1.4 }, salvage: [36, 55], coreChance: 0.14 },
     mortar: { w: 1, pack: [1, 1], hp: 380, speed: 0.3, patrol: 0.4, sight: 300, hear: 900, acquire: 0.3, guard: 50, leash: 280,
       lob: { range: 560, min: 150, r: 84, dmg: 18, delay: 1.15, every: 2.6, memory: 6, scatter: 45, salvo: 1.3, pair: 0.25, lead: 0.6, line: { n: 3, step: 80, gap: 0.3 },
         bracket: { spread: 1.3, r: 0.9, after: 0.2 } },
-      W: { range: 170, dmg: 5, rate: 1.4, spread: 0.08, speed: 600, hold: 0.8, mag: 6, reload: 2.4 }, salvage: [46, 72], coreChance: 0.275 },
+      W: { range: 170, dmg: 5, rate: 1.4, spread: 0.08, speed: 600, hold: 0.8, mag: 6, reload: 2.4 }, salvage: [46, 72], coreChance: 0.19 },
   },
   WARDEN: { hp: 520, speed: 0.48, patrol: 0.55, sight: 340, hear: 750, vault: 1100, call: 1000, acquire: 0.45, guard: 160, leash: 520,
     W: { range: 310, dmg: 7, pellets: 2, rate: 1.15, spread: 0.08, speed: 620, hold: 0.65, mag: 6, reload: 2.5 }, salvage: [39, 59],

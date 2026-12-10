@@ -113,25 +113,25 @@ export const TRAITS = {
 // weapon attachments (mods)
 export const MOD_SLOTS = 2;
 export const MODS = {
-  shred_tip:    { id: 'shred_tip',    name: 'CARBIDE FEED',    make: 'human',   trait: 'shred',  color: '#7ff0c8', cost: 55, score: 1.4, desc: '+SHRED (TEARS ARMOR), -15% MAG',
+  shred_tip:    { id: 'shred_tip',    name: 'CARBIDE FEED',    make: 'human',   trait: 'shred',  color: '#7ff0c8', cost: 70, score: 1.4, desc: '+SHRED (TEARS ARMOR), -15% MAG',
     shredAdd: 0.7, magMul: 0.85 },
-  siphon_tap:   { id: 'siphon_tap',   name: 'SIPHON LINE',     make: 'visitor', trait: 'drain',  color: '#8ce36a', cost: 55, score: 1.4, desc: '+DRAIN (20% HEAL ON HIT), -5% DMG',
+  siphon_tap:   { id: 'siphon_tap',   name: 'SIPHON LINE',     make: 'visitor', trait: 'drain',  color: '#8ce36a', cost: 70, score: 1.4, desc: '+DRAIN (20% HEAL ON HIT), -5% DMG',
     drainAdd: 0.2, dmgMul: 0.95 },
-  bank_choke:   { id: 'bank_choke',   name: 'DEFLECTOR CHOKE', make: 'human',   trait: 'bounce', color: '#5ad8a0', cost: 50, score: 1.1, desc: '+1 RICOCHET OFF WALLS, +10% RANGE',
+  bank_choke:   { id: 'bank_choke',   name: 'DEFLECTOR CHOKE', make: 'human',   trait: 'bounce', color: '#5ad8a0', cost: 60, score: 1.1, desc: '+1 RICOCHET OFF WALLS, +10% RANGE',
     bounceAdd: 1, rangeMul: 1.1 },
-  bore_rail:    { id: 'bore_rail',    name: 'OVERDRIVE RAIL',  make: 'human',   trait: 'pierce', color: '#b8c8ff', cost: 55, score: 1.2, desc: '+1 PIERCE THROUGH RIGS, +15% SPEED, +15% SPREAD',
+  bore_rail:    { id: 'bore_rail',    name: 'OVERDRIVE RAIL',  make: 'human',   trait: 'pierce', color: '#b8c8ff', cost: 70, score: 1.2, desc: '+1 PIERCE THROUGH RIGS, +15% SPEED, +15% SPREAD',
     pierceAdd: 1, speedMul: 1.15, spreadMul: 1.15 },
-  long_barrel:  { id: 'long_barrel',  name: 'LONG BARREL',     make: 'human',   color: '#9ad0ff', cost: 50, score: 1.3, desc: '+22% RANGE, -30% SPREAD, -3% MOVE',
+  long_barrel:  { id: 'long_barrel',  name: 'LONG BARREL',     make: 'human',   color: '#9ad0ff', cost: 60, score: 1.3, desc: '+22% RANGE, -30% SPREAD, -3% MOVE',
     rangeMul: 1.22, spreadMul: 0.7, moveAdd: -0.03 },
-  drum_mag:     { id: 'drum_mag',     name: 'EXTENDED MAG',    make: 'human',   color: '#ffd27a', cost: 45, score: 1.1, desc: '+75% MAG SIZE',
+  drum_mag:     { id: 'drum_mag',     name: 'EXTENDED MAG',    make: 'human',   color: '#ffd27a', cost: 55, score: 1.1, desc: '+75% MAG SIZE',
     magMul: 1.75 },
-  quick_feed:   { id: 'quick_feed',   name: 'QUICK FEED',      make: 'human',   color: '#f0b86a', cost: 50, score: 1.2, desc: '-35% RELOAD TIME, +6% FIRE RATE',
+  quick_feed:   { id: 'quick_feed',   name: 'QUICK FEED',      make: 'human',   color: '#f0b86a', cost: 60, score: 1.2, desc: '-35% RELOAD TIME, +6% FIRE RATE',
     reloadMul: 0.65, rateMul: 1.06 },
-  hair_trigger: { id: 'hair_trigger', name: 'CYCLER',          make: 'visitor', color: '#ff9f6a', cost: 55, score: 1.3, desc: '+14% FIRE RATE, +30% SPREAD',
+  hair_trigger: { id: 'hair_trigger', name: 'CYCLER',          make: 'visitor', color: '#ff9f6a', cost: 70, score: 1.3, desc: '+14% FIRE RATE, +30% SPREAD',
     rateMul: 1.14, spreadMul: 1.3 },
-  gyro_mount:   { id: 'gyro_mount',   name: 'GYRO MOUNT',      make: 'visitor', color: '#80e8ff', cost: 50, score: 1.2, desc: '-50% SPREAD, +12% RANGE, +6% MOVE, LESS KICK',
+  gyro_mount:   { id: 'gyro_mount',   name: 'GYRO MOUNT',      make: 'visitor', color: '#80e8ff', cost: 60, score: 1.2, desc: '-50% SPREAD, +12% RANGE, +6% MOVE, LESS KICK',
     spreadMul: 0.5, rangeMul: 1.12, moveAdd: 0.06, kickKeep: 0.5 },
-  heavy_charge: { id: 'heavy_charge', name: 'HOT LOAD',        make: 'human',   color: '#ff6a4a', cost: 60, score: 1.4, desc: '+14% DMG (+15 BLAST), -20% MAG',
+  heavy_charge: { id: 'heavy_charge', name: 'HOT LOAD',        make: 'human',   color: '#ff6a4a', cost: 75, score: 1.4, desc: '+14% DMG (+15 BLAST), -20% MAG',
     dmgMul: 1.14, blastAdd: 15, magMul: 0.8, kickMul: 0.94 },
 };
 export const MOD_IDS = Object.keys(MODS);
@@ -265,20 +265,20 @@ export const matRep = (id, side) => { const m = MATERIALS[id]; return m && (m.bu
 // starter builds (Rig Frames)
 export const BUILDS = {
   scavenger: { name: 'SCAVENGER', cost: 0, trait: 'SCROUNGER: +50% CRATE SALVAGE', scrounge: 1.5, kit: { weapon: 'pistol', armor: '', gadget: '' } },
-  scout:     { name: 'SCOUT', cost: 100, trait: 'STRIDER: +12% SPEED, -15% RELOAD', move: 0.12, reload: 0.85, kit: { weapon: 'smg', armor: '', gadget: '' } },
-  mechanic:  { name: 'MECHANIC', cost: 150, trait: 'FIELD TECH: REGEN -0.8S, +15% SEARCH', regenDelay: -0.8, search: 0.85, kit: { weapon: 'pistol', armor: '', gadget: 'medic' } },
-  brawler:   { name: 'BRAWLER', cost: 150, trait: 'VANGUARD: KILLS RESTORE 25 HP + 20 AR', killHeal: 25, killAr: 20, kit: { weapon: 'scatter', armor: 'vest', gadget: '' } },
-  assault:   { name: 'ASSAULT', cost: 150, trait: 'DEADEYE: -30% FLINCH, +10% RANGE', flinch: 0.7, rangeMult: 1.1, kit: { weapon: 'rifle', armor: '', gadget: '' } },
-  demolisher:{ name: 'DEMOLISHER', cost: 150, trait: 'ORDNANCE: +35% BLAST, +25% SHRED', blastMult: 1.35, shredBonus: 0.25, kit: { weapon: 'frag', armor: '', gadget: '' } },
-  trickshot: { name: 'TRICKSHOT', cost: 125, trait: 'KINETIC: -35% KICK, +15% SHOT SPEED', kickBonus: 0.35, speedMult: 1.15, kit: { weapon: 'bouncer', armor: '', gadget: 'stim' } },
+  scout:     { name: 'SCOUT', cost: 125, trait: 'STRIDER: +12% SPEED, -15% RELOAD', move: 0.12, reload: 0.85, kit: { weapon: 'smg', armor: '', gadget: '' } },
+  mechanic:  { name: 'MECHANIC', cost: 190, trait: 'FIELD TECH: REGEN -0.8S, +15% SEARCH', regenDelay: -0.8, search: 0.85, kit: { weapon: 'pistol', armor: '', gadget: 'medic' } },
+  brawler:   { name: 'BRAWLER', cost: 190, trait: 'VANGUARD: KILLS RESTORE 25 HP + 20 AR', killHeal: 25, killAr: 20, kit: { weapon: 'scatter', armor: 'vest', gadget: '' } },
+  assault:   { name: 'ASSAULT', cost: 190, trait: 'DEADEYE: -30% FLINCH, +10% RANGE', flinch: 0.7, rangeMult: 1.1, kit: { weapon: 'rifle', armor: '', gadget: '' } },
+  demolisher:{ name: 'DEMOLISHER', cost: 190, trait: 'ORDNANCE: +35% BLAST, +25% SHRED', blastMult: 1.35, shredBonus: 0.25, kit: { weapon: 'frag', armor: '', gadget: '' } },
+  trickshot: { name: 'TRICKSHOT', cost: 155, trait: 'KINETIC: -35% KICK, +15% SHOT SPEED', kickBonus: 0.35, speedMult: 1.15, kit: { weapon: 'bouncer', armor: '', gadget: 'stim' } },
   // the Visitor fleet's builds: each the twin of a human one (same set unlocks both, same aspect), with Visitor kit
   gleaner:   { side: 'visitor', twin: 'scavenger', name: 'GLEANER', cost: 0, trait: 'SCROUNGER: +50% CRATE SALVAGE', scrounge: 1.5, kit: { weapon: 'thorn', armor: '', gadget: '' } },
-  drifter:   { side: 'visitor', twin: 'scout', name: 'DRIFTER', cost: 100, trait: 'STRIDER: +12% SPEED, -15% RELOAD', move: 0.12, reload: 0.85, kit: { weapon: 'swarm', armor: '', gadget: '' } },
-  tender:    { side: 'visitor', twin: 'mechanic', name: 'TENDER', cost: 100, trait: 'FIELD TECH: REGEN -0.8S, +15% SEARCH', regenDelay: -0.8, search: 0.85, kit: { weapon: 'thorn', armor: '', gadget: 'choir' } },
-  sower:     { side: 'visitor', twin: 'brawler', name: 'SOWER', cost: 125, trait: 'VANGUARD: KILLS RESTORE 25 HP + 20 AR', killHeal: 25, killAr: 20, kit: { weapon: 'bloom', armor: 'husk', gadget: '' } },
-  chorister: { side: 'visitor', twin: 'assault', name: 'STITCHER', cost: 100, trait: 'DEADEYE: -30% FLINCH, +10% RANGE', flinch: 0.7, rangeMult: 1.1, kit: { weapon: 'chorus', armor: '', gadget: '' } },
-  planter:   { side: 'visitor', twin: 'demolisher', name: 'PLANTER', cost: 125, trait: 'ORDNANCE: +35% BLAST, +25% SHRED', blastMult: 1.35, shredBonus: 0.25, kit: { weapon: 'pod', armor: '', gadget: '' } },
-  herald:    { side: 'visitor', twin: 'trickshot', name: 'GRAFTER', cost: 125, trait: 'KINETIC: -35% KICK, +15% SHOT SPEED', kickBonus: 0.35, speedMult: 1.15, kit: { weapon: 'echo', armor: '', gadget: 'surge' } },
+  drifter:   { side: 'visitor', twin: 'scout', name: 'DRIFTER', cost: 125, trait: 'STRIDER: +12% SPEED, -15% RELOAD', move: 0.12, reload: 0.85, kit: { weapon: 'swarm', armor: '', gadget: '' } },
+  tender:    { side: 'visitor', twin: 'mechanic', name: 'TENDER', cost: 125, trait: 'FIELD TECH: REGEN -0.8S, +15% SEARCH', regenDelay: -0.8, search: 0.85, kit: { weapon: 'thorn', armor: '', gadget: 'choir' } },
+  sower:     { side: 'visitor', twin: 'brawler', name: 'SOWER', cost: 155, trait: 'VANGUARD: KILLS RESTORE 25 HP + 20 AR', killHeal: 25, killAr: 20, kit: { weapon: 'bloom', armor: 'husk', gadget: '' } },
+  chorister: { side: 'visitor', twin: 'assault', name: 'STITCHER', cost: 125, trait: 'DEADEYE: -30% FLINCH, +10% RANGE', flinch: 0.7, rangeMult: 1.1, kit: { weapon: 'chorus', armor: '', gadget: '' } },
+  planter:   { side: 'visitor', twin: 'demolisher', name: 'PLANTER', cost: 155, trait: 'ORDNANCE: +35% BLAST, +25% SHRED', blastMult: 1.35, shredBonus: 0.25, kit: { weapon: 'pod', armor: '', gadget: '' } },
+  herald:    { side: 'visitor', twin: 'trickshot', name: 'GRAFTER', cost: 155, trait: 'KINETIC: -35% KICK, +15% SHOT SPEED', kickBonus: 0.35, speedMult: 1.15, kit: { weapon: 'echo', armor: '', gadget: 'surge' } },
 };
 for (const b of Object.values(BUILDS)) b.side ||= 'human';
 for (const [id, b] of Object.entries(BUILDS)) if (b.twin) BUILDS[b.twin].twin = id;
