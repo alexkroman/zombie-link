@@ -41,6 +41,11 @@ export const T = {
   // drawn to loot round it for up to `drift` s (loot counts `pull` x its distance from the rig as further off), until
   // it's within `met`. `bots`: in a city of only bots, it paces the bots
   DIRECTOR: { peak: 0.6, calm: 0.25, hush: 0.35, drain: 0.05, quiet: 4, lonely: 25, send: [500, 3000], drift: 45, pull: 0.8, met: 350, bots: true },
+  // danger on the navigation mesh (navareas.js): the ground within `postR` of a live sentry's post, and within `hotR` of
+  // where a rig went down (for `downed` s) or a shell's coming (until `shelled` s after it lands), costs this much per
+  // unit to path across, against open ground's 1, by way of playing (job: a bot out to down sentries)
+  AVOID: { postR: 240, hotR: 140, downed: 20, shelled: 3,
+    costs: { hunter: { post: 1.6, hot: 1.2 }, looter: { post: 4, hot: 5 }, camper: { post: 3, hot: 3 }, job: { post: 1, hot: 2 } } },
   SQUAD: { press: 0.45, flankA: 1.7, flanked: 1.1, runner: 700, cut: 150, hurt: 0.4 },
   DODGE: { miss: 0.15, fightMiss: 3, fightReact: 0.45, memory: 60, wide: 380, shun: 450 },
   // bots and shells: the share of rings a bot never sees (x1.5 for a new player, x0.5 a veteran; x fightMiss mid-fight),

@@ -15,12 +15,13 @@ import { botProfile } from './ladder.js';
 import { makeCrowd } from './crowd.js';
 import { plan, roles, goalOf } from './squad.js';
 import { makeDirector } from './director.js';
+import { makeNavAreas, filterFor } from './navareas.js';
 
 const { TICK, STEP: DT, EXTRACT, PAD_R, STACK, POCKET, SPEED, RAIDER_R, SLOTS, GEAR, BUILDS, RELICS, PERKS, seeded } = S;
 const {
   BOT_LEAD, BOT_ACQUIRE, BOT_SPREAD, BOT_CALM, CALM, HUNT, CALM_BREAK, VS_HUMAN, CRATE_SALVAGE, DMG, SEAL_DMG,
   SEAL, WARDEN, GEAR_CHANCE, MAT_CHANCE, MOD_CHANCE, VAULT_SHARE, VAULT_TIME, VAULT_SALVAGE, VAULT_BIAS, BOT_GREED,
-  CRATE_AREA, STYLES, COVER_AT, PADS, DODGE, SQUAD, VIEW, DIRECTOR,
+  CRATE_AREA, STYLES, COVER_AT, PADS, DODGE, SQUAD, VIEW, DIRECTOR, AVOID,
 } = T;
 
 const HZ = Math.round(1 / DT);   // steps a second
@@ -147,7 +148,12 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   }
 
   // ---------- collision (pure-JS spatial grid) and navigation (Recast, tiled so any size of city builds) ----------
-  let phys = null, nav = null, navMesh = null, crowd = null, building = null;   // building: the city waiting for its navigation mesh
+  let phys = null, nav = null, navMesh = null, crowd = null, areas = null, filters = [], building = null;
+  // the search filters, by index: 0 the Seal's (a sentry doesn't mind its own posts), then one per way of playing, and
+  // one for a bot out to down sentries for its bounty (posts are where it's going)
+  const FILTERS = [{ post: 1, hot: 1 }, ...Object.keys(STYLES).map(k => AVOID.costs[k] || AVOID.costs.looter), AVOID.costs.job];
+  const STYLE_FILTER = Object.fromEntries(Object.keys(STYLES).map((k, i) => [k, i + 1])), JOB_FILTER = FILTERS.length - 1;
+  const filterOf = b => b.sentry ? 0 : !b.bot ? 0 : (b.st?.sentries || b.st?.warden) && !b.jobDone ? JOB_FILTER : STYLE_FILTER[b.style] || 0;   // building: the city waiting for its navigation mesh
   const blocked = (a, b) => S.lineBlocked(phys, a, b);   // can a see b, or is a wall in the way?
   // is o in u's view: close by, all round; further off, only in a cone about the way it faces (its aim). Walls apart
   const viewOf = u => u.sentry ? VIEW[u.elite ? 'warden' : u.kind] || VIEW.watcher : VIEW.bot;
@@ -162,6 +168,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     phys = S.makeWorld(walls);
     for (const p of [...Object.values(players), ...sentries]) p.col = p.state === 'in' ? S.addDrone(phys, p.x, p.y, p) : null;
     if (crowd) { crowd.destroy(); crowd = null; }
+    areas = null;
     if (nav) { nav.destroy(); navMesh.destroy(); }
     if (bytes) navMesh = Recast.importNavMesh(bytes).navMesh;
     else {
@@ -171,15 +178,27 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     }
     nav = new Recast.NavMeshQuery(navMesh);
     if (crowd) crowd.destroy();
-    crowd = makeCrowd(Recast, navMesh, { radius: RAIDER_R, speed: SPEED });
+    crowd = makeCrowd(Recast, navMesh, { radius: RAIDER_R, speed: SPEED, filters: FILTERS, filterFor });
+    filters = FILTERS.map(c => filterFor(Recast, c));
+    areas = makeNavAreas(navMesh, nav, AVOID);
   }
   // the corners of a walkable path from a to b (empty if there's none)
-  function pathTo(a, b) {
-    const r = nav.computePath({ x: a.x, y: 0, z: a.y }, { x: b.x, y: 0, z: b.y }, { halfExtents: { x: 80, y: 10, z: 80 }, maxPathPolys: 1024 });
+  function pathTo(a, b) {   // (the cheapest way for a's way of playing: round the danger it minds, navareas.js)
+    const r = nav.computePath({ x: a.x, y: 0, z: a.y }, { x: b.x, y: 0, z: b.y }, { halfExtents: { x: 80, y: 10, z: 80 }, maxPathPolys: 1024, filter: filters[filterOf(a)] });
     return r.success ? r.path.map(c => ({ x: c.x, y: c.z })) : [];
   }
   function dropDrone(p) { if (p.col) { S.removeDrone(phys, p.col); p.col = null; } }
   // a spot near (x, y) clear of walls by pad, inside the map
+  // a random spot that can be walked to, about r round (x, y): a point on the navigation mesh, picked by the world's own
+  // random numbers (Recast's generator is reseeded from them, so a seed still replays)
+  function randomNear(x, y, r) {
+    if (nav) {
+      getRecast().setRandomSeed(1 + Math.floor(random() * 2147483646));
+      const p = nav.findRandomPointAroundCircle({ x, y: 0, z: y }, r, { halfExtents: { x: 300, y: 10, z: 300 } });
+      if (p.success && Math.abs(p.randomPoint.x) < half - 20 && Math.abs(p.randomPoint.z) < half - 20 && !inWall(p.randomPoint.x, p.randomPoint.z, RAIDER_R + 2)) return { x: p.randomPoint.x, y: p.randomPoint.z };
+    }
+    return freeSpot(x + rand(-r, r), y + rand(-r, r), 20);
+  }
   function freeSpot(x, y, pad) {
     const lim = half - pad, cx = clamp(x, -lim, lim), cy = clamp(y, -lim, lim);
     if (!inWall(cx, cy, pad)) return { x: cx, y: cy };
@@ -444,6 +463,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   function offField(p, state) {
     Object.assign(p, { state, endT: time, ext: 0, trig: false, pull: false, dashN: 0, dashReq: false, holding: null, foe: null, tgt: null });
     if (p.bot) p.backAt = time + rand(...T.BOT_BACK);
+    if (areas) areas.hot(p.x, p.y, AVOID.downed, time);   // somebody went down here: a bad spot for a while
     dropDrone(p);
   }
   function killRaider(p, src) {
@@ -856,6 +876,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   // a mortar's shell: the spot shows to the phones near it, then it lands
   // a shell on its way to (x, y): the spot shows to the phones near it (a ring closing in), then it lands
   function strike(own, x, y, delay, r, dmg) {
+    if (areas && own.sentry) areas.hot(x, y, delay + AVOID.shelled, time, r + 20);
     strikes.push({ id: ++strikeN, x, y, t0: time, t: time + delay, r, dmg: dmg * (own.sentry ? SEAL_DMG : DMG), own });
     events.push(['m', x | 0, y | 0, Math.round(delay * 10), r, own.id]);
   }
@@ -1462,8 +1483,8 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         if (pull) b.roam = { x: pull.x, y: pull.y };
         b.roam ||= { x: b.x, y: b.y };
         const R = 900; b.roam = { x: clamp(b.roam.x + rand(-300, 300), -half * 0.9, half * 0.9), y: clamp(b.roam.y + rand(-300, 300), -half * 0.9, half * 0.9) };
-        best = freeSpot(b.roam.x + rand(-R, R), b.roam.y + rand(-R, R), 20);
-        if (heat(b, best)) { const alt = freeSpot(b.roam.x + rand(-R, R), b.roam.y + rand(-R, R), 20); if (heat(b, alt) < heat(b, best)) best = alt; }
+        best = randomNear(b.roam.x, b.roam.y, R);
+        if (heat(b, best)) { const alt = randomNear(b.roam.x, b.roam.y, R); if (heat(b, alt) < heat(b, best)) best = alt; }
       }
       b.goal = best;
       b.goalT = time + (best.k || best.open !== undefined || best.sentry ? 8 : 5);
@@ -1729,7 +1750,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     tick++; time += DT;
     if (noise.length) noise = noise.filter(n => time - n.t < 1);
     noiseGrid.clear(); for (const n of noise) noiseGrid.add(n);
-    if (tick % HZ === 0) { population(); refillCrates(); expireItems(); sealUpkeep(); direct(); }
+    if (tick % HZ === 0) { population(); refillCrates(); expireItems(); sealUpkeep(); direct(); if (areas) { areas.tick(time); if (tick % (HZ * 2) === 0) areas.posts(sentries); } }
     rs = raiders(); indexUnits();   // (before launches: deploy keeps away from the sentries in the grid)
     let dropped = false;
     for (const k in players) { const p = players[k]; if (p.launch && evac) p.launch = false; if (p.launch && time - p.endT >= T.RELAUNCH) { p.launch = false; if (p.state !== 'in') { deploy(p); dropped = true; } } }
@@ -1740,7 +1761,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     // everyone's way, bent round everyone else (crowd.js); then each bot's last word on it (steer)
     if (crowd) {
       const us = [];
-      for (const p of rs) { p.want = { x: p.dx || 0, y: p.dy || 0, s: moveStatsOf(p).base }; us.push(p); }
+      for (const p of rs) { p.want = { x: p.dx || 0, y: p.dy || 0, s: moveStatsOf(p).base }; p.filter = filterOf(p); us.push(p); }
       for (const t of sentries) if (t.state === 'in') { t.want = { x: t.dx || 0, y: t.dy || 0, s: SPEED * cfgOf(t).speed }; us.push(t); }
       crowd.step(us, DT);
     }

@@ -4,11 +4,13 @@
 // others (velocity obstacles, plus a little separation). A unit standing still is still an obstacle to the rest.
 const ANTICIPATE = 1, AVOID = 2, SEPARATE = 4;   // dtCrowd update flags (the path ones aren't used: no move targets)
 
-export function makeCrowd(Recast, navMesh, { radius, speed, max = 400, range = 8, separation = 1.2 }) {
+// filters: how each of the crowd's search filters prices the city's areas (navareas.js), by a unit's `filter` index
+export function makeCrowd(Recast, navMesh, { radius, speed, max = 400, range = 8, separation = 1.2, filters = [], filterFor = null }) {
   const crowd = new Recast.Crowd(navMesh, { maxAgents: max, maxAgentRadius: radius * 2 });
+  filters.forEach((c, i) => filterFor(Recast, c, crowd.getFilter(i)));
   const agents = new Map();   // unit -> agent
-  const params = s => ({ radius, height: 4, maxAcceleration: s * 40, maxSpeed: s, collisionQueryRange: radius * range,
-    pathOptimizationRange: 0, separationWeight: separation, updateFlags: ANTICIPATE | AVOID | SEPARATE, obstacleAvoidanceType: 3, queryFilterType: 0 });
+  const params = (s, f) => ({ radius, height: 4, maxAcceleration: s * 40, maxSpeed: s, collisionQueryRange: radius * range,
+    pathOptimizationRange: 0, separationWeight: separation, updateFlags: ANTICIPATE | AVOID | SEPARATE, obstacleAvoidanceType: 3, queryFilterType: f || 0 });
   const at = u => ({ x: u.x, y: 0, z: u.y });
 
   // units: everything in the field this tick, each with {x, y} and `want` {x, y, s}: its way (a unit vector or zero) and
@@ -22,11 +24,12 @@ export function makeCrowd(Recast, navMesh, { radius, speed, max = 400, range = 8
       let a = agents.get(u);
       if (!a) {
         if (agents.size >= max) continue;
-        a = crowd.addAgent(at(u), params(s)); agents.set(u, a);
+        a = crowd.addAgent(at(u), params(s, u.filter)); agents.set(u, a);
       } else {
         const p = a.position();
         if (Math.abs(p.x - u.x) + Math.abs(p.z - u.y) > 3) a.teleport(at(u));   // (it moved itself; the crowd only follows)
         if (a.maxSpeed !== s) a.maxSpeed = s;
+        if (a.queryFilterType !== (u.filter || 0)) a.queryFilterType = u.filter || 0;
       }
       a.requestMoveVelocity({ x: w.x * w.s, y: 0, z: w.y * w.s });
     }

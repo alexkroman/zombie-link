@@ -21,7 +21,6 @@
     "@colyseus/schema": "^5.0.52",
     "@colyseus/sdk": "^0.18.10",
     "@colyseus/ws-transport": "^0.18.5",
-    "@dimforge/rapier2d-compat": "^0.21.0",
     "colyseus": "^0.18.12",
     "esbuild": "^0.28.2",
     "lit-html": "^3.3.3",
