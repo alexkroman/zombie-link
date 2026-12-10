@@ -1174,7 +1174,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   function direct() {
     const live = rs.filter(p => p.state === 'in'), people = live.filter(p => !p.bot);
     const who = people.length ? people : DIRECTOR.bots ? live : [];
-    const lonely = director.tick(who, r => near(r.x, r.y, COMPANY * 1.5, o => !o.sentry && o !== r && o.state === 'in' && Math.abs(o.x - r.x) < COMPANY && Math.abs(o.y - r.y) < COMPANY), time, 1);
+    const lonely = director.tick(who, r => near(r.x, r.y, COMPANY * 1.5, o => !o.sentry && o !== r && o.state === 'in' && Math.abs(o.x - r.x) < COMPANY && Math.abs(o.y - r.y) < COMPANY), time, 1, people.length ? DIRECTOR.lonely : DIRECTOR.bots);
     for (const r of lonely) {
       let best = null, bd = Infinity;
       for (const b of live) {
@@ -1238,11 +1238,12 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       const f = foeIn(b); if (!f) return 0;
       if (b.holding && time - b.holding.t > EXTRACT * 0.5) return 0;   // the lift is half way here: hold on
       const mine = b.hp + b.ar, fleeAt = (b.st || HUNT).flee, theirs = f.hp + f.ar, d = dist(b, f);
-      const losing = sat((fleeAt + 15 - mine) / 30) * sat((theirs - mine) / 40 + 0.5);
-      const early = calm(b) ? sat((CALM.flee + 10 - mine) / 20) : 0;
+      const losing = sat((fleeAt + 10 - mine) / 12) * sat((theirs - mine) / 40 + 0.5);
+      const early = calm(b) ? sat((CALM.flee + 10 - mine) / 12) : 0;
       const shy = b.st?.shy && !b.jobDone && !f.sentry ? sat((330 - d) / 80) : 0;
       const outnumbered = sat((threatsNear(b) - 1.5) / 2) * sat((70 - mine) / 40);   // two or more on it, and hurt
-      return 0.95 * Math.max(losing, early, shy, outnumbered);
+      const stay = b.holding ? 0.8 * (1 - (time - b.holding.t) / (EXTRACT * 0.5)) : 1;   // holding a pad it'd rather fight from it
+      return 1.2 * stay * Math.max(losing, early, shy, outnumbered);   // (about where the old hard lines were it beats a fight it's set on)
     },
     extract(b) {
       const pad = b.pad = nearPad(b, d => !(b.fled && time - b.fled.t < 10 && dist(d, b.fled) < dist(d, b)));
@@ -1252,7 +1253,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       if (pad.call && dist(b, pad) < PAD_R) return 1 - 0.4 * hit;   // the lift is coming and it's on the pad: hold it
       if (pad.call && b.salvage > 0 && dist(b, pad) < 350 && dist(b, pad) / SPEED < EXTRACT - (time - pad.call.t) - 1) return 0.9 - 0.3 * hit;   // ride a lift that's coming
       const want = Math.max(b.salvage / b.greed, bagFull(b) ? 1 : 0, b.st?.relicOut && b.relics.length ? 1 : 0, age(b) / b.life, b.salvage > 0 ? sat((70 - b.hp - b.ar) / 20) : 0);
-      return (want >= 1 ? 0.8 : 0.55 * want * want * want) * (1 - 0.6 * close) + (want >= 0.6 ? 0.1 * sat(threatsNear(b)) : 0);
+      return (want >= 1 ? 0.8 : 0.28 * want * want * want) * (1 - 0.6 * close) + (want >= 0.6 ? 0.1 * sat(threatsNear(b)) : 0);
     },
     fight: b => foeIn(b) ? 0.7 + (b.st?.chase ? 0.05 : 0) : 0,
     hunt: b => { const s = b.seen; return s && !foeIn(b) && s.who.state === 'in' ? 0.5 * (1 - sat((time - s.t) / Math.max(1, (b.st || STYLES.looter).chase))) + 0.05 : 0; },
@@ -1329,14 +1330,16 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       });
     }
     // the lead it would follow: the foe's own record, or the freshest rig it remembers and hasn't checked since
-    b.seen = b.foe ? b.mem?.get(b.foe) || remember(b, b.foe, b.foe.x, b.foe.y, 'seen') : lead(b);
+    if (b.foe) { b.seen = b.mem?.get(b.foe) || remember(b, b.foe, b.foe.x, b.foe.y, 'seen'); b.seen.foeT = time; }
+    else b.seen = lead(b);
   }
+  // (only a rig it was fighting, or gunfire it heard: one it just glimpsed going about its business it lets go)
   function lead(b) {
     const st = b.st || STYLES.looter; let best = null, bs = -Infinity;
     if (!st.chase || !b.mem) return null;
     for (const r of b.mem.values()) {
       const o = r.who, age = time - r.t;
-      if (o.sentry || age > st.chase || r.checked >= r.t || !slotOpen(b, o) || spared(o, b) || calm(b) && !asBot(o) && time - b.hurtT > 3) continue;
+      if (o.sentry || age > st.chase || r.checked >= r.t || !(r.how === 'heard' || r.foeT >= r.t - st.chase) || !slotOpen(b, o) || spared(o, b) || calm(b) && !asBot(o) && time - b.hurtT > 3) continue;
       const s = -age * 100 - dist(b, r) * 0.3 + (r.how === 'seen' ? 60 : 0);
       if (s > bs) { bs = s; best = r; }
     }
@@ -1508,6 +1511,16 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const lost = blocked(b, f), v = b.vis?.f === f ? b.vis : (b.vis = { f, lostT: null, sawT: null });
     if (lost) { v.sawT = null; v.lostT ??= time; } else { v.lostT = null; v.sawT ??= time; }
     const chasing = b.chase === f && (lost || time - v.sawT < 0.4);   // once out, look a moment longer before backing off
+    // holding a pad with the lift coming: it fights from the pad (strafes about it, shoots back) rather than leave it
+    const pad = b.holding && b.pad && dist(b, b.pad) < PAD_R ? b.pad : null;
+    if (pad) {
+      const cx = pad.x - b.x, cy = pad.y - b.y, cd = Math.hypot(cx, cy) || 1, out = clamp((cd - PAD_R * 0.45) / (PAD_R * 0.3), 0, 1);
+      const sx = -uy * b.strafe, sy = ux * b.strafe;
+      if (inWall(b.x + sx * 24, b.y + sy * 24, RAIDER_R) && time - (b.flipT ?? -9) > 0.6) { b.strafe = -b.strafe; b.flipT = time; }
+      const mx = sx * (1 - out) + cx / cd * out, my = sy * (1 - out) + cy / cd * out, l = Math.hypot(mx, my) || 1;
+      b.dx = mx / l * 0.7; b.dy = my / l * 0.7; b.path = null; b.chase = null;
+      return true;
+    }
     if ((chasing || lost && time - v.lostT > 0.25) && b.seen?.who === f && time - b.hurtT > 0.5) { b.chase = f; navTo(b, b.seen); return true; }
     b.chase = null;
     if ((b.hp + b.ar < COVER_AT || (W.rate < 1.5 && b.cool > 0.3)) && d < W.range * 1.2) {

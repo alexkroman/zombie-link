@@ -39,8 +39,9 @@ export const T = {
   // `calm` (it drains `drain` a second once it's gone `quiet` seconds unhurt): no new fights picked with it; over `hush`
   // its lift is hushed (the Seal doesn't come running for it). Alone `lonely` seconds, a free bot `send` units off is
   // drawn to loot round it for up to `drift` s (loot counts `pull` x its distance from the rig as further off), until
-  // it's within `met`. `bots`: in a city of only bots, it paces the bots
-  DIRECTOR: { peak: 0.6, calm: 0.25, hush: 0.35, drain: 0.05, quiet: 4, lonely: 25, send: [500, 3000], drift: 45, pull: 0.8, met: 350, bots: true },
+  // it's within `met`. `bots`: in a city of only bots it paces the bots, a bot lonely after this many s alone (later than a
+  // person: a bot drawn to another is a fight, and each costs a run, so a bot-only city sends company more sparingly)
+  DIRECTOR: { peak: 0.6, calm: 0.25, hush: 0.35, drain: 0.05, quiet: 4, lonely: 25, send: [500, 3000], drift: 45, pull: 0.8, met: 350, bots: 60 },
   // danger on the navigation mesh (navareas.js): the ground within `postR` of a live sentry's post, and within `hotR` of
   // where a rig went down (for `downed` s) or a shell's coming (until `shelled` s after it lands), costs this much per
   // unit to path across, against open ground's 1, by way of playing (job: a bot out to down sentries)
