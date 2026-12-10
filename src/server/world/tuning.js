@@ -31,6 +31,10 @@ export const T = {
   // the Seal's squads (squad.js): pressing in they hold at this share of their gun's range; a flanker goes this far round
   // (radians) from the squad's pinning gun, and counts as flanking past `flanked`; a rig with salvage this near a pad is
   // making a run for it, and a cutter stands up to `cut` along its way there; below `hurt` of its health a squad falls back
+  // what a bot or sentry can see: all round within `near`; further off, within `cone` (radians either side) of where it
+  // faces. A bot glances about when standing; a sentry looks round its post; being shot shows them who
+  VIEW: { bot: { cone: 1.9, near: 170 }, watcher: { cone: 1.05, near: 100 }, hound: { cone: 1.4, near: 130 }, lancer: { cone: 0.9, near: 90 },
+    mortar: { cone: 1.2, near: 110 }, warden: { cone: 1.3, near: 130 } },
   SQUAD: { press: 0.45, flankA: 1.7, flanked: 1.1, runner: 700, cut: 150, hurt: 0.4 },
   DODGE: { miss: 0.15, fightMiss: 3, fightReact: 0.45, memory: 60, wide: 380, shun: 450 },
   // bots and shells: the share of rings a bot never sees (x1.5 for a new player, x0.5 a veteran; x fightMiss mid-fight),

@@ -19,7 +19,7 @@ const { TICK, STEP: DT, EXTRACT, PAD_R, STACK, POCKET, SPEED, RAIDER_R, SLOTS, G
 const {
   BOT_LEAD, BOT_ACQUIRE, BOT_SPREAD, BOT_CALM, CALM, HUNT, CALM_BREAK, VS_HUMAN, CRATE_SALVAGE, DMG, SEAL_DMG,
   SEAL, WARDEN, GEAR_CHANCE, MAT_CHANCE, MOD_CHANCE, VAULT_SHARE, VAULT_TIME, VAULT_SALVAGE, VAULT_BIAS, BOT_GREED,
-  CRATE_AREA, STYLES, COVER_AT, PADS, DODGE, SQUAD,
+  CRATE_AREA, STYLES, COVER_AT, PADS, DODGE, SQUAD, VIEW,
 } = T;
 
 const HZ = Math.round(1 / DT);   // steps a second
@@ -147,6 +147,14 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   // ---------- collision (pure-JS spatial grid) and navigation (Recast, tiled so any size of city builds) ----------
   let phys = null, nav = null, navMesh = null, crowd = null, building = null;   // building: the city waiting for its navigation mesh
   const blocked = (a, b) => S.lineBlocked(phys, a, b);   // can a see b, or is a wall in the way?
+  // is o in u's view: close by, all round; further off, only in a cone about the way it faces (its aim). Walls apart
+  const viewOf = u => u.sentry ? VIEW[u.elite ? 'warden' : u.kind] || VIEW.watcher : VIEW.bot;
+  function inView(u, o, V = viewOf(u)) {
+    const dx = o.x - u.x, dy = o.y - u.y;
+    if (dx * dx + dy * dy < V.near * V.near) return true;
+    const a = Math.atan2(dy, dx) - (u.aim || 0);
+    return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < V.cone;
+  }
   function buildWorld(bytes) {
     const Recast = getRecast();
     phys = S.makeWorld(walls);
@@ -997,7 +1005,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       t.think = time + 0.25;
       const keep = t.tgt && t.tgt.state === 'in' && dist(t, t.tgt) < cfg.sight * 1.3 && !blocked(t, t.tgt) && (leashed(t.tgt) || time - t.hurtT < 3 || t.lift) && slotOpen(t, t.tgt) ? t.tgt : null;
       let best = keep, bd = keep ? dist(t, keep) * 0.8 : cfg.sight;
-      near(t.x, t.y, cfg.sight, r => { if (r.sentry || r.state !== 'in') return; const d = dist(t, r); if (d < bd && slotOpen(t, r) && !blocked(t, r)) { best = r; bd = d; } });
+      near(t.x, t.y, cfg.sight, r => { if (r.sentry || r.state !== 'in') return; const d = dist(t, r); if (d < bd && slotOpen(t, r) && inView(t, r) && !blocked(t, r)) { best = r; bd = d; } });
       if (best !== t.tgt) { t.acq = 0; if (t.chargeT && !best) calmDown(t); }
       if (best && !t.tgt) rally(t, best);
       t.tgt = best;
@@ -1173,10 +1181,10 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       if (d2 >= fd2) return;
       if (o.sentry) {
         const sLim = (b.st?.sentries || (b.st?.warden && o.elite)) && hunting ? sight : 200;
-        if ((o.tgt === b || d2 < sLim * sLim) && !blocked(b, o)) { b.foe = o; fd2 = d2; sawFoe = true; }
+        if ((o.tgt === b || d2 < sLim * sLim) && (o.tgt === b && time - b.hurtT < 3 || inView(b, o)) && !blocked(b, o)) { b.foe = o; fd2 = d2; sawFoe = true; }
       } else {
         const lim2 = !calm(b) ? sight2 : asBot(o) ? Math.min(sight2, calmBot2) : calmHuman2;
-        if (d2 < lim2 && slotOpen(b, o) && !blocked(b, o)) { b.foe = o; fd2 = d2; sawFoe = true; }
+        if (d2 < lim2 && slotOpen(b, o) && (inView(b, o) || o === b.lastHurtBy && time - b.hurtT < 3) && !blocked(b, o)) { b.foe = o; fd2 = d2; sawFoe = true; }
       }
     });
     if (random() < 0.15) b.strafe = -b.strafe;
@@ -1515,11 +1523,15 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       const cands = [];   // [how far, rig], nearest first
       for (const t of foesNear(p, reach)) if (ok(t)) cands.push([dist(p, t), t]);
       cands.sort((a, b) => a[0] - b[0]);
-      for (const [d, t] of cands) { if (d >= bd) break; if (!blocked(p, t)) { best = t; break; } }
+      for (const [d, t] of cands) { if (d >= bd) break; if ((t === p.foe || t === p.lastHurtBy && time - p.hurtT < 3 || inView(p, t)) && !blocked(p, t)) { best = t; break; } }
       if (best !== p.tgt) p.acq = 0;
       p.tgt = best;
     }
-    if (!p.tgt) { if (p.dx || p.dy) p.aim = Math.atan2(p.dy, p.dx); return; }
+    if (!p.tgt) {   // nothing to shoot: it looks where it's going, or (standing) glances about now and then
+      if (p.sdx || p.sdy || p.dx || p.dy) p.aim = turnTo(p.aim || 0, Math.atan2(p.sdy ?? p.dy, p.sdx ?? p.dx), 8 * DT);
+      else { if (time > (p.glanceT ?? 0)) { p.glanceA = (p.aim || 0) + rand(1.2, 3.2) * (random() < 0.5 ? 1 : -1); p.glanceT = time + rand(0.8, 2); } p.aim = turnTo(p.aim || 0, p.glanceA ?? p.aim ?? 0, 4 * DT); }
+      return;
+    }
     p.acq += DT;
     const t = p.tgt, lead = BOT_LEAD * dist(p, t) / W.speed;
     p.aim = Math.atan2(t.y + (t.y - (t.ly ?? t.y)) / DT * lead - p.y, t.x + (t.x - (t.lx ?? t.x)) / DT * lead - p.x);

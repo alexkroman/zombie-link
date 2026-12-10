@@ -479,10 +479,16 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   g.walls = []; g.crates = []; g.items = []; g.pads = [];
   const [t] = g.sentries; g.sentries = [t];   // one, to watch
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
-  Object.assign(t, { x: 0, y: 0, lx: 0, ly: 0, home: { x: 0, y: 0 } }); t.col.setTranslation({ x: 0, y: 0 });
+  Object.assign(t, { x: 0, y: 0, lx: 0, ly: 0, home: { x: 0, y: 0 }, aim: Math.PI }); t.col.setTranslation({ x: 0, y: 0 });
   const step = (s, f) => { for (let i = 0; i < 30 * s; i++) { f(); g.update(); } };
   A.hp = 100; A.ar = 0;
-  step(3, () => { at(A, 180, 0); at(B, -1500, -1500); });
+  { // it sees ahead of it, and all round only up close: a rig at its back, out past that, goes unseen
+    const V = G.TUNE.VIEW[t.kind] || G.TUNE.VIEW.watcher, far = Math.min(V.near + 80, G.TUNE.SENTRIES[t.kind]?.sight || 250);
+    step(1.5, () => { at(A, far, 0); at(B, -1500, -1500); t.aim = Math.PI; t.dx = t.dy = 0; });
+    ok(A.hp === 100 && t.tgt !== A, `a sentry doesn't see a rig behind it (${far | 0} off, its view all round ${V.near})`);
+    t.alert = null; t.seen = null;
+  }
+  step(3, () => { at(A, 180, 0); at(B, -1500, -1500); if (!t.tgt) t.aim = 0; });
   ok(A.hp < 100, `a sentry fires on a rig it sees (A hp ${A.hp | 0})`);
   at(A, 1500, 1500); t.tgt = null; t.alert = null; step(0.5, () => { at(A, 1500, 1500); at(B, -1500, -1500); });
   B.aimA = 0; B.trig = true; at(B, 320, 200);
@@ -1181,7 +1187,7 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
     const t = g.sentries.find(q => (elite ? q.elite : q.kind === kind && !q.elite)) || proto;
     g.sentries = [t];
     Object.assign(t, { kind: elite ? 'watcher' : kind, elite, state: 'in', x: 0, y: 0, lx: 0, ly: 0, home: { x: 0, y: 0 }, tgt: null, alert: null, awake: true, cool: 0, acq: 0, chargeT: 0, act: null, lungeN: 0,
-      pounceT: undefined, patT: 0, patN: 0, phase: 1, called: false, slamT: 0, holdT: 0, burstN: 0, bursts: 0, salvo: 0, lobT: 0, magOf: null, think: 0 });
+      pounceT: undefined, patT: 0, patN: 0, phase: 1, called: false, slamT: 0, holdT: 0, burstN: 0, bursts: 0, salvo: 0, lobT: 0, magOf: null, think: 0, aim: 0 });   // (facing A)
     const cfg = elite ? G.TUNE.WARDEN : { ...G.TUNE.SEAL, ...G.TUNE.SENTRIES[kind] };
     t.hp = t.hpMax = cfg.hp; t.W = elite ? cfg.W : { ...G.TUNE.SEAL.W, ...(cfg.W || {}) };
     if (!t.col) t.col = S.addDrone(g.phys, 0, 0, t); t.col.setTranslation({ x: 0, y: 0 });
