@@ -234,10 +234,10 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     for (const [type, d] of join) input(p, type, d);
     return p;
   }
-  // bots keep the city at `bots` rigs (counting every person connected): they come back a while after going down or
-  // getting out, and the spare ones leave once they're out of the field
+  // bots keep the field at `bots` rigs (counting the people in it: someone on the launch screen doesn't keep a bot out):
+  // they come back a while after going down or getting out, and the spare ones leave once they're out of the field
   function population() {
-    const people = humans().length, want = Math.max(0, bots - people);
+    const people = humans().filter(p => p.state === 'in').length, want = Math.max(0, bots - people);
     const bs = Object.values(players).filter(p => p.bot);
     let spare = bs.length - want;
     for (const b of bs) if (spare > 0 && b.state !== 'in') { removePlayer(b); spare--; }

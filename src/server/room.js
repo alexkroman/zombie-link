@@ -64,7 +64,7 @@ export class WorldRoom extends Room {
     this.state = new State();
     this.world = createWorld({
       seed: process.env.SEED ? +process.env.SEED >>> 0 : undefined,
-      bots: process.env.WORLD_RIGS ? TUNE.RIGS : 0,   // the live city is people only; WORLD_RIGS fills it with bots (load and play tests)
+      bots: process.env.WORLD_RIGS ? TUNE.RIGS : TUNE.LIVE_RIGS,   // bots keep the live city from running empty; WORLD_RIGS sets the count (load and play tests)
       buildNav,
       onWalls: (walls, districts = []) => {
         const sw = this.state.walls; sw.clear();

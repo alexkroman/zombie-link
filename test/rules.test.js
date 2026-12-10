@@ -1052,7 +1052,7 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   ok(d1.open && w.pads[0] === d1, 'and opens again in its new place');
   w.dispose();
 }
-{ // bots keep the city at its count: a downed bot comes back, and a person's place is a bot's
+{ // bots keep the field at its count: a downed bot comes back, and a person in the field takes a bot's place
   const w = world({ seed: 45, bots: 4 });
   const bots = () => Object.values(w.players).filter(p => p.bot);
   for (let i = 0; i < 30 * 3.5; i++) w.update();   // (they drop in over the first few seconds)
@@ -1063,13 +1063,20 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   for (let i = 0; i < 30 * (G.TUNE.BOT_BACK[1] + 2); i++) w.update();
   ok(bots().length === 4 && bots().filter(b => b.state === 'in').length === 4, `bots that left the field are back within BOT_BACK (${bots().filter(b => b.state === 'in').length} of 4 in)`);
   const H = w.addPlayer('H', false); w.update();
-  ok(bots().length === 4, 'a person joining does not pull a bot out of the field');
   w.damageRaider(bots()[0], 999, null);
   for (let i = 0; i < 40; i++) w.update();
+  ok(bots().length === 4, 'a person on the launch screen does not keep a bot out (only people in the field count)');
+  for (let i = 0; i < 30 * (G.TUNE.BOT_BACK[1] + 2); i++) w.update();
+  w.deploy(H); w.update();
+  ok(H.state === 'in' && bots().length === 4, 'a person launching does not pull a bot out of the field');
+  w.damageRaider(bots().find(b => b.state === 'in'), 999, null);
+  for (let i = 0; i < 40; i++) w.update();
   ok(bots().length === 3, 'but the next bot out of the field makes room for them');
+  const had = new Set(bots());
   w.removePlayer(H);
   for (let i = 0; i < 30 * 5; i++) w.update();
-  ok(bots().length === 4 && bots().every(b => b.state === 'in'), 'when the person leaves, a bot takes their place again');
+  const fresh = bots().filter(b => !had.has(b));
+  ok(bots().length === 4 && fresh.length === 1 && fresh[0].state === 'in', 'when the person leaves, a bot takes their place again');
   w.dispose();
 }
 
