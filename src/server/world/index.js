@@ -190,6 +190,37 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   const humans = () => Object.values(players).filter(p => !p.bot);
   const raiders = () => Object.values(players).filter(p => p.state === 'in');
   const seal = () => sentries.filter(s => s.state === 'in');
+  // ---------- crews: everyone who came in on one invite link (a code the phone sends with its join) ----------
+  // They drop in next to each other, their shots and blasts pass through each other, and what one picks up lands in
+  // every crewmate's bag in the field too. A code gets a small number while anyone in this world has it
+  const crewIds = new Map(); let lastCrew = 0;
+  function crewOf(code) {
+    if (crewIds.has(code)) return crewIds.get(code);
+    const used = new Set(crewIds.values());
+    do lastCrew = lastCrew % 65535 + 1; while (used.has(lastCrew));
+    crewIds.set(code, lastCrew); return lastCrew;
+  }
+  const sameCrew = (a, b) => !!(a && b && a !== b && a.team && a.team === b.team);
+  const crewIn = p => { const out = []; if (p.team) for (const k in players) { const o = players[k]; if (o.state === 'in' && sameCrew(p, o)) out.push(o); } return out; };
+  // a copy of what p just picked up, for each crewmate in the field with room for it (k: 's' salvage, 'r' a relic, 'm' a material, 'c' cores)
+  function shareLoot(p, k, v) {
+    for (const m of crewIn(p)) {
+      if (noRoomFor(m, k)) continue;
+      if (k === 's') {
+        const take = Math.min(v, bagRoom(m)); if (!take) continue;
+        m.salvage += take; if (m.log) m.log.looted += take; filled(m);
+        events.push(['p', m.id, `CREW +${take} SALVAGE`, '#e8b830']);
+      } else if (k === 'r') {
+        const name = v === '?' ? relicFor(m) : v, fresh = m.have && !m.have.includes(name) && !m.relics.includes(name);
+        m.relics.push(name); filled(m); events.push(['p', m.id, `CREW RELIC: ${name}${fresh ? ' (NEW)' : ''}`, '#bfe8ff']);
+      } else if (k === 'm') {
+        const mat = S.MATERIALS[v];
+        (m.mats ||= []).push(v); filled(m); events.push(['p', m.id, `CREW: ${mat ? mat.name : v}`, mat ? mat.color : '#ffae42']);
+      } else if (k === 'c') {
+        m.cores = (m.cores || 0) + v; events.push(['p', m.id, `CREW +${v} SEAL CORE${v > 1 ? 'S' : ''}`, '#7fe0ff']);
+      }
+    }
+  }
   // a person's name, build, side and bounty come with their join (opts); they launch when they're ready ('launch')
   // join: the person's opening messages ([type, data] pairs, already checked)
   function addPlayer(name, bot, join = []) {
@@ -223,7 +254,12 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   function deploy(p) {
     const lim = half * 0.92, CLEAR = p.bot ? 900 : Math.min(T.SPAWN_CLEAR, size / 4);   // (bots keep the spacing the balance tools were tuned on; a small test city can't keep the full distance)
     let best = null, bestD = -1;
-    for (let i = 0; i < (p.bot ? 24 : 40); i++) {
+    const mates = crewIn(p);
+    if (mates.length) {   // a crew drops in together: next to a crewmate already in the field
+      const m = pick(mates), a = random() * Math.PI * 2;
+      best = freeSpot(m.x + Math.cos(a) * 44, m.y + Math.sin(a) * 44, 20);
+    }
+    for (let i = 0; !mates.length && i < (p.bot ? 24 : 40); i++) {
       const s = freeSpot(rand(-lim, lim), rand(-lim, lim), 20);
       let d = CLEAR;
       near(s.x, s.y, CLEAR, o => {
@@ -430,7 +466,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     near(x, y, b.blast + RAIDER_R, r => { hit.push(r); });
     for (const r of hit) {
       const d = Math.hypot(r.x - x, r.y - y);
-      if (r === b.own || r.state !== 'in' || d > b.blast + RAIDER_R || (b.own.sentry && r.sentry) || blocked({ x, y }, r)) continue;
+      if (r === b.own || r.state !== 'in' || d > b.blast + RAIDER_R || (b.own.sentry && r.sentry) || sameCrew(b.own, r) || blocked({ x, y }, r)) continue;
       const crit = r === direct && critOf(b, r, true);
       drainTo(src, b, landed(r, b.own, b.dmg * (1 - 0.5 * Math.min(1, d / b.blast)) * (1 - ((GEAR[r.kit.armor] || {}).blastproof || 0)) * (crit ? b.W.crit.mult : 1), src, b.shred || 1, crit));
     }
@@ -1211,7 +1247,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     noise.push({ x: p.x, y: p.y, t: time, who: p });
     if (p.log) p.log.shots++;
   }
-  function foesNear(p, r) { const out = []; near(p.x, p.y, r, o => { if (o !== p && o.state === 'in') out.push(o); }); return out; }
+  function foesNear(p, r) { const out = []; near(p.x, p.y, r, o => { if (o !== p && o.state === 'in' && !sameCrew(p, o)) out.push(o); }); return out; }
   function playerFire(p) {
     const W = weaponOf(p);
     p.cool -= DT; p.fired = false;
@@ -1337,6 +1373,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     }
     const lbl = salvageLabel(c);
     events.push(['p', by.id, fit ? `+${fit} ${lbl}${fit < sv ? ' (BAG FULL)' : ''}` : 'BAG FULL', fit ? '#e8b830' : '#ff9f1c']);
+    if (sv) shareLoot(by, 's', sv);
     const rollTier = () => c.vault ? (random() < 0.18 ? 2 : 1) : 1;
     const got = [];
     if (c.vault || random() < GEAR_CHANCE) got.push(['g', lootBag.next(), rollTier()]);
@@ -1372,19 +1409,22 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         if (it.k === 'r') {
           const name = it.v === '?' ? relicFor(p) : it.v, fresh = p.have && !p.have.includes(name) && !p.relics.includes(name);
           p.relics.push(name); filled(p); shaveCalm(p, 0, true); events.push(['p', p.id, `RELIC: ${name}${fresh ? ' (NEW)' : ''}`, '#bfe8ff']); it._gone = true; removed = true;
+          shareLoot(p, 'r', it.v);
         } else if (it.k === 'm') {
           const mat = S.MATERIALS[it.v];
           (p.mats ||= []).push(it.v); filled(p);
           const bonus = mat && mat.buyer === p.side ? ` (+${mat.bonus} ${S.BUYERS[p.side].name})` : '';
           events.push(['p', p.id, `${mat ? mat.name : it.v}${bonus}`, mat ? mat.color : '#ffae42']); it._gone = true; removed = true;
+          shareLoot(p, 'm', it.v);
         } else if (it.k === 'c') {
           const n = Math.max(1, +it.v || 1);
           p.cores = (p.cores || 0) + n;
-          events.push(['p', p.id, `+${n} SEAL CORE${n > 1 ? 'S' : ''}`, '#7fe0ff']);
+          events.push(['p', p.id, `+${n} SEAL CORE${n > 1 ? 'S' : ''}`, '#7fe0ff']); shareLoot(p, 'c', n);
           it._gone = true; removed = true;
         } else if (it.k === 's') {
           const take = Math.min(it.v, bagRoom(p)); p.salvage += take; if (p.log) p.log.looted += take; filled(p);
           events.push(['p', p.id, `+${take} ${salvageLabel(it, it.src)}${take < it.v ? ' (BAG FULL)' : ''}`, '#e8b830']);
+          if (take) shareLoot(p, 's', take);
           if (take < it.v) { it.v -= take; it.id = nextItem++; ver.items++; } else { it._gone = true; removed = true; }
         } else if (it.k === 'g' && (it.v !== p.kit[GEAR[it.v].slot] || S.clampTier(it.t) > ((p.tiers && p.tiers[GEAR[it.v].slot]) || 1))) {
           if (!p.bot) { if (it !== p.ignore) p.offer = p.offer || it; }
@@ -1462,7 +1502,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       const nx = b.x + b.vx * DT, ny = b.y + b.vy * DT, src = b.own.state === 'in' ? b.own : null;
       b.life -= DT;
       if (b.life <= 0) { if (b.blast) blast(b, b.x, b.y, src); return false; }
-      const hit = S.castShot(phys, b.x, b.y, b.vx, b.vy, DT, b.own.col);
+      const hit = S.castShot(phys, b.x, b.y, b.vx, b.vy, DT, b.own.col, b.own.team ? d => sameCrew(b.own, d) : null);   // (a crew's shots fly through each other)
       if (hit && hit.drone && hit.drone.state === 'in' && !(b.hit && b.hit.includes(hit.drone))) {
         const r = hit.drone;
         if (b.own.sentry && r.sentry) return false;   // the Seal's shots don't hurt its own
@@ -1529,6 +1569,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     // into the city, with the build and bounty picked on the launch screen (no sooner than RELAUNCH after the last life ended)
     if (type === 'launch' && !p.bot && p.state !== 'in') p.launch = true;
     if (type === 'mods') p.modPick = S.cleanMods(d.mods);
+    if (type === 'crew' && !p.bot && typeof d.code === 'string' && /^[a-z0-9]{4,12}$/.test(d.code)) p.team = crewOf(d.code);
     if (type === 'build' && BUILDS[d.id]) p.build = d.id;
     if (type === 'side' && (d.id === 'human' || d.id === 'visitor')) p.side = d.id;
     if (type === 'job' && S.BOUNTY_IDS.includes(d.id)) p.jobPick = d.id;
@@ -1546,6 +1587,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     dropDrone(p); p.state = 'gone';
     const i = rs.indexOf(p); if (i >= 0) rs.splice(i, 1);
     delete players[p.id]; ids.give(p.id);
+    if (p.team && !Object.values(players).some(o => o.team === p.team)) for (const [code, n] of crewIds) if (n === p.team) crewIds.delete(code);
   }
   // the numbers the HUD needs that aren't stored anywhere
   const info = () => { let alive = 0, people = 0; for (const k in players) { const p = players[k]; if (p.state === 'in') alive++; if (!p.bot) people++; } return { alive, people }; };

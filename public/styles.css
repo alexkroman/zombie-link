@@ -175,6 +175,10 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #builds button.ws-btn b, #builds button.arch-btn b { font-size: 10px; flex: none; }
 #builds button.ws-btn b em, #builds button.arch-btn b em { display: none; }
 #builds button.ws-btn .wanted, #builds button.arch-btn .wanted { font-size: 9px; text-align: right; min-width: 0; }
+#builds button.arch-btn.crew-btn { grid-column: 1 / -1; background: #12201af5; border-color: #2f7048; }
+#builds button.arch-btn.crew-btn:hover { border-color: #5cf08a; background: #182a20f7; }
+#builds button.arch-btn.crew-btn b { color: #5cf08a; }
+#builds button.arch-btn.crew-btn .wanted { color: #d8c8a8; }
 
 /* ---------- Bea's mod bench overlay ---------- */
 #modbench { z-index: 6; position: fixed; inset: 0; display: none; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; -webkit-overflow-scrolling: touch;

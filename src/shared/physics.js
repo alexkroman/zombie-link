@@ -230,7 +230,8 @@ function segRectHit(ax, ay, dx, dy, x0, y0, x1, y1, out) {
 const _hit = { t: 0, nx: 0, ny: 0 };
 
 // a shot travelling (vx, vy) for dt: the first wall or drone it touches (with outward surface normal), or null
-export function castShot(phys, x, y, vx, vy, dt, shooter) {
+// pass: a rig the shot flies through (a crewmate), or null
+export function castShot(phys, x, y, vx, vy, dt, shooter, pass = null) {
   const dx = vx * dt, dy = vy * dt;
   let bestT = 2, bestDrone = null, bestNx = 0, bestNy = 0;
   // 1. Solid walls (expanded by SHOT_R for swept ball of radius 2)
@@ -267,7 +268,7 @@ export function castShot(phys, x, y, vx, vy, dt, shooter) {
   const drones = phys.dgrid ? nearDrones(phys, Math.min(x, x + dx), Math.min(y, y + dy), Math.max(x, x + dx), Math.max(y, y + dy), RAIDER_R + SHOT_R + 1) : phys.drones;
   for (let i = 0; i < drones.length; i++) {
     const d = drones[i];
-    if (d === shooter || d.gone) continue;
+    if (d === shooter || d.gone || (pass && pass(d.who))) continue;
     const R = d.r + SHOT_R, fx = x - d.x, fy = y - d.y, c = fx * fx + fy * fy - R * R;
     let t = -1;
     if (c <= 0) {
