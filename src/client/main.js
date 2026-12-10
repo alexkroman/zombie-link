@@ -436,25 +436,6 @@ function setUseStash(on) {
   syncRigToRoom();
   pickBuild(build);
 }
-function fenceCarry(sl) {
-  const ac = activeCarry();
-  if (!ac.kit) return;
-  let gained = 0;
-  const sellSlot = s => {
-    const uid = loadout[s], it = lockerByUid(uid);
-    if (!it) return;
-    gained += S.fencePrice(it.id, standing[side]);
-    locker = locker.filter(x => x.uid !== uid);
-    loadout[s] = '';
-  };
-  if (sl === 'all') { for (const s of SLOTS) sellSlot(s); }
-  else sellSlot(sl);
-  if (!SLOTS.some(s => loadout[s])) useStash = false;
-  if (!gained) return;
-  stash += gained; saveStash(); sfx('pickup');
-  syncRigToRoom();
-  pickBuild(build);
-}
 const buildDesc = b => {
   const arm = GEAR[S.STARTERS[b.side].weapon].name;
   const extra = SLOTS.map(sl => b.kit[sl]).filter(k => k && !S.SIDEARMS.includes(k)).map(k => GEAR[k].name);
@@ -467,8 +448,6 @@ function renderBuilds() {
   const openBuilds = sideBuilds.filter(([id]) => isOpen(id));
   const lockedN = sideBuilds.length - openBuilds.length;
   const hasGear = carriedGear(), hasStash = hasStashLoadout(), stashOn = useStash && hasStash, stPts = standing[side], cm = carriedMods();
-  const held = carry ? SLOTS.filter(sl => carry[sl]) : [];
-  const totalFence = held.reduce((s, sl) => s + S.fencePrice(carry[sl], stPts), 0);
   const cur = S.BUILDS[build] || openBuilds[0][1];
   const curCost = S.buildCost(build, stPts), curCostTxt = !curCost || hasGear ? 'FREE' : `${curCost} SALVAGE`;
   render(html`
@@ -476,13 +455,10 @@ function renderBuilds() {
       ${hasStash ? html`
         <div class="crow">
           <span class="what"><b>STASH:</b> ${stashLoadoutNames()}${stashOn ? nothing : html`<i>SAFE IN LOCKER</i>`}</span>
+          ${stashOn ? html`<i class="warn">LOST IF DOWNED</i>` : nothing}
           <button class="mode ${stashOn ? 'on' : ''}" @pointerdown=${tap(() => setUseStash(true))}>TAKE IT</button>
           <button class="mode ${!stashOn ? 'on' : ''}" @pointerdown=${tap(() => setUseStash(false))}>FREE GEAR</button>
         </div>
-        ${stashOn ? html`<div class="chips"><i class="warn">LOST IF DOWNED${held.length ? ' · OR SELL:' : ''}</i>
-          ${held.map(sl => html`<button class="fence" @pointerdown=${tap(() => fenceCarry(sl))}>SELL ${GEAR[carry[sl]].name} +${S.fencePrice(carry[sl], stPts)}</button>`)}
-          ${held.length > 1 ? html`<button class="fence" @pointerdown=${tap(() => fenceCarry('all'))}>SELL ALL +${totalFence}</button>` : nothing}
-        </div>` : nothing}
       ` : html`
         <span class="what"><b>KEEPING GUN MODS:</b> ${carryNames()}<i>FREE</i></span>
       `}
