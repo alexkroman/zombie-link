@@ -78,7 +78,7 @@ export const T = {
     {day: 1, w: 0.125, plate: 0, energy: 0, rig: 0, mk: 0, builds: 0, sets: 0, carry: 0.15, mods: 0},
     {day: 2, w: 0.05, plate: 4, energy: 1, rig: 2, mk: 0, builds: 0, sets: 0, carry: 0.35, mods: 0.5},
     {day: 3, w: 0.064, plate: 6, energy: 1, rig: 2, mk: 1, builds: 0, sets: 0, carry: 0.7, mods: 0.5},
-    {day: 5, w: 0.047, plate: 8, energy: 2, rig: 3, mk: 3, builds: 1, sets: 1, carry: 0.7, mods: 1},
+    {day: 5, w: 0.047, plate: 7, energy: 2, rig: 3, mk: 3, builds: 1, sets: 1, carry: 0.7, mods: 1},
     {day: 7, w: 0.057, plate: 9, energy: 2, rig: 5, mk: 3, builds: 1, sets: 2, carry: 0.7, mods: 1},
     {day: 10, w: 0.062, plate: 10, energy: 3, rig: 7, mk: 3, builds: 2, sets: 3, carry: 0.7, mods: 1},
     {day: 14, w: 0.088, plate: 10, energy: 4, rig: 8, mk: 4, builds: 3, sets: 4, carry: 0.7, mods: 1.5},

@@ -30,9 +30,9 @@ export const GEAR = {
   frag:    { slot: 'weapon', name: 'FRAG TUBE', desc: 'HEAVY SHELLS THAT BLAST AN AREA', color: '#ff5a3a', range: 320, dmg: 18, rate: 1.25, spread: 0.03, speed: 720, blast: 88, kick: 0.65, move: -0.05, hold: 0.75, score: 3, fence: 70 },
   nailer:  { slot: 'weapon', name: 'NAIL DRIVER', desc: 'PUNCHES THROUGH RIGS', color: '#b0b8c8', range: 340, dmg: 13.2, rate: 1.9, spread: 0.02, speed: 1100, pierce: true, kick: 0.75, hold: 0.7, score: 3, fence: 65 },
   rail:    { slot: 'weapon', name: 'RAIL LANCE', desc: 'LONG RANGE, HITS HARD, HEAVY', color: '#d08cff', range: 360, dmg: 18, rate: 0.78, spread: 0.01, speed: 2200, move: -0.1, kick: 0.6, hold: 0.85, score: 3, fence: 75 },
-  vest:    { slot: 'armor', name: 'SCRAP PLATING', desc: '+55 ARMOR', color: '#b8b0a0', ar: 55, score: 3, fence: 50 },
-  plate:   { slot: 'armor', name: 'BULWARK PLATING', desc: '+70 ARMOR, -25% FLINCH, SLOWER', color: '#4da6ff', ar: 70, move: -0.15, flinchResist: 0.25, score: 3, fence: 60 },
-  rig:     { slot: 'armor', name: 'LIGHT FRAME', desc: '+35 ARMOR, MUCH FASTER', color: '#3ddbd9', ar: 35, move: 0.2, score: 3, fence: 55 },
+  vest:    { slot: 'armor', name: 'SCRAP PLATING', desc: '+73 ARMOR', color: '#b8b0a0', ar: 73, score: 3, fence: 50 },
+  plate:   { slot: 'armor', name: 'BULWARK PLATING', desc: '+93 ARMOR, -25% FLINCH, SLOWER', color: '#4da6ff', ar: 93, move: -0.15, flinchResist: 0.25, score: 3, fence: 60 },
+  rig:     { slot: 'armor', name: 'LIGHT FRAME', desc: '+47 ARMOR, MUCH FASTER', color: '#3ddbd9', ar: 47, move: 0.2, score: 3, fence: 55 },
   medic:   { slot: 'gadget', name: 'REPAIR NANITES', desc: 'HEALTH COMES BACK SOONER AND FASTER', color: '#ff5c5c', score: 2, fence: 60 },
   stim:    { slot: 'gadget', name: 'OVERCLOCK', desc: 'SPEED BURST WHEN HIT', color: '#ffd23f', score: 2, fence: 55 },
   scanner: { slot: 'gadget', name: 'SENSOR SUITE', desc: 'SHOWS RIGS NEARBY', color: '#7fe0ff', score: 1, fence: 45 },
@@ -47,16 +47,16 @@ export const GEAR = {
   pod:     { slot: 'weapon', make: 'visitor', like: 'frag', name: 'SEED POD', desc: 'HEAVY POD, WIDE BLAST', color: '#ff8a6a', range: 320, dmg: 17.5, rate: 1.25, spread: 0.03, speed: 720, blast: 100, kick: 0.65, move: -0.05, hold: 0.75, score: 3, fence: 70 },
   spear:   { slot: 'weapon', make: 'visitor', like: 'nailer', name: 'LIGHT SPEAR', desc: 'FAST BOLT THAT TEARS ARMOR', color: '#e0c8ff', range: 340, dmg: 12.4, rate: 1.9, spread: 0.02, speed: 1100, shred: 2, kick: 0.75, hold: 0.7, score: 3, fence: 65 },
   greeting:{ slot: 'weapon', make: 'visitor', like: 'rail', name: 'HULL CUTTER', desc: 'LONG RANGE, HITS HARD, HEALS YOU', color: '#ffe0f0', range: 360, dmg: 18, rate: 0.78, spread: 0.01, speed: 2200, drain: 0.12, move: -0.1, kick: 0.6, hold: 0.85, score: 3, fence: 75 },
-  husk:    { slot: 'armor', make: 'visitor', like: 'vest', name: 'SEED HUSK', desc: '+50 ARMOR, REGROWS SOONER AND FASTER', color: '#c8b88a', ar: 50, regrow: { stagger: 1, rate: 18 }, score: 3, fence: 50 },
-  carapace:{ slot: 'armor', make: 'visitor', like: 'plate', name: 'REEF CARAPACE', desc: '+66 ARMOR, SLOWER, SHRUGS OFF BLASTS', color: '#ff8ab8', ar: 66, move: -0.15, blastproof: 0.35, score: 3, fence: 60 },
-  veil:    { slot: 'armor', make: 'visitor', like: 'rig', name: 'DRIFT VEIL', desc: '+33 ARMOR, FASTEST', color: '#b8f0ff', ar: 33, move: 0.25, score: 3, fence: 55 },
+  husk:    { slot: 'armor', make: 'visitor', like: 'vest', name: 'SEED HUSK', desc: '+67 ARMOR, REGROWS SOONER AND FASTER', color: '#c8b88a', ar: 67, regrow: { stagger: 1, rate: 24 }, score: 3, fence: 50 },
+  carapace:{ slot: 'armor', make: 'visitor', like: 'plate', name: 'REEF CARAPACE', desc: '+88 ARMOR, SLOWER, SHRUGS OFF BLASTS', color: '#ff8ab8', ar: 88, move: -0.15, blastproof: 0.35, score: 3, fence: 60 },
+  veil:    { slot: 'armor', make: 'visitor', like: 'rig', name: 'DRIFT VEIL', desc: '+44 ARMOR, FASTEST', color: '#b8f0ff', ar: 44, move: 0.25, score: 3, fence: 55 },
   choir:   { slot: 'gadget', make: 'visitor', like: 'medic', does: 'medic', name: 'MENDING MOSS', desc: 'HEALTH COMES BACK SOONER AND FASTER', color: '#ff9ac0', score: 2, fence: 60 },
   surge:   { slot: 'gadget', make: 'visitor', like: 'stim', does: 'stim', name: 'SURGE SAC', desc: 'SPEED BURST WHEN HIT', color: '#ffe08a', score: 2, fence: 55 },
   ear:     { slot: 'gadget', make: 'visitor', like: 'scanner', does: 'ear', name: 'HULL MIC', desc: 'SHOWS RIGS THAT FIRE, FAR OFF', color: '#a0f0ff', score: 1, fence: 45 },
 
   // Seal make (boss-only drops from a downed Warden: never in crates, prized on the field or fenced for salvage)
   seal_carbine: { slot: 'weapon', make: 'seal', boss: true, name: 'WARDEN REPEATER', desc: 'TWIN SEAL BOLTS THAT TEAR ARMOR', color: '#ffbf3f', range: 330, dmg: 7.0, pellets: 2, rate: 2.1, spread: 0.04, speed: 1400, shred: 1.5, kick: 0.8, hold: 0.65, score: 4, fence: 140 },
-  seal_plate:   { slot: 'armor', make: 'seal', boss: true, name: 'WARDEN SHELL', desc: '+75 ARMOR, SHRUGS OFF BLASTS', color: '#ff9f2a', ar: 75, move: -0.08, blastproof: 0.4, score: 4, fence: 130 },
+  seal_plate:   { slot: 'armor', make: 'seal', boss: true, name: 'WARDEN SHELL', desc: '+100 ARMOR, SHRUGS OFF BLASTS', color: '#ff9f2a', ar: 100, move: -0.08, blastproof: 0.4, score: 4, fence: 130 },
   seal_optic:   { slot: 'gadget', make: 'seal', boss: true, does: 'scanner', scan: 1000, name: 'WARDEN OPTIC', desc: 'WIDE SENSOR SUITE, SHOWS FAR RIGS', color: '#ffd866', score: 3, fence: 120 },
 };
 for (const g of Object.values(GEAR)) g.make ||= 'human';
@@ -263,7 +263,7 @@ export const BUILDS = {
   scavenger: { name: 'SCAVENGER', cost: 0, trait: 'SCROUNGER: +50% CRATE SALVAGE', scrounge: 1.5, kit: { weapon: 'pistol', armor: '', gadget: '' } },
   scout:     { name: 'SCOUT', cost: 100, trait: 'STRIDER: +12% SPEED, -15% RELOAD', move: 0.12, reload: 0.85, kit: { weapon: 'smg', armor: '', gadget: '' } },
   mechanic:  { name: 'MECHANIC', cost: 150, trait: 'FIELD TECH: REGEN -0.8S, +15% SEARCH', regenDelay: -0.8, search: 0.85, kit: { weapon: 'pistol', armor: '', gadget: 'medic' } },
-  brawler:   { name: 'BRAWLER', cost: 150, trait: 'VANGUARD: KILLS RESTORE 25 HP + 15 AR', killHeal: 25, killAr: 15, kit: { weapon: 'scatter', armor: 'vest', gadget: '' } },
+  brawler:   { name: 'BRAWLER', cost: 150, trait: 'VANGUARD: KILLS RESTORE 25 HP + 20 AR', killHeal: 25, killAr: 20, kit: { weapon: 'scatter', armor: 'vest', gadget: '' } },
   assault:   { name: 'ASSAULT', cost: 150, trait: 'DEADEYE: -30% FLINCH, +10% RANGE', flinch: 0.7, rangeMult: 1.1, kit: { weapon: 'rifle', armor: '', gadget: '' } },
   demolisher:{ name: 'DEMOLISHER', cost: 150, trait: 'ORDNANCE: +35% BLAST, +25% SHRED', blastMult: 1.35, shredBonus: 0.25, kit: { weapon: 'frag', armor: '', gadget: '' } },
   trickshot: { name: 'TRICKSHOT', cost: 125, trait: 'KINETIC: -35% KICK, +15% SHOT SPEED', kickBonus: 0.35, speedMult: 1.15, kit: { weapon: 'bouncer', armor: '', gadget: 'stim' } },
@@ -271,7 +271,7 @@ export const BUILDS = {
   gleaner:   { side: 'visitor', twin: 'scavenger', name: 'GLEANER', cost: 0, trait: 'SCROUNGER: +50% CRATE SALVAGE', scrounge: 1.5, kit: { weapon: 'thorn', armor: '', gadget: '' } },
   drifter:   { side: 'visitor', twin: 'scout', name: 'DRIFTER', cost: 100, trait: 'STRIDER: +12% SPEED, -15% RELOAD', move: 0.12, reload: 0.85, kit: { weapon: 'swarm', armor: '', gadget: '' } },
   tender:    { side: 'visitor', twin: 'mechanic', name: 'TENDER', cost: 100, trait: 'FIELD TECH: REGEN -0.8S, +15% SEARCH', regenDelay: -0.8, search: 0.85, kit: { weapon: 'thorn', armor: '', gadget: 'choir' } },
-  sower:     { side: 'visitor', twin: 'brawler', name: 'SOWER', cost: 125, trait: 'VANGUARD: KILLS RESTORE 25 HP + 15 AR', killHeal: 25, killAr: 15, kit: { weapon: 'bloom', armor: 'husk', gadget: '' } },
+  sower:     { side: 'visitor', twin: 'brawler', name: 'SOWER', cost: 125, trait: 'VANGUARD: KILLS RESTORE 25 HP + 20 AR', killHeal: 25, killAr: 20, kit: { weapon: 'bloom', armor: 'husk', gadget: '' } },
   chorister: { side: 'visitor', twin: 'assault', name: 'STITCHER', cost: 100, trait: 'DEADEYE: -30% FLINCH, +10% RANGE', flinch: 0.7, rangeMult: 1.1, kit: { weapon: 'chorus', armor: '', gadget: '' } },
   planter:   { side: 'visitor', twin: 'demolisher', name: 'PLANTER', cost: 125, trait: 'ORDNANCE: +35% BLAST, +25% SHRED', blastMult: 1.35, shredBonus: 0.25, kit: { weapon: 'pod', armor: '', gadget: '' } },
   herald:    { side: 'visitor', twin: 'trickshot', name: 'GRAFTER', cost: 125, trait: 'KINETIC: -35% KICK, +15% SHOT SPEED', kickBonus: 0.35, speedMult: 1.15, kit: { weapon: 'echo', armor: '', gadget: 'surge' } },
@@ -301,9 +301,9 @@ export const clampTier = t => Math.max(1, Math.min(3, Math.floor(+t) || 1));
 // what Mk II and Mk III do to gear (Mk III is the masterwork: its perks on top)
 export const TIER_FX = {
   2: { weapon: { dmg: 1.06, mag: 1.15, magAdd: 1, reload: 0.9, range: 1.1, spread: 1 },
-       armor: { ar: 10, regrow: 2 } },
+       armor: { ar: 13, regrow: 3 } },
   3: { weapon: { dmg: 1.14, mag: 1.3, magAdd: 2, reload: 0.8, range: 1.18, spread: 0.85, mwHeal: 15 },
-       armor: { ar: 18, regrow: 4, move: 0.05, flinch: 0.15 } },
+       armor: { ar: 24, regrow: 5, move: 0.05, flinch: 0.15 } },
 };
 const TIER_CACHE = new Map();
 export function gearStats(id, tier = 1) {
@@ -320,7 +320,7 @@ export function gearStats(id, tier = 1) {
     if (w.spread !== 1) out.spread = +(g.spread * w.spread).toFixed(4);
     if (w.mwHeal) out.mwHeal = w.mwHeal;
   } else if (g.slot === 'armor') {
-    const a = fx.armor, bumpRegrow = (rg, add) => !rg ? rg : (typeof rg === 'object' ? { ...rg, rate: (rg.rate || 9) + add } : rg + add);
+    const a = fx.armor, bumpRegrow = (rg, add) => !rg ? rg : (typeof rg === 'object' ? { ...rg, rate: (rg.rate || 12) + add } : rg + add);
     out = { ...out, ar: g.ar + a.ar, regrow: bumpRegrow(g.regrow, a.regrow) };
     if (a.move) out.move = +((g.move || 0) + a.move).toFixed(3);
     if (a.flinch) out.flinchResist = Math.min(0.5, (g.flinchResist || 0) + a.flinch);
@@ -328,15 +328,15 @@ export function gearStats(id, tier = 1) {
   TIER_CACHE.set(key, out);
   return out;
 }
-const STIM_TIER = [null, { dur: 1.35, cd: 14 }, { dur: 2.0, cd: 12 }, { dur: 2.6, cd: 10 }];
+const STIM_TIER = [null, { dur: 1.25, cd: 14 }, { dur: 2.0, cd: 12 }, { dur: 2.6, cd: 10 }];
 export const stimOf = tier => STIM_TIER[clampTier(tier)];
 const SENSOR_MULT = [1, 1, 1.25, 1.5];
 export const sensorMult = tier => SENSOR_MULT[clampTier(tier)];
 
 // two-stage regen, like Destiny 2's (tuned for 3-minute extraction matches)
-export const REGEN = { delay: 3.2, rate: 28, arStagger: 1.5, arRate: 13 };
-export const REGEN_MEDIC = { delay: 1.8, rate: 42, arStagger: 1.5, arRate: 13 };
-const REGEN_MEDIC_TIER = [REGEN_MEDIC, REGEN_MEDIC, { delay: 1.5, rate: 50, arStagger: 1.35, arRate: 15 }, { delay: 1.2, rate: 58, arStagger: 1.2, arRate: 17 }];
+export const REGEN = { delay: 3.2, rate: 28, arStagger: 1.5, arRate: 17 };
+export const REGEN_MEDIC = { delay: 1.8, rate: 42, arStagger: 1.5, arRate: 17 };
+const REGEN_MEDIC_TIER = [REGEN_MEDIC, REGEN_MEDIC, { delay: 1.5, rate: 50, arStagger: 1.35, arRate: 20 }, { delay: 1.2, rate: 58, arStagger: 1.2, arRate: 23 }];
 export function regenOf(kit, gadgetTier = 1, buildId = '', armorTier = 1) {
   const base = does(kit.gadget) === 'medic' ? (REGEN_MEDIC_TIER[clampTier(gadgetTier)] || REGEN_MEDIC) : REGEN;
   const r = (gearStats(kit.armor, armorTier) || {}).regrow;
@@ -383,7 +383,7 @@ export const RIG_MODS = {
   scav_mod:    { name: 'SALVAGE FINDER', cost: 2, unlock: { salvage: 350, cores: 1 }, desc: '+25% CRATE & SENTRY SALVAGE', salvage: 1.25 },
   sprint_mod:  { name: 'SERVOMOTORS', cost: 2, unlock: { salvage: 400, cores: 2 }, desc: '+7% MOVE SPEED', move: 0.07 },
   siphon:      { name: 'SIPHON', cost: 3, unlock: { salvage: 750, cores: 4 }, desc: 'KILLS HEAL +20 HP & START REGEN', siphon: 20 },
-  heavy_plate: { name: 'REINFORCED CHASSIS', cost: 3, unlock: { salvage: 850, cores: 4 }, desc: '+12 MAX ARMOR', ar: 12 },
+  heavy_plate: { name: 'REINFORCED CHASSIS', cost: 3, unlock: { salvage: 850, cores: 4 }, desc: '+16 MAX ARMOR', ar: 16 },
   bandolier:   { name: 'EXTENDED MAG', cost: 3, unlock: { salvage: 900, cores: 5 }, desc: '+25% MAGAZINE SIZE', mag: 1.25 },
   demolition:  { name: 'SHRAPNEL CORE', cost: 3, unlock: { salvage: 1100, cores: 6 }, desc: '+25% VS SENTRIES & +20% SHRED', sealDmg: 1.25, shred: 0.2 },
   deep_pocket: { name: 'SMUGGLER RIG', cost: 3, unlock: { salvage: 1600, cores: 7 }, desc: '+2 BAG SLOTS & +20% SEARCH SPEED', bag: 2, search: 0.8 },

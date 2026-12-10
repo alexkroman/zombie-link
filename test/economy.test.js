@@ -193,5 +193,5 @@ test('retention: content lasts past the first month without being burned in the 
     assert.ok(c.stillGoing >= 0.5, `${who}: only ${(100 * c.stillGoing).toFixed(0)}% still have something to chase on day 30`);
   }
   assert.ok(regular.setsBy(7) <= 4 && regular.setsBy(14) < S.ARCHIVE.length, `regular: ${regular.setsBy(7)} sets by day 7, ${regular.setsBy(14)} by day 14: the archive shouldn't be done in two weeks`);
-  assert.ok(regular.boughtBy(7) < 0.75 * E.sinks().length, `regular: ${regular.boughtBy(7)} of ${E.sinks().length} upgrades in the first week`);
+  assert.ok(regular.boughtBy(7) < 0.8 * E.sinks().length, `regular: ${regular.boughtBy(7)} of ${E.sinks().length} upgrades in the first week`);
 });

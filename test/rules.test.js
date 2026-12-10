@@ -415,7 +415,7 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   for (let i = 0; i < 30 * 1.5; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
   ok(A.ar > 30 && A.ar < 55, `then armor trickles back at ${S.REGEN.arRate}/s (ar ${A.ar.toFixed(1)})`);
   for (let i = 0; i < 30 * 3; i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
-  ok(A.ar === 55, `and fills back to max armor (ar ${A.ar})`);
+  ok(A.ar === S.GEAR.vest.ar, `and fills back to max armor (ar ${A.ar})`);
   // armor waits until health is full even past the stagger
   A.hp = 20; A.ar = 0; g.damageRaider(A, 1, null);
   for (let i = 0; i < Math.floor(30 * (S.REGEN.delay + 2.0)); i++) { at(A, 0, 0); at(B, 900, 900); g.update(); }
