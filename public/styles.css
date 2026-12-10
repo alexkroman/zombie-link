@@ -384,7 +384,7 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #hud .lift-box b { display: block; font-size: 16px; color: #bff8ff; }
 #hud .lift-box span { font-size: 11px; color: #8ce36a; }
 #hud .center-msg { position: fixed; left: 50%; transform: translateX(-50%); text-align: center; }
-#hud .banner { position: fixed; left: 0; right: 0; background: #0e0a06e0; border-top: 2px solid #6a3a14; border-bottom: 2px solid #6a3a14; padding: 10px 14px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+#hud .banner { position: fixed; left: 0; right: 0; background: #0e0a06b8; border-top: 1px solid #6a3a14; border-bottom: 1px solid #6a3a14; padding: 6px 12px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; }
 #hud .banner .hi { background: #e8b83028; padding: 1px 10px; }
 #hud .strip { position: fixed; left: 0; right: 0; top: 72px; background: #0e0a06d0; border-top: 1px solid #6a3a14; border-bottom: 2px solid #6a3a14; padding: 5px 10px; text-align: center; }
 #hud .upd { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); color: #bff8ff; font-size: 10px; }

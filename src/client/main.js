@@ -1802,24 +1802,25 @@ class Battle {
     const kitRows = live ? [self.weapon, self.armor, self.gadget].filter(v => GEAR[v]) : [];
     const bountyRaw = launchedJob ? (jobDone === 'half' ? 'MISSION DONE: EXTRACT' : jobDone ? 'MISSION DONE' : `MISSION: ${launchedJob.desc}`) : '';
 
+    // what happened to your last rig: a short strip at the very top, so the city (and who's still in it) stays in view
     let banner = nothing;
-    const next = html`<div style="font-size:10px;color:#ffd27a">PICK A MISSION BELOW, THEN LAUNCH</div>`;
-    const bandTop = 'max(48px, 14vh)';
+    const bandTop = 'calc(env(safe-area-inset-top, 0px) + 6px)';
     if (self.s === 'dead') {
+      const kept = (this.pocket || '').split(' · ')[0];
       banner = html`<div class="banner" style="top:${bandTop}">
-        <div style="font-size:20px;color:#ff5a3a">RIG DESTROYED</div>
-        <div style="font-size:13px;color:#ffd27a">SCORE ${self.score} · ${self.kills} ${self.kills === 1 ? 'KILL' : 'KILLS'}</div>
-        <div style="font-size:12px;color:#e8dcc0">DOWNED BY ${clean(self.killer)}</div>
-        ${rival && self.killerId === rival.id ? html`<div style="font-size:10px;color:#ff8a6a">${clean(rival.name)} IS YOUR RIVAL: DOWN THEM FOR +${S.REVENGE_PAY}</div>` : nothing}
-        ${wreck ? html`<div style="font-size:10px;color:#ff9a5a">YOUR WRECK STAYS MARKED ${Math.floor(S.ITEM_LIFE / 60)}:${String(S.ITEM_LIFE % 60).padStart(2, '0')}: GO BACK FOR IT</div>` : nothing}
-        <div style="font-size:10px;color:#a89f8e">DROPPED SALVAGE LOST (SAFE POCKET KEPT)</div>
-        ${this.pocket ? html`<div style="font-size:10px;color:#8ce36a">${this.pocket}</div>` : nothing}${next}
+        <div style="font-size:16px;color:#ff5a3a">RIG DESTROYED</div>
+        <div style="font-size:11px;color:#e8dcc0">${self.score} PTS · ${self.kills} ${self.kills === 1 ? 'KILL' : 'KILLS'} · BY ${clean(self.killer)}</div>
+        ${rival && self.killerId === rival.id ? html`<div style="font-size:10px;color:#ff8a6a">REVENGE ON ${clean(rival.name)}: +${S.REVENGE_PAY}</div>`
+          : wreck ? html`<div style="font-size:10px;color:#ff9a5a">YOUR WRECK IS MARKED: GO BACK FOR IT</div>` : nothing}
+        ${kept ? html`<div style="font-size:10px;color:#8ce36a">${kept}</div>` : nothing}
       </div>`;
     } else if (self.s === 'out') {
+      const notes = payout ? payout.notes : [];
       banner = html`<div class="banner" style="top:${bandTop}">
-        <div style="font-size:20px;color:#8ce36a">EXTRACTED!</div>
-        <div style="font-size:13px;color:#e8b830">+${payout ? payout.pay : self.salvage} SALVAGE BANKED</div>
-        ${payout ? payout.notes.map(([t, col]) => html`<div style="font-size:10px;color:${col}">${t}</div>`) : nothing}${next}
+        <div style="font-size:16px;color:#8ce36a">EXTRACTED!</div>
+        <div style="font-size:11px;color:#e8b830">+${payout ? payout.pay : self.salvage} SALVAGE BANKED</div>
+        ${notes.slice(0, 2).map(([t, col]) => html`<div style="font-size:10px;color:${col}">${t}</div>`)}
+        ${notes.length > 2 ? html`<div style="font-size:10px;color:#a89f8e">+${notes.length - 2} MORE IN THE ARCHIVE</div>` : nothing}
       </div>`;
     }
 
