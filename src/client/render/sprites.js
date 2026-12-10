@@ -43,6 +43,9 @@ for (const visitor of [false, true]) for (const back of [false, true]) for (let 
   RROWS[(visitor ? 'v' : '') + (back ? 'b' : '') + f] = back ? backOf(rows) : rows;
 }
 
+// a rig's standing rows (frame 0), for drawing it elsewhere, e.g. the downed-rig glyph
+export const rigRows = visitor => RROWS[(visitor ? 'v' : '') + '0'];
+
 export const SHAKE = { pistol: 2, rifle: 1.5, scatter: 4, rail: 5, smg: 1, bouncer: 2, frag: 6, nailer: 3, seal_carbine: 3 };
 export const SND = { seal_carbine: 'seal' };
 for (const [k, g] of Object.entries(GEAR)) if (g.like && g.slot === 'weapon') { SHAKE[k] ??= SHAKE[g.like]; SND[k] = 'v' + g.like; }
@@ -115,4 +118,30 @@ export const ITEMS = {
     if (g.slot === 'armor') return sprite('ga' + key, ['kkkkkkk', 'kdcccdk', 'kdcccdk', '.kdcdk.', '..kdk..'], { k: '#0d0b09', c, d });
     return sprite('gg' + key, ['..k..', '.kkk.', 'kcCck', 'kdddk', '.kkk.'], { k: '#0d0b09', c, C: '#ffffff', d });
   },
+  q: key => {   // contract cargo (a recorder, a manifest, an impeller...): a strapped bundle in its own colour
+    const c = (S.CARGO[key] || {}).color || '#f0e0b0', d = mix(c, '#000000', 0.45);
+    return sprite('q' + key, ['.kkkkk.', 'kcykycK', 'kdcycdk', 'kcykyck', '.kkkkk.'], { k: '#0d0b09', K: '#0d0b09', c, d, y: '#e8b830' });
+  },
 };
+
+// contracts' things in the city (contracts.js marks): the hauler (a water tanker or a copper cart), a relay room's
+// mast, the old frame on its back
+export const haulerSpr = (water, hurt, flip) => sprite('haul' + water + hurt, [
+  '....kkkkkkkkkkkk.',
+  '.kkkTTTTTTTTTTTTk',
+  'kwwkTtttttttttTTk',
+  'kWwkTTTTTTTTTTTTk',
+  'kkkkkkkkkkkkkkkkk',
+  '.kook....kook.ook',
+  '..kk......kk...kk',
+], hurt ? { k: '#fff', w: '#fff', W: '#fff', T: '#fff', t: '#fff', o: '#fff' }
+  : { k: '#0d0b09', w: '#8a8070', W: '#c8bca0', T: water ? '#3a6a8a' : '#a8641e', t: water ? '#7fc8ff' : '#e8a040', o: '#4a4744' }, flip);
+export const relaySpr = on => sprite('relay' + on, ['..k..', '.kak.', '..k..', '.kAk.', '.kAk.', 'kkAkk', 'kAAAk', 'kkkkk'], { k: '#0d0b09', a: on ? '#7fe0ff' : '#5a6a74', A: '#767b84' });
+export const frameSpr = cords => sprite('frame' + Math.min(cords, 3), [
+  '.........kk..',
+  'kkkk....kAAk.',
+  'kaaakkkkkaak.',
+  'kAaaaaaaaaAkk',
+  '.kkAaaaaAkk' + (cords ? 'c' : 'k') + '.',
+  '...kkkkkk' + (cords > 1 ? 'cc' : '..') + '..',
+], { k: '#0d0b09', a: '#767b84', A: '#4a4744', c: '#d8a0ff' });

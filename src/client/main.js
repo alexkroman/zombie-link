@@ -3,12 +3,12 @@
 // at 1/PX resolution, scaled up pixelated so one art pixel is PX screen pixels.
 import { Client } from '@colyseus/sdk';
 import { Predict } from '@colyseus/sdk/predict';
-import { html, render, nothing } from 'lit-html';
+import { html, svg, render, nothing } from 'lit-html';
 import nipplejs from 'nipplejs';
 import * as S from '../shared/sim.js';
 import * as L from '../shared/lore.js';   // the world's words, from LORE.md
 import { clean, compact, canvasText, fade } from './render/font.js';
-import { SHAKE, SND, raiderSpr, sentrySpr, wardenSpr, crateSpr, vaultSpr, ITEMS } from './render/sprites.js';
+import { SHAKE, SND, raiderSpr, sentrySpr, wardenSpr, crateSpr, vaultSpr, ITEMS, rigRows, haulerSpr, relaySpr, frameSpr } from './render/sprites.js';
 import { wallCanvas, groundCanvas } from './render/ruins.js';
 import { ZZFX, SFX, sfx } from './audio.js';
 const PX = 3;                                    // screen px per art pixel
@@ -41,6 +41,9 @@ const rng = S.seeded;
 let stash = 100, cores = 0, archive = [], plate = 0, bench = 0, streak = 0, lastDay = '', bonusDay = '', unlocked = new Set(['scavenger']);
 // standing with each buyer (Hale for Nine, Ixil for the camp): independent per buyer
 let standing = { human: 0, visitor: 0 };
+// contracts (LORE.md: Contracts): how far along each chain you are ({ contract: steps done }), who got what a finished one
+// brought out ({ contract: choice }), and what came of the steps you finished (cards on the launch screen, read once)
+let cprog = {}, cchoices = {}, story = [], sharedSeen = null;
 // persistent gear stash & custom loadout (ARC Raiders style) + Rig Combat Mods (Destiny 2 style) + Bea's Bench gun mods
 let locker = [];   // [{ uid, id, tier }] persistent gear stash (max S.STASH_MAX)
 let loadout = { weapon: '', armor: '', gadget: '' };   // locker item UIDs equipped for a Stash Loadout run
@@ -87,6 +90,12 @@ const today = () => dayOf(new Date()), yesterday = () => dayOf(new Date(Date.now
 const parsed = (s, d) => { if (s === undefined || s === null || s === '') return d; try { const v = JSON.parse(s); return v ?? d; } catch { return d; } };
 const arr = (s, d = []) => { const v = parsed(s, d); return Array.isArray(v) ? v : d; };
 const obj = (s, d = {}) => { const v = parsed(s, d); return v && typeof v === 'object' && !Array.isArray(v) ? v : d; };
+// preferences, set under your callsign on the launch screen (kept on the phone): the loot card's full side-by-side
+// comparison (else just its verdict), taking stronger gear by itself, and the feed's news (all of it, or what's near
+// you and about you)
+const pref = { details: false, autoTake: false, feedAll: false };
+try { const pv = obj(localStorage.rpref); for (const k of Object.keys(pref)) if (typeof pv[k] === 'boolean') pref[k] = pv[k]; } catch {}
+const setPref = (k, v) => { pref[k] = v; try { localStorage.rpref = JSON.stringify(pref); } catch {} };
 try {
   // a new pilot gets a callsign from the list, kept from then on; they can type their own or roll another
   if (!localStorage.rname) localStorage.rname = S.randomPilotName();
@@ -124,7 +133,29 @@ try {
   modPick = S.cleanMods(arr(localStorage.rmods, null) || carriedMods());
   streak = +localStorage.rstreak || 0; lastDay = localStorage.rday || ''; bonusDay = localStorage.rbonus || '';
   for (const id of arr(localStorage.runlocked)) if (S.BUILDS[id]) unlocked.add(id);   // unlocked with relics before the archive: kept
+  for (const [k, v] of Object.entries(obj(localStorage.rcontracts))) if (S.contractById(k)) cprog[k] = Math.max(0, Math.floor(+v) || 0);
+  for (const [k, v] of Object.entries(obj(localStorage.rchoices))) if (S.contractById(k) && typeof v === 'string') cchoices[k] = v;
+  story = arr(localStorage.rstory).filter(x => x && typeof x.title === 'string' && Array.isArray(x.lines)).slice(-4);
 } catch {}
+const saveContracts = () => { try { Object.assign(localStorage, { rcontracts: JSON.stringify(cprog), rchoices: JSON.stringify(cchoices), rstory: JSON.stringify(story) }); } catch {} };
+const tell = (title, lines, choice = null) => { story = [...story, { title, lines: lines.filter(Boolean), choice }].slice(-4); saveContracts(); };
+// a contract step done and got out with: the chain moves on, and its people say what came of it
+function finishStep(step) {
+  cprog[step.contract] = (cprog[step.contract] || 0) + 1;
+  tell(`${step.cname}: ${step.name}`, step.after, step.choice && !cchoices[step.contract] ? step.contract : null);
+}
+// the choice at the end of a contract (who gets the Exit Four recorder): made once, for good
+function choose(cid, opt) {
+  const step = S.CONTRACT_STEPS.find(st => st.contract === cid && st.choice); if (!step || cchoices[cid]) return;
+  const o = step.choice.opts.find(x => x.id === opt); if (!o) return;
+  cchoices[cid] = o.id;
+  for (const [sd, pts] of Object.entries(o.standing || {})) addStanding(sd, pts);
+  if (o.salvage) stash += o.salvage;
+  story = story.filter(x => x.choice !== cid);
+  tell(`${step.cname}: ${o.name}`, o.after);
+  saveStash(); renderBuilds();
+}
+const contractReady = st => S.contractsOn(side, cprog, archive.length).some(x => x.step === st && !x.locked);
 const rewards = () => S.rewardsOf(archive);
 // each relic belongs to one side, and only they know its story (LORE.md): getting it out for them opens it
 const read = new Set(); try { for (const r of arr(localStorage.rread)) if (S.RELICS.includes(r)) read.add(r); } catch {}
@@ -180,9 +211,9 @@ const renderStash = () => {
     const cn = carryNames();
     render(html`
       <span class="pill gold">${stash} SALVAGE</span>
-      <span class="pill blue">${cores} CORES</span>
-      <span class="pill">LOCKER ${locker.length}/${S.STASH_MAX}</span>
-      <span class="pill blue">ARCHIVE ${archive.length}/${S.RELICS.length}</span>
+      ${cores ? html`<span class="pill blue">${cores} CORES</span>` : nothing}
+      ${locker.length ? html`<span class="pill">LOCKER ${locker.length}/${S.STASH_MAX}</span>` : nothing}
+      ${archive.length ? html`<span class="pill blue">ARCHIVE ${archive.length}/${S.RELICS.length}</span>` : nothing}
       ${cn ? html`<span class="pill green">LOADOUT: ${cn}</span>` : nothing}
       ${(hr.level > 1 || ir.level > 1) ? html`<span class="pill">HALE R${hr.level} · IXIL R${ir.level}</span>` : nothing}
       ${streakNow() ? html`<span class="pill gold">${streakNow()}-DAY STREAK</span>` : nothing}
@@ -374,7 +405,7 @@ const screenW = () => document.documentElement.clientWidth, screenH = () => docu
 // every touch's default (pinch, double-tap zoom, the magnifier) is cancelled before anything else sees it.
 // The sticks and the Equip button run on pointer events, which still fire.
 // Touches on the game's canvas and touch sticks are left to their own handlers.
-const noDefault = e => { if (!e.target.closest || !(e.target.closest('#builds .front,#archive,#modbench,#workshop,#sticks') || e.target.tagName === 'CANVAS')) e.preventDefault(); };
+const noDefault = e => { if (!e.target.closest || !(e.target.closest('#builds .front,#builds .prefs,#archive,#modbench,#workshop,#sticks') || e.target.tagName === 'CANVAS')) e.preventDefault(); };
 for (const ev of ['touchstart', 'touchmove', 'touchend', 'dblclick', 'gesturestart', 'gesturechange', 'gestureend']) addEventListener(ev, noDefault, { passive: false, capture: true });
 // and if the phone zooms anyway, setting the viewport again snaps it back to 1x
 const viewport = document.querySelector('meta[name=viewport]'), VIEW = viewport.content;
@@ -403,9 +434,46 @@ let drawerOpen = false;
 const jobs = { human: '', visitor: '' }; try { Object.assign(jobs, obj(localStorage.rjobs)); } catch {}
 let jobsOf = 0;   // the buyers' shift (state.shift): their offers change every few minutes
 let deal = 0;   // the world's start in the bounty draw (state.deal): offers are for deal + jobsOf
-const job = () => S.bountyFor(jobs[side], side, deal + jobsOf);
+// AUTO (the default): each launch takes the bounty that suits where you are, as bots do by their stage: easy for a new
+// operator, medium a few days in, hard for a veteran. Picking one yourself turns it off; AUTO-PICK turns it back on
+let jobAuto = true; try { if (localStorage.rjobauto === '0') jobAuto = false; } catch {}
+let missionOpen = false;
+const autoTier = () => (plate >= 6 || archive.length >= 16 ? 2 : plate >= 2 || archive.length >= 4 ? 1 : 0);
+const job = () => {
+  const st = !jobAuto && S.stepFor(jobs[side], side);
+  if (st && contractReady(st)) return st;   // a contract step (only ever picked by hand)
+  if (!jobAuto) return S.bountyFor(jobs[side], side, deal + jobsOf);
+  const ls = S.bountiesOn(deal + jobsOf, side);
+  return ls.find(b => b.tier === autoTier()) || ls[0];
+};
+const setJobAuto = on => { jobAuto = on; try { localStorage.rjobauto = on ? '1' : '0'; } catch {} };
 // your rival (the rig that last downed you: down it for REVENGE_PAY) and your wreck (where you went down: your dropped
 // loot lies there for ITEM_LIFE, and your next run marks it)
+// the downed-rig glyph: your rig (human or visitor, in your color) lying on its side, a limb torn off, its eyes gone dark,
+// smoke rising and salvage spilled out across the street
+const wreckCache = {};
+function wreckGlyph(visitor, color) {
+  const key = (visitor ? 'v' : 'h') + color;
+  if (wreckCache[key]) return wreckCache[key];
+  const rows = rigRows(visitor), W = rows[0].length, H = rows.length, ground = 20, ox = 3, oy = ground - W;
+  const pal = visitor ? { k: '#0d0b09', a: '#3e5058', A: '#25323a', s: color, e: '#3a1a14', E: '#5a2a1a', c: '#3a1a14' }
+    : { k: '#0d0b09', a: '#c4c7cd', A: '#767b84', s: color, e: '#3a1a14', c: '#3a1a14' };
+  const px = [];
+  rows.forEach((r, y) => [...r].forEach((ch, x) => {
+    if (!pal[ch]) return;
+    const torn = y >= H - 3 && x >= W / 2;   // one foot (or the tail's tip) lies apart from the rest
+    px.push(svg`<rect x=${ox + y + (torn ? 3 : 0)} y=${oy + (W - 1 - x) + (torn ? 1 : 0)} width="1" height="1" fill=${pal[ch]}/>`);
+  }));
+  const eye = visitor ? [ox + 3, oy + 5] : [ox + 2, oy + 4];   // the last ember in a dead eye
+  return (wreckCache[key] = html`<svg class="wreck-glyph" viewBox="0 0 40 22" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="0" y=${ground} width="40" height="1" fill="#3a2a18"/>
+    <g class="smoke" fill="#6a625a"><rect x="8" y="6" width="3" height="3" opacity=".7"/><rect x="10" y="3" width="2" height="2" opacity=".5"/><rect x="7" y="1" width="2" height="2" opacity=".3"/></g>
+    ${px}
+    <rect class="ember" x=${eye[0]} y=${eye[1]} width="1" height="1" fill="#ff5a3a"/>
+    <g fill="#e8b830"><rect x="21" y="18" width="2" height="2"/><rect x="24" y="19" width="1" height="1"/><rect x="26" y="18" width="2" height="2"/><rect x="31" y="19" width="1" height="1"/><rect x="34" y="19" width="2" height="1"/><rect x="23" y="17" width="1" height="1"/></g>
+    <rect x="29" y="18" width="2" height="2" fill="#7fe0ff"/>
+  </svg>`);
+}
 let rival = null, wreck = null, watchRival = false;
 const isRival = p => !!(rival && p && p.id === rival.id && p.name === rival.name);
 // seconds your wreck's loot has left while you're out on another run (0: none, gone, or you've reached it)
@@ -436,79 +504,115 @@ function setUseStash(on) {
   syncRigToRoom();
   pickBuild(build);
 }
-function fenceCarry(sl) {
-  const ac = activeCarry();
-  if (!ac.kit) return;
-  let gained = 0;
-  const sellSlot = s => {
-    const uid = loadout[s], it = lockerByUid(uid);
-    if (!it) return;
-    gained += S.fencePrice(it.id, standing[side]);
-    locker = locker.filter(x => x.uid !== uid);
-    loadout[s] = '';
-  };
-  if (sl === 'all') { for (const s of SLOTS) sellSlot(s); }
-  else sellSlot(sl);
-  if (!SLOTS.some(s => loadout[s])) useStash = false;
-  if (!gained) return;
-  stash += gained; saveStash(); sfx('pickup');
-  syncRigToRoom();
-  pickBuild(build);
-}
 const buildDesc = b => {
   const arm = GEAR[S.STARTERS[b.side].weapon].name;
   const extra = SLOTS.map(sl => b.kit[sl]).filter(k => k && !S.SIDEARMS.includes(k)).map(k => GEAR[k].name);
   return extra.length ? (S.SIDEARMS.includes(b.kit.weapon) ? arm + ' + ' : '') + extra.join(' + ') : arm;
 };
 const tap = fn => e => { e.preventDefault(); e.stopPropagation(); fn(); };
+// the next permanent upgrade (S.nextUpgrade: the cheapest you can afford, else the cheapest to save for), what it's
+// called, what it does and what it costs; the launch screen offers it as one button, the Workshop lists the rest
+const upOpts = () => ({ plate, bench, owned: [...ownedRigMods], items: SLOTS.map(sl => lockerByUid(loadout[sl])).filter(Boolean) });
+const upName = u => u.kind === 'plating' ? `+${u.ar} ARMOR, FOR GOOD` : u.kind === 'energy' ? `RIG ENERGY ${u.cap - 1}→${u.cap}`
+  : u.kind === 'rigmod' ? `RIG MOD: ${S.RIG_MODS[u.id].name}` : `${GEAR[u.id].name} → ${S.GEAR_TIERS[u.tier].name}`;
+const upWhy = u => u.kind === 'plating' ? 'EVERY LAUNCH STARTS WITH MORE ARMOR' : u.kind === 'energy' ? 'ROOM FOR ANOTHER RIG MOD'
+  : u.kind === 'rigmod' ? S.RIG_MODS[u.id].desc
+  : GEAR[u.id].slot === 'weapon' ? 'MORE DAMAGE, MAG AND RANGE' : GEAR[u.id].slot === 'armor' ? 'MORE ARMOR' : 'A STRONGER GADGET';
+const costTxt = c => `${c.salvage}S${c.cores ? ` + ${c.cores}C` : ''}`;
+const canPay = c => stash >= c.salvage && cores >= c.cores;
+const shortTxt = c => [stash < c.salvage && `${c.salvage - stash}S`, cores < c.cores && `${c.cores - cores}C`].filter(Boolean).join(' + ');
+function buyUpgrade(u) {
+  if (!u || !canPay(u)) return false;
+  if (u.kind === 'plating') { if (!S.PLATING[plate]) return false; plate++; if (room) room.send('plate', { lvl: plate }); }
+  else if (u.kind === 'energy') { if (!S.ENERGY_LEVELS[bench + 1]) return false; bench++; }
+  else if (u.kind === 'rigmod') {
+    if (ownedRigMods.has(u.id)) return false;
+    ownedRigMods.add(u.id);
+    activeRigMods = S.validRigMods([...activeRigMods, u.id], bench);   // socketed at once if it fits
+  } else { const it = lockerByUid(u.uid); if (!it || it.tier >= 3) return false; it.tier++; }
+  stash -= u.salvage; cores -= u.cores; sfx('pickup');
+  saveStash(); syncRigToRoom(); pickBuild(build);
+  return true;
+}
+// what the Workshop has for you right now: upgrades you can afford, and gear you can craft
+const readyUps = () => S.upgradeOptions(upOpts()).filter(canPay);
+const readyCrafts = () => (locker.length >= S.STASH_MAX ? [] : Object.keys(GEAR).filter(id => !S.SIDEARMS.includes(id) && hasBlueprint(id) && canPay(S.craftCost(id))));
+let prefsOpen = false;
+const togLbl = (on, a, b) => html`<i class=${on ? 'on' : ''}>${on ? a : b}</i>`;
 function renderBuilds() {
-  const offered = S.bountiesOn(deal + jobsOf, side), pickedJob = job();
+  const offered = S.bountiesOn(deal + jobsOf, side), pickedJob = job(), pt = S.TIERS[pickedJob.tier] || S.TIERS[0];
+  // the contracts on your side's board: open ones, and the next one still shut (the archive isn't far enough along)
+  const onBoard = S.contractsOn(side, cprog, archive.length).filter(x => !x.done), shut = onBoard.filter(x => x.locked).sort((a, b) => a.c.from - b.c.from)[0];
+  const board = [...onBoard.filter(x => !x.locked), ...(shut ? [shut] : [])];
+  const st0 = room && room.state, sharedLine = c => (c.shared && st0 ? html`<span class="shared">${c.id === 'pump' ? 'PURIFIER 4' : "DECK FOUR'S FANS"}: ${st0[c.id] || 0}/${c.shared.need} BROUGHT IN BY EVERY CREW</span>` : nothing);
+  const card = story[0];
   const sideBuilds = Object.entries(S.BUILDS).filter(([, d]) => d.side === side);
   const openBuilds = sideBuilds.filter(([id]) => isOpen(id));
   const lockedN = sideBuilds.length - openBuilds.length;
   const hasGear = carriedGear(), hasStash = hasStashLoadout(), stashOn = useStash && hasStash, stPts = standing[side], cm = carriedMods();
-  const held = carry ? SLOTS.filter(sl => carry[sl]) : [];
-  const totalFence = held.reduce((s, sl) => s + S.fencePrice(carry[sl], stPts), 0);
   const cur = S.BUILDS[build] || openBuilds[0][1];
   const curCost = S.buildCost(build, stPts), curCostTxt = !curCost || hasGear ? 'FREE' : `${curCost} SALVAGE`;
+  const up = S.nextUpgrade(upOpts(), stash, cores), upReady = up && canPay(up);
+  const veteran = !firstRun();   // (the Workshop and Archive show once your first run is over)
+  const nUps = readyUps().length, nCraft = readyCrafts().length;
+  const wsSub = nUps ? `${nUps} UPGRADE${nUps > 1 ? 'S' : ''} READY ›` : nCraft ? `${nCraft} READY TO CRAFT ›` : locker.length ? `LOCKER ${locker.length}/${S.STASH_MAX} ›` : 'GEAR, CRAFTING, RIG MODS ›';
+  const tierTag = b => { const t = S.TIERS[b.tier] || S.TIERS[0]; return html`<span class="tier"><span class="t${b.tier}">${t.name} +${b.pay}${t.cores ? ` +${t.cores}C` : ''}</span>${t.relic ? html`<span class="relic-tag">+RELIC</span>` : nothing}</span>`; };
   render(html`
     ${hasStash || carry ? html`<div class="carry ${hasStash && !stashOn ? 'off' : ''}">
       ${hasStash ? html`
         <div class="crow">
-          <span class="what"><b>STASH:</b> ${stashLoadoutNames()}${stashOn ? nothing : html`<i>SAFE IN LOCKER</i>`}</span>
-          <button class="mode ${stashOn ? 'on' : ''}" @pointerdown=${tap(() => setUseStash(true))}>TAKE IT</button>
-          <button class="mode ${!stashOn ? 'on' : ''}" @pointerdown=${tap(() => setUseStash(false))}>FREE GEAR</button>
+          <span class="what"><b>YOUR GEAR:</b> ${stashLoadoutNames()}${stashOn ? nothing : html`<i>STAYS IN THE LOCKER</i>`}</span>
+          ${stashOn ? html`<i class="warn">LOST IF DOWNED</i>` : nothing}
+          <button class="mode ${stashOn ? 'on' : ''}" @pointerdown=${tap(() => setUseStash(true))}>BRING IT</button>
+          <button class="mode ${!stashOn ? 'on' : ''}" @pointerdown=${tap(() => setUseStash(false))}>LEAVE IT</button>
         </div>
-        ${stashOn ? html`<div class="chips"><i class="warn">LOST IF DOWNED${held.length ? ' · OR SELL:' : ''}</i>
-          ${held.map(sl => html`<button class="fence" @pointerdown=${tap(() => fenceCarry(sl))}>SELL ${GEAR[carry[sl]].name} +${S.fencePrice(carry[sl], stPts)}</button>`)}
-          ${held.length > 1 ? html`<button class="fence" @pointerdown=${tap(() => fenceCarry('all'))}>SELL ALL +${totalFence}</button>` : nothing}
-        </div>` : nothing}
       ` : html`
         <span class="what"><b>KEEPING GUN MODS:</b> ${carryNames()}<i>FREE</i></span>
       `}
     </div>` : nothing}
+    ${card ? html`<div class="story">
+      <b>${card.title}</b>
+      ${card.lines.map(l => html`<p>${l}</p>`)}
+      ${card.choice && !cchoices[card.choice] ? html`<div class="ask">${S.CONTRACT_STEPS.find(x => x.contract === card.choice && x.choice).choice.ask}</div>
+        ${S.CONTRACT_STEPS.find(x => x.contract === card.choice && x.choice).choice.opts.map(o => html`<button class="opt" @pointerdown=${tap(() => choose(card.choice, o.id))}><b>${o.name}</b><span>${o.desc}</span></button>`)}`
+        : html`<button class="ok" @pointerdown=${tap(() => { story = story.slice(1); saveContracts(); renderBuilds(); })}>${story.length > 1 ? 'NEXT ›' : 'OK'}</button>`}
+    </div>` : nothing}
     <div class="front">
-      <input .value=${pilotName()} maxlength="12" placeholder="Callsign" aria-label="Your callsign" spellcheck="false" autocomplete="off"
-        @focus=${e => e.target.select()} @change=${e => setName(e.target.value)} @keydown=${e => { if (e.key === 'Enter') e.target.blur(); }}>
-      <button class="roll" aria-label="Pick another random callsign" @pointerdown=${tap(() => setName(S.randomPilotName(pilotName())))}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12v12H2z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 4.5h2v2h-2zM9.5 4.5h2v2h-2zM7 7h2v2H7zM4.5 9.5h2v2h-2zM9.5 9.5h2v2h-2z" fill="currentColor"/></svg></button>
+      <button class="who ${prefsOpen ? 'on' : ''}" aria-label="Callsign and settings" @pointerdown=${tap(() => { prefsOpen = !prefsOpen; renderBuilds(); })}><b>${pilotName()}</b><span>${prefsOpen ? '▴' : '⚙'}</span></button>
       <button class="watch" @pointerdown=${tap(nextWatch)}><b>${watchName() ? `${watchRival ? 'YOUR KILLER:' : 'WATCHING'} ${watchName()}` : 'WATCHING THE CITY'}</b><span>NEXT RIG ›</span></button>
       <button class="hide" aria-label="Hide the menus and just watch" title="Hide UI (H)" @pointerdown=${tap(() => setUiOff(true))}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8h2V6h2V5h6v1h2v2h2v1h-2v2h-2v1H5v-1H3V9H1z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 6.5h3v3h-3z" fill="currentColor"/></svg></button>
     </div>
+    ${prefsOpen ? html`<div class="prefs">
+      <div class="nrow">
+        <input .value=${pilotName()} maxlength="12" placeholder="Callsign" aria-label="Your callsign" spellcheck="false" autocomplete="off"
+          @focus=${e => e.target.select()} @change=${e => setName(e.target.value)} @keydown=${e => { if (e.key === 'Enter') e.target.blur(); }}>
+        <button class="roll" aria-label="Pick another random callsign" @pointerdown=${tap(() => setName(S.randomPilotName(pilotName())))}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12v12H2z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 4.5h2v2h-2zM9.5 4.5h2v2h-2zM7 7h2v2H7zM4.5 9.5h2v2h-2zM9.5 9.5h2v2h-2z" fill="currentColor"/></svg></button>
+      </div>
+      <button class="tog" @pointerdown=${tap(() => { setPref('details', !pref.details); renderBuilds(); })}>LOOT CARD ${togLbl(pref.details, 'FULL STATS', 'SIMPLE')}</button>
+      <button class="tog" @pointerdown=${tap(() => { setPref('autoTake', !pref.autoTake); renderBuilds(); })}>TAKE STRONGER GEAR BY ITSELF ${togLbl(pref.autoTake, 'ON', 'OFF')}</button>
+      <button class="tog" @pointerdown=${tap(() => { setPref('feedAll', !pref.feedAll); renderBuilds(); })}>NEWS FEED ${togLbl(pref.feedAll, 'EVERYTHING', 'NEAR YOU')}</button>
+    </div>` : nothing}
     <button class="arch-btn crew-btn" @pointerdown=${tap(shareCrew)}>
-      <b>${Date.now() - crewCopied < 2000 ? 'LINK COPIED: SEND IT!' : 'INVITE FRIENDS: COPY LINK'}</b>
+      <b>${Date.now() - crewCopied < 2000 ? 'LINK COPIED: SEND IT!' : 'INVITE FRIENDS'}</b>
       <span class="wanted">${crewSize() > 1 ? `CREW: ${crewSize()} ONLINE` : 'PLAY AS A CREW ›'}</span>
     </button>
-    <button class="launch" @pointerdown=${tap(launch)}>${launching ? 'LAUNCHING...' : 'LAUNCH INTO THE CITY'}<span>${cur.name} · ${pickedJob.name} · ${curCostTxt}</span></button>
-    <div class="jobs">
-      ${offered.map(b => {
-        const t = S.TIERS[b.tier] || S.TIERS[0];
-        return html`<button class="job ${pickedJob.id === b.id ? 'on' : ''}" @pointerdown=${tap(() => pickJob(b.id))}>
-          <b>${b.name}</b>
-          <span class="tier"><span class="t${b.tier}">${t.name} +${b.pay}${t.cores ? ` +${t.cores}C` : ''}</span>${t.relic ? html`<span class="relic-tag">+RELIC</span>` : nothing}</span>
-          <span>${b.desc}</span>
-        </button>`;
-      })}
-    </div>
+    <button class="launch" @pointerdown=${tap(launch)}>${launching ? 'LAUNCHING...' : 'LAUNCH INTO THE CITY'}<span>${cur.name} · ${curCostTxt}</span></button>
+    <button class="mission ${missionOpen ? 'on' : ''}" @pointerdown=${tap(() => { missionOpen = !missionOpen; renderBuilds(); })}>
+      <div class="lo-info"><b>${pickedJob.contract ? `CONTRACT: ${pickedJob.cname}` : `MISSION: ${pickedJob.desc}`}</b>${tierTag(pickedJob)}</div>
+      <span class="lo-act">${missionOpen ? 'DONE ▴' : jobAuto ? 'AUTO ▾' : 'CHANGE ▾'}</span>
+    </button>
+    ${missionOpen ? html`<div class="jobs">
+      ${offered.map(b => html`<button class="job ${!jobAuto && pickedJob.id === b.id ? 'on' : ''}" @pointerdown=${tap(() => { setJobAuto(false); missionOpen = false; pickJob(b.id); })}>
+          <b>${b.name}</b>${tierTag(b)}<span>${b.desc}</span>
+        </button>`)}
+      <button class="job-auto ${jobAuto ? 'on' : ''}" @pointerdown=${tap(() => { setJobAuto(true); missionOpen = false; pickJob(jobs[side]); })}>AUTO-PICK: THE ONE THAT SUITS YOUR RIG, EACH LAUNCH</button>
+      ${board.length ? html`<div class="jobs-head">CONTRACTS</div>` : nothing}
+      ${board.map(({ c, step, locked }) => locked
+        ? html`<div class="job contract locked"><b>${c.name}<i>${c.giver}</i></b><span>OPENS AT ${c.from} RELICS</span></div>`
+        : html`<button class="job contract ${!jobAuto && pickedJob === step ? 'on' : ''}" @pointerdown=${tap(() => { setJobAuto(false); missionOpen = false; pickJob(step.id); })}>
+          <b>${c.name}<i>${c.giver}${step.of > 1 ? ` · STEP ${step.step + 1}/${step.of}` : ''}</i></b>${tierTag(step)}<span>${step.desc}</span>${sharedLine(c)}
+        </button>`)}
+    </div>` : nothing}
     <button class="loadout-bar" @pointerdown=${tap(() => { drawerOpen = !drawerOpen; renderBuilds(); })}>
       <div class="lo-info">
         <b>RIG: ${sideLabel(side)} · ${cur.name} (${curCostTxt})</b>
@@ -539,14 +643,18 @@ function renderBuilds() {
         })}
       </div>
     </div>
-    <button class="ws-btn" @pointerdown=${tap(() => openWorkshop('loadout'))}>
-      <b>WORKSHOP<em> (${cores}C · LOCKER ${locker.length}/${S.STASH_MAX})</em></b>
-      <span class="wanted">RIG MODS ${activeRigMods.reduce((s, m) => s + (S.RIG_MODS[m] ? S.RIG_MODS[m].cost : 0), 0)}/${S.energyOf(bench)}E ›</span>
-    </button>
-    <button class="arch-btn" @pointerdown=${tap(openArchive)}>
-      <b>ARCHIVE<em> (${archive.length}/${S.RELICS.length})</em></b>
-      <span class="wanted">${lockedN ? `UNLOCK ${lockedN} MORE RIGS ›` : `BONUS: ${S.wantedOn(today())} ›`}</span>
-    </button>
+    ${up ? (upReady
+      ? html`<button class="up-btn ready" @pointerdown=${tap(() => buyUpgrade(up))}><b>UPGRADE: ${upName(up)}</b><span>${upWhy(up)} · ${costTxt(up)}</span></button>`
+      : html`<button class="up-btn" @pointerdown=${tap(() => openWorkshop('ready'))}><b>NEXT UPGRADE: ${upName(up)}</b><span>${shortTxt(up)} MORE TO GO ›</span></button>`) : nothing}
+    ${veteran ? html`
+      <button class="ws-btn" @pointerdown=${tap(() => openWorkshop('ready'))}>
+        <b>WORKSHOP</b>
+        <span class="wanted ${nUps || nCraft ? 'hot' : ''}">${wsSub}</span>
+      </button>
+      <button class="arch-btn" @pointerdown=${tap(openArchive)}>
+        <b>ARCHIVE<em> (${archive.length}/${S.RELICS.length})</em></b>
+        <span class="wanted">${lockedN ? `UNLOCK ${lockedN} MORE RIGS ›` : `BONUS: ${S.wantedOn(today())} ›`}</span>
+      </button>` : nothing}
   `, buildBar);
   renderStash();
 }
@@ -591,7 +699,7 @@ async function shareCrew() {
   setTimeout(() => { if (Date.now() - crewCopied >= 1900) renderBuilds(); }, 2000);
 }
 // HIDE UI on the launch screen (the eye by WATCHING, or H on a keyboard): every panel off the screen, just the city and
-// the rig you're watching; SHOW UI (or H again) brings them back, and so does dropping into a run.
+// the rig you're watching; SHOW UI (the same eye, struck through, or H again) brings them back, and so does dropping into a run.
 const uiToggle = document.getElementById('ui-toggle');
 let uiOff = false, onViewBand = null;
 function setUiOff(on) {
@@ -620,9 +728,9 @@ function pickSide(id) {
   pickJob(jobs[id]);   // and its own bounties (renders once for both)
 }
 function pickJob(id) {
-  const b = S.bountyFor(id, side, deal + jobsOf); jobs[side] = b.id; try { localStorage.rjobs = JSON.stringify(jobs); } catch {}
+  const st = S.stepFor(id, side), b = st && contractReady(st) ? st : S.bountyFor(id, side, deal + jobsOf); jobs[side] = b.id; try { localStorage.rjobs = JSON.stringify(jobs); } catch {}
   renderBuilds();
-  if (room) room.send('job', { id: b.id });
+  if (room) room.send('job', { id: job().id });
 }
 function pickBuild(id, silent = false) {
   id = S.buildFor(id, side); const mine = S.buildFor(build, side);
@@ -685,6 +793,7 @@ function gearCol(k, otherK, head, mods = [], slotHint = '', tier = 1, otherTier 
   return html`
     <div class="hd">${head}</div>
     <div class="nm" style="color:${tier === 3 ? '#ffd23f' : g.color}">${g.name}${tier > 1 ? html` <span style="color:${tInfo.color};font-size:10px">${tInfo.name}${tier === 3 ? '★' : ''}</span>` : nothing}</div>
+    <div class="pw">POWER ${S.gearPower(k, tier)}</div>
     <div class="ds">${makeBadge}${descTxt}${mwNote}</div>
     ${fp ? html`<div class="fc">SELL VALUE ${fp} SALVAGE</div>` : nothing}
     ${traitPills(eff)}
@@ -715,6 +824,65 @@ function modColNew(weaponKey, mods, modId) {
     ${statRows(nextEff, curEff, true)}
   `;
 }
+// a short note over the HUD for a few seconds, with an action (UNDO) where there is one
+const HAULER_COST = 100;
+// the marks your contract step is about (and, on the map, the city's: cargo on the move, a relay being held, the hauler)
+const STEP_MARK = { ghost: 'ghost', vault: 'vault', pumps: 'pump', sheds: 'shed', relay: 'relay', wreck: 'wreck', crate: 'crate', hauler: 'hauler' };
+function contractMarks(st, self, map = false) {
+  const j = launchedJob && launchedJob.contract && !jobDone ? launchedJob : null, k = j && STEP_MARK[j.at];
+  const mine = j && j.goal === 'fetch' && self.cargo && self.cargo.split(',').includes(j.cargo);   // (got it: now the lift)
+  const out = [], near = [];
+  for (const m of st.marks) {
+    if (m.k === 'cargo') { if (m.v !== me && (map || Math.hypot(m.x - self.x, m.y - self.y) < 2600)) out.push(m); continue; }
+    if (map && (m.k === 'hauler' || (m.k === 'relay' && m.on))) { out.push(m); continue; }
+    if (k && !mine && m.k === k) near.push(m);
+  }
+  near.sort((a, b) => Math.hypot(a.x - self.x, a.y - self.y) - Math.hypot(b.x - self.x, b.y - self.y));
+  return [...out, ...(k === 'relay' ? near : near.slice(0, 1))];
+}
+const markCol = (m, blink) => (m.k === 'cargo' ? (blink ? '#ffffff' : '#7fe0ff') : m.k === 'hauler' ? (m.on && blink ? '#ff5a3a' : '#7fc8ff')
+  : m.k === 'relay' && m.on ? (blink ? '#ffffff' : '#7fe0ff') : '#bfe8ff');
+// what the ring round your rig is counting (state cp): your contract step's action, or the crate at the east door
+const atMark = (self, k, r) => !!room && [...room.state.marks].some(m => m.k === k && Math.hypot(m.x - self.x, m.y - self.y) < r);
+const cpLabel = (j, self) => (!j || !j.contract || jobDone || atMark(self, 'crate', 60) && !(j.goal === 'leave' && j.at === 'crate') ? 'THE CRATE'
+  : { scan: 'WATCHING', fetch: 'PULLING THE RECORDER', hold: 'HOLDING THE RELAY', leave: j.at === 'crate' ? 'LEAVING THE THREAD' : 'TYING THE CORD' }[j.goal] || 'WORKING');   // standing lost with each buyer for downing a hauler (LORE.md: Contracts)
+let toast = null;   // { text, color, act: { label, fn } | null, until }
+const showToast = (text, color, act = null, ms = 4000) => { toast = { text, color, act, until: performance.now() + ms }; };
+// taken by itself: a gun mod you walk up to goes onto an empty mount (UNDO takes it off and puts it down), and with
+// TAKE STRONGER GEAR BY ITSELF on, gear stronger than yours (by POWER, as bots judge it) is swapped in. What you undo
+// isn't taken again this run, and the card doesn't offer it back while you stand there
+const autoSent = new Map();   // item id -> when it was asked for (the server answers a moment later)
+let declined = new Set();     // k+v of what you undid this run
+function noteSwap(self, extra = []) {   // what you have now goes down where you stand: don't offer it straight back
+  putDown.was = new Set([...[self.weapon, self.armor, self.gadget].filter(Boolean).map(v => `g${v}`), ...S.cleanMods(self.mods || '').map(v => `d${v}`), ...extra]);
+  putDown.had = new Set(room.state.items.keys()); putDown.until = performance.now() + 2500;
+}
+function undoMod(id) {
+  const self = meState(); if (!room || !self) return;
+  declined.add('d' + id);
+  const idx = S.cleanMods(self.mods || '').indexOf(id);
+  if (idx >= 0) { noteSwap(self, ['d' + id]); room.send('drop', { mod: idx }); }
+}
+function autoLoot(self, near, kit, tiers, myMods, now) {
+  if (!room || now - fightT < 600) return;
+  for (const n of near) {
+    if ((autoSent.has(n.id) && now - autoSent.get(n.id) < 1500) || declined.has(n.k + n.v)) continue;
+    if (n.k === 'd' && myMods.length < S.MOD_SLOTS) {
+      const m = S.MODS[n.v]; autoSent.set(n.id, now); noteSwap(self);
+      room.send('equip', { id: n.id });
+      showToast(`MOD FITTED: ${m.name}`, m.color, { label: 'UNDO', fn: () => undoMod(n.v) });
+      return;
+    }
+    if (n.k === 'g' && pref.autoTake) {
+      const g = GEAR[n.v], si = SLOTS.indexOf(g.slot);
+      if (S.gearPower(n.v, n.t) <= S.gearPower(kit[si], tiers[si])) continue;
+      autoSent.set(n.id, now); noteSwap(self);
+      room.send('equip', { id: n.id });
+      showToast(`TOOK ${g.name}${tierShort(n.t)}: STRONGER`, n.t === 3 ? '#ffd23f' : g.color);
+      return;
+    }
+  }
+}
 function pickLoot(i) { lootPick = lootIds[(i + lootIds.length) % lootIds.length] || 0; cardKey = ''; }
 function hush(swap) { hushed = { ids: new Set(lootIds), until: swap ? performance.now() + 800 : 0 }; card.style.display = 'none'; cardKey = ''; }
 // what a swap puts down (your old gun, armor, gadget or mod) isn't offered back while you stand there: only once
@@ -723,10 +891,7 @@ const putDown = { ids: new Set(), was: new Set(), had: new Set(), until: 0 };
 function equipLoot(slot) {
   if (!room || !lootPick) return;
   const taken = lootPick, rest = lootIds.filter(id => id !== taken), self = meState();
-  if (self) {
-    putDown.was = new Set([...[self.weapon, self.armor, self.gadget].filter(Boolean).map(v => `g${v}`), ...S.cleanMods(self.mods || '').map(v => `d${v}`)]);
-    putDown.had = new Set(room.state.items.keys()); putDown.until = performance.now() + 2500;
-  }
+  if (self) noteSwap(self);
   room.send('equip', slot === undefined ? { id: taken } : { id: taken, slot });
   if (rest.length) { lootPick = rest[0]; cardKey = ''; }
   else hush(true);
@@ -771,7 +936,7 @@ function updateLoot(self, st, at) {
     near.sort((a, b) => a.d - b.d);
     lootScanAt = { x: at.x, y: at.y, t: now, n: st.items.size, near, sig };
   }
-  const ids = near.map(n => n.id);
+  const ids = near.filter(n => !(autoSent.has(n.id) && now - autoSent.get(n.id) < 1500)).map(n => n.id);   // (not what's being taken by itself)
   if (ids.join() !== lootIds.join()) {   // the pick stays while it's in reach; else the server's offer (never what you just put down), else the nearest
     lootIds = ids;
     if (!ids.includes(lootPick)) lootPick = ids.includes(self.offer) ? self.offer : ids[0] || 0;
@@ -781,14 +946,23 @@ function updateLoot(self, st, at) {
     else if (now < hushed.until) ids.forEach(id => hushed.ids.add(id));   // what the swap just put down
     else if (ids.some(id => !hushed.ids.has(id))) hushed = null;   // something new in reach
   }
+  autoLoot(self, near, kit, tiers, myMods, now);
   if (!lootIds.length || hushed || now - fightT < 600) { if (card.style.display !== 'none') { card.style.display = 'none'; cardKey = ''; } return; }
   const it = near.find(n => n.id === lootPick);
-  const key = [lootIds.join(), lootPick, kit.join(), tiers.join(), self.mods || '', standing[side]].join('|');
+  if (!it) return;
+  const key = [lootIds.join(), lootPick, kit.join(), tiers.join(), self.mods || '', standing[side], pref.details].join('|');
   if (key === cardKey) return;
   cardKey = key;
   lootCurKind = it.k;
   const isMod = it.k === 'd', m = isMod ? S.MODS[it.v] : null, g = isMod ? null : GEAR[it.v];
   const slIdx = g ? SLOTS.indexOf(g.slot) : 0, curK = g ? kit[slIdx] : '', curT = g ? tiers[slIdx] : 1, cur = GEAR[curK];
+  // the verdict, by POWER (S.gearPower: what bots judge gear by): the one line a player needs to decide
+  const pNew = isMod ? S.modPower(it.v) : S.gearPower(it.v, it.t);
+  const pCur = isMod ? (myMods.length < S.MOD_SLOTS ? 0 : Math.min(...myMods.map(S.modPower))) : cur ? S.gearPower(curK, curT) : 0;
+  const vd = isMod
+    ? (myMods.length < S.MOD_SLOTS ? ['▲', 'FILLS AN EMPTY MOUNT'] : pNew > pCur ? ['▲', 'BETTER THAN YOUR WEAKEST MOD'] : pNew < pCur ? ['▼', 'WEAKER THAN YOUR MODS'] : ['=', 'SIDEGRADE: DIFFERENT, NOT STRONGER'])
+    : !cur ? ['▲', `FILLS YOUR EMPTY ${g.slot.toUpperCase()} SLOT`] : pNew > pCur ? ['▲', `STRONGER THAN YOUR ${cur.name}${tierShort(curT)}`]
+    : pNew < pCur ? ['▼', `WEAKER THAN YOUR ${cur.name}${tierShort(curT)}`] : ['=', `SIDEGRADE: PLAYS DIFFERENTLY FROM YOUR ${cur.name}`];
   card.style.display = 'block';
   card.style.borderColor = !isMod && it.t === 3 ? '#ffd23f' : !isMod && it.t === 2 ? '#4da6ff' : (m || g).color;
   render(html`
@@ -797,15 +971,21 @@ function updateLoot(self, st, at) {
       const obj = n.k === 'd' ? S.MODS[n.v] : GEAR[n.v];
       return html`<button class=${n.id === lootPick ? 'on' : ''} style="color:${n.k === 'g' && n.t === 3 ? '#ffd23f' : obj.color}" @pointerdown=${tap(() => { lootPick = n.id; cardKey = ''; })}>${n.k === 'd' ? 'MOD: ' : ''}${obj.name}${n.k === 'g' ? tierShort(n.t) : ''}</button>`;
     })}${TOUCH ? nothing : html`<span class="hint">[Q]</span>`}` : nothing}</div>
-    <div class="cmp">
+    <div class="vd ${vd[0] === '▲' ? 'up' : vd[0] === '▼' ? 'dn' : 'eq'}"><b>${vd[0]}</b> ${vd[1]}</div>
+    ${pref.details ? html`<div class="cmp">
       <div class="now">${isMod ? modColNow(self.weapon, myMods) : gearCol(curK, it.v, 'YOU HAVE', myMods, g.slot, curT, it.t)}</div>
       <div class="new">${isMod ? modColNew(self.weapon, myMods, it.v) : gearCol(it.v, curK, 'ON GROUND', myMods, g.slot, it.t, curT)}</div>
-    </div>
+    </div>` : html`<div class="sum">
+      <div class="nm" style="color:${!isMod && it.t === 3 ? '#ffd23f' : (m || g).color}">${(m || g).name}${isMod ? '' : tierShort(it.t)}</div>
+      <div class="ds">${(m || g).desc}</div>
+      <div class="pw">POWER ${pCur} → <b>${pNew}</b></div>
+    </div>`}
     <div class="acts">${isMod
       ? (myMods.length < S.MOD_SLOTS
         ? html`<button @pointerdown=${tap(() => equipLoot())}>FIT ${m.name}${TOUCH ? '' : ' [E]'}</button>`
         : html`<button @pointerdown=${tap(() => equipLoot(0))}>SWAP 1: ${S.MODS[myMods[0]].name}${TOUCH ? '' : ' [E]'}</button><button @pointerdown=${tap(() => equipLoot(1))}>SWAP 2: ${S.MODS[myMods[1]].name}${TOUCH ? '' : ' [R]'}</button>`)
-      : html`<button @pointerdown=${tap(() => equipLoot())}>${(cur ? 'SWAP FOR ' : 'EQUIP ') + g.name + tierShort(it.t) + (TOUCH ? '' : ' [E]')}</button>`}</div>
+      : html`<button @pointerdown=${tap(() => equipLoot())}>${(cur ? 'TAKE ' : 'EQUIP ') + g.name + tierShort(it.t) + (TOUCH ? '' : ' [E]')}</button>`}
+      <button class="more" @pointerdown=${tap(() => { setPref('details', !pref.details); cardKey = ''; })}>${pref.details ? 'LESS' : 'STATS'}</button></div>
   `, card);
 }
 
@@ -1102,15 +1282,22 @@ class Battle {
       } else if (k === 'J' && e[1] === me) {
         const flew = (meState() || {}).side || side, pay = Math.round(e[2] * S.standingRank(standing[flew]).pay);
         jobDone = e[4] === 'half' ? 'half' : true; stash += pay;
-        const rep = e[4] !== 'rest' ? addStanding(flew, S.STANDING_REP.bounty[e[5] ?? 0] || 15) : null;
+        const rep = e[4] !== 'rest' ? addStanding(flew, (launchedJob && launchedJob.contract && launchedJob.rep) || S.STANDING_REP.bounty[e[5] ?? 0] || 15) : null;
+        if (launchedJob && launchedJob.contract && e[4] !== 'half') finishStep(launchedJob);   // done and out: the chain moves on
         markStashDirty();
         this.floater(e[4] === 'half' ? `BOUNTY DONE +${pay}: GET OUT FOR MORE` : e[4] === 'rest' ? `BOUNTY PAID IN FULL: +${pay}` : `BOUNTY DONE: ${e[3]} +${pay}`, '#ffd27a'); sfx('pickup');
         if (rep && rep.rankedUp) this.floater(`STANDING UP: ${rep.buyer.name} R${rep.rank.level} ${rep.rank.name}`, '#ffbf3f');
       } else if (k === 'p' && e[1] === me) { this.floater(e[2], e[3]); sfx('pickup'); }
+      else if (k === 'T' && e[1] === me) {   // you downed a hauler: both buyers heard
+        for (const sd of ['human', 'visitor']) standing[sd] = Math.max(0, (standing[sd] || 0) - HAULER_COST);
+        this.floater(`YOU DOWNED THE ${e[2]}: BOTH BUYERS HEARD`, '#ff5a3a'); tell(e[2], [L.HAULER_DOWN]); markStashDirty();
+      }
       else if (k === 'f') (this.news ||= []).push({ text: e[3], t: now });   // news from near you: a kill, a lift, a vault
       else if (k === 'l' && e[1] === me) {
         if (shownReactive) { noteSeen(shownReactive); shownReactive = ''; }
-        jobDone = false; launchedJob = S.bountyById(e[4]) || null; if (launchedJob) this.floater(`BOUNTY: ${launchedJob.desc}`, '#ffd27a');
+        jobDone = false; declined = new Set(); autoSent.clear(); launchedJob = S.bountyById(e[4]) || null;
+        if (launchedJob && launchedJob.contract) { this.floater(`CONTRACT: ${launchedJob.name}`, '#7fe0ff'); showToast(launchedJob.brief, '#bfe8ff', null, 7000); }
+        else if (launchedJob) this.floater(`BOUNTY: ${launchedJob.desc}`, '#ffd27a');
         if (e[3]) {
           const used = new Set(SLOTS.map(sl => loadout[sl]).filter(Boolean));
           locker = locker.filter(it => !used.has(it.uid));
@@ -1444,6 +1631,36 @@ class Battle {
       const cs = (cr.v ? vaultSpr : crateSpr)(cr.open);
       sortables.push({ y: cr.y / U, fn: () => drawSpr(cs, P(cr.x), P(cr.y) + 3) });
     });
+    // contracts' things (state.marks): the Exit Four rig, the hauler, the relay masts, the old frame, the crate at the east door
+    const inView = m => m.x > vx0 - 60 && m.x < vx1 + 60 && m.y > vy0 - 60 && m.y < vy1 + 60;
+    const tags = [];   // their names, drawn over the world below
+    for (const m of st.marks) {
+      if (!inView(m)) continue;
+      const X = P(m.x), Y = P(m.y), dme = Math.hypot(m.x - self.x, m.y - self.y);
+      if (m.k === 'ghost') {   // a war rig in Exit Four's grey, its eyes dark, walking (or standing) with its arm down
+        const fr = m.on ? 1 + (Math.floor(now / 160) % 4) : 0, flip = Math.cos(m.v / 10) < 0;
+        sortables.push({ y: m.y / U, fn: () => { fillR(c, X - 4, Y + 3, 9, 2, '#000', 0.5); drawSpr(raiderSpr('#5a5a52', fr, flip, false, false, false, false), X, Y + 4); } });
+        if (dme < 420) tags.push([X, Y - 22, 'EXIT FOUR', '#a89f8e']);
+      } else if (m.k === 'hauler') {
+        const water = /WATER/.test(m.n), hurt = m.on && Math.floor(now / 90) % 2 === 0;
+        sortables.push({ y: m.y / U, fn: () => { fillR(c, X - 9, Y + 3, 18, 2, '#000', 0.5); drawSpr(haulerSpr(water, hurt), X, Y + 4); } });
+        tags.push([X, Y - 16, m.n, water ? '#7fc8ff' : '#e8a040']);
+        fillR(c, X - 9, Y - 11, 19, 3, '#0b0a08'); fillR(c, X - 8, Y - 10, Math.max(1, Math.round(17 * m.v / 100)), 1, m.v < 30 ? '#ff5a3a' : '#8ce36a');
+      } else if (m.k === 'relay') {
+        sortables.push({ y: m.y / U, fn: () => drawSpr(relaySpr(m.on && Math.floor(now / 200) % 2 === 0), X, Y + 2) });
+        if (m.on) { c.globalAlpha = 0.5; c.strokeStyle = '#7fe0ff'; c.beginPath(); c.arc(X, Y, 60 / U, 0, 6.283); c.stroke(); c.globalAlpha = 1; }
+        if (dme < 500) tags.push([X, Y - 12, m.on ? 'RELAY ROOM: HELD' : 'RELAY ROOM', m.on ? '#7fe0ff' : '#a8b8c0']);
+      } else if (m.k === 'wreck') {
+        sortables.push({ y: m.y / U, fn: () => drawSpr(frameSpr(m.v), X, Y + 3) });
+        if (dme < 400) tags.push([X, Y - 10, 'THE OLD FRAME', '#c8bca0']);
+      } else if (m.k === 'crate') {
+        sortables.push({ y: m.y / U, fn: () => drawSpr(crateSpr(false), X, Y + 3) });
+        if (dme < 400) tags.push([X, Y - 12, `THE CRATE${m.v ? ` (${m.v})` : ''}`, '#ff9a5a']);
+        if (dme < 60 && self.s === 'in') tags.push([X, Y + 6, m.v ? 'STAND STILL: TAKE WHAT IS IN IT' : 'STAND STILL: LEAVE A RELIC OR MATERIAL', '#c8bca0']);
+      } else if ((m.k === 'pump' || m.k === 'shed' || m.k === 'vault') && dme < 450) tags.push([X, Y - 14, m.n, m.k === 'vault' ? '#bfe8ff' : '#8ce36a']);
+      else if (m.k === 'cargo' && m.v !== me) tags.push([X, Y - 30, `CARRYING ${m.n}`, '#7fe0ff']);
+    }
+    this.markTags = tags;
     this.ghosts = this.ghosts.filter(g => now - g.t0 < 160);
     for (const g of this.ghosts) sortables.push({ y: g.depth - 0.05, fn: () => drawSpr(g.spr, g.X, g.Y, 0.35 * (1 - (now - g.t0) / 160)) });
     for (const p of players) if (p.s === 'in') {
@@ -1633,7 +1850,12 @@ class Battle {
       if (p.id === me && p.rl) { fillR(c, X - 7, Y + 2, 15, 3, '#0b0a08'); fillR(c, X - 6, Y + 3, Math.max(1, Math.round(13 * p.rl / 100)), 1, '#e8dcc0'); }
       const myDashPct = p.id === me ? (dashCd > 0 ? Math.max(1, Math.round(100 * (1 - dashCd / S.DASH.cd))) : p.dashCd) : 0;
       if (myDashPct) { const dy = p.rl ? Y + 6 : Y + 2; fillR(c, X - 7, dy, 15, 3, '#0b0a08'); fillR(c, X - 6, dy + 1, Math.max(1, Math.round(13 * myDashPct / 100)), 1, '#3ddbd9'); }
+      if (p.cp > 0) {   // a contract's action under way (watching, holding a relay, tying the cord): a ring of its own colour
+        c.fillStyle = '#7fe0ff';
+        for (let i = 0; i < 24 * p.cp / 100; i++) { const a = -Math.PI / 2 + (i / 24) * Math.PI * 2; c.fillRect(Math.round(X + Math.cos(a) * 12), Math.round(Y - 2 + Math.sin(a) * 12), 1, 1); }
+      }
     }
+    for (const [X, Y, t, col] of this.markTags || []) canvasText(c, t, X, Y, 1, col, 'center');
     c.restore();
 
     // ---------- screen space (art px) ----------
@@ -1720,6 +1942,13 @@ class Battle {
           edgeLabel(`YOUR WRECK ${Math.round(Math.hypot(wreck.x - self.x, wreck.y - self.y) / 100) * 100}M ${Math.floor(wk / 60)}:${String(Math.floor(wk % 60)).padStart(2, '0')}`, mx, my < LH / 2 ? my + 7 : my - 11, '#ff9a5a');
         }
       }
+      // contracts: where your step is (the nearest, or every relay you still need), and every rig carrying cargo
+      for (const m of contractMarks(st, self)) {
+        const at8 = edge(P(m.x) + ox, P(m.y) + oy, 6, 7); if (!at8) continue;
+        const [mx, my] = at8, col = markCol(m, blink);
+        fillR(c, mx - 4, my - 4, 9, 9, '#0b0a08'); fillR(c, mx - 3, my - 3, 7, 7, col); fillR(c, mx - 1, my - 1, 3, 3, '#0b0a08');
+        edgeLabel(`${m.k === 'cargo' ? `${m.n} CARRIED` : m.n} ${Math.round(Math.hypot(m.x - self.x, m.y - self.y) / 100) * 100}M`, mx, my < LH / 2 ? my + 7 : my - 11, col);
+      }
       const scanR = (GEAR[self.gadget] || {}).scan || 700;
       if (S.does(self.gadget) === 'scanner') for (const p of players) {
         if (p.s !== 'in' || p.id === me || Math.hypot(p.x - self.x, p.y - self.y) > scanR * S.sensorMult(self.gt)) continue;
@@ -1758,6 +1987,7 @@ class Battle {
       const scanR = (GEAR[self.gadget] || {}).scan || 700;
       if (S.does(self.gadget) === 'scanner') for (const p of players) if (p.s === 'in' && p.id !== me && Math.hypot(p.x - self.x, p.y - self.y) <= scanR * S.sensorMult(self.gt)) dot(p.x, p.y, 1, blink ? '#ff3a2a' : '#7a1a10');
       for (const p of players) if (p.s === 'in' && crewmate(p)) { dot(p.x, p.y, 2, '#0b0a08', 1, true); dot(p.x, p.y, 1, CREW_COL, 1, true); }
+      for (const m of contractMarks(st, self, true)) { dot(m.x, m.y, 2, '#0b0a08', 1, true); dot(m.x, m.y, 1, markCol(m, blink), 1, true); }
       if (wreckLeft(self)) { dot(wreck.x, wreck.y, 2, '#0b0a08', 1, true); dot(wreck.x, wreck.y, 1, blink ? '#ff3a2a' : '#ff9a5a', 1, true); }
       dot(sp.rx, sp.ry, 2, '#0b0a08'); dot(sp.rx, sp.ry, 1, '#fff');
       if (aimA !== null) { const [X, Y] = mm(sp.rx, sp.ry); fillR(mc, X + Math.round(Math.cos(aimA) * 3), Y + Math.round(Math.sin(aimA) * 3), 1, 1, '#fff', 0.8); }
@@ -1778,8 +2008,20 @@ class Battle {
 
   renderHud(st, self, players, now, blink) {
     const live = self.s === 'in';
+    // a shared contract's total filled (PURIFIER 4, DECK FOUR'S FANS): the side that posts it hears what came of it
+    const runs = { pump: st.pumpRuns, fans: st.fansRuns };
+    if (sharedSeen && room) for (const id of ['pump', 'fans']) {
+      const c = S.contractById(id);
+      if (runs[id] > sharedSeen[id] && S.forSide(c, side)) tell(c.name, [c.shared.done]);
+    }
+    if (room) sharedSeen = runs;
     this.news = (this.news || []).filter(n => now - n.t < 6000);
-    const feed = [...st.feed.toArray(), ...this.news.map(n => n.text)].slice(-4);
+    if (toast && now > toast.until) toast = null;
+    // the feed: with NEWS FEED: NEAR YOU (the default), the city-wide lines and a Warden's phases are left out unless
+    // they name you or your crew; everything near you stays (kills, lifts, vaults)
+    const mine = new Set([clean(pilotName())]); players.forEach(p => { if (crewmate(p)) mine.add(clean(p.name)); });
+    const keepNews = f => pref.feedAll || [...mine].some(n => n && f.includes(n)) || /EVACUAT|CLOSED/.test(f);
+    const feed = [...st.feed.toArray().filter(keepNews), ...this.news.map(n => n.text).filter(f => pref.feedAll || !/: (BARRAGE ARMED|LOCKDOWN)$/.test(f))].slice(live ? -4 : -2);
     const cutShow = !linkDown && now - this.cutT < this.cutLen && this.cutLabel ? this.cutLabel : '';
     const dashF = dashCd > 0 ? 1 - dashCd / S.DASH.cd : (self.dashCd ? self.dashCd / 100 : 1);
     const dashBucket = Math.round(dashF * 20), crack = now - this.crackT < 500 && blink;
@@ -1787,33 +2029,33 @@ class Battle {
     const key = [st.alive, st.people, self.s, self.hp, self.ar, self.ammo, self.rl, self.kills, self.score,
       self.salvage, self.cores, self.relics, self.mats, self.ext, self.weapon, self.armor, self.gadget, self.mods, self.wt, self.at, self.gt,
       dashBucket, crack, blink, feed.join('|'), linkDown, updating, st.evac, st.closed, cutShow, jobDone, stash, archive.length,
-      pad ? `${pad.open}${pad.call}${pad.in}${Math.round(Math.hypot(pad.x - self.x, pad.y - self.y) / 100)}` : '', this.pocket].join(';');
+      pad ? `${pad.open}${pad.call}${pad.in}${Math.round(Math.hypot(pad.x - self.x, pad.y - self.y) / 100)}` : '', this.pocket, pref.feedAll, toast ? toast.text : ''].join(';');
     if (key === this.hudKey) return;
     this.hudKey = key;
 
     const feedCol = s => /EXTRACTED/i.test(s) ? '#8ce36a' : /LIFT|PAD/i.test(s) ? '#bff8ff' : /VAULT|WARDEN/i.test(s) ? '#7fe0ff' : /DOWNED/i.test(s) ? '#ff8a6a' : '#d8c8a8';
-    const matsN = live ? (self.mats || 0) : 0, usedBag = live ? S.bagUsed(self.salvage, self.relics, matsN) : 0, cap = S.bagCap(activeRigMods), isFull = usedBag >= cap;
+    const myCargo = live && self.cargo ? self.cargo.split(',').filter(Boolean) : [], cargoN = S.cargoSlots(myCargo);
+    const matsN = live ? (self.mats || 0) : 0, usedBag = live ? S.bagUsed(self.salvage, self.relics, matsN) + cargoN : 0, cap = S.bagCap(activeRigMods), isFull = usedBag >= cap;
     const padFar = pad ? Math.round(Math.hypot(pad.x - self.x, pad.y - self.y) / 100) * 100 : 0;
-    const [dirTxt, dirCol] = self.ext > 0 ? ['HOLD PAD TO EXTRACT!', '#8ce36a'] : isFull ? ['BAG FULL: GO TO A LIFT', blink ? '#ff9f1c' : '#ffd27a']
-      : pad && pad.call ? [`LIFT CALLED ${padFar}M AWAY`, '#bff8ff'] : pad && pad.open ? [`LIFT OPEN ${padFar}M AWAY`, '#8ce36a'] : ['LOOT CRATES + VAULTS', '#d8c8a8'];
+    // the top box says one thing, and only when it matters: the lift's distance is already on its marker at the screen's edge
+    const [dirTxt, dirCol] = self.ext > 0 ? ['HOLD THE PAD!', '#8ce36a'] : isFull ? ['BAG FULL: GO TO A LIFT', blink ? '#ff9f1c' : '#ffd27a']
+      : self.cp > 0 ? [`${cpLabel(launchedJob, self)} ${self.cp}%`, '#7fe0ff']
+      : pad && pad.call && padFar <= 900 ? [`LIFT CALLED ${padFar}M AWAY`, '#bff8ff'] : jobDone === 'half' ? ['MISSION DONE: GET OUT FOR THE REST', '#8ce36a']
+      : firstRun() ? ['LOOT CRATES, THEN FIND A GREEN PAD', '#d8c8a8'] : ['', ''];
     const myMods = live ? S.cleanMods(self.mods) : [], curW = live ? S.weaponStats(self.weapon, myMods) : null;
-    const activeTraits = live ? [...S.traitsOf(self.weapon, myMods), ...S.traitsOf(self.armor), ...S.combosOf(self.weapon, myMods).map(c => ({ tag: c.name })), ...(S.critRule(self.weapon) ? [S.critRule(self.weapon)] : [])] : [];
+    const activeTraits = live ? [...S.traitsOf(self.weapon, myMods), ...S.traitsOf(self.armor), ...S.combosOf(self.weapon, myMods).map(c => ({ tag: c.name }))] : [];   // (a gun's crit rule is on its loot card; the yellow brackets show it in a fight)
     const tierMap = { [self.weapon]: self.wt || 1, [self.armor]: self.at || 1, [self.gadget]: self.gt || 1 }, meFx = S.rigModEffects(activeRigMods);
     const kitRows = live ? [self.weapon, self.armor, self.gadget].filter(v => GEAR[v]) : [];
-    const bountyRaw = launchedJob ? (jobDone === 'half' ? 'MISSION DONE: EXTRACT' : jobDone ? 'MISSION DONE' : `MISSION: ${launchedJob.desc}`) : '';
+    const lj = launchedJob, held = lj && lj.goal === 'hold' && lj.n > 1 ? ` (${self.cn || 0}/${lj.n})` : '';
+    const bountyRaw = lj ? (jobDone === 'half' ? `${lj.contract ? 'CONTRACT' : 'MISSION'} DONE: EXTRACT` : jobDone ? `${lj.contract ? 'CONTRACT' : 'MISSION'} DONE`
+      : lj.contract && lj.goal === 'fetch' && myCargo.includes(lj.cargo) ? `CONTRACT: GET THE ${S.CARGO[lj.cargo].name} OUT` : `${lj.contract ? 'CONTRACT' : 'MISSION'}: ${lj.desc}${held}`) : '';
 
     // what happened to your last rig: a short strip at the very top, so the city (and who's still in it) stays in view
     let banner = nothing;
     const bandTop = 'calc(env(safe-area-inset-top, 0px) + 6px)';
-    if (self.s === 'dead') {
-      const kept = (this.pocket || '').split(' · ')[0];
-      banner = html`<div class="banner" style="top:${bandTop}">
-        <div style="font-size:16px;color:#ff5a3a">RIG DESTROYED</div>
-        <div style="font-size:11px;color:#e8dcc0">${self.score} PTS · ${self.kills} ${self.kills === 1 ? 'KILL' : 'KILLS'} · BY ${clean(self.killer)}</div>
-        ${rival && self.killerId === rival.id ? html`<div style="font-size:10px;color:#ff8a6a">REVENGE ON ${clean(rival.name)}: +${S.REVENGE_PAY}</div>`
-          : wreck ? html`<div style="font-size:10px;color:#ff9a5a">YOUR WRECK IS MARKED: GO BACK FOR IT</div>` : nothing}
-        ${kept ? html`<div style="font-size:10px;color:#8ce36a">${kept}</div>` : nothing}
-      </div>`;
+    if (self.s === 'dead') {   // just the wreck: a downed rig on its side, its salvage spilled across the street
+      const rigName = (S.BUILDS[self.build] || S.BUILDS[build] || {}).name || 'RIG';   // the wreck is named for the rig you lost
+      banner = html`<div class="banner wrecked" style="top:${bandTop}" role="img" aria-label=${`${rigName} destroyed`}>${wreckGlyph(self.side === 'visitor', self.color || '#e8b830')}<div class="wreck-name">${rigName}</div></div>`;
     } else if (self.s === 'out') {
       const notes = payout ? payout.notes : [];
       banner = html`<div class="banner" style="top:${bandTop}">
@@ -1826,11 +2068,8 @@ class Battle {
 
     render(html`
       ${live ? html`
-        <div class="plate top-c">
-          <div class="rigs">${st.alive} ${st.alive === 1 ? 'RIG' : 'RIGS'} IN THE CITY</div>
-          <div class="dir" style="color:${dirCol}">${dirTxt}</div>
-        </div>
-        <div class="plate top-r">KILLS ${self.kills || 0}</div>
+        ${dirTxt ? html`<div class="plate top-c"><div class="dir" style="color:${dirCol}">${dirTxt}</div></div>` : nothing}
+        <div class="plate top-r">KILLS ${self.kills || 0}<span class="rigs"> · ${st.alive} RIGS</span></div>
       ` : nothing}
       ${live ? html`
         <div class="plate top-l">
@@ -1851,19 +2090,21 @@ class Battle {
             ${myMods.length ? html`<div class="mods">MOD: ${myMods.map(id => S.MODS[id].name).join(' + ')}</div>` : nothing}
             ${activeTraits.length ? html`<div class="tr">${activeTraits.map(t => t.tag).join('  ')}</div>` : nothing}
           </div>
-          <div class="bagl" style="color:${isFull ? '#ff9f1c' : '#a89f8e'}">BAG ${usedBag}/${cap}</div>
           <div class="bag-row" style="--per:${cap > 12 ? Math.ceil(cap / 2) : cap}">${Array.from({ length: cap }, (_, i, _a, safeN = self.relics || matsN ? 1 : Math.ceil(S.POCKET / S.STACK)) => {   // the safe pocket: a relic or material, else its salvage slots
             if (i < self.relics) return html`<span class="slot relic ${i === 0 ? 'safe' : ''}"><i></i></span>`;
             if (i < self.relics + matsN) return html`<span class="slot mat ${i === 0 ? 'safe' : ''}"><i></i></span>`;
+            if (i >= usedBag - cargoN && i < usedBag) return html`<span class="slot cargo"><i></i></span>`;
             if (i < usedBag) { const f = Math.min(1, (self.salvage - (i - self.relics - matsN) * S.STACK) / S.STACK); return html`<span class="slot ${i < safeN ? 'safe' : ''}"><i style="height:${Math.round(f * 100)}%"></i></span>`; }
             return html`<span class="slot ${i < safeN ? 'safe' : ''}"></span>`;
           })}</div>
           <div class="info">
             <span style="color:${isFull ? (blink ? '#ff9f1c' : '#ffd27a') : '#e8b830'}">${isFull ? `SALVAGE ${self.salvage} · BAG FULL!` : `SALVAGE ${self.salvage}`}</span>
             ${self.cores > 0 ? html`<span style="color:#7fe0ff">CORES ${self.cores}</span>` : nothing}
+            ${myCargo.map(v => html`<span style="color:${(S.CARGO[v] || {}).color || '#f0e0b0'}">${(S.CARGO[v] || {}).name || v}</span>`)}
           </div>
           ${bountyRaw ? html`<div class="bounty" style="color:${jobDone ? '#8ce36a' : '#ffd27a'}">${bountyRaw}</div>` : nothing}
         </div>
+        ${toast ? html`<div class="toast" style="color:${toast.color}"><span>${toast.text}</span>${toast.act ? html`<button @pointerdown=${tap(() => { const a = toast && toast.act; toast = null; if (a) a.fn(); })}>${toast.act.label}</button>` : nothing}</div>` : nothing}
         ${self.ext > 0 ? html`<div class="lift-box"><b>LIFT IN ${Math.ceil(EXTRACT * (1 - self.ext / 100))}</b><span>STAY ON THE PAD</span></div>` : nothing}
       ` : nothing}
       ${feed.length ? html`<div class="plate feed ${live ? '' : 'spec'}" style=${self.s === 'spec' ? `top:${Math.round(brandEl.getBoundingClientRect().bottom) + 8}px` : ''}>${feed.map(f => html`<div style="color:${feedCol(f)}">${f}</div>`)}</div>` : nothing}
@@ -2007,34 +2248,21 @@ const docNote = d => {
     ${d.body.map(p => html`<p class="dbody">${p}</p>`)}
   </details>`;
 };
-function buyPlate() {
-  const next = S.PLATING[plate];
-  if (!next || stash < next.cost) return;
-  stash -= next.cost; plate++; saveStash(); pickBuild(build);
-  if (room) room.send('plate', { lvl: plate });
-  openArchive();
-}
 function openArchive() {
   const scroll = archiveEl.scrollTop;
-  const want = S.wantedOn(today()), next = S.PLATING[plate];
+  const want = S.wantedOn(today());
   const pct = Math.round(100 * archive.length / S.RELICS.length);
   const mastDocs = L.DOCUMENTS.filter(d => d.minRelics);
   const openDocs = S.setsDone(archive).reduce((sum, s) => sum + L.docsForSet(s.name).length, 0) + mastDocs.filter(d => archive.length >= d.minRelics).length;
   render(html`<div class="arch-inner">
     <div class="arch-head">
       <div class="arch-title">
-        <h2>ARMOR &amp; ARCHIVE <small>${archive.length}/${S.RELICS.length} RELICS · ${openDocs}/${L.DOCUMENTS.length} FILES</small></h2>
+        <h2>ARCHIVE <small>${archive.length}/${S.RELICS.length} RELICS · ${openDocs}/${L.DOCUMENTS.length} FILES</small></h2>
         <div class="arch-prog"><i style="width:${pct}%"></i></div>
       </div>
       <button class="x" aria-label="Close" @pointerdown=${tap(() => { archiveEl.style.display = 'none'; })}>✕ DONE</button>
     </div>
     <div class="arch-top">
-      <div class="arch-card plate-card">
-        <div class="plate-head"><b>1. PERMANENT ARMOR (${plate}/${S.PLATING.length})</b><span>+${S.platingAr(plate)} START</span></div>
-        <p>Start every launch with extra armor. Bought permanently with salvage.</p>
-        <div class="plate-pips">${S.PLATING.map((pl, idx) => html`<div class="plate-pip ${idx < plate ? 'on' : ''}">+${pl.ar}</div>`)}</div>
-        ${next ? html`<button class="buy" ?disabled=${stash < next.cost} @pointerdown=${tap(buyPlate)}>BUY +${next.ar - S.platingAr(plate)} ARMOR · ${next.cost} SALVAGE</button>` : html`<span class="stat-pill green" style="text-align:center">MAX ARMOR UNLOCKED</span>`}
-      </div>
       <div class="arch-card">
         <div class="want-bar">DAILY BONUS RELIC: ${want} (+${S.DUPE_PAY * S.WANTED_PAY})</div>
         <p>Crack blue vaults in the city and extract relics to unlock new rigs, perks, and sealed files forever. Duplicates pay ${S.DUPE_PAY} salvage.</p>
@@ -2045,7 +2273,7 @@ function openArchive() {
         </div>
       </div>
     </div>
-    <div class="sec-hd">2. RELIC SETS <span>Collect 4 in a set to unlock its rig or perk</span></div>
+    <div class="sec-hd">RELIC SETS <span>Collect 4 in a set to unlock its rig or perk</span></div>
     <div class="arch-grid">
       ${S.ARCHIVE.map(a => {
         const n = a.relics.filter(r => archive.includes(r)).length, done = n === 4, docs = L.docsForSet(a.name);
@@ -2092,7 +2320,7 @@ function openArchive() {
 
 // ---------- the Workshop (ARC Raiders Stash/Crafting + Destiny 2 Mod Energy & Masterworking) ----------
 const workshopEl = document.getElementById('workshop');
-let wsTab = 'loadout';
+let wsTab = 'ready';
 const gearBrief = (id, tier) => {
   const g = S.gearStats(id, tier); if (!g) return '';
   if (g.slot === 'weapon') return `DMG ${g.dmg}${g.pellets ? `x${g.pellets}` : ''} · MAG ${g.mag} · RNG ${g.range} · ${g.desc}${tier === 3 ? ' · +15 HP/KILL' : ''}`;
@@ -2127,10 +2355,10 @@ const shortOf = c => {
   const s = Math.max(0, (c.salvage || 0) - stash), k = Math.max(0, (c.cores || 0) - cores);
   return [s && `${s}S`, k && `${k}C`].filter(Boolean).join(' + ');
 };
-let wsSlot = 'all', wsArmed = '', wsArmT = 0, wsNote = null;   // slot filter, the item a dismantle is armed on, and the last craft
+let wsSlot = 'all', wsArmed = '', wsArmT = 0, wsNote = null, wsAllUps = false;   // slot filter, the item a dismantle is armed on, and the last craft
 function openWorkshop(tab = wsTab) {
   const prevTab = wsTab, prevScroll = workshopEl.style.display === 'block' && tab === prevTab ? workshopEl.scrollTop : 0;
-  if (tab !== wsTab) { wsArmed = ''; wsNote = null; }
+  if (tab !== wsTab || workshopEl.style.display !== 'block') { wsArmed = ''; wsNote = null; wsAllUps = false; }
   wsTab = tab; cleanLoadout();
   if (wsArmed && !lockerByUid(wsArmed)) wsArmed = '';
   const capE = S.energyOf(bench), usedE = activeRigMods.reduce((s, m) => s + (S.RIG_MODS[m] ? S.RIG_MODS[m].cost : 0), 0);
@@ -2150,9 +2378,30 @@ function openWorkshop(tab = wsTab) {
   };
   const actUp = uid => () => {
     const it = lockerByUid(uid), up = it && S.upgradeCost(it.tier);
-    if (!up || stash < up.salvage || cores < up.cores) return;
-    stash -= up.salvage; cores -= up.cores; it.tier++; sfx('pickup'); commit();
+    if (up && buyUpgrade({ kind: 'upgrade', uid, id: it.id, tier: it.tier + 1, ...up })) commit();
   };
+  const actBuy = u => () => { if (buyUpgrade(u)) commit(); };
+  // spares: a second copy of a piece (the best copy of each stays, and anything in your loadout), scrapped in one go
+  const spares = (() => {
+    const keep = new Set(SLOTS.map(sl => loadout[sl]).filter(Boolean)), best = {};   // the highest Mk of each (your loadout's copy on a tie)
+    for (const it of locker) { const b = best[it.id]; if (!b || it.tier > b.tier || (it.tier === b.tier && keep.has(it.uid))) best[it.id] = it; }
+    return locker.filter(it => !keep.has(it.uid) && best[it.id] !== it);
+  })();
+  const sparesPay = spares.reduce((a, it) => { const r = S.dismantleOf(it.id, it.tier); return { salvage: a.salvage + r.salvage, cores: a.cores + r.cores }; }, { salvage: 0, cores: 0 });
+  const actScrapSpares = () => {
+    if (!spares.length) return;
+    if (wsArmed !== '*spares') {
+      wsArmed = '*spares'; clearTimeout(wsArmT);
+      wsArmT = setTimeout(() => { if (wsArmed === '*spares') { wsArmed = ''; if (workshopEl.style.display === 'block') openWorkshop(wsTab); } }, 3000);
+      openWorkshop(wsTab); return;
+    }
+    wsArmed = ''; clearTimeout(wsArmT);
+    const gone = new Set(spares.map(it => it.uid));
+    locker = locker.filter(it => !gone.has(it.uid)); stash += sparesPay.salvage; cores += sparesPay.cores;
+    sfx('pickup', 0.7); commit();
+  };
+  const sparesCard = () => html`<div class="card warn"><b>SCRAP SPARES (${spares.length})</b><i>Second copies of gear you already have. The best copy of each, and your loadout, stay.</i>
+    <div class="row"><button class="danger${wsArmed === '*spares' ? ' armed' : ''}" @click=${actScrapSpares}>${wsArmed === '*spares' ? `TAP AGAIN TO SCRAP ${spares.length}` : `SCRAP ALL: +${costTxt(sparesPay)}`}</button></div></div>`;
   const actDismantle = uid => () => {
     const idx = locker.findIndex(x => x.uid === uid); if (idx < 0) return;
     // two taps: the first arms it (for 3 s), the second scraps it, so a stray tap never loses gear
@@ -2189,35 +2438,43 @@ function openWorkshop(tab = wsTab) {
     else activeRigMods = S.validRigMods([...activeRigMods, id], bench);
     commit();
   };
-  const actBuyMod = id => () => {
-    const m = S.RIG_MODS[id]; if (!m || !m.unlock || ownedRigMods.has(id) || stash < m.unlock.salvage || cores < m.unlock.cores) return;
-    stash -= m.unlock.salvage; cores -= m.unlock.cores; ownedRigMods.add(id); sfx('pickup'); commit();
-  };
-  const actBench = () => {
-    const nb = S.ENERGY_LEVELS[bench + 1]; if (!nb || stash < nb.salvage || cores < nb.cores) return;
-    stash -= nb.salvage; cores -= nb.cores; bench++; sfx('pickup'); commit();
-  };
-  const actPlate = () => {
-    const np = S.PLATING[plate]; if (!np || stash < np.cost) return;
-    stash -= np.cost; plate++; if (room) room.send('plate', { lvl: plate }); sfx('pickup'); commit();
-  };
+  const actBuyMod = id => () => { const m = S.RIG_MODS[id]; if (m && m.unlock && buyUpgrade({ kind: 'rigmod', id, ...m.unlock })) commit(); };
+  const actBench = () => { const nb = S.ENERGY_LEVELS[bench + 1]; if (nb && buyUpgrade({ kind: 'energy', cap: nb.cap, salvage: nb.salvage, cores: nb.cores })) commit(); };
+  const actPlate = () => { const np = S.PLATING[plate]; if (np && buyUpgrade({ kind: 'plating', salvage: np.cost, cores: 0 })) commit(); };
 
   let body;
-  if (wsTab === 'loadout') {
+  if (wsTab === 'ready') {
+    const ups = S.upgradeOptions(upOpts()), canAll = ups.filter(canPay), can = wsAllUps ? canAll : canAll.slice(0, 3), later = ups.filter(u => !canPay(u)).slice(0, 3);
+    const crafts = readyCrafts();
+    body = html`
+      <p>What you can do right now. Everything else is in the other tabs.</p>
+      ${!can.length && !crafts.length ? html`<div class="card"><b>NOTHING READY YET</b><i>Get out with more salvage and Seal Cores (from Seal sentries, vaults and harder missions).</i></div>` : nothing}
+      ${can.length ? html`<div class="sec">UPGRADES YOU CAN BUY</div>${can.map(u => html`<div class="card">
+        <b>${upName(u)}</b><i>${u.kind === 'upgrade' ? tierDelta(u.id, u.tier - 1) : upWhy(u)}</i>
+        <div class="row"><button @click=${actBuy(u)}>BUY: ${costTxt(u)}</button></div></div>`)}
+        ${canAll.length > can.length ? html`<button class="alt more" @click=${() => { wsAllUps = true; openWorkshop('ready'); }}>SHOW ALL ${canAll.length} YOU CAN BUY</button>` : nothing}` : nothing}
+      ${crafts.length ? html`<div class="sec">READY TO CRAFT</div>${crafts.slice(0, 4).map(id => html`<div class="card">
+        <b style="color:${GEAR[id].color}">${GEAR[id].name}<span class="tag" style="color:#a89f8e">${GEAR[id].slot.toUpperCase()}</span></b><i>${gearBrief(id, 1)}</i>
+        <div class="row"><button @click=${actCraft(id)}>CRAFT: ${costTxt(S.craftCost(id))}</button>${wsNote && wsNote.id === id ? html`<button class="ok" @click=${actEquipNew(wsNote.uid)}>BRING IT NEXT RUN</button>` : nothing}</div></div>`)}
+        ${crafts.length > 4 ? html`<button class="alt" @click=${() => openWorkshop('craft')}>${crafts.length - 4} MORE IN CRAFT ›</button>` : nothing}` : nothing}
+      ${spares.length && locker.length >= S.STASH_MAX - 4 ? sparesCard() : nothing}
+      ${later.length ? html`<div class="sec">SAVING FOR</div>${later.map(u => html`<div class="card locked"><b>${upName(u)}</b><i>${costTxt(u)} · ${shortTxt(u)} MORE TO GO</i></div>`)}` : nothing}
+    `;
+  } else if (wsTab === 'loadout') {
     const hasStash = hasStashLoadout(), stashOn = useStash && hasStash;
     body = html`
       <div class="sec">LAUNCH LOADOUT</div>
       <div class="card${stashOn ? ' on' : ''}">
-        <b>${stashOn ? 'STASH LOADOUT ACTIVE (0 SALVAGE LAUNCH)' : 'FREE / BUILD KIT ACTIVE'}</b>
-        <i>${stashOn ? 'Bringing Locker gear in. Lost on death; returned to Locker on extraction. Your Frame Aspect still applies.' : 'Using your selected Frame starter kit. Equip items from your Stash to risk custom/upgraded gear.'}</i>
+        <b>${stashOn ? 'BRINGING YOUR GEAR (FREE LAUNCH)' : "USING YOUR RIG'S OWN KIT"}</b>
+        <i>${stashOn ? "Your Locker gear comes with you: lost if you go down, back in the Locker when you get out. Your rig's perk still applies." : "Your rig launches with its own kit. Pick gear from your Locker to bring something better (and risk it)."}</i>
         <div class="row">
-          <button class="${!stashOn ? 'ok' : 'alt'}" @click=${actMode(false)}>FREE / BUILD KIT</button>
-          <button class="${stashOn ? 'ok' : 'alt'}" ?disabled=${!hasStash && !locker.length} @click=${actMode(true)}>${hasStash ? 'STASH LOADOUT' : locker.length ? 'PICK STASH GEAR' : 'STASH LOADOUT'}</button>
+          <button class="${!stashOn ? 'ok' : 'alt'}" @click=${actMode(false)}>RIG'S OWN KIT</button>
+          <button class="${stashOn ? 'ok' : 'alt'}" ?disabled=${!hasStash && !locker.length} @click=${actMode(true)}>${hasStash ? 'BRING MY GEAR' : locker.length ? 'PICK GEAR TO BRING' : 'BRING MY GEAR'}</button>
         </div>
         ${SLOTS.map(sl => {
           const it = lockerByUid(loadout[sl]), g = it && GEAR[it.id];
           return html`<div class="row" style="justify-content:space-between;border-top:1px solid #2a2018;padding-top:4px">
-            <span><b style="display:inline;color:#a89f8e">${sl.toUpperCase()}:</b> ${g ? html`<span style="color:${it.tier === 3 ? '#ffd23f' : g.color}">${g.name}${tierShort(it.tier)}</span>` : html`<span style="color:#6a6052">FRAME DEFAULT</span>`}</span>
+            <span><b style="display:inline;color:#a89f8e">${sl.toUpperCase()}:</b> ${g ? html`<span style="color:${it.tier === 3 ? '#ffd23f' : g.color}">${g.name}${tierShort(it.tier)}</span>` : html`<span style="color:#6a6052">RIG'S OWN</span>`}</span>
             ${it ? html`<button class="alt" @click=${actUnequip(sl)}>REMOVE</button>` : (() => { const n = locker.filter(x => GEAR[x.id].slot === sl).length;
               return n ? html`<button class="alt" @click=${pickSlot(sl)}>PICK (${n})</button>`
                 : html`<button class="alt" @click=${() => { wsSlot = sl; openWorkshop('craft'); }}>CRAFT ONE</button>`; })()}
@@ -2255,7 +2512,8 @@ function openWorkshop(tab = wsTab) {
     const sorted = [...locker].filter(it => wsSlot === 'all' || GEAR[it.id].slot === wsSlot)
       .sort((a, b) => SLOTS.indexOf(GEAR[a.id].slot) - SLOTS.indexOf(GEAR[b.id].slot) || b.tier - a.tier || a.id.localeCompare(b.id));
     body = html`
-      <p>Extracted &amp; crafted gear lives here. Upgrade favorites to Mk II or Mk III Masterwork, or dismantle spares for Salvage &amp; Seal Cores.</p>
+      <p>Gear you got out or crafted lives here. Upgrade favorites to Mk II or Mk III Masterwork, or dismantle spares for Salvage &amp; Seal Cores.</p>
+      ${spares.length ? sparesCard() : nothing}
       ${slotChips(sl => locker.filter(x => sl === 'all' || GEAR[x.id].slot === sl).length)}
       ${!sorted.length ? html`<div class="card"><b>${locker.length ? `NO ${wsSlot.toUpperCase()} IN LOCKER` : 'LOCKER EMPTY'}</b><i>Extract with gear from the city, or craft Mk I gear in the CRAFT tab.</i>
           <div class="row"><button class="alt" @click=${() => openWorkshop('craft')}>GO TO CRAFT ›</button></div></div>` : sorted.map(it => {
@@ -2296,7 +2554,7 @@ function openWorkshop(tab = wsTab) {
             ${fresh ? html`<button class="ok" @click=${actEquipNew(wsNote.uid)}>EQUIP NOW</button>` : nothing}
           </div>`
           : html`<div class="pat"><span>${Array.from({ length: need }, (_, i) => html`<em class="${i < have ? 'on' : ''}"></em>`)}</span>
-              PATTERN ${have}/${need} · EXTRACT ${need - have} MORE TO UNLOCK</div>`}
+              GET ${need - have} MORE OUT TO LEARN IT (${have}/${need})</div>`}
       </div>`;
     };
     const known = ids.filter(id => hasBlueprint(id)).length;
@@ -2304,7 +2562,7 @@ function openWorkshop(tab = wsTab) {
       .sort((a, b) => rank(a) - rank(b) || mine(a) - mine(b) || SLOTS.indexOf(GEAR[a].slot) - SLOTS.indexOf(GEAR[b].slot));
     const ready = list.filter(id => rank(id) === 0), short = list.filter(id => rank(id) === 1), locked = list.filter(id => rank(id) >= 2);
     body = html`
-      <p>Craft Mk I gear into your Locker with Salvage &amp; Seal Cores (from Seal sentries, vaults &amp; hard bounties). Extract copies of a piece to complete its Pattern and unlock its Blueprint. ${known}/${ids.length} blueprints known.</p>
+      <p>Craft Mk I gear into your Locker with Salvage &amp; Seal Cores (from Seal sentries, vaults &amp; hard bounties). Get a few copies of a piece out to learn how to make it. ${known}/${ids.length} blueprints known.</p>
       ${full ? html`<div class="card warn"><b>LOCKER FULL (${locker.length}/${S.STASH_MAX})</b><i>Dismantle spares to make room before crafting.</i>
           <div class="row"><button class="alt" @click=${() => openWorkshop('stash')}>GO TO STASH ›</button></div></div>` : nothing}
       ${wsNote && lockerByUid(wsNote.uid) ? html`<div class="note">CRAFTED ${GEAR[wsNote.id].name} MK I → LOCKER</div>` : nothing}
@@ -2315,14 +2573,15 @@ function openWorkshop(tab = wsTab) {
     `;
   }
 
-  const readyN = locker.length >= S.STASH_MAX ? 0 : Object.keys(GEAR).filter(id => !S.SIDEARMS.includes(id) && hasBlueprint(id) && !shortOf(S.craftCost(id))).length;
+  const readyN = readyCrafts().length, nowN = readyUps().length + readyN;
   render(html`<div class="ws-inner">
     <div class="ws-head"><h2>WORKSHOP</h2><button class="x" aria-label="Close" @click=${() => { workshopEl.style.display = 'none'; }}>✕ DONE</button></div>
     <div class="res"><span>SALVAGE <b>${stash}</b></span><span>CORES <b class="c">${cores}</b></span><span>LOCKER <b>${locker.length}/${S.STASH_MAX}</b></span><span>ENERGY <b class="c">${usedE}/${capE}E</b></span></div>
     <div class="tabs">
+      <button class="${wsTab === 'ready' ? 'on' : ''}" @click=${() => openWorkshop('ready')}>READY${nowN ? ` ${nowN}` : ''}</button>
       <button class="${wsTab === 'loadout' ? 'on' : ''}" @click=${() => openWorkshop('loadout')}>LOADOUT</button>
-      <button class="${wsTab === 'stash' ? 'on' : ''}" @click=${() => openWorkshop('stash')}>STASH (${locker.length})</button>
-      <button class="${wsTab === 'craft' ? 'on' : ''}" @click=${() => openWorkshop('craft')}>CRAFT${readyN ? ` (${readyN} READY)` : ''}</button>
+      <button class="${wsTab === 'stash' ? 'on' : ''}" @click=${() => openWorkshop('stash')}>STASH ${locker.length}</button>
+      <button class="${wsTab === 'craft' ? 'on' : ''}" @click=${() => openWorkshop('craft')}>CRAFT${readyN ? ` ${readyN}` : ''}</button>
     </div>
     ${body}
   </div>`, workshopEl);

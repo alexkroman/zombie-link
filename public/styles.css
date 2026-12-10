@@ -6,11 +6,12 @@ button { cursor: pointer; transition: filter 0.1s ease, border-color 0.12s ease,
 button:disabled { cursor: default; }
 #game { position: fixed; inset: 0; }
 
-/* ---------- the launch screen's HIDE UI (the eye by the callsign): every panel off the city, just the rig you're watching; SHOW UI brings them back ---------- */
+/* ---------- the launch screen's HIDE UI (the eye by the callsign): every panel off the city, just the rig you're watching; SHOW UI (the same eye, struck through) brings them back ---------- */
 #ui-toggle { z-index: 3; position: fixed; left: 50%; transform: translateX(-50%); bottom: max(14px, calc(env(safe-area-inset-bottom) + 10px)); display: none;
-  min-height: 32px; padding: 3px 12px; font: bold 11px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.8px;
-  color: #e8b830; background: #16120db8; border: 2px solid #3a2c1c; box-shadow: 3px 3px 0 #000; }
-body.ui-off #ui-toggle { display: block; }
+  width: 36px; height: 36px; padding: 0; place-items: center;
+  color: #bfe8ff; background: #16120db8; border: 2px solid #3a2c1c; box-shadow: 3px 3px 0 #000; }
+#ui-toggle svg { width: 18px; height: 18px; }
+body.ui-off #ui-toggle { display: grid; }
 body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !important; }
 
 /* ---------- the start screen: a live feed of the city, the brand on top and the launch panel below ---------- */
@@ -121,22 +122,35 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #builds button.job .t1 { color: #ffd27a; }
 #builds button.job .t2 { color: #ff7a5a; }
 #builds button.job .relic-tag { color: #bfe8ff; background: #142636; border: 1px solid #355878; padding: 0 3px; font-size: 8px; }
+/* contracts: under the bounties, one to a row; and the story card (what came of the last step) */
+#builds .jobs-head { grid-column: 1 / -1; margin-top: 4px; color: #bfe8ff; font-size: 10px; letter-spacing: 1px; }
+#builds .job.contract { grid-column: 1 / -1; min-height: 0; border-color: #2f6070; background: #121c22f5; }
+#builds button.job.contract.on { border-color: #7fe0ff; background: #182830f7; }
+#builds .job.contract b { display: flex; justify-content: space-between; gap: 6px; color: #e8dcc0; }
+#builds .job.contract b i { font-style: normal; color: #7fe0ff; font-size: 9px; white-space: nowrap; }
+#builds .job.contract.locked { display: flex; flex-direction: column; padding: 4px 6px; border: 2px dashed #2f4048; color: #6a7a80; font-size: 9px; opacity: 0.8; }
+#builds .job.contract .shared { color: #8ce36a; font-size: 9px; }
+#builds .story { grid-column: 1 / -1; grid-template-columns: 1fr; padding: 8px 10px; background: #0f1418f5; border: 2px solid #7fe0ff; box-shadow: 3px 3px 0 #000; color: #e8dcc0; display: grid; gap: 5px; }
+#builds .story b { color: #7fe0ff; font-size: 11px; letter-spacing: 0.6px; }
+#builds .story p { margin: 0; font-size: 10px; line-height: 1.35; }
+#builds .story .ask { color: #ffd27a; font-size: 10px; margin-top: 2px; }
+#builds .story button { min-height: 0; padding: 5px 8px; }
+#builds .story button.opt { display: grid; gap: 2px; text-align: left; }
+#builds .story button.opt b { color: #ffd27a; }
+#builds .story button.opt span { font-size: 9px; color: #c8bca0; }
 #builds .carry { grid-column: 1 / -1; padding: 4px 4px 4px 8px; background: #131c11f5; border: 2px solid #8ce36a; box-shadow: 3px 3px 0 #000; color: #d8c8a8; }
 #builds .carry.off { background: #16110cf5; border-color: #4a3a26; }
 #builds .carry b { color: #8ce36a; letter-spacing: 1px; margin-right: 4px; }
 #builds .carry.off b { color: #e8b830; }
 #builds .carry i { font-style: normal; color: #9ab094; }
 #builds .carry.off i { color: #a89f8e; }
-#builds .carry .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 #builds .carry .crow { display: flex; align-items: center; gap: 4px; }
 #builds .carry .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#builds .carry .chips .warn { align-self: center; color: #ff9a6a; font-size: 9px; letter-spacing: 0.4px; }
+#builds .carry .warn { flex: none; color: #ff9a6a; font-size: 9px; letter-spacing: 0.4px; }
 #builds .carry .what i { margin-left: 6px; font-size: 9px; letter-spacing: 0.4px; }
 #builds .carry button.mode { grid-column: auto; flex: none; min-height: 26px; padding: 2px 7px; font-size: 10px; font-weight: bold; letter-spacing: 0.5px;
   background: #1a140e; color: #a89f8e; border: 2px solid #3a2c1c; box-shadow: none; justify-content: center; }
 #builds .carry button.mode.on { background: #142614; color: #8ce36a; border-color: #4a8a4a; }
-#builds .carry button.fence { grid-column: auto; min-height: 26px; padding: 2px 7px; font-size: 10px; background: #261b0e; color: #ffd27a; border: 2px solid #6a4d1e; box-shadow: none; }
-#builds .carry button.fence:active { transform: translate(1px, 1px); }
 /* compact 2-slot gun mod row in the launch bar */
 #builds .modrow { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 #builds button.mslot { grid-column: auto; min-height: 38px; padding: 4px 6px; border-color: #3a5248; background: #121714f2; }
@@ -290,7 +304,7 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #archive .arch-prog i { display: block; height: 100%; background: linear-gradient(90deg, #e8b830, #8ce36a); }
 #archive .arch-top { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 14px; }
 @media (min-width: 660px) {
-  #archive .arch-top { grid-template-columns: 1fr 1.25fr; }
+  #archive .arch-top { grid-template-columns: 1fr; }
 }
 #archive .arch-card { padding: 11px 12px; border: 2px solid #3a2c1c; background: #16120d; box-shadow: 3px 3px 0 #000; }
 #archive .arch-card p { margin: 0 0 8px; color: #c4b89e; font-size: 11px; line-height: 1.45; }
@@ -375,6 +389,7 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #hud .slot i { position: absolute; left: 1px; right: 1px; bottom: 1px; display: block; background: #e8b830; }
 #hud .slot.relic i { top: 1px; background: #bfe8ff; }
 #hud .slot.mat i { top: 1px; background: #ff8c42; box-shadow: inset 0 0 0 1px #fff3cf; }
+#hud .slot.cargo i { top: 1px; background: #3a6a8a; box-shadow: inset 0 0 0 1px #7fe0ff; }
 #hud .info { font-size: 9px; display: flex; flex-wrap: wrap; gap: 6px; }
 #hud .bounty { font-size: 9px; color: #ffd27a; }
 #hud .top-r { top: 6px; right: 10px; text-align: right; min-width: 84px; padding: 2px 6px; font-size: 10px; }
@@ -430,3 +445,63 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
   #hud .slot { width: 15px; height: 15px; }
   #builds, #brand { zoom: 1.2; }
 }
+#hud .banner.wrecked { padding: 4px 12px; }
+#hud .wreck-glyph { width: 120px; height: 66px; display: block; }
+#hud .wreck-name { font-size: 11px; color: #a89f8e; letter-spacing: 2px; margin-top: -2px; }
+#hud .wreck-glyph .ember { animation: ember 0.9s steps(2) infinite; }
+#hud .wreck-glyph .smoke { animation: smoke 2.4s steps(4) infinite; }
+@keyframes ember { 50% { fill: #ffd27a; } }
+@keyframes smoke { 0% { transform: translateY(1px); } 100% { transform: translateY(-2px); opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { #hud .wreck-glyph .ember, #hud .wreck-glyph .smoke { animation: none; } }
+
+/* ---------- simple first, depth a tap away ---------- */
+/* launch screen: your callsign (and the settings under it), the mission as one line, the next upgrade as one button */
+#builds .front button.who { flex: 1; min-width: 0; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; text-align: left; }
+#builds .front button.who b { font-size: 12px; color: #fff3cf; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#builds .front button.who span { color: #e8b830; font-size: 13px; }
+#builds .front button.who.on { border-color: #e8b830; }
+#builds .front button.watch { flex: 1.3; min-width: 0; }
+#builds .prefs { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; padding: 6px; background: #120e0af2; border: 2px solid #3a2c1c; box-shadow: 3px 3px 0 #000; }
+#builds .prefs .nrow { display: flex; gap: 6px; }
+#builds .prefs input { flex: 1; min-width: 0; min-height: 36px; padding: 0 10px; font: bold 13px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1px;
+  background: #e8dcc0; color: #1a1205; border: 2px solid #3a2c1c; border-radius: 0; }
+#builds .prefs button.roll { flex: none; width: 36px; min-height: 36px; padding: 0; display: grid; place-items: center; color: #e8b830; }
+#builds .prefs button.roll svg { width: 18px; height: 18px; shape-rendering: crispEdges; }
+#builds .prefs button.tog { min-height: 34px; padding: 4px 8px; flex-direction: row; display: flex; justify-content: space-between; align-items: center; font-size: 10px; letter-spacing: 0.5px; box-shadow: none; }
+#builds .prefs button.tog i { font-style: normal; color: #a89f8e; }
+#builds .prefs button.tog i.on { color: #8ce36a; }
+#builds button.mission { grid-column: 1 / -1; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 5px 8px; border-color: #46371e; }
+#builds button.mission .lo-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; text-align: left; }
+#builds button.mission .lo-info b { font-size: 11px; color: #fff3cf; letter-spacing: 0.5px; }
+#builds button.mission .tier { display: flex; gap: 4px; align-items: center; font-size: 9px; font-weight: bold; }
+#builds button.mission .t0 { color: #8ce36a; } #builds button.mission .t1 { color: #ffd27a; } #builds button.mission .t2 { color: #ff7a5a; }
+#builds button.mission .relic-tag { color: #bfe8ff; background: #142636; border: 1px solid #355878; padding: 0 3px; font-size: 8px; }
+#builds button.mission .lo-act { font-size: 10px; font-weight: bold; color: #e8b830; white-space: nowrap; flex-shrink: 0; }
+#builds button.job-auto { grid-column: 1 / -1; min-height: 32px; font-size: 10px; text-align: center; color: #a89f8e; }
+#builds button.job-auto.on { color: #8ce36a; border-color: #4a8a4a; }
+#builds button.up-btn { grid-column: 1 / -1; min-height: 40px; padding: 5px 10px; border-color: #3a5670; background: #141a20f2; }
+#builds button.up-btn b { color: #bfe8ff; font-size: 11px; }
+#builds button.up-btn span { font-size: 9px; color: #8a8070; }
+#builds button.up-btn.ready { border-color: #8ce36a; background: #142614f2; }
+#builds button.up-btn.ready b { color: #8ce36a; }
+#builds button.up-btn.ready span { color: #c8d8b8; }
+#builds button.ws-btn .wanted.hot { color: #8ce36a; }
+/* the loot card: a verdict first, the full comparison under STATS */
+#offer .vd { font-size: 12px; font-weight: bold; letter-spacing: 0.5px; margin: 0 38px 6px 0; }
+#offer .vd b { font-size: 14px; }
+#offer .vd.up { color: #8ce36a; } #offer .vd.dn { color: #ff8a6a; } #offer .vd.eq { color: #ffd27a; }
+#offer .sum .nm { font-size: 14px; margin-bottom: 2px; }
+#offer .sum .ds { min-height: 0; }
+#offer .pw { color: #bfe8ff; font-size: 10px; letter-spacing: 0.6px; }
+#offer .pw b { color: #fff3cf; }
+#offer .acts button.more { flex: none; width: auto; min-width: 64px; font-size: 11px; background: #1a140e; color: #e8b830; border: 2px solid #4a3822; }
+/* a note with UNDO over the HUD */
+#hud .toast { position: fixed; left: 50%; transform: translateX(-50%); top: 22%; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px;
+  background: #0b0a08e0; border: 1px solid currentColor; font-size: 11px; white-space: nowrap; }
+#hud .toast span { color: inherit; }
+#hud .toast { max-width: min(92vw, 520px); white-space: normal; text-align: center; line-height: 1.35; }
+#hud .toast button { pointer-events: auto; font: bold 11px ui-monospace, Menlo, Consolas, monospace; color: #1a1205; background: #e8b830; border: 2px solid #0c0a08; padding: 4px 10px; min-height: 32px; }
+#hud .top-r .rigs { color: #a89f8e; }
+#workshop .tabs { flex-wrap: nowrap; } #workshop .tabs button { min-width: 0; padding: 0 4px; letter-spacing: 0.3px; }
+#workshop button.more { width: 100%; margin: 4px 0 8px; }
+@media (max-width: 619px) { #hud .top-r .rigs { display: none; } }

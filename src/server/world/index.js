@@ -8,7 +8,7 @@ import { T, CALL_ARM, SEARCH_TIME, SEARCH_R, PICKUP_R, GRAB, asBot, COLORS, BOT_
 import {
   STARTER, starterOf, sidearm, keepable, keepableTiers, LOOT, PAID,
   weaponOf, armorOf, moveStatsOf, better, betterMod,
-  bagRoom, bagFull, noRoomFor, shuffleBag, makeGrid,
+  bagRoom, bagFull, noRoomFor, shuffleBag, makeGrid, bagCapOf, bagUsed,
 } from './helpers.js';
 import { init, getRecast, generateCityWalls, navGeometry } from './city.js';
 import { botProfile } from './ladder.js';
@@ -16,6 +16,7 @@ import { makeCrowd } from './crowd.js';
 import { plan, roles, goalOf } from './squad.js';
 import { makeDirector } from './director.js';
 import { makeNavAreas, filterFor } from './navareas.js';
+import { makeContracts, CT } from './contracts.js';
 
 const { TICK, STEP: DT, EXTRACT, PAD_R, STACK, POCKET, SPEED, RAIDER_R, SLOTS, GEAR, BUILDS, RELICS, PERKS, seeded } = S;
 const {
@@ -171,6 +172,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     for (const p of [...Object.values(players), ...sentries]) p.col = p.state === 'in' ? S.addDrone(phys, p.x, p.y, p) : null;
     if (crowd) { crowd.destroy(); crowd = null; }
     areas = null;
+    if (C && C.hauler && C.hauler.on) { C.hauler.col = S.addDrone(phys, C.hauler.x, C.hauler.y, C.hauler); C.hauler.col.r = CT.HAULER.r; }
     if (nav) { nav.destroy(); navMesh.destroy(); }
     if (bytes) navMesh = Recast.importNavMesh(bytes).navMesh;
     else {
@@ -201,7 +203,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     }
     return freeSpot(x + rand(-r, r), y + rand(-r, r), 20);
   }
-  function freeSpot(x, y, pad) {
+  function freeSpot(x, y, pad, rnd = random) {
     const lim = half - pad, cx = clamp(x, -lim, lim), cy = clamp(y, -lim, lim);
     if (!inWall(cx, cy, pad)) return { x: cx, y: cy };
     if (nav && pad <= 24) {
@@ -213,7 +215,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     }
     // a spiral out from there: the first clear point (the city is never solid for long)
     for (let ring = 1; ring < 60; ring++) {
-      const r = ring * 20, n = 6 + ring * 2, a0 = random() * Math.PI * 2;
+      const r = ring * 20, n = 6 + ring * 2, a0 = rnd() * Math.PI * 2;
       for (let i = 0; i < n; i++) {
         const a = a0 + i / n * Math.PI * 2, px = clamp(cx + Math.cos(a) * r, -lim, lim), py = clamp(cy + Math.sin(a) * r, -lim, lim);
         if (!inWall(px, py, pad)) return { x: px, y: py };
@@ -342,6 +344,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       cool: 0, acq: 0, tgt: null, foe: null, goal: null, path: null, hurtT: -9, hitT: -9, aimA: null, trig: false, pull: false, killer: '', killerId: 0, magOf: null, reloadT: 0, shotT: -9, hitBy: null,
       dashN: 0, dashCd: 0, dashDx: 0, dashDy: 0, dashReq: false });
     p.ar = armorOf(p);
+    C.launch(p);
     if (p.bot) planFor(p);
     p.log = { t0: time, carried: carried ? [...SLOTS.map(sl => carried[sl]).filter(Boolean), ...(carried.mods || [])].join('+') : '', shots: 0, hits: 0, dealt: 0, taken: 0, crates: 0, equips: 0, modEquips: 0, walked: 0, seen: null, low: 100, people: humans().length, rigs: rs.length,
       vaults: 0, full: null, spilled: 0, looted: 0, sealTaken: 0, sentries: 0, called: 0, held: 0, reloads: 0, reloadS: 0, farShots: 0, farHits: 0, flinchShots: 0, crits: 0, dashes: 0 };
@@ -352,6 +355,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   // the bounty a person launches with: the one they picked, if it's on offer now (or was, a shift ago: they picked it
   // on the launch screen before the buyers changed theirs), else the first on offer
   function jobOf(p) {
+    const step = S.stepFor(p.jobPick, p.side); if (step) return step;   // a contract step (the phone keeps how far along its chains are)
     for (const n of [offerAt(), offerAt() - 1]) { const b = S.bountiesOn(n, p.side).find(o => o.id === p.jobPick); if (b) return b; }
     return S.bountiesOn(offerAt(), p.side)[0];
   }
@@ -386,7 +390,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       if (W && W.mag) { src.ammo = Math.min(W.mag, (src.ammo || 0) + Math.ceil(W.mag * 0.35)); src.reloadT = 0; }
     }
   }
-  const hurt = (r, d, src, shred) => (r.sentry ? damageSentry(r, d, src) : damageRaider(r, d, src, shred));
+  const hurt = (r, d, src, shred) => (r.hauler ? C.hurtHauler(r, d, src) : r.sentry ? damageSentry(r, d, src) : damageRaider(r, d, src, shred));
   // drain: a hit heals its shooter. TRANSFUSE (drain and shred on one gun): what's left once health is full mends armor
   const drainTo = (src, b, d) => {
     if (!src || !b.drain || src.state !== 'in') return;
@@ -433,6 +437,8 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       banked: () => out && got(j.n), relics: () => out && p.bankedRelics >= j.n, full: () => out && bagFull(p),
       clean: () => out && !p.kills && got(j.n), unhurt: () => out && !l.taken && got(j.n),
       fast: () => out && time - (l.t0 ?? 0) <= j.n && got(j.min),
+      scan: () => p.cmet, hold: () => p.cmet, leave: () => p.cmet, escort: () => p.cmet,   // (contracts: done when contracts.js says so)
+      fetch: () => out && C.carrying(p, j.cargo),
     }[j.goal];
     if (!met || !met()) return;
     p.jobDone = true; p.jobPaid = out ? j.pay : Math.round(j.pay / 2); p.bounty += p.jobPaid;
@@ -442,7 +448,9 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   const FIT = { hunter: { kills: 4, sentries: 3, warden: 3 }, looter: { crates: 3, banked: 2, full: 2, vaults: 2, relics: 2, fast: 2, unhurt: 2, clean: 2 }, camper: { kills: 2, banked: 2, warden: 1 } };
   const tierPull = day => (!day ? [1, 1, 1] : day <= 3 ? [3, 2, 0.25] : day <= 10 ? [2, 2, 0.5] : [1, 1.25, 2.5]);
   function botJob(b) {
-    const offers = S.bountiesOn(offerAt(), b.side), fit = FIT[b.style] || {}, pull = tierPull(b.day), w = offers.map(o => (fit[o.goal] || 1) * (pull[o.tier] ?? 1));
+    const steps = S.CONTRACT_STEPS.filter(s => S.forSide(s, b.side) && (b.day || 0) >= ((S.contractById(s.contract) || {}).from || 0) / 2);
+    const offers = [...S.bountiesOn(offerAt(), b.side), ...steps], fit = FIT[b.style] || {}, pull = tierPull(b.day);
+    const w = offers.map(o => (o.contract ? T.BOT_CONTRACT : 1) * (fit[o.goal] || 1) * (pull[o.tier] ?? 1));
     let r = random() * w.reduce((t, v) => t + v, 0);
     return offers.find((o, i) => (r -= w[i]) < 0) || offers[0];
   }
@@ -460,6 +468,9 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       case 'fast': b.greed = j.min; break;
       case 'clean': b.greed = j.n + 20; b.calm = Infinity; st.pacifist = true; break;
       case 'unhurt': b.greed = j.n + 20; st.shy = true; b.calm = Infinity; st.pacifist = true; break;
+      case 'leave': if (j.clean) { b.calm = Infinity; st.pacifist = true; } break;
+      case 'scan': if (j.unhurt) st.shy = true; break;
+      case 'fetch': b.greed = Math.max(b.greed, 150); break;
     }
   }
   function offField(p, state) {
@@ -484,6 +495,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     p.relics = p.relics.slice(keptR.length); p.salvage -= keptS;
     if (keptR.length || keptM.length || keptS) events.push(['k', p.id, keptS, keptR, keptM]);
     const before = items.length;
+    C.dropped(p);
     for (const sl of SLOTS) if (p.kit[sl] && !sidearm(p.kit[sl])) addItem(p.x + rand(-34, 34), p.y + rand(-34, 34), 'g', p.kit[sl], p.tiers && p.tiers[sl]);
     for (const m of p.kit.mods || []) addItem(p.x + rand(-34, 34), p.y + rand(-34, 34), 'd', m);
     if (p.salvage > 0) addItem(p.x + rand(-20, 20), p.y + rand(-20, 20), 's', p.salvage, 'rig');
@@ -609,6 +621,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       made += Math.max(1, n);
     }
     if (withSeal) spawnWarden();
+    C.place();
     pads = []; const nP = Math.max(4, Math.round(size * size / PADS.area));
     for (let i = 0; i < nP; i++) placePad(i, true);
     ver.items++; ver.crates++; ver.pads++; ver.feed++;
@@ -736,6 +749,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     p.salvage += bonus; const rawSalvage = p.salvage; p.banked = rawSalvage + matVal; p.bankedRelics = p.relics.length; p.bankedMats = mats.length; p.bankedCores = p.cores || 0;
     p.carry = keepable(p.kit); p.carryTiers = keepableTiers(p.kit, p.tiers); p.modPick = null;
     bountyCheck(p, 'out');
+    C.out(p);
     const j = p.job;
     if (j && p.jobDone && p.jobPaid < j.pay) { const rest = j.pay - p.jobPaid; p.jobPaid = j.pay; p.bounty += rest; events.push(['J', p.id, rest, j.name, 'rest', j.tier]); }
     if (j && p.jobDone && S.TIERS[j.tier]?.cores) { p.bankedCores += S.TIERS[j.tier].cores; }
@@ -743,6 +757,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       const r = relicFor(p, true); p.relics.push(r); p.bankedRelics = p.relics.length;
       events.push(['p', p.id, `BOUNTY RELIC: ${r}`, '#bfe8ff']);
     }
+    p.cargo = [];
     events.push(['e', p.id, rawSalvage, p.relics, p.carry, mats, p.carryTiers, p.bankedCores]);
     endLife(p, 'out');
     say(`${p.name} EXTRACTED${p.banked ? ' WITH ' + p.banked + ' SALVAGE' : ''}`, p);
@@ -1252,16 +1267,18 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       const hit = time - b.hurtT < 1 ? close : 0;   // (once going, only being shot turns it round)
       if (pad.call && dist(b, pad) < PAD_R) return 1 - 0.4 * hit;   // the lift is coming and it's on the pad: hold it
       if (pad.call && b.salvage > 0 && dist(b, pad) < 350 && dist(b, pad) / SPEED < EXTRACT - (time - pad.call.t) - 1) return 0.9 - 0.3 * hit;   // ride a lift that's coming
-      const want = Math.max(b.salvage / b.greed, bagFull(b) ? 1 : 0, b.st?.relicOut && b.relics.length ? 1 : 0, age(b) / b.life, b.salvage > 0 ? sat((70 - b.hp - b.ar) / 20) : 0);
+      const fetched = b.job && b.job.goal === 'fetch' && C.carrying(b, b.job.cargo);   // (a contract's cargo, to get out)
+      const want = Math.max(b.salvage / b.greed, bagFull(b) || fetched ? 1 : 0, b.st?.relicOut && b.relics.length ? 1 : 0, age(b) / b.life, b.salvage > 0 ? sat((70 - b.hp - b.ar) / 20) : 0);
       return (want >= 1 ? 0.8 : 0.28 * want * want * want) * (1 - 0.6 * close) + (want >= 0.6 ? 0.1 * sat(threatsNear(b)) : 0);
     },
     fight: b => foeIn(b) ? 0.7 + (b.st?.chase ? 0.05 : 0) : 0,
     hunt: b => { const s = b.seen; return s && !foeIn(b) && s.who.state === 'in' ? 0.5 * (1 - sat((time - s.t) / Math.max(1, (b.st || STYLES.looter).chase))) + 0.05 : 0; },
     camp: b => b.st?.camp && age(b) >= 60 && age(b) <= b.life - 15 && nearPad(b, d => d.open && dist(b, d) <= 1500) ? 0.45 : 0,
+    contract: b => C.botGoal(b) ? 0.55 : 0,   // a contract step to do (below a fight; above hunting, camping and looting)
     search: b => b.goal && b.goal.open === false && dist(b, b.goal) < 18 ? 0.6 : 0,
     loot: () => 0.3,
   };
-  const BOT_ACTS = [['flee', flee], ['extract', goExtract], ['fight', fight], ['hunt', hunt], ['camp', camp], ['search', search], ['loot', loot]];
+  const BOT_ACTS = [['flee', flee], ['extract', goExtract], ['fight', fight], ['contract', errand], ['hunt', hunt], ['camp', camp], ['search', search], ['loot', loot]];
   const calm = b => time < b.calm;
   // ---------- a bot's memory ----------
   // What it has seen or heard lately: one record per unit, with where and when it was last sensed, how (seen or heard),
@@ -1538,6 +1555,11 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     b.path = null;
     return true;
   }
+  function errand(b) {   // its contract's step: go where it says, and stand there if that's the job
+    const g = C.botGoal(b); if (!g) return false;
+    if (g.stand) { b.dx = b.dy = 0; b.path = null; } else navTo(b, g);
+    return true;
+  }
   function search(b) {
     if (!b.goal || b.goal.open !== false || dist(b, b.goal) >= 18) return false;
     b.dx = b.dy = 0; b.path = null; return true;
@@ -1566,7 +1588,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       let best = null, bs = LOOK;
       refreshItems();
       itemGrid.each(b.x, b.y, LOOK + 300, it => {
-        if (it._gone || !ok(it) || (it.k === 'g' && !better(b, it.v)) || (it.k === 'd' && !betterMod(b, it.v).ok) || noRoomFor(b, it.k)) return;
+        if (it._gone || !ok(it) || (it.k === 'q' && !C.wants(b, it.v)) || (it.k === 'g' && !better(b, it.v)) || (it.k === 'd' && !betterMod(b, it.v).ok) || noRoomFor(b, it.k)) return;
         const s = dist(b, it) - (it.k === 'g' ? 220 : it.k === 'm' ? 300 : it.k === 'd' ? 190 : it.k === 's' || it.k === 'r' ? 260 : 40) + heat(b, it) + (pull ? dist(it, pull) * DIRECTOR.pull : 0);
         if (s < bs) { bs = s; best = it; }
       });
@@ -1767,6 +1789,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const sv = Math.round(rand(...(c.vault ? VAULT_SALVAGE : CRATE_SALVAGE)) * ((BUILDS[by.build] || {}).scrounge || 1) * ((by.rigModFx && by.rigModFx.salvage) || 1)), fit = Math.min(sv, bagRoom(by)); by.salvage += fit;
     if (by.log) { by.log.crates++; by.log.firstCrate ??= +(time - by.log.t0).toFixed(1); if (c.vault) by.log.vaults++; by.log.spilled += sv - fit; filled(by); }
     bountyCheck(by, 'loot');
+    C.opened(c, by);
     if (by.bot) {
       if (by.salvage >= calmSalvage(by) && !sidearm(by.kit.weapon) && by.kit.armor) shaveCalm(by, 0, true);
       else shaveCalm(by, c.vault ? CALM_BREAK.vault : CALM_BREAK.crate);
@@ -1802,6 +1825,11 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       itemGrid.each(p.x, p.y, R, it => { if (!it._gone && dist2(p, it) <= (it.k === 'g' || it.k === 'd' ? grab2 : pick2)) here.push(it); });
       for (const it of here) {
         if (it._gone || p.state !== 'in' || blocked(p, it)) continue;
+        if (it.k === 'q') {   // contract cargo: only for a rig on that contract, with room for it
+          if (!C.wants(p, it.v)) continue;
+          if (!C.roomFor(p, it.v)) { if (!p.bot && time - (p.fullT || -9) > 2) { p.fullT = time; events.push(['p', p.id, 'BAG FULL', '#ff9f1c']); } continue; }
+          C.take(p, it.v); it._gone = true; removed = true; continue;
+        }
         if (noRoomFor(p, it.k)) {
           if (!p.bot && time - (p.fullT || -9) > 2) { p.fullT = time; events.push(['p', p.id, 'BAG FULL', '#ff9f1c']); }
           continue;
@@ -1843,6 +1871,25 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     items = items.filter(it => { if (!(time - (it.born ??= time) >= T.ITEM_LIFE)) return true; it._gone = true; return false; });
     if (items.length !== n) ver.items++;
   }
+
+  // ---------- contracts (contracts.js): the places and things a contract is about, and each rig's progress ----------
+  const crand = seeded(seed ^ 0x5eed1e55);   // the contracts' own draw, so the rest of the world's stays as it was
+  const C = makeContracts({
+    random: crand, time: () => time, get half() { return half; }, districts: () => districtsOf, crates: () => crates, items: () => items,
+    field: () => rs, warden: () => sentries.find(t => t.elite && t.state === 'in') || null, closing: () => !!evac,
+    freeSpot: (x, y, pad) => freeSpot(x, y, pad, crand), pathTo, blocked: (a, b) => blocked(a, b), say, event: e => events.push(e), bountyCheck,
+    addItem: (x, y, k, v, src) => addItem(x, y, k, v, src || ''), takeId: () => sentryIds.take(),
+    noise: (at, who = null) => noise.push({ x: at.x, y: at.y, t: time, who, loud: SEAL.call }),
+    addDrone: h => (phys ? S.addDrone(phys, h.x, h.y, h) : null), removeDrone: col => { if (phys) S.removeDrone(phys, col); },
+    moveDrone: (h, dx, dy, speed, dt) => (phys && h.col ? S.moveDrone(phys, h.col, h.x, h.y, dx, dy, speed, dt, half) : { x: h.x + dx * speed * dt, y: h.y + dy * speed * dt }),
+    bagFree: p => bagCapOf(p) - bagUsed(p),
+    repostWarden: t => {   // watched long enough, the Warden walks another way: to another vault, far off
+      const vs = crates.filter(c => c.vault && c !== t.post).sort((a, b) => dist(b, t) - dist(a, t)).slice(0, 4);
+      if (!vs.length) return;
+      t.post = pick(vs); t.home = roomAt(t.post, true); t.goal = null; t.path = null;
+      say(`${t.name} CHANGED ITS PATROL`);
+    },
+  });
 
   // ---------- the game loop ----------
   function update() {
@@ -1954,6 +2001,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     rs = rs.filter(p => p.state === 'in');   // anyone downed this step can't loot
     searchCrates();
     pickUp();
+    C.update(DT);
     updatePads();
     updateCalls();
 
@@ -1984,13 +2032,17 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       const it = items.find(i => i.id === d.id && (i.k === 'g' || i.k === 'd'));
       if (it && p.state === 'in' && dist(p, it) < GRAB && !blocked(p, it)) equip(p, it, d.slot);
     }
+    if (type === 'drop' && p.state === 'in') {   // a gun mod off the rig, onto the ground at its feet (undoing an auto-fit)
+      const cur = p.kit.mods || [], id = cur[d.mod];
+      if (id) { cur.splice(d.mod, 1); p._wKey = ''; addItem(p.x, p.y, 'd', id); p.ignore = items[items.length - 1]; }
+    }
     // into the city, with the build and bounty picked on the launch screen (no sooner than RELAUNCH after the last life ended)
     if (type === 'launch' && !p.bot && p.state !== 'in') p.launch = true;
     if (type === 'mods') p.modPick = S.cleanMods(d.mods);
     if (type === 'crew' && !p.bot && typeof d.code === 'string' && /^[a-z0-9]{4,12}$/.test(d.code)) p.team = crewOf(d.code);
     if (type === 'build' && BUILDS[d.id]) p.build = d.id;
     if (type === 'side' && (d.id === 'human' || d.id === 'visitor')) p.side = d.id;
-    if (type === 'job' && S.BOUNTY_IDS.includes(d.id)) p.jobPick = d.id;
+    if (type === 'job' && S.JOB_IDS.includes(d.id)) p.jobPick = d.id;
     if (type === 'have') { p.have = d.relics.filter(r => RELICS.includes(r)); p.perks = S.rewardsOf(p.have); }
     if (type === 'carry') { p.carry = keepable(d.kit); p.carryTiers = keepableTiers(d.kit, d.tiers); }
     if (type === 'plate') p.plate = d.lvl;
@@ -2019,6 +2071,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     get warden() { return sentries.find(t => t.elite && t.state === 'in') || null; }, get walls() { return walls; }, set walls(w) { walls = w; buildWorld(); },
     districtAt: pt => districtAt(pt), get bullets() { return bullets; },
     get seed() { return seed; }, get deal() { return deal; }, get shift() { return shift(); }, get time() { return time; }, set time(t) { time = t; }, get feed() { return feed; }, get size() { return size; },
+    get contracts() { return C; }, get marks() { return C.marks(); },
     get events() { return events; }, takeLives() { const l = lives; lives = []; return l; }, takeCalls() { const c = calls; calls = []; return c; }, get phys() { return phys; }, humans,
     near, nearestRig, population, evacuate, addPlayer, removePlayer, dispose, start, startOffThread, update, deploy, damageRaider, equip, input, info, extract,
   };

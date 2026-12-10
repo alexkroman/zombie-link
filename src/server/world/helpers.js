@@ -83,9 +83,9 @@ export function moveStatsOf(p) {
   return p._ms;
 }
 
-export const worth = (p, key, tier = 1) => (key ? GEAR[key].score + (S.clampTier(tier) - 1) * 1.5 + ((p.likes && p.likes[key]) || 0) : 0);
+export const worth = (p, key, tier = 1) => (key ? S.gearPower(key, tier) / 100 + ((p.likes && p.likes[key]) || 0) : 0);   // (the loot card's POWER)
 export const better = (p, key, tier = 1) => worth(p, key, tier) > worth(p, p.kit[GEAR[key].slot], p.tiers && p.tiers[GEAR[key].slot]);
-export const modWorth = (p, id) => (S.MODS[id] ? S.MODS[id].score + ((p.modLikes && p.modLikes[id]) || 0) : 0);
+export const modWorth = (p, id) => (S.MODS[id] ? S.modPower(id) / 100 + ((p.modLikes && p.modLikes[id]) || 0) : 0);
 export function betterMod(p, id) {
   if (!S.MODS[id]) return { ok: false, slot: 0 };
   const cur = p.kit.mods || [];
@@ -97,8 +97,9 @@ export function betterMod(p, id) {
 }
 
 export const bagCapOf = p => S.bagCap(p.rigMods);
-export const bagUsed = p => S.bagUsed(p.salvage, p.relics.length, (p.mats || []).length);
-export const bagRoom = p => S.bagRoom(p.salvage, p.relics.length, (p.mats || []).length, bagCapOf(p));
+// contract cargo (an Exit Four recorder, a manifest, an impeller...) takes whole slots too
+export const bagUsed = p => S.bagUsed(p.salvage, p.relics.length, (p.mats || []).length) + S.cargoSlots(p.cargo);
+export const bagRoom = p => S.bagRoom(p.salvage, p.relics.length, (p.mats || []).length + S.cargoSlots(p.cargo), bagCapOf(p));
 export const bagFull = p => bagUsed(p) >= bagCapOf(p);
 // a relic or a named material takes a whole slot; salvage stacks into whatever room is left
 export const noRoomFor = (p, k) => ((k === 'r' || k === 'm') && bagFull(p)) || (k === 's' && !bagRoom(p));

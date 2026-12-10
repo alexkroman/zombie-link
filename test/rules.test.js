@@ -11,7 +11,7 @@ await G.init();
 // a small world with no bots and (unless asked for) none of the Seal's sentries: they have their own tests
 const world = (o = {}) => { const w = G.createWorld({ withSeal: false, bots: 0, size: 4000, ...o }); w.start(); return w; };
 // an empty arena in a world: everyone given is (re)launched into the field, and the walls, crates, loot and pads are cleared
-function arena(w, ...ps) { for (const p of ps) w.deploy(p); w.walls = []; w.crates = []; w.items = []; w.pads = []; }
+function arena(w, ...ps) { for (const p of ps) w.deploy(p); w.walls = []; w.crates = []; w.items = []; w.pads = []; w.contracts.quiet(); }
 // an open extraction pad (it never shuts on its own)
 const openPad = (x, y) => ({ x, y, open: true, at: 0, closeAt: 1e9, call: null, cool: 0, arm: 0 });
 const g = world();
@@ -277,12 +277,12 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   ok(Object.values(S.BOUNTIES).flat().every(b => S.TIERS[b.tier].pay === b.pay), "a bounty's pay is its tier's");
   { const g7 = world({ seed: 12, bots: 6 }); g7.addPlayer('H', false); for (let i = 0; i < 30 * 3.5; i++) g7.update();
     const bots = Object.values(g7.players).filter(p => p.bot && p.state === 'in');
-    ok(bots.length && bots.every(b => b.job && S.bountiesOn(g7.deal + g7.shift, b.side).includes(b.job) && b.st), "bots take one of the shift's bounties too, and play for it");
+    ok(bots.length && bots.every(b => b.job && (S.bountiesOn(g7.deal + g7.shift, b.side).includes(b.job) || S.forSide(b.job, b.side) && b.job.contract) && b.st), "bots take one of the shift's bounties (or a contract on their side's board) too, and play for it");
     g7.dispose(); }
   ok(['kills', 'sentries', 'vaults', 'crates', 'banked', 'relics', 'full', 'clean', 'unhurt', 'fast', 'warden'].every(k => kinds.has(k)) && kinds.size === 11, 'the pools use every kind of goal');
   g8.dispose(); g9.dispose();
 }
-{ // bots don't get stuck: none stands still for 3 s unless it's searching a crate, on a pad, in a fight or camping
+{ // bots don't get stuck: none stands still for 3 s unless it's searching a crate, on a pad, in a fight, camping, or standing for a contract
   const stuck = [];
   for (const seed of [4, 10, 12, 23]) {
     const m = world({ seed, bots: 10 });
@@ -293,7 +293,7 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
       for (const b of Object.values(m.players)) {
         if (b.state !== 'in') { delete seen[b.id]; continue; }
         const h = (seen[b.id] ??= []); h.push({ x: b.x, y: b.y, act: b.act }); if (h.length > 7) h.shift();
-        const onPad = m.pads.some(d => Math.hypot(d.x - b.x, d.y - b.y) < G.PAD_R), busy = h.some(s => ['search', 'fight', 'camp'].includes(s.act));
+        const onPad = m.pads.some(d => Math.hypot(d.x - b.x, d.y - b.y) < G.PAD_R), busy = h.some(s => ['search', 'fight', 'camp'].includes(s.act)) || (h.slice(0, -1).every(s => s.act === 'contract') && b.job && b.job.contract && b.job.n > 0);   // (a contract to watch, hold, pull or tie: standing there for its seconds is the job; the newest sample may be the tick it set off again)
         if (b.state === 'in' && h.length === 7 && !onPad && !busy && h.every(s => Math.hypot(s.x - b.x, s.y - b.y) < 20)) stuck.push(`seed ${seed} ${b.name} @${m.time | 0}s ${b.act}`);
       }
     }
@@ -793,6 +793,10 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   ok(A.kit.mods.join(',') === 'shred_tip,quick_feed' && gm.items.some(i => i.k === 'd' && i.v === 'drum_mag'), 'swapping slot 2 drops the old mod on the ground');
   gm.input(A, 'equip', { id: 9105 });   // swap gun from pistol to rifle
   ok(A.kit.weapon === 'rifle' && A.kit.mods.join(',') === 'shred_tip,quick_feed', 'swapping guns in the city keeps your fitted mods');
+  gm.input(A, 'drop', { mod: 0 });   // the phone's UNDO, after it fits a mod onto an empty mount by itself
+  ok(A.kit.mods.join(',') === 'quick_feed' && gm.items.some(i => i.k === 'd' && i.v === 'shred_tip' && Math.hypot(i.x - A.x, i.y - A.y) < 80), 'taking a mod off puts it down at your feet');
+  gm.input(A, 'drop', { mod: 1 });
+  ok(A.kit.mods.join(',') === 'quick_feed', 'taking a mod off an empty mount does nothing');
 
   // vaults always drop a mod when cracked
   gm.crates = [{ x: 100, y: 0, open: false, t: 0, vault: true }];
@@ -1179,7 +1183,7 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
 // the Seal's patterns: every kind fights its own way, and the Warden's fight has three phases
 {
   const g = world({ seed: 5, withSeal: true }), A = g.addPlayer('A', false);
-  g.deploy(A); g.walls = []; g.crates = []; g.items = []; g.pads = [];
+  g.deploy(A); g.walls = []; g.crates = []; g.items = []; g.pads = []; g.contracts.quiet();
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
   const proto = g.sentries[0];
   // one sentry of a kind at the middle, awake, and A standing `d` off: step the world and gather what the sentry did
@@ -1295,4 +1299,91 @@ test('a deploy evacuates the city: every pad opens and shuts together, no one ne
   assert.deepEqual(g.pads.map(d => [d.x, d.y]), spot, "the pads don't move while the city evacuates");
   assert.ok(g.pads.every(d => !d.open), 'every pad is shut once the city is closed');
   g.dispose();
+});
+
+// contracts (LORE.md: Contracts): longer work about one thing in one place, a step a launch, on the same board as the bounties
+test('contracts: every step comes from LORE.md, pays like a bounty of its tier, and fits the HUD', () => {
+  const md = fs.readFileSync(new URL('../LORE.md', import.meta.url), 'utf8');
+  const glyphOk = s => /^[A-Z0-9/.,!?:+\-'#() ]+$/.test(s) && s.length <= 80;
+  const lines = S.CONTRACT_STEPS.flatMap(s => [s.brief, ...s.after, ...(s.choice ? s.choice.opts.flatMap(o => o.after) : [])]);
+  assert.ok(S.CONTRACT_STEPS.every(s => s.why && md.includes(s.why) && S.TIERS[s.tier].pay === s.pay && ['scan', 'fetch', 'hold', 'leave', 'escort'].includes(s.goal)), 'every step has an honest reason from LORE.md and a tier');
+  assert.ok(lines.every(l => md.includes(l) && glyphOk(l)) && md.includes(L.HAULER_DOWN) && L.CONTRACTS.filter(c => c.shared).every(c => md.includes(c.shared.done)), 'every contract line is in LORE.md word for word and fits the HUD font');
+  assert.ok(new Set(S.JOB_IDS).size === S.JOB_IDS.length, 'contract steps and bounties never share an id');
+  assert.ok(S.CONTRACT_STEPS.filter(s => s.cargo).every(s => S.CARGO[s.cargo]), 'every cargo has a name and a size');
+  const h = S.contractsOn('human', {}, 0), v = S.contractsOn('visitor', {}, 30);
+  assert.ok(h.every(x => S.forSide(x.c, 'human')) && h.find(x => x.c.id === 'exit4').locked && !v.some(x => x.locked) && v.some(x => x.c.side === 'both'), "a side's board holds its own and the mast's contracts, the deeper ones shut until the archive is far enough along");
+  assert.ok(S.contractsOn('human', { exit4: 1 }, 9).find(x => x.c.id === 'exit4').step.id === 'exit4_2' && S.contractsOn('human', { exit4: 2 }, 9).find(x => x.c.id === 'exit4').done
+    && S.contractsOn('human', { carrow: 5 }, 0).find(x => x.c.id === 'carrow').step.id === 'carrow', 'a chain moves a step a time and ends; a repeatable one comes round again');
+});
+test('contracts: scan, fetch, hold, leave and escort each get done in the city', () => {
+  const w = world({ seed: 31, withSeal: false }), C = w.contracts;
+  const go = (name, id, side = 'human') => { const p = w.addPlayer(name, false, [['side', { id: side }], ['job', { id }]]); w.input(p, 'launch', {}); w.update(); return p; };
+  const run = (secs, f) => { for (let i = 0; i < 30 * secs; i++) { f && f(); w.update(); } };
+  const put = (p, at, dx = 0) => Object.assign(p, { x: at.x + dx, y: at.y, lx: at.x + dx, ly: at.y, dx: 0, dy: 0, hp: 100 });
+  const marks = new Set(w.marks.map(m => m.k));
+  assert.ok(['ghost', 'relay', 'wreck', 'crate', 'pump', 'shed', 'vault'].every(k => marks.has(k)), `the city has every place a contract is about (${[...marks].join(' ')})`);
+
+  const a = go('A', 'exit4_1');
+  assert.ok(a.job.id === 'exit4_1' && a.cargo.length === 0, 'a person launches on the contract step they picked');
+  run(5, () => put(a, C.ghost, 40));
+  assert.ok(!a.cmet && a.cp > 0, 'watching the Exit Four rig counts up');
+  run(4, () => put(a, C.ghost, 40));
+  assert.ok(a.cmet && a.jobDone && a.bounty === a.job.pay / 2, 'THE DEAD RADIO: 8 s beside it does it, and pays half at once');
+
+  const b = go('B', 'exit4_2');
+  run(6, () => put(b, C.ghost, 20));
+  assert.ok(b.cargo.includes('recorder') && !b.jobDone, 'THE RECORDER: 5 s beside the rig pulls it into the bag');
+  const used = 4;
+  b.salvage = 0; assert.ok(S.cargoSlots(b.cargo) === used, 'the recorder takes four slots');
+  const B2 = go('B2', 'exit4_2'), x0 = b.x, y0 = b.y;
+  w.damageRaider(b, 999, B2);
+  const fell = w.items.find(it => it.k === 'q' && it.v === 'recorder');
+  assert.ok(fell && b.cargo.length === 0, 'going down, the recorder falls with the rest of the load');
+  run(0.5, () => { put(B2, fell); });
+  assert.ok(B2.cargo.includes('recorder'), 'another rig on the same contract can take it from the wreck');
+  const D = go('D', 'clear'); run(0.5, () => { put(D, { x: x0, y: y0 }); });
+  w.extract(B2);
+  assert.ok(B2.jobDone && B2.bounty >= B2.job.pay, 'getting out with it pays the whole step');
+
+  const c = go('Cc', 'cut_2');
+  for (const r of C.spots.relay) run(6.3, () => put(c, r));
+  assert.ok(c.cmet && c.cn === 3, 'ALL THREE: hold each relay room 6 s in one run');
+
+  const d = go('Dd', 'cord', 'visitor');
+  assert.ok(d.cargo.includes('cord'), "a leave step goes in carrying what it leaves (Thessa's cord)");
+  d.kills = 1; run(5, () => put(d, C.spots.wreck));
+  assert.ok(!d.cmet, 'THE CORD: not with a rig down');
+  d.kills = 0; run(5, () => put(d, C.spots.wreck));
+  assert.ok(d.cmet && C.spots.wreck.cords === 1 && !d.cargo.length, 'downing no rigs, the cord is tied on the old frame');
+
+  const e = go('E', 'pump'), pump = C.spots.pumps[0];
+  run(2, () => put(e, pump));
+  assert.ok(e.cargo.includes('impeller'), 'an impeller lies at a pump house for a rig after one');
+  const before = C.shared.pump; w.extract(e);
+  assert.ok(e.jobDone && C.shared.pump === before + 1, 'getting one out counts toward the shared total');
+
+  const t = go('T', 'thread');
+  run(4, () => put(t, C.spots.crate));
+  assert.ok(t.cmet && C.spots.crate.held.length === 1, "Kade's thread goes in the crate at the east door");
+  const u = go('U', 'clear'); u.relics = ['A DOG TAG'];
+  const away = { x: C.spots.crate.x - 900, y: C.spots.crate.y };
+  run(3.5, () => { put(u, C.spots.crate); put(t, away); });
+  assert.ok(C.spots.crate.held.length === 0, 'anyone standing still at the crate takes what is in it');
+  run(3.5, () => { put(u, C.spots.crate); put(t, away); });
+  assert.ok(C.spots.crate.held.length === 1 && C.spots.crate.held[0].v === 'A DOG TAG' && !u.relics.length, 'and leaves something of theirs when it is empty');
+  w.dispose();
+});
+test('contracts: the hauler crosses the city; seeing it through pays, downing it costs both buyers', () => {
+  const w = world({ seed: 32, withSeal: false }), C = w.contracts;
+  const p = w.addPlayer('P', false, [['job', { id: 'haul' }]]); w.input(p, 'launch', {}); w.update();
+  const q = w.addPlayer('Q', false); w.input(q, 'launch', {}); w.update();
+  C.hauler.nextT = w.time; w.update();
+  assert.ok(C.hauler.on && w.marks.some(m => m.k === 'hauler'), 'a hauler sets off across the city');
+  for (let i = 0; i < 30 * 400 && C.hauler.on; i++) { Object.assign(p, { x: C.hauler.x + 60, y: C.hauler.y, dx: 0, dy: 0, hp: 100 }); Object.assign(q, { x: 1900, y: 1900, hp: 100 }); w.update(); }
+  assert.ok(!C.hauler.on && p.cmet && p.jobDone, 'staying near it to the far gate sees it through');
+  C.hauler.nextT = w.time; w.update();
+  const n = w.items.length;
+  C.hurtHauler(C.hauler, 1e4, q);
+  assert.ok(!C.hauler.on && w.items.length === n + 1 && w.events.some(e => e[0] === 'T' && e[1] === q.id), 'downing it spills salvage and tells the phone that did it (both buyers heard)');
+  w.dispose();
 });
