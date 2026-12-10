@@ -130,8 +130,8 @@ export const PLATING = [   // ten small steps (each +3), the later ones dear, so
   { cost: 250,  ar: 3 },  { cost: 400,  ar: 6 },
   { cost: 600,  ar: 9 },  { cost: 900,  ar: 12 },
   { cost: 1300, ar: 15 }, { cost: 1800, ar: 18 },
-  { cost: 2400, ar: 21 }, { cost: 3100, ar: 24 },
-  { cost: 3900, ar: 27 }, { cost: 4800, ar: 30 },
+  { cost: 2800, ar: 21 }, { cost: 3800, ar: 24 },
+  { cost: 5000, ar: 27 }, { cost: 6400, ar: 30 },
 ];
 export const PLATING_V = 2;   // the save format of a phone's plating level: v1 had five steps of +6, so a v1 level doubles
 export const platingAr = lvl => lvl > 0 ? PLATING[Math.min(lvl, PLATING.length) - 1].ar : 0;
@@ -143,8 +143,8 @@ export const ENERGY_LEVELS = [
   { cap: 6,  salvage: 400,  cores: 2 },
   { cap: 7,  salvage: 800,  cores: 4 },
   { cap: 8,  salvage: 1500, cores: 7 },
-  { cap: 9,  salvage: 2500, cores: 10 },
-  { cap: 10, salvage: 4000, cores: 13 },
+  { cap: 9,  salvage: 3200, cores: 12 },
+  { cap: 10, salvage: 5600, cores: 18 },
 ];
 export const energyOf = lvl => ENERGY_LEVELS[Math.max(0, Math.min(ENERGY_LEVELS.length - 1, Math.floor(+lvl) || 0))].cap;
 export const MAX_RIG_MODS = 3;

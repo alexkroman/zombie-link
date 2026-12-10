@@ -184,7 +184,7 @@ test('retention: few sessions are empty or a bust', () => {
 });
 
 test('retention: big wins come often enough to chase', () => {
-  assert.ok(regular.jackpot >= 0.1 && regular.jackpot <= 0.35, `${(100 * regular.jackpot).toFixed(0)}% of lives pay 3x the median (target 10%-35%)`);
+  assert.ok(regular.jackpot >= 0.1 && regular.jackpot <= 0.35, `${(100 * regular.jackpot).toFixed(0)}% of lives pay 2x the average life (target 10%-35%)`);
 });
 
 test('retention: content lasts past the first month without being burned in the first weeks', () => {

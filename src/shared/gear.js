@@ -299,7 +299,7 @@ export const GEAR_TIERS = [
   null,
   { tier: 1, name: 'MK I', short: 'I', color: '#c8c0b0' },
   { tier: 2, name: 'MK II', short: 'II', color: '#4da6ff', up: { salvage: 700, cores: 5 } },
-  { tier: 3, name: 'MK III', short: 'III', color: '#ffd23f', masterwork: true, up: { salvage: 2200, cores: 14 } },
+  { tier: 3, name: 'MK III', short: 'III', color: '#ffd23f', masterwork: true, up: { salvage: 3600, cores: 22 } },
 ];
 export const clampTier = t => Math.max(1, Math.min(3, Math.floor(+t) || 1));
 // what Mk II and Mk III do to gear (Mk III is the masterwork: its perks on top)
@@ -391,7 +391,7 @@ export const RIG_MODS = {
   bandolier:   { name: 'EXTENDED MAG', cost: 3, unlock: { salvage: 900, cores: 5 }, desc: '+25% MAGAZINE SIZE', mag: 1.25 },
   demolition:  { name: 'SHRAPNEL CORE', cost: 3, unlock: { salvage: 1100, cores: 6 }, desc: '+25% VS SENTRIES & +20% SHRED', sealDmg: 1.25, shred: 0.2 },
   deep_pocket: { name: 'SMUGGLER RIG', cost: 3, unlock: { salvage: 1600, cores: 7 }, desc: '+2 BAG SLOTS & +20% SEARCH SPEED', bag: 2, search: 0.8 },
-  surge_mod:   { name: 'ADRENALINE SURGE', cost: 4, unlock: { salvage: 2400, cores: 11 }, desc: 'KILLS GIVE SPEED BURST & +35% MAG', surge: true },
+  surge_mod:   { name: 'ADRENALINE SURGE', cost: 4, unlock: { salvage: 3200, cores: 14 }, desc: 'KILLS GIVE SPEED BURST & +35% MAG', surge: true },
 };
 export const RIG_MOD_IDS = Object.keys(RIG_MODS);
 export const STARTER_RIG_MODS = RIG_MOD_IDS.filter(k => !RIG_MODS[k].unlock);
