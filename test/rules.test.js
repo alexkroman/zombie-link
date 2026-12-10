@@ -787,6 +787,10 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   ok(A.kit.mods.join(',') === 'shred_tip,quick_feed' && gm.items.some(i => i.k === 'd' && i.v === 'drum_mag'), 'swapping slot 2 drops the old mod on the ground');
   gm.input(A, 'equip', { id: 9105 });   // swap gun from pistol to rifle
   ok(A.kit.weapon === 'rifle' && A.kit.mods.join(',') === 'shred_tip,quick_feed', 'swapping guns in the city keeps your fitted mods');
+  gm.input(A, 'drop', { mod: 0 });   // the phone's UNDO, after it fits a mod onto an empty mount by itself
+  ok(A.kit.mods.join(',') === 'quick_feed' && gm.items.some(i => i.k === 'd' && i.v === 'shred_tip' && Math.hypot(i.x - A.x, i.y - A.y) < 80), 'taking a mod off puts it down at your feet');
+  gm.input(A, 'drop', { mod: 1 });
+  ok(A.kit.mods.join(',') === 'quick_feed', 'taking a mod off an empty mount does nothing');
 
   // vaults always drop a mod when cracked
   gm.crates = [{ x: 100, y: 0, open: false, t: 0, vault: true }];

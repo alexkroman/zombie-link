@@ -196,7 +196,7 @@ async function phone(browser, n, results, server) {
     let took = '';
     if (card) {
       const btn = off.querySelector('.acts button'), txt = btn ? btn.textContent.replace(/ \[[A-Z]\]$/, '') : '';
-      const g = /^(EQUIP|SWAP FOR) /.test(txt) ? gearIn(txt.replace(/^(EQUIP|SWAP FOR) /, '')) : null;
+      const g = /^(EQUIP|TAKE) /.test(txt) ? gearIn(txt.replace(/^(EQUIP|TAKE) /, '')) : null;
       if (btn && (/^FIT /.test(txt) || (g && better(g.v, g.t)))) { tap(btn); took = txt; }
       else {
         const tab = [...off.querySelectorAll('.tabs button:not(.on)')].find(b => { const t = b.textContent; if (/^MOD: /.test(t)) return mods.length < 2; const q = gearIn(t); return q && better(q.v, q.t); });
@@ -246,6 +246,7 @@ async function phone(browser, n, results, server) {
       if (!b) return false; b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); return true;
     }, want.name);
     await sleep(150); await press('#builds .loadout-bar'); await sleep(150);
+    await press('#builds button.mission'); await sleep(150);   // (the bounties fold into one line until opened)
     const jobs = await p.$$eval('#builds .jobs button.job', bs => bs.map(b => b.querySelector('b').textContent));
     const jobIx = (k0(n) + run) % Math.max(1, jobs.length);
     await press(`#builds .jobs button.job:nth-child(${jobIx + 1})`); await sleep(150);
