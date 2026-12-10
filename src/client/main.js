@@ -2358,7 +2358,11 @@ addEventListener('pointerdown', () => ZZFX.audioContext.resume(), { once: true }
   });
   // the connection dropped (the phone put away, a tunnel): the SDK tries again for about as long as the server keeps
   // your rig (RECONNECT in server.js), and the feed shows the signal lost meanwhile. If it can't, onLeave above.
-  room.reconnection.maxRetries = 10;
+  // Retries are cheap and quick (at most 2s apart) so you're back as soon as there's signal; a stuck attempt is cut
+  // short by the watchdog below, and there are enough of them to outlast a long tunnel: once the signal's back the
+  // server either takes the rig back or says it's gone (and onLeave goes back to the join screen, online)
+  room.reconnection.maxRetries = 300;
+  room.reconnection.maxDelay = 2000;
   room.onDrop(() => { linkDown = true; });
   room.onReconnect(() => { linkDown = false; heard = performance.now(); });
   room.onStateChange(() => { heard = performance.now(); });
@@ -2374,7 +2378,18 @@ document.addEventListener('visibilitychange', () => {
   if (room && !linkDown) try { room.send('away', {}); } catch {}
   flushStash();
 });
+// With no signal (as opposed to the phone saying it's offline), a reconnect attempt's socket can hang, connecting or
+// opened but never joined, for minutes: the SDK has no timeout and waits on it, so it never tries again even once the
+// signal's back. One that hasn't got through in a few seconds is closed, and the SDK goes on to the next.
+let tryWs = null, tryAt = 0;
+const TRY_MS = 6000;
 setInterval(() => {
+  if (room && linkDown && !leaving && room.connection && room.reconnection.isReconnecting) {
+    const ws = room.connection.transport && room.connection.transport.ws, now = performance.now();
+    if (ws !== tryWs) { tryWs = ws; tryAt = now; }
+    else if (ws && ws.readyState <= 1 && now - tryAt > TRY_MS) { tryWs = null; try { room.connection.close(4010); } catch {} }
+    return;
+  }
   if (!room || document.hidden || linkDown || leaving || !room.connection) return;
   if (performance.now() - heard > 4000) { linkDown = true; room.connection.close(4010); return; }   // 4010: CloseCode.MAY_TRY_RECONNECT
   room.ping(() => { heard = performance.now(); });
