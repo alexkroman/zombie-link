@@ -28,6 +28,10 @@ export const T = {
     camper: { w: 2, calm: 0.8, flee: 45, chase: 2, hear: 350, camp: true },
   },
   COVER_AT: 60,
+  DODGE: { miss: 0.15, fightMiss: 3, fightReact: 0.45, memory: 60, wide: 380, shun: 450 },
+  // bots and shells: the share of rings a bot never sees (x1.5 for a new player, x0.5 a veteran; x fightMiss mid-fight),
+  // and how much later it sees one mid-fight; where the Seal hurt it it remembers for `memory` s, and loot within `wide`
+  // of there counts as up to `shun` units further off
   // personal space: sentries spawn at least `sentry` apart round a post and drift apart when closer; a moving bot steers
   // round another rig closer than `bot` that it isn't fighting (w: how hard, against its way at 1). Bodies alone only part at touching
   SPACE: { sentry: 80, pack: 40, bot: 56, w: 0.9 },   // pack: sentries holding the same post (a hound pack) keep this much
@@ -48,7 +52,8 @@ export const T = {
   //   watcher: bursts of `burst.n` with a rest between; after every `fan.every` bursts it stops and sweeps a fan of slow bolts
   //   hound: one of a pack at a time crouches (`pounce.charge`), lunges down the line it showed and fires at the end of it
   //   lancer: after a shot it sidesteps to a new angle; `double.p` of the time a quick, weaker second shot follows
-  //   mortar: its salvos go round: one shell, then one on you and one where you're heading, then a line of them walking through you
+  //   mortar: its salvos go round: a bracket (one on you, one either side across your way), then one on you and one where
+  //   you're heading, then a line of them walking through you. It leads a moving rig, and shells what other sentries see
   SENTRIES: {
     watcher: { w: 5, pack: [1, 1], burst: { n: 3, gap: 0.15, rest: 1.5 },
       fan: { every: 3, charge: 0.7, turn: 2.2, n: 5, gap: 0.16, rest: 1.2, W: { range: 300, dmg: 4, rate: 1, spread: 0.01, speed: 520 } } },
@@ -59,7 +64,8 @@ export const T = {
       double: { p: 0.3, charge: 0.4, dmg: 0.45, rest: 0.8 }, shift: 1.1,
       W: { range: 380, dmg: 22, rate: 0.45, spread: 0.006, speed: 1400, hold: 0.85, mag: 1, reload: 1.4 }, salvage: [36, 55], coreChance: 0.2 },
     mortar: { w: 1, pack: [1, 1], hp: 380, speed: 0.3, patrol: 0.4, sight: 300, hear: 900, acquire: 0.3, guard: 50, leash: 280,
-      lob: { range: 560, min: 150, r: 70, dmg: 16, delay: 1.4, every: 3.4, memory: 6, scatter: 45, salvo: 1.3, pair: 0.25, line: { n: 3, step: 80, gap: 0.3 } },
+      lob: { range: 560, min: 150, r: 84, dmg: 18, delay: 1.15, every: 2.6, memory: 6, scatter: 45, salvo: 1.3, pair: 0.25, lead: 0.6, line: { n: 3, step: 80, gap: 0.3 },
+        bracket: { spread: 1.3, r: 0.9, after: 0.2 } },
       W: { range: 170, dmg: 5, rate: 1.4, spread: 0.08, speed: 600, hold: 0.8, mag: 6, reload: 2.4 }, salvage: [46, 72], coreChance: 0.275 },
   },
   WARDEN: { hp: 520, speed: 0.48, patrol: 0.55, sight: 340, hear: 750, vault: 1100, call: 1000, acquire: 0.45, guard: 160, leash: 520,

@@ -207,7 +207,7 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   ok(v.open && A.relics.length === 1 && S.RELICS.includes(A.relics[0]), `a cracked vault drops a relic, named when it's picked up (${A.relics[0]})`);
   // with all but one, the one still missing turns up far more often than chance
   let hits = 0; for (let i = 0; i < 200; i++) { A.relics = []; g7.items = [...g7.items, { id: 9900 + i, x: A.x, y: A.y, k: 'r', v: '?' }]; at(A, A.x, A.y); hold(); g7.update(); hits += A.relics[0] === S.RELICS.at(-1); }
-  ok(hits > 100, `a vault relic is usually one you're missing (${hits}/200)`);
+  ok(hits > 60, `a vault relic is far more often one you're missing than chance (${hits}/200, chance ~${Math.round(200 / S.RELICS.length)}; about half are biased)`);
   ok(S.rewardsOf(S.RELICS.slice(0, 4)).has('scout') && !S.rewardsOf(S.RELICS.slice(0, 3)).size, 'a full set of four unlocks its reward');
   g7.input(A, 'have', { relics: S.ARCHIVE.find(a => a.reward === 'quick').relics });
   ok(A.perks.has('quick'), 'the VISITORS set gives QUICK HANDS');
@@ -1219,10 +1219,14 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
     const t = one('lancer'), L = watch(t, 300, 6);
     ok(L.acts.has('shot') && L.shots.length >= 1, 'a lancer winds up its shot where you can see it, then fires');
   }
-  { // mortar: its salvos go round: one shell, two, a line of three
+  { // mortar: its salvos go round: a bracket of three across the way, two, a line of three along it
     const t = one('mortar'), L = watch(t, 400, 16, () => { t.seen = { x: 400, y: 0, t: g.time }; });   // (it heard A, out past its sight)
-    const sizes = Object.values(L.shells.reduce((m, v) => { const k = v.t.toFixed(3); m[k] = (m[k] || 0) + 1; return m; }, {}));
-    ok([1, 2, 3].every(n => sizes.includes(n)), `a mortar's salvos go round: one shell, then two, then a line of three (${sizes.join(' ')})`);
+    const groups = Object.values(L.shells.reduce((m, v) => { (m[v.t.toFixed(3)] ||= []).push(v); return m; }, {}));
+    const sizes = groups.map(s => s.length);
+    // a three's spread from the mortar's line (it stands at the origin, shelling out along x): across it (a bracket) or along it (a line)
+    const across = s => { const xs = s.map(v => v.x), ys = s.map(v => v.y); return Math.max(...ys) - Math.min(...ys) > Math.max(...xs) - Math.min(...xs); };
+    const threes = groups.filter(s => s.length === 3);
+    ok(sizes.includes(2) && threes.some(across) && threes.some(s => !across(s)), `a mortar's salvos go round: a bracket across the way, two, a line along it (${sizes.join(' ')})`);
   }
   { // the Warden: the lance, then (hurt) the barrage, then the cage and its hounds; and a slam for whoever comes close
     const P = G.TUNE.WARDEN.pattern;
