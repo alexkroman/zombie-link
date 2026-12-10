@@ -97,6 +97,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
 
   // ---------- who's where: rebuilt every step ----------
   let rs = [];   // the rigs in the field this step
+  const CROWD_NEAR = 700;   // a still sentry joins the crowd once a rig is this close (crowd.js)
   function indexUnits() {
     units.clear();
     for (let i = 0; i < rs.length; i++) if (rs[i].state === 'in') units.add(rs[i]);
@@ -1849,7 +1850,14 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (crowd) {
       const us = [];
       for (const p of rs) { p.want = { x: p.dx || 0, y: p.dy || 0, s: moveStatsOf(p).base }; p.filter = filterOf(p); if (!p.bot) p.navGoal = null; us.push(p); }
-      for (const t of sentries) if (t.state === 'in') { t.want = { x: t.dx || 0, y: t.dy || 0, s: SPEED * cfgOf(t).speed }; us.push(t); }
+      // (a sentry standing about with no rig near has nothing to steer round: it stays out of the crowd, which costs
+      // by the agent, until it moves, wakes or a rig comes within CROWD_NEAR, and a few seconds after)
+      for (const t of sentries) {
+        if (t.state !== 'in') continue;
+        if (t.dx || t.dy || t.awake || ((tick + t.id) % 10 === 0 && rigWithin(t, CROWD_NEAR))) t.crowdT = time;
+        if (!(time - (t.crowdT ?? -9) < 3)) { t.avoid = null; continue; }
+        t.want = { x: t.dx || 0, y: t.dy || 0, s: SPEED * cfgOf(t).speed }; us.push(t);
+      }
       crowd.step(us, DT);
       for (const p of rs) if (p.bot) p.cornerFor = p.corner ? p.navGoal : null;
     }

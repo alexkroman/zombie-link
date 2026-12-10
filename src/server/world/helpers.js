@@ -18,13 +18,33 @@ export const keepableTiers = (kit, tiers) => {
 export const LOOT = Object.keys(GEAR).filter(k => !sidearm(k) && !GEAR[k].boss);
 export const PAID = Object.keys(BUILDS).filter(k => BUILDS[k].cost);
 
+// what a rig's cached stats were worked out from, kept field by field (asked several times a rig a step: comparing
+// these is free where building a key string each time wasn't); _wKey = '' still forces a fresh look
+const FP = 14;
+function changed(p, fp) {
+  const k = p.kit, t = p.tiers, m = k.mods, rm = p.rigMods;
+  let f = p[fp];
+  const v0 = k.weapon, v1 = k.armor, v2 = k.gadget, v3 = (t && t.weapon) || 1, v4 = (t && t.armor) || 1, v5 = (t && t.gadget) || 1,
+    v6 = p.build || '', v7 = p.plate || 0, v8 = p.rigModFx, v9 = S.REGEN.delay, ml = m ? m.length : 0, rl = rm ? rm.length : 0;
+  let same = f && f[0] === v0 && f[1] === v1 && f[2] === v2 && f[3] === v3 && f[4] === v4 && f[5] === v5 && f[6] === v6 && f[7] === v7 && f[8] === v8 && f[9] === v9 && f[10] === ml && f[11] === rl;
+  if (same) {
+    for (let i = 0; i < ml && same; i++) if (f[FP + i] !== m[i]) same = false;
+    for (let i = 0; i < rl && same; i++) if (f[FP + ml + i] !== rm[i]) same = false;
+  }
+  if (same) return false;
+  if (!f) f = p[fp] = [];
+  f.length = FP + ml + rl;
+  f[0] = v0; f[1] = v1; f[2] = v2; f[3] = v3; f[4] = v4; f[5] = v5; f[6] = v6; f[7] = v7; f[8] = v8; f[9] = v9; f[10] = ml; f[11] = rl;
+  for (let i = 0; i < ml; i++) f[FP + i] = m[i];
+  for (let i = 0; i < rl; i++) f[FP + ml + i] = rm[i];
+  return true;
+}
+
 export const weaponOf = p => {
   if (p.W) return p.W;
   const wt = (p.tiers && p.tiers.weapon) || 1;
-  const rm = (p.rigMods || []).join(',');
-  const k = `${p.kit.weapon}:${wt}|${S.modKey(p.kit.mods)}|${p.build || ''}|${rm}`;
-  if (p._wKey !== k) {
-    p._wKey = k;
+  if (changed(p, '_wFp') || p._wKey !== 'ok') {
+    p._wKey = 'ok';
     const tiered = S.gearStats(p.kit.weapon, wt) || GEAR[p.kit.weapon];
     const base = S.weaponStats(tiered, p.kit.mods);
     const b = BUILDS[p.build], me = p.rigModFx;
@@ -49,11 +69,9 @@ export const armorOf = p => ((S.gearStats(p.kit.armor, p.tiers && p.tiers.armor)
 
 // per-player cached movement speed, recoil kick, and regen stats (invalidated when kit/tiers/build/mods change)
 export function moveStatsOf(p) {
-  const wt = (p.tiers && p.tiers.weapon) || 1, at = (p.tiers && p.tiers.armor) || 1, gt = (p.tiers && p.tiers.gadget) || 1;
-  const rm = (p.rigMods || []).join(',');
-  const k = `${p.kit.weapon}:${wt}|${p.kit.armor}:${at}|${p.kit.gadget}:${gt}|${S.modKey(p.kit.mods)}|${p.build || ''}|${rm}|${p.plate || 0}|${S.REGEN.delay}`;
-  if (p._msKey !== k) {
-    p._msKey = k;
+  const at = (p.tiers && p.tiers.armor) || 1, gt = (p.tiers && p.tiers.gadget) || 1;
+  if (changed(p, '_msFp') || p._msKey !== 'ok' || p._wKey !== 'ok') {
+    p._msKey = 'ok';
     const W = weaponOf(p);
     const b = BUILDS[p.build], me = p.rigModFx;
     const move = ((W || {}).move || 0) + ((S.gearStats(p.kit.armor, at) || {}).move || 0) + ((GEAR[p.kit.gadget] || {}).move || 0)
@@ -103,10 +121,10 @@ export function shuffleBag(items, copies, rnd) {
 // about "what's near here" touch a few cells instead of the whole city
 const GC = 512, gkey = (cx, cy) => (cx + 4096) * 8192 + (cy + 4096);
 export function makeGrid() {
-  const cells = new Map();
-  const addAt = (x, y, v) => { const k = gkey(Math.floor(x / GC), Math.floor(y / GC)); let a = cells.get(k); if (!a) cells.set(k, a = []); a.push(v); };
+  const cells = new Map(), used = [];   // (used: the cells holding anything, so a clear touches only those)
+  const addAt = (x, y, v) => { const k = gkey(Math.floor(x / GC), Math.floor(y / GC)); let a = cells.get(k); if (!a) cells.set(k, a = []); if (!a.length) used.push(a); a.push(v); };
   return {
-    clear() { for (const a of cells.values()) a.length = 0; },
+    clear() { for (let i = 0; i < used.length; i++) used[i].length = 0; used.length = 0; },
     add(o) { addAt(o.x, o.y, o); },
     addAt,   // v filed at (x, y) (when v isn't itself a point: an event's index)
     // fn(v) for each value in the cells covering the square of radius r around (x, y); fn returning true stops it

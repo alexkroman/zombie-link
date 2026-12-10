@@ -4,15 +4,16 @@
 // smooths it as it goes and re-plans round whatever's in the way). It answers with the way to go, bent round the
 // others (velocity obstacles, plus a little separation), and for a unit with a target the next corner of its path.
 // A unit standing still is still an obstacle to the rest.
+const JUMP = 48;   // farther than this from where the crowd last had it, a unit is teleported, not slid
 const ANTICIPATE = 1, AVOID = 2, SEPARATE = 4, VIS = 8, TOPO = 16;   // dtCrowd update flags
 
 // filters: how each of the crowd's search filters prices the city's areas (navareas.js), by a unit's `filter` index
-export function makeCrowd(Recast, navMesh, { radius, speed, max = 400, range = 8, separation = 1.2, filters = [], filterFor = null }) {
+export function makeCrowd(Recast, navMesh, { radius, speed, max = 160, range = 8, separation = 1.2, filters = [], filterFor = null }) {
   const crowd = new Recast.Crowd(navMesh, { maxAgents: max, maxAgentRadius: radius * 2 });
   filters.forEach((c, i) => filterFor(Recast, c, crowd.getFilter(i)));
   const agents = new Map(), goals = new Map();   // unit -> agent; agent -> the target it was given
   const params = (s, f) => ({ radius, height: 4, maxAcceleration: s * 40, maxSpeed: s, collisionQueryRange: radius * range,
-    pathOptimizationRange: radius * 30, separationWeight: separation, updateFlags: ANTICIPATE | AVOID | SEPARATE | VIS | TOPO, obstacleAvoidanceType: 3, queryFilterType: f || 0 });
+    pathOptimizationRange: radius * 30, separationWeight: separation, updateFlags: ANTICIPATE | AVOID | SEPARATE | VIS | TOPO, obstacleAvoidanceType: 1, queryFilterType: f || 0 });
   const at = u => ({ x: u.x, y: 0, z: u.y });
 
   // units: everything in the field this tick, each with {x, y}, `want` {x, y, s}: its way (a unit vector or zero) and its
@@ -30,8 +31,12 @@ export function makeCrowd(Recast, navMesh, { radius, speed, max = 400, range = 8
         if (agents.size >= max) continue;
         a = crowd.addAgent(at(u), params(s, u.filter)); agents.set(u, a);
       } else {
-        const p = a.position();
-        if (Math.abs(p.x - u.x) + Math.abs(p.z - u.y) > 3) { a.teleport(at(u)); goals.delete(a); }   // (it moved itself; the crowd follows, and is given its target again)
+        // it moved itself: the crowd follows. A step's drift is written straight in (the crowd slides the agent's path
+        // corridor along to it on its update, keeping the path); only a jump (a dash, a deploy) is a teleport, which
+        // drops the path, so the target is given again
+        const r = a.raw, ex = Math.abs(r.get_npos(0) - u.x) + Math.abs(r.get_npos(2) - u.y);
+        if (ex > JUMP) { a.teleport(at(u)); goals.delete(a); }
+        else if (ex > 0.01) { r.set_npos(0, u.x); r.set_npos(2, u.y); }
         if (a.maxSpeed !== s) a.maxSpeed = s;
         if (a.queryFilterType !== (u.filter || 0)) a.queryFilterType = u.filter || 0;
       }
@@ -43,11 +48,13 @@ export function makeCrowd(Recast, navMesh, { radius, speed, max = 400, range = 8
     for (const u of units) {
       const a = agents.get(u), w = u.want;
       u.avoid = null; u.corner = null;
-      if (!a || a.state() !== 1) continue;
-      if (u.navGoal) { const c = a.corners(); if (c.length) u.corner = { x: c[0].x, y: c[0].z }; }
+      if (!a) continue;
+      const r = a.raw;   // (read straight off the agent: the wrapper's getters build an object a call)
+      if (r.state !== 1) continue;
+      if (u.navGoal && r.ncorners > 0) u.corner = { x: r.get_cornerVerts(0), y: r.get_cornerVerts(2) };
       if (!(w.x || w.y)) continue;
-      const v = a.velocity(), l = Math.hypot(v.x, v.z), m = Math.hypot(w.x, w.y);
-      if (l > 1e-3) u.avoid = { x: v.x / l * m * Math.min(1, l / (w.s * 0.5)), y: v.z / l * m * Math.min(1, l / (w.s * 0.5)) };
+      const vx = r.get_vel(0), vz = r.get_vel(2), l = Math.hypot(vx, vz), m = Math.hypot(w.x, w.y);
+      if (l > 1e-3) { const k = m * Math.min(1, l / (w.s * 0.5)) / l; u.avoid = { x: vx * k, y: vz * k }; }
     }
   }
   return { step, get size() { return agents.size; }, destroy() { crowd.destroy(); agents.clear(); } };
