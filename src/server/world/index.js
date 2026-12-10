@@ -21,7 +21,7 @@ const { TICK, STEP: DT, EXTRACT, PAD_R, STACK, POCKET, SPEED, RAIDER_R, SLOTS, G
 const {
   BOT_LEAD, BOT_ACQUIRE, BOT_SPREAD, BOT_CALM, CALM, HUNT, CALM_BREAK, VS_HUMAN, CRATE_SALVAGE, DMG, SEAL_DMG,
   SEAL, WARDEN, GEAR_CHANCE, MAT_CHANCE, MOD_CHANCE, VAULT_SHARE, VAULT_TIME, VAULT_SALVAGE, VAULT_BIAS, BOT_GREED,
-  CRATE_AREA, STYLES, COVER_AT, PADS, DODGE, SQUAD, VIEW, DIRECTOR, AVOID,
+  CRATE_AREA, STYLES, COVER_AT, PADS, DODGE, SQUAD, VIEW, DIRECTOR, AVOID, MEMORY, UTILITY,
 } = T;
 
 const HZ = Math.round(1 / DT);   // steps a second
@@ -314,7 +314,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       const st = STYLES[p.style];
       p.born = time;
       p.calm = time + rand(...BOT_CALM) * st.calm; p.calmAt = null; p.calmBy = null; p.calmProg = false; p.greed = rand(...BOT_GREED) * (st.greed || 1) * (0.6 + 0.4 * Math.min(1, (pr.day - 1) / 29));   // a new player leaves with less; a veteran trusts its kit to carry a full bag
-      p.life = rand(...T.BOT_LIFE); const sk = Math.min(1, (pr.day - 1) / 29); p.react = rand(0.25, 0.6) + 0.25 * (1 - sk); p.miss = DODGE.miss * (1.5 - sk); p.steerI = -1; p.beamDash = null; p.drift = null; p.hot = null; p.fleeTo = null;   // life: after this long in the city it heads for a pad, whatever it carries; react: how long before it notices a shell's ring or a wind-up
+      p.life = rand(...T.BOT_LIFE); const sk = Math.min(1, (pr.day - 1) / 29); p.react = rand(0.25, 0.6) + 0.25 * (1 - sk); p.miss = DODGE.miss * (1.5 - sk); p.steerI = -1; p.beamDash = null; p.drift = null; p.mem = null; p.actT = time; p.pad = null; p.hot = null; p.fleeTo = null;   // life: after this long in the city it heads for a pad, whatever it carries; react: how long before it notices a shell's ring or a wind-up
       Object.assign(p, { seen: null, hold: null, cover: null, camp: null, roam: null });
     }
     // your build's kit, with the gear you got out with last time in place of it (carried in: lost if you go down)
@@ -1224,54 +1224,127 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     b.dx = dx / d; b.dy = dy / d;
   }
 
-  // the bot's brain, as a priority list with commitment: look around, then the first of these that applies
-  //   flee -> back off when badly hurt      extract -> get to a pad        fight -> keep at range, strafe, duck into cover
-  //   hunt -> go where a rig was last seen, or a shot was heard            camp -> wait in cover near an open pad
+  // the bot's brain is utility scoring: each act says how much it wants to be done now (0-1, from smooth curves over
+  // what the bot knows and remembers, not hard thresholds), the act it's already doing gets a little loyalty on top
+  // (more while it's fresh: UTILITY.commit), and the best that can be done is done
+  //   flee -> back off when losing, hurt  extract -> get to a pad        fight -> keep at range, strafe, duck into cover
+  //   hunt -> go where a rig it remembers was                            camp -> wait in cover near an open pad
   //   search -> wait at a crate             loot -> go get something
-  const BOT_ACTS = [
-    ['flee', flee, 1.5, true], ['extract', goExtract, 2.5, false], ['fight', fight, 0.8, ['hunt', 'camp']],
-    ['hunt', hunt, 1.5, false], ['camp', camp, 2, false], ['search', search, 0, false], ['loot', loot, 0, false],
-  ];
+  const sat = v => v < 0 ? 0 : v > 1 ? 1 : v;   // a consideration, clamped to 0-1
+  const foeIn = b => b.foe && b.foe.state === 'in' ? b.foe : null;
+  const SCORES = {
+    flee(b) {
+      const f = foeIn(b); if (!f) return 0;
+      if (b.holding && time - b.holding.t > EXTRACT * 0.5) return 0;   // the lift is half way here: hold on
+      const mine = b.hp + b.ar, fleeAt = (b.st || HUNT).flee, theirs = f.hp + f.ar, d = dist(b, f);
+      const losing = sat((fleeAt + 15 - mine) / 30) * sat((theirs - mine) / 40 + 0.5);
+      const early = calm(b) ? sat((CALM.flee + 10 - mine) / 20) : 0;
+      const shy = b.st?.shy && !b.jobDone && !f.sentry ? sat((330 - d) / 80) : 0;
+      const outnumbered = sat((threatsNear(b) - 1.5) / 2) * sat((70 - mine) / 40);   // two or more on it, and hurt
+      return 0.95 * Math.max(losing, early, shy, outnumbered);
+    },
+    extract(b) {
+      const pad = b.pad = nearPad(b, d => !(b.fled && time - b.fled.t < 10 && dist(d, b.fled) < dist(d, b)));
+      if (!pad) return 0;
+      const f = foeIn(b), close = f ? sat((200 - dist(b, f)) / 60) : 0;   // a foe on top of it: fight first
+      const hit = time - b.hurtT < 1 ? close : 0;   // (once going, only being shot turns it round)
+      if (pad.call && dist(b, pad) < PAD_R) return 1 - 0.4 * hit;   // the lift is coming and it's on the pad: hold it
+      if (pad.call && b.salvage > 0 && dist(b, pad) < 350 && dist(b, pad) / SPEED < EXTRACT - (time - pad.call.t) - 1) return 0.9 - 0.3 * hit;   // ride a lift that's coming
+      const want = Math.max(b.salvage / b.greed, bagFull(b) ? 1 : 0, b.st?.relicOut && b.relics.length ? 1 : 0, age(b) / b.life, b.salvage > 0 ? sat((70 - b.hp - b.ar) / 20) : 0);
+      return (want >= 1 ? 0.8 : 0.55 * want * want * want) * (1 - 0.6 * close) + (want >= 0.6 ? 0.1 * sat(threatsNear(b)) : 0);
+    },
+    fight: b => foeIn(b) ? 0.7 + (b.st?.chase ? 0.05 : 0) : 0,
+    hunt: b => { const s = b.seen; return s && !foeIn(b) && s.who.state === 'in' ? 0.5 * (1 - sat((time - s.t) / Math.max(1, (b.st || STYLES.looter).chase))) + 0.05 : 0; },
+    camp: b => b.st?.camp && age(b) >= 60 && age(b) <= b.life - 15 && nearPad(b, d => d.open && dist(b, d) <= 1500) ? 0.45 : 0,
+    search: b => b.goal && b.goal.open === false && dist(b, b.goal) < 18 ? 0.6 : 0,
+    loot: () => 0.3,
+  };
+  const BOT_ACTS = [['flee', flee], ['extract', goExtract], ['fight', fight], ['hunt', hunt], ['camp', camp], ['search', search], ['loot', loot]];
   const calm = b => time < b.calm;
-  function look(b) {   // a few times a second: who's the threat?
+  // ---------- a bot's memory ----------
+  // What it has seen or heard lately: one record per unit, with where and when it was last sensed, how (seen or heard),
+  // and whether it's in sight right now. A record fades (MEMORY.rig s for a rig, MEMORY.sentry for a sentry) and goes
+  // when its unit leaves the field. The bot hunts the freshest lead, runs from everything it remembers close by, and
+  // keeps its looting clear of sentries it has seen.
+  function remember(b, o, x, y, how) {
+    const m = b.mem ||= new Map();
+    let r = m.get(o);
+    if (!r) m.set(o, r = { who: o, x, y, t: time, how, checked: -1 });
+    else { r.x = x; r.y = y; r.t = time; r.how = how; }
+    if (how === 'seen') r.seenT = time;
+    return r;
+  }
+  function forget(b) {
+    if (!b.mem) return;
+    for (const [o, r] of b.mem) if (o.state !== 'in' || time - r.t > (o.sentry ? MEMORY.sentry : MEMORY.rig)) b.mem.delete(o);
+  }
+  // the rigs and sentries it remembers within r that would hurt it (a sentry, or a rig it isn't calm with), weighted by
+  // how fresh the memory is: 1 for one in sight now, fading to 0 over MEMORY.wary s
+  function threatsNear(b, r = MEMORY.near) {
+    let n = 0; if (!b.mem) return 0;
+    for (const m of b.mem.values()) {
+      const age = time - m.t; if (age > MEMORY.wary || dist2(m, b) > r * r) continue;
+      if (!m.who.sentry && calm(b) && !asBot(m.who) && m.who.lastHurtBy !== b) continue;
+      if (m.who.sentry && !m.who.awake && m.who.tgt !== b) continue;
+      n += 1 - age / MEMORY.wary;
+    }
+    return n;
+  }
+  function look(b) {   // a few times a second: what's about, and who's the threat?
     if (time <= b.think) return;
     b.think = time + 0.25;
-    const keep = b.foe && b.foe.state === 'in' && (time - b.hurtT < 3 || b.seen?.who === b.foe && time - b.seen.t < 1.5) && slotOpen(b, b.foe) ? b.foe : null;
+    forget(b);
+    const keep = b.foe && b.foe.state === 'in' && (time - b.hurtT < 3 || b.mem?.get(b.foe)?.seenT > time - 1.5) && slotOpen(b, b.foe) ? b.foe : null;
     const sight = calm(b) ? CALM.sight : HUNT.sight;
     const sight2 = sight * sight, calmHuman2 = VS_HUMAN.calmSight * VS_HUMAN.calmSight, calmBot2 = (CALM.bots ?? CALM.sight) ** 2;
     const hunting = (b.st?.sentries || b.st?.warden) && !b.jobDone;
     b.foe = keep; let fd2 = keep ? dist2(b, keep) : Infinity, sawFoe = false;
-    near(b.x, b.y, Math.max(sight, SEAL.sight + 60), o => {
+    // perception: everything in view (or that just shot it) within sight is remembered, whether it fights it or not
+    const see = Math.max(HUNT.sight, SEAL.sight + 60), see2 = see * see;
+    near(b.x, b.y, see, o => {
       if (o.state !== 'in' || o === b) return;
-      const d2 = dist2(b, o);
+      const d2 = dist2(b, o), shotMe = o === b.lastHurtBy && time - b.hurtT < 3;
+      if (d2 >= see2 || !(shotMe || inView(b, o)) || blocked(b, o)) return;
+      remember(b, o, o.x, o.y, 'seen');
+      if (o === keep) sawFoe = true;
       if (d2 >= fd2) return;
       if (o.sentry) {
         const sLim = (b.st?.sentries || (b.st?.warden && o.elite)) && hunting ? sight : 200;
-        if ((o.tgt === b || d2 < sLim * sLim) && (o.tgt === b && time - b.hurtT < 3 || inView(b, o)) && !blocked(b, o)) { b.foe = o; fd2 = d2; sawFoe = true; }
+        if (o.tgt === b || d2 < sLim * sLim) { b.foe = o; fd2 = d2; sawFoe = true; }
       } else {
         const lim2 = !calm(b) ? sight2 : asBot(o) ? Math.min(sight2, calmBot2) : calmHuman2;
-        if (d2 < lim2 && slotOpen(b, o) && !spared(o, b) && (inView(b, o) || o === b.lastHurtBy && time - b.hurtT < 3) && !blocked(b, o)) { b.foe = o; fd2 = d2; sawFoe = true; }
+        if (d2 < lim2 && slotOpen(b, o) && !spared(o, b)) { b.foe = o; fd2 = d2; sawFoe = true; }
       }
     });
     if (random() < 0.15) b.strafe = -b.strafe;
-    // memory: where the rig we're after was last seen; and once hunting, a gunshot within earshot is worth a look
+    // hearing: a gunshot within earshot is remembered as where its shooter was (for a bot with an ear for it)
     const st = b.st || STYLES.looter;
-    if (b.foe && (sawFoe || !blocked(b, b.foe))) b.seen = { x: b.foe.x, y: b.foe.y, t: time, who: b.foe };
-    else if ((st.hear || S.does(b.kit.gadget) === 'ear') && (!b.seen || time - b.seen.t > 2)) {
-      const ear = S.does(b.kit.gadget) === 'ear' ? Math.max(500, st.hear * 2) : st.hear, ear2 = ear * ear;
-      let shot = null, sd2 = ear2;
+    if (st.hear || S.does(b.kit.gadget) === 'ear') {
+      const ear = S.does(b.kit.gadget) === 'ear' ? Math.max(500, st.hear * 2) : st.hear;
       noiseGrid.each(b.x, b.y, ear, n => {
-        if (!n.who || n.who === b || n.who.sentry || n.who.state !== 'in' || (calm(b) && !asBot(n.who))) return;
-        const d2 = dist2(n, b);
-        if (d2 < sd2 && slotOpen(b, n.who)) { sd2 = d2; shot = n; }
+        if (!n.who || n.who === b || n.who.sentry || n.who.state !== 'in' || dist2(n, b) > ear * ear) return;
+        const r = b.mem?.get(n.who);
+        if (!r || r.t < n.t) remember(b, n.who, n.x, n.y, 'heard');
       });
-      if (shot) b.seen = { x: shot.x, y: shot.y, t: time, who: shot.who };
     }
+    // the lead it would follow: the foe's own record, or the freshest rig it remembers and hasn't checked since
+    b.seen = b.foe ? b.mem?.get(b.foe) || remember(b, b.foe, b.foe.x, b.foe.y, 'seen') : lead(b);
   }
-  function hunt(b) {   // no one in sight, but we know (or heard) where someone was: go there, for a while
-    const st = b.st || STYLES.looter, s = b.seen;
-    if (!st.chase || !s || time - s.t > st.chase || s.who.state !== 'in' || calm(b) && !asBot(s.who) && time - b.hurtT > 3) return false;
-    if (dist(b, s) < 30) { b.seen = null; return false; }
+  function lead(b) {
+    const st = b.st || STYLES.looter; let best = null, bs = -Infinity;
+    if (!st.chase || !b.mem) return null;
+    for (const r of b.mem.values()) {
+      const o = r.who, age = time - r.t;
+      if (o.sentry || age > st.chase || r.checked >= r.t || !slotOpen(b, o) || spared(o, b) || calm(b) && !asBot(o) && time - b.hurtT > 3) continue;
+      const s = -age * 100 - dist(b, r) * 0.3 + (r.how === 'seen' ? 60 : 0);
+      if (s > bs) { bs = s; best = r; }
+    }
+    return best;
+  }
+  function hunt(b) {   // no one in sight, but it remembers where someone was (seen or heard): go there, for a while
+    const s = b.seen;
+    if (!s || s.who.state !== 'in') return false;
+    if (dist(b, s) < 30) { s.checked = s.t; b.seen = lead(b); return false; }   // nobody here now: the next lead, if any
     navTo(b, s); return true;
   }
   const age = b => time - b.born;
@@ -1396,37 +1469,32 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     }
   }
   function flee(b) {
-    const f = b.foe;
-    if (!f || f.state !== 'in') return false;
-    if (b.holding && time - b.holding.t > EXTRACT * 0.5) return false;   // the lift is half way here: hold on
-    const mine = b.hp + b.ar, fleeAt = (b.st || HUNT).flee;
-    const losing = mine < fleeAt && f.hp + f.ar > mine, early = calm(b) && mine < CALM.flee;
-    const shy = b.st?.shy && !b.jobDone && !f.sentry && dist(b, f) < (b.hold?.name === 'flee' ? 320 : 260);
-    if (!losing && !early && !shy) return false;
-    const d = dist(b, f) || 1;
+    const f = foeIn(b);
+    if (!f) return false;
+    // away from what it's running from: the foe, and anything else it remembers close by (fresher counts more)
+    let ax = f.x - b.x, ay = f.y - b.y; const fd = Math.hypot(ax, ay) || 1; ax /= fd; ay /= fd;
+    if (b.mem) for (const r of b.mem.values()) {
+      if (r.who === f || time - r.t > MEMORY.wary || dist2(r, b) > MEMORY.near * MEMORY.near || (r.who.sentry && !r.who.awake)) continue;
+      const rd = dist(r, b) || 1, w = (1 - (time - r.t) / MEMORY.wary) * 0.7; ax += (r.x - b.x) / rd * w; ay += (r.y - b.y) / rd * w;
+    }
+    const al = Math.hypot(ax, ay) || 1, away = { x: b.x - ax / al * 200, y: b.y - ay / al * 200 };
     b.fled = { x: f.x, y: f.y, t: time };
     if (b.goal) { b.shun = b.goal; b.shunT = time + 10; b.goal = null; }
     // one way out, kept while it still leads away (a fresh spot every tick had it wobbling between two paths)
     const to = b.fleeTo;
-    if (!to || to.from !== f || time > to.t || dist(b, to) < 30 || dist(to, f) < dist(b, f)) b.fleeTo = { ...freeSpot(b.x - (f.x - b.x) / d * 200, b.y - (f.y - b.y) / d * 200, 20), from: f, t: time + 1.5 };
+    if (!to || to.from !== f || time > to.t || dist(b, to) < 30 || dist(to, f) < dist(b, f)) b.fleeTo = { ...freeSpot(away.x, away.y, 20), from: f, t: time + 1.5 };
     navTo(b, b.fleeTo);
     if (time - b.hurtT < 0.6) b.dashReq = true;
     return true;
   }
   function goExtract(b) {   // carrying enough (or been out long enough, or hurt and carrying something): get to a pad
-    const shy = d => b.fled && time - b.fled.t < 10 && dist(d, b.fled) < dist(d, b);
-    const pad = nearPad(b, d => !shy(d));
+    const pad = b.pad;   // (picked by its score: the nearest pad not back toward what it last ran from)
     if (!pad) return false;
     if (pad.call && dist(b, pad) < PAD_R) {   // the lift is coming: hold the pad, near the middle
       const d = dist(b, pad) || 1; b.path = null;
       if (d > PAD_R * 0.5) { b.dx = (pad.x - b.x) / d; b.dy = (pad.y - b.y) / d; } else { b.dx = b.dy = 0; }
       return true;
     }
-    const ride = pad.call && b.salvage > 0 && dist(b, pad) < 350 && dist(b, pad) / SPEED < EXTRACT - (time - pad.call.t) - 1;
-    const want = ride || b.salvage >= b.greed || bagFull(b) || (b.st?.relicOut && b.relics.length > 0) || age(b) > b.life || (b.salvage > 0 && b.hp + b.ar < 50);
-    const going = b.hold?.name === 'extract' && time < b.hold.until && time - b.hurtT > 1;
-    const busy = !going && b.foe && b.foe.state === 'in' && dist(b, b.foe) < (b.act === 'fight' ? 190 : 150);   // (some give, so it doesn't flick between the two)
-    if (!want || busy) return false;
     if (dist(b, pad) > PAD_R * 0.5) navTo(b, pad); else { b.dx = b.dy = 0; b.path = null; }
     return true;
   }
@@ -1470,6 +1538,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   function heat(b, pt) {
     let h = 0;
     if (b.hot) for (const s of b.hot) { const age = time - s.t; if (age < DODGE.memory && dist2(s, pt) < DODGE.wide * DODGE.wide) h += 1 - age / DODGE.memory; }
+    if (b.mem && !(b.st?.sentries && !b.jobDone)) for (const r of b.mem.values()) if (r.who.sentry && dist2(r, pt) < MEMORY.post * MEMORY.post) h += MEMORY.postShun;   // a sentry it has seen about there
     return h * DODGE.shun;
   }
   const LOOK = 1100;   // how far a bot looks for loot
@@ -1512,12 +1581,12 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (b.calmAt === null && time >= b.calm) { b.calmAt = +age(b).toFixed(1); b.calmBy = b.calmBy || (b.calmProg ? 'progress' : 'timer'); }
     look(b);
     b.navGoal = null;   // (navTo sets it again if this think walks somewhere)
-    for (const [name, fn, hold, urgent] of BOT_ACTS) {
-      const h = b.hold && time < b.hold.until ? b.hold : null;
-      if (h && h.name !== name && !(urgent === true || (Array.isArray(urgent) && urgent.includes(h.name)))) continue;
-      if (!fn(b)) { if (h && h.name === name) b.hold = null; continue; }   // (only its own hold: one that doesn't apply doesn't end another's)
-      if (hold && (!h || h.name !== name)) b.hold = { name, until: time + hold };
-      b.act = name; return;
+    const fresh = time - (b.actT ?? -9) < (UTILITY.commit[b.act] || 0);
+    const ranked = BOT_ACTS.map(([name, fn]) => [SCORES[name](b) + (name === b.act ? UTILITY.loyal + (fresh ? UTILITY.fresh : 0) : 0), name, fn]).filter(a => a[0] > 0).sort((x, y) => y[0] - x[0]);
+    for (const [, name, fn] of ranked) {
+      if (!fn(b)) continue;   // (it wanted to but can't just now: the next best)
+      if (name !== b.act) { b.act = name; b.actT = time; }
+      return;
     }
   }
 

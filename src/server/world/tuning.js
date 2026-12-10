@@ -46,6 +46,13 @@ export const T = {
   // unit to path across, against open ground's 1, by way of playing (job: a bot out to down sentries)
   AVOID: { postR: 240, hotR: 140, downed: 20, shelled: 3,
     costs: { hunter: { post: 1.6, hot: 1.2 }, looter: { post: 4, hot: 5 }, camper: { post: 3, hot: 3 }, job: { post: 1, hot: 2 } } },
+  // a bot's memory (what it has seen or heard): a rig's record fades after `rig` s, a sentry's after `sentry`; within
+  // `near` and the last `wary` s it counts as a threat (a fresher one more); loot within `post` of a sentry it has seen
+  // counts as `postShun` x DODGE.shun further off
+  MEMORY: { rig: 12, sentry: 60, near: 380, wary: 6, post: 220, postShun: 0.5 },
+  // a bot's choices (utility scoring): the act it's doing scores `loyal` more, and `fresh` more again for its first
+  // `commit` seconds (so it sees a choice through a moment before changing its mind)
+  UTILITY: { loyal: 0.08, fresh: 0.2, commit: { flee: 1.5, extract: 2.5, fight: 0.8, hunt: 1.5, camp: 2 } },
   SQUAD: { press: 0.45, flankA: 1.7, flanked: 1.1, runner: 700, cut: 150, hurt: 0.4 },
   DODGE: { miss: 0.15, fightMiss: 3, fightReact: 0.45, memory: 60, wide: 380, shun: 450 },
   // bots and shells: the share of rings a bot never sees (x1.5 for a new player, x0.5 a veteran; x fightMiss mid-fight),
