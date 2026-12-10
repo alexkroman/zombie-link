@@ -6,11 +6,12 @@ button { cursor: pointer; transition: filter 0.1s ease, border-color 0.12s ease,
 button:disabled { cursor: default; }
 #game { position: fixed; inset: 0; }
 
-/* ---------- the launch screen's HIDE UI (the eye by the callsign): every panel off the city, just the rig you're watching; SHOW UI brings them back ---------- */
+/* ---------- the launch screen's HIDE UI (the eye by the callsign): every panel off the city, just the rig you're watching; SHOW UI (the same eye, struck through) brings them back ---------- */
 #ui-toggle { z-index: 3; position: fixed; left: 50%; transform: translateX(-50%); bottom: max(14px, calc(env(safe-area-inset-bottom) + 10px)); display: none;
-  min-height: 32px; padding: 3px 12px; font: bold 11px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.8px;
-  color: #e8b830; background: #16120db8; border: 2px solid #3a2c1c; box-shadow: 3px 3px 0 #000; }
-body.ui-off #ui-toggle { display: block; }
+  width: 36px; height: 36px; padding: 0; place-items: center;
+  color: #bfe8ff; background: #16120db8; border: 2px solid #3a2c1c; box-shadow: 3px 3px 0 #000; }
+#ui-toggle svg { width: 18px; height: 18px; }
+body.ui-off #ui-toggle { display: grid; }
 body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !important; }
 
 /* ---------- the start screen: a live feed of the city, the brand on top and the launch panel below ---------- */

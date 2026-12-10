@@ -567,7 +567,7 @@ async function shareCrew() {
   setTimeout(() => { if (Date.now() - crewCopied >= 1900) renderBuilds(); }, 2000);
 }
 // HIDE UI on the launch screen (the eye by WATCHING, or H on a keyboard): every panel off the screen, just the city and
-// the rig you're watching; SHOW UI (or H again) brings them back, and so does dropping into a run.
+// the rig you're watching; SHOW UI (the same eye, struck through, or H again) brings them back, and so does dropping into a run.
 const uiToggle = document.getElementById('ui-toggle');
 let uiOff = false, onViewBand = null;
 function setUiOff(on) {
