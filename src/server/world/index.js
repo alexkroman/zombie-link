@@ -153,7 +153,8 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   // one for a bot out to down sentries for its bounty (posts are where it's going)
   const FILTERS = [{ post: 1, hot: 1 }, ...Object.keys(STYLES).map(k => AVOID.costs[k] || AVOID.costs.looter), AVOID.costs.job];
   const STYLE_FILTER = Object.fromEntries(Object.keys(STYLES).map((k, i) => [k, i + 1])), JOB_FILTER = FILTERS.length - 1;
-  const filterOf = b => b.sentry ? 0 : !b.bot ? 0 : (b.st?.sentries || b.st?.warden) && !b.jobDone ? JOB_FILTER : STYLE_FILTER[b.style] || 0;   // building: the city waiting for its navigation mesh
+  // (a bot making for a vault has chosen to go where its sentry is: it takes the way there that a sentry-hunter would)
+  const filterOf = b => b.sentry ? 0 : !b.bot ? 0 : (b.st?.sentries || b.st?.warden) && !b.jobDone || b.goal?.vault && b.goal.open === false ? JOB_FILTER : STYLE_FILTER[b.style] || 0;   // building: the city waiting for its navigation mesh
   const blocked = (a, b) => S.lineBlocked(phys, a, b);   // can a see b, or is a wall in the way?
   // is o in u's view: close by, all round; further off, only in a cone about the way it faces (its aim). Walls apart
   const viewOf = u => u.sentry ? VIEW[u.elite ? 'warden' : u.kind] || VIEW.watcher : VIEW.bot;
@@ -1190,9 +1191,24 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   // hurt), and after a while (or with a full bag) gets to a pad. A behavior tree picks which each tick; walking
   // anywhere follows a Recast path around the ruins.
   function navTo(b, goal) {
+    b.navGoal = null;
     if (!goal) { b.dx = b.dy = 0; return; }
     let tgt = goal;
-    if (dist2(b, goal) > 900 || S.walkBlocked(phys, b, goal)) {
+    const far = dist2(b, goal) > 900 || S.walkBlocked(phys, b, goal);
+    // a bot hands where it's going to the crowd, and heads for the next corner of the crowd's path; it falls back to a
+    // path of its own while the crowd has none, or has stopped getting it anywhere
+    if (far && b.bot && crowd && time > (b.ownPathT ?? 0)) {
+      b.navGoal = goal;
+      const d = dist(b, goal);
+      if (!b.navProg || dist2(b.navProg.goal, goal) > 1600) b.navProg = { goal: { x: goal.x, y: goal.y }, best: d, t: time };
+      else if (d < b.navProg.best - 3) { b.navProg.best = d; b.navProg.t = time; }
+      if (time - b.navProg.t > 1.5) { b.ownPathT = time + 3; b.navProg = null; b.navGoal = null; b.path = null; }   // getting nowhere: its own path a while
+      else if (b.corner && b.cornerFor === b.navGoal) {
+        const dx = b.corner.x - b.x, dy = b.corner.y - b.y, l = Math.hypot(dx, dy);
+        if (l > 1) { b.dx = dx / l; b.dy = dy / l; b.path = null; return; }
+      }
+    }
+    if (far) {
       const stuck = b.path && time - b.progT > 0.6;
       if (!b.path || dist2(b.pathGoal, goal) > 1600 || (time - b.pathT > 4 && !b.path.length) || stuck) {
         b.path = pathTo(b, goal); b.pathGoal = { x: goal.x, y: goal.y }; b.pathT = time; b.progT = time; b.best = Infinity;
@@ -1203,6 +1219,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       const d = dist(b, tgt);
       if (d < b.best - 3) { b.best = d; b.progT = time; }
     } else b.path = null;
+    if (!b.navGoal) b.navProg = null;
     const dx = tgt.x - b.x, dy = tgt.y - b.y, d = Math.hypot(dx, dy) || 1;
     b.dx = dx / d; b.dy = dy / d;
   }
@@ -1494,6 +1511,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   function botThink(b) {
     if (b.calmAt === null && time >= b.calm) { b.calmAt = +age(b).toFixed(1); b.calmBy = b.calmBy || (b.calmProg ? 'progress' : 'timer'); }
     look(b);
+    b.navGoal = null;   // (navTo sets it again if this think walks somewhere)
     for (const [name, fn, hold, urgent] of BOT_ACTS) {
       const h = b.hold && time < b.hold.until ? b.hold : null;
       if (h && h.name !== name && !(urgent === true || (Array.isArray(urgent) && urgent.includes(h.name)))) continue;
@@ -1761,9 +1779,10 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     // everyone's way, bent round everyone else (crowd.js); then each bot's last word on it (steer)
     if (crowd) {
       const us = [];
-      for (const p of rs) { p.want = { x: p.dx || 0, y: p.dy || 0, s: moveStatsOf(p).base }; p.filter = filterOf(p); us.push(p); }
+      for (const p of rs) { p.want = { x: p.dx || 0, y: p.dy || 0, s: moveStatsOf(p).base }; p.filter = filterOf(p); if (!p.bot) p.navGoal = null; us.push(p); }
       for (const t of sentries) if (t.state === 'in') { t.want = { x: t.dx || 0, y: t.dy || 0, s: SPEED * cfgOf(t).speed }; us.push(t); }
       crowd.step(us, DT);
+      for (const p of rs) if (p.bot) p.cornerFor = p.corner ? p.navGoal : null;
     }
     for (const b of rs) if (b.bot) steer(b);
     for (const p of rs) {   // the same step the phone predicts for its own drone (shared/sim.js)
