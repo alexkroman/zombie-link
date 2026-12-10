@@ -293,7 +293,7 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
       for (const b of Object.values(m.players)) {
         if (b.state !== 'in') { delete seen[b.id]; continue; }
         const h = (seen[b.id] ??= []); h.push({ x: b.x, y: b.y, act: b.act }); if (h.length > 7) h.shift();
-        const onPad = m.pads.some(d => Math.hypot(d.x - b.x, d.y - b.y) < G.PAD_R), busy = h.some(s => ['search', 'fight', 'camp'].includes(s.act)) || (h.every(s => s.act === 'contract') && b.job && b.job.contract && b.job.n > 0);   // (a contract to watch, hold, pull or tie: standing there for its seconds is the job)
+        const onPad = m.pads.some(d => Math.hypot(d.x - b.x, d.y - b.y) < G.PAD_R), busy = h.some(s => ['search', 'fight', 'camp'].includes(s.act)) || (h.filter(s => s.act !== 'contract').length <= 1 && b.job && b.job.contract && b.job.n > 0);   // (a contract to watch, hold, pull, tie or guard: standing there for its seconds is the job, and it's only just set off when it's done)
         if (b.state === 'in' && h.length === 7 && !onPad && !busy && h.every(s => Math.hypot(s.x - b.x, s.y - b.y) < 20)) stuck.push(`seed ${seed} ${b.name} @${m.time | 0}s ${b.act}`);
       }
     }

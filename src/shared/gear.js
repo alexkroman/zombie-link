@@ -379,6 +379,27 @@ export const cargoSlots = cargo => (Array.isArray(cargo) ? cargo.reduce((n, k) =
 export const JOB_IDS = [...Object.values(BOUNTIES).flat().map(b => b.id), ...CONTRACT_STEPS.map(s => s.id)];
 export const bountyById = id => Object.values(BOUNTIES).flat().find(b => b.id === id) || contractStep(id);
 
+// Mission types (LORE.md: Mission types): every bounty and contract step is one of seven, named by the verb its
+// description opens with. A goal says how the server checks it; the type is what the player is asked to do
+export const MISSION_TYPES = ['retrieve', 'record', 'hold', 'deliver', 'guard', 'hunt', 'haul'];
+export const MISSION_VERB = { retrieve: 'RETRIEVE', record: 'RECORD', hold: 'HOLD', deliver: 'DELIVER', guard: 'GUARD', hunt: 'HUNT', haul: 'HAUL' };
+const GOAL_TYPE = { fetch: 'retrieve', scan: 'record', hold: 'hold', leave: 'deliver', escort: 'guard', kills: 'hunt', sentries: 'hunt', warden: 'hunt',
+  banked: 'haul', full: 'haul', relics: 'haul', vaults: 'haul', crates: 'haul', fast: 'haul', unhurt: 'haul', clean: 'haul' };
+export const typeOf = j => (j && GOAL_TYPE[j.goal]) || 'haul';
+for (const j of [...Object.values(BOUNTIES).flat(), ...CONTRACT_STEPS]) j.type = typeOf(j);
+export const MISSIONS = [...Object.values(BOUNTIES).flat(), ...CONTRACT_STEPS];
+// AUTO's pick for a launch: the next type after the last one it picked that has something on offer (the types take
+// turns), and of that type the one nearest the tier that suits the rig
+export function autoPick(offers, lastType = '', tier = 0) {
+  if (!offers.length) return null;
+  const i0 = MISSION_TYPES.indexOf(lastType) + 1;
+  for (let k = 0; k < MISSION_TYPES.length; k++) {
+    const ty = MISSION_TYPES[(i0 + k) % MISSION_TYPES.length], pool = offers.filter(o => typeOf(o) === ty);
+    if (pool.length) return pool.reduce((a, b) => (Math.abs(b.tier - tier) < Math.abs(a.tier - tier) ? b : a));
+  }
+  return offers[0];
+}
+
 // Workshop crafting & dismantling (Destiny 2 pattern resonance + ARC Raiders stash)
 export const STARTER_BLUEPRINTS = ['rifle', 'chorus'];
 const EXOTIC_GEAR = new Set(['rail', 'frag', 'nailer', 'bouncer', 'greeting', 'pod', 'spear', 'echo']);

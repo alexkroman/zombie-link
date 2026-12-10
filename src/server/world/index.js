@@ -150,7 +150,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const Recast = getRecast();
     phys = S.makeWorld(walls);
     for (const p of [...Object.values(players), ...sentries]) p.col = p.state === 'in' ? S.addDrone(phys, p.x, p.y, p) : null;
-    if (C && C.hauler && C.hauler.on) { C.hauler.col = S.addDrone(phys, C.hauler.x, C.hauler.y, C.hauler); C.hauler.col.r = CT.HAULER.r; }
+    if (C) for (const h of C.bodies()) { h.col = S.addDrone(phys, h.x, h.y, h); h.col.r = h.ward ? CT.WARD.r : CT.HAULER.r; }
     if (nav) { nav.destroy(); navMesh.destroy(); }
     if (bytes) navMesh = Recast.importNavMesh(bytes).navMesh;
     else {
@@ -352,7 +352,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       if (W && W.mag) { src.ammo = Math.min(W.mag, (src.ammo || 0) + Math.ceil(W.mag * 0.35)); src.reloadT = 0; }
     }
   }
-  const hurt = (r, d, src, shred) => (r.hauler ? C.hurtHauler(r, d, src) : r.sentry ? damageSentry(r, d, src) : damageRaider(r, d, src, shred));
+  const hurt = (r, d, src, shred) => (r.hauler || r.ward ? C.hurtHauler(r, d, src) : r.sentry ? damageSentry(r, d, src) : damageRaider(r, d, src, shred));
   // drain: a hit heals its shooter. TRANSFUSE (drain and shred on one gun): what's left once health is full mends armor
   const drainTo = (src, b, d) => {
     if (!src || !b.drain || src.state !== 'in') return;
@@ -1516,14 +1516,14 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   const crand = seeded(seed ^ 0x5eed1e55);   // the contracts' own draw, so the rest of the world's stays as it was
   const C = makeContracts({
     random: crand, time: () => time, get half() { return half; }, districts: () => districtsOf, crates: () => crates, items: () => items,
-    field: () => rs, warden: () => sentries.find(t => t.elite && t.state === 'in') || null, closing: () => !!evac,
+    field: () => rs, sentries: () => sentries, warden: () => sentries.find(t => t.elite && t.state === 'in') || null, closing: () => !!evac,
     freeSpot: (x, y, pad) => freeSpot(x, y, pad, crand), pathTo, blocked: (a, b) => blocked(a, b), say, event: e => events.push(e), bountyCheck,
     addItem: (x, y, k, v, src) => addItem(x, y, k, v, src || ''), takeId: () => sentryIds.take(),
     noise: (at, who = null) => noise.push({ x: at.x, y: at.y, t: time, who, loud: SEAL.call }),
     addDrone: h => (phys ? S.addDrone(phys, h.x, h.y, h) : null), removeDrone: col => { if (phys) S.removeDrone(phys, col); },
     moveDrone: (h, dx, dy, speed, dt) => (phys && h.col ? S.moveDrone(phys, h.col, h.x, h.y, dx, dy, speed, dt, half) : { x: h.x + dx * speed * dt, y: h.y + dy * speed * dt }),
     bagFree: p => bagCapOf(p) - bagUsed(p),
-    // the Seal sends n sentries at the hauler, from out of every rig's sight; they go home a while after it's gone
+    // the Seal sends n sentries at the hauler (or a ward), from out of every rig's sight; they go home a while after it's gone
     ambush: (h, n) => {
       if (!withSeal) return 0;
       let k = 0;
@@ -1710,7 +1710,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     get seed() { return seed; }, get deal() { return deal; }, get shift() { return shift(); }, get time() { return time; }, set time(t) { time = t; }, get feed() { return feed; }, get size() { return size; },
     get contracts() { return C; }, get marks() { return C.marks(); },
     get events() { return events; }, takeLives() { const l = lives; lives = []; return l; }, takeCalls() { const c = calls; calls = []; return c; }, get phys() { return phys; }, humans,
-    near, nearestRig, population, evacuate, addPlayer, removePlayer, dispose, start, startOffThread, update, deploy, damageRaider, equip, input, info, extract,
+    near, nearestRig, population, evacuate, addPlayer, removePlayer, dispose, start, startOffThread, update, deploy, damageRaider, damageSentry, openCrate, equip, input, info, extract,
   };
 }
 

@@ -434,17 +434,19 @@ let drawerOpen = false;
 const jobs = { human: '', visitor: '' }; try { Object.assign(jobs, obj(localStorage.rjobs)); } catch {}
 let jobsOf = 0;   // the buyers' shift (state.shift): their offers change every few minutes
 let deal = 0;   // the world's start in the bounty draw (state.deal): offers are for deal + jobsOf
-// AUTO (the default): each launch takes the bounty that suits where you are, as bots do by their stage: easy for a new
+// AUTO (the default): each launch takes the next mission type in turn (S.autoPick: RETRIEVE, RECORD, HOLD, DELIVER, GUARD,
+// HUNT, HAUL), of what's on offer, at the tier that suits where you are, as bots do by their stage: easy for a new
 // operator, medium a few days in, hard for a veteran. Picking one yourself turns it off; AUTO-PICK turns it back on
 let jobAuto = true; try { if (localStorage.rjobauto === '0') jobAuto = false; } catch {}
+let autoType = ''; try { autoType = localStorage.rautotype || ''; } catch {}   // the type AUTO last launched on: the next launch takes the next type
 let missionOpen = false;
 const autoTier = () => (plate >= 6 || archive.length >= 16 ? 2 : plate >= 2 || archive.length >= 4 ? 1 : 0);
 const job = () => {
   const st = !jobAuto && S.stepFor(jobs[side], side);
   if (st && contractReady(st)) return st;   // a contract step (only ever picked by hand)
   if (!jobAuto) return S.bountyFor(jobs[side], side, deal + jobsOf);
-  const ls = S.bountiesOn(deal + jobsOf, side);
-  return ls.find(b => b.tier === autoTier()) || ls[0];
+  const ls = S.bountiesOn(deal + jobsOf, side), steps = S.contractsOn(side, cprog, archive.length).filter(x => x.step && !x.locked).map(x => x.step);
+  return S.autoPick([...ls, ...steps], autoType, autoTier()) || ls[0];
 };
 const setJobAuto = on => { jobAuto = on; try { localStorage.rjobauto = on ? '1' : '0'; } catch {} };
 // your rival (the rig that last downed you: down it for REVENGE_PAY) and your wreck (where you went down: your dropped
@@ -605,7 +607,7 @@ function renderBuilds() {
       ${offered.map(b => html`<button class="job ${!jobAuto && pickedJob.id === b.id ? 'on' : ''}" @pointerdown=${tap(() => { setJobAuto(false); missionOpen = false; pickJob(b.id); })}>
           <b>${b.name}</b>${tierTag(b)}<span>${b.desc}</span>
         </button>`)}
-      <button class="job-auto ${jobAuto ? 'on' : ''}" @pointerdown=${tap(() => { setJobAuto(true); missionOpen = false; pickJob(jobs[side]); })}>AUTO-PICK: THE ONE THAT SUITS YOUR RIG, EACH LAUNCH</button>
+      <button class="job-auto ${jobAuto ? 'on' : ''}" @pointerdown=${tap(() => { setJobAuto(true); missionOpen = false; pickJob(jobs[side]); })}>AUTO-PICK: A NEW KIND OF MISSION EACH LAUNCH, AT YOUR RIG'S TIER</button>
       ${board.length ? html`<div class="jobs-head">CONTRACTS</div>` : nothing}
       ${board.map(({ c, step, locked }) => locked
         ? html`<div class="job contract locked"><b>${c.name}<i>${c.giver}</i></b><span>OPENS AT ${c.from} RELICS</span></div>`
@@ -718,7 +720,8 @@ function launch() {
   if (!room || launching) return;
   const self = meState(); if (self && self.s === 'in') return;
   launching = true; renderBuilds();
-  room.send('job', { id: job().id }); room.send('launch', {});
+  const j = job(); room.send('job', { id: j.id }); room.send('launch', {});
+  if (jobAuto) { autoType = S.typeOf(j); try { localStorage.rautotype = autoType; } catch {} }
   setTimeout(() => { if (launching) { launching = false; renderBuilds(); } }, 5000);   // (in case it never went)
 }
 function pickSide(id) {
@@ -834,18 +837,18 @@ function contractMarks(st, self, map = false) {
   const out = [], near = [];
   for (const m of st.marks) {
     if (m.k === 'cargo') { if (m.v !== me && (map || Math.hypot(m.x - self.x, m.y - self.y) < 2600)) out.push(m); continue; }
-    if (map && (m.k === 'hauler' || (m.k === 'relay' && m.on))) { out.push(m); continue; }
+    if (map && (m.k === 'hauler' || m.k === 'ward' || (m.k === 'relay' && m.on))) { out.push(m); continue; }
     if (k && !mine && m.k === k) near.push(m);
   }
   near.sort((a, b) => Math.hypot(a.x - self.x, a.y - self.y) - Math.hypot(b.x - self.x, b.y - self.y));
   return [...out, ...(k === 'relay' ? near : near.slice(0, 1))];
 }
-const markCol = (m, blink) => (m.k === 'cargo' ? (blink ? '#ffffff' : '#7fe0ff') : m.k === 'hauler' ? (m.on && blink ? '#ff5a3a' : '#7fc8ff')
+const markCol = (m, blink) => (m.k === 'cargo' ? (blink ? '#ffffff' : '#7fe0ff') : m.k === 'hauler' || m.k === 'ward' ? (m.on && blink ? '#ff5a3a' : '#7fc8ff')
   : m.k === 'relay' && m.on ? (blink ? '#ffffff' : '#7fe0ff') : '#bfe8ff');
 // what the ring round your rig is counting (state cp): your contract step's action, or the crate at the east door
 const atMark = (self, k, r) => !!room && [...room.state.marks].some(m => m.k === k && Math.hypot(m.x - self.x, m.y - self.y) < r);
 const cpLabel = (j, self) => (!j || !j.contract || jobDone || atMark(self, 'crate', 60) && !(j.goal === 'leave' && j.at === 'crate') ? 'THE CRATE'
-  : { scan: 'WATCHING', fetch: 'PULLING THE RECORDER', hold: 'HOLDING THE RELAY', leave: j.at === 'crate' ? 'LEAVING THE THREAD' : 'TYING THE CORD' }[j.goal] || 'WORKING');   // standing lost with each buyer for downing a hauler (LORE.md: Contracts)
+  : { record: 'RECORDING', retrieve: 'PULLING IT', hold: 'HOLDING', deliver: j.at === 'crate' ? 'LEAVING THE THREAD' : j.at === 'wreck' ? 'TYING THE CORD' : 'DELIVERING', guard: 'GUARDING' }[S.typeOf(j)] || 'WORKING');   // standing lost with each buyer for downing a hauler (LORE.md: Contracts)
 let toast = null;   // { text, color, act: { label, fn } | null, until }
 const showToast = (text, color, act = null, ms = 4000) => { toast = { text, color, act, until: performance.now() + ms }; };
 // taken by itself: a gun mod you walk up to goes onto an empty mount (UNDO takes it off and puts it down), and with
@@ -1646,6 +1649,10 @@ class Battle {
         sortables.push({ y: m.y / U, fn: () => { fillR(c, X - 9, Y + 3, 18, 2, '#000', 0.5); drawSpr(haulerSpr(water, hurt), X, Y + 4); } });
         tags.push([X, Y - 16, m.n, water ? '#7fc8ff' : '#e8a040']);
         fillR(c, X - 9, Y - 11, 19, 3, '#0b0a08'); fillR(c, X - 8, Y - 10, Math.max(1, Math.round(17 * m.v / 100)), 1, m.v < 30 ? '#ff5a3a' : '#8ce36a');
+      } else if (m.k === 'ward') {   // a site a guard set running: a pulsing ring and its health
+        c.globalAlpha = 0.35 + 0.25 * Math.sin(now / 160); c.strokeStyle = m.on ? '#ff5a3a' : '#7fc8ff'; c.beginPath(); c.arc(X, Y, 40 / U, 0, 6.283); c.stroke(); c.globalAlpha = 1;
+        tags.push([X, Y - 20, `${m.n}: RUNNING`, '#7fc8ff']);
+        fillR(c, X - 9, Y - 15, 19, 3, '#0b0a08'); fillR(c, X - 8, Y - 14, Math.max(1, Math.round(17 * m.v / 100)), 1, m.v < 30 ? '#ff5a3a' : '#8ce36a');
       } else if (m.k === 'relay') {
         sortables.push({ y: m.y / U, fn: () => drawSpr(relaySpr(m.on && Math.floor(now / 200) % 2 === 0), X, Y + 2) });
         if (m.on) { c.globalAlpha = 0.5; c.strokeStyle = '#7fe0ff'; c.beginPath(); c.arc(X, Y, 60 / U, 0, 6.283); c.stroke(); c.globalAlpha = 1; }
