@@ -17,7 +17,7 @@ export const CRIT = { mult: 1.6, core: 5 };
 // near a wall; flank: the shot comes from the rear arc (the cosine of half of it)
 export const CRIT_AT = { sustain: { hits: 4, gap: 0.6 }, close: 160, far: 250, pinned: 20, flank: 0.5 };
 // flinch: a hit throws your aim off, up to FLINCH.spread more spread, gone FLINCH.time seconds later
-export const FLINCH = { spread: 0.085, time: 0.45 };
+export const FLINCH = { spread: 0.13, time: 0.45 };
 
 // extraction: stand on an open pad and the lift is called; everyone is told, and every rig still on the pad EXTRACT
 // seconds later leaves the city (a hit doesn't stop it: hold the pad)
