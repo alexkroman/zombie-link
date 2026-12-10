@@ -65,9 +65,9 @@ export function moveStatsOf(p) {
   return p._ms;
 }
 
-export const worth = (p, key, tier = 1) => (key ? GEAR[key].score + (S.clampTier(tier) - 1) * 1.5 + ((p.likes && p.likes[key]) || 0) : 0);
+export const worth = (p, key, tier = 1) => (key ? S.gearPower(key, tier) / 100 + ((p.likes && p.likes[key]) || 0) : 0);   // (the loot card's POWER)
 export const better = (p, key, tier = 1) => worth(p, key, tier) > worth(p, p.kit[GEAR[key].slot], p.tiers && p.tiers[GEAR[key].slot]);
-export const modWorth = (p, id) => (S.MODS[id] ? S.MODS[id].score + ((p.modLikes && p.modLikes[id]) || 0) : 0);
+export const modWorth = (p, id) => (S.MODS[id] ? S.modPower(id) / 100 + ((p.modLikes && p.modLikes[id]) || 0) : 0);
 export function betterMod(p, id) {
   if (!S.MODS[id]) return { ok: false, slot: 0 };
   const cur = p.kit.mods || [];

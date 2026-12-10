@@ -5,8 +5,10 @@ import {
   CRIT,
   CRIT_AT,
   FAR,
+  ENERGY_LEVELS,
   MAX_RIG_MODS,
   OFFER,
+  PLATING,
   REACH,
   SPEED,
   TIERS,
@@ -424,6 +426,35 @@ export function rigModEffects(mods) {
     if (m.surge) e.surge = true;
   }
   return e;
+}
+
+// ---------- one number per piece, and the next thing to buy ----------
+// POWER: how much a piece is worth having, as one number: its score, +1.5 for each Mk past Mk I, x100. Bots weigh gear
+// by the same number (worth in server/world/helpers.js), so the loot card's verdict and a bot's choice agree. Crate guns
+// and armor are tuned to be even with each other (npm run duels), so a found piece is a sidegrade of another found
+// piece: a sidearm is the weakest, a Mk up or a Warden piece stronger
+export const gearPower = (id, tier = 1) => (GEAR[id] ? Math.round((GEAR[id].score + (clampTier(tier) - 1) * 1.5) * 100) : 0);
+export const modPower = id => (MODS[id] ? Math.round(MODS[id].score * 100) : 0);
+// the permanent upgrades open to a player, cheapest first: the order tools/economy.js has its average operator buy in
+// (each run, the cheapest it can afford whose step before it is bought). items: the locker gear worth a Mk up (the
+// launch screen passes what's in the loadout, so it doesn't suggest spending on a spare)
+export function upgradeOptions({ plate = 0, bench = 0, owned = [], items = [] } = {}) {
+  const out = [];
+  const p = PLATING[plate];
+  if (p) out.push({ kind: 'plating', salvage: p.cost, cores: 0, ar: p.ar - (plate ? PLATING[plate - 1].ar : 0) });
+  const e = ENERGY_LEVELS[bench + 1];
+  if (e) out.push({ kind: 'energy', salvage: e.salvage, cores: e.cores, cap: e.cap });
+  for (const [id, m] of Object.entries(RIG_MODS)) if (m.unlock && !owned.includes(id)) out.push({ kind: 'rigmod', id, salvage: m.unlock.salvage, cores: m.unlock.cores });
+  for (const it of items) {
+    const up = it && GEAR[it.id] && upgradeCost(it.tier);
+    if (up) out.push({ kind: 'upgrade', uid: it.uid, id: it.id, tier: clampTier(it.tier) + 1, salvage: up.salvage, cores: up.cores });
+  }
+  return out.sort((a, b) => a.salvage - b.salvage || a.cores - b.cores);
+}
+// the one to suggest: the cheapest you can afford now, else the cheapest to save for
+export function nextUpgrade(opts, stash = 0, cores = 0) {
+  const ls = upgradeOptions(opts);
+  return ls.find(s => s.salvage <= stash && s.cores <= cores) || ls[0] || null;
 }
 
 export const speedOf = (kit, stim, recoil, extra = null) => {

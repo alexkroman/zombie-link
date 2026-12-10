@@ -53,6 +53,7 @@ export const MoveInput = schema({
 
 // ---------- Zod validators for client messages ----------
 export const Equip = z.object({ id: z.number().int().positive(), slot: z.number().int().min(0).max(MOD_SLOTS - 1).optional() });
+export const Drop = z.object({ mod: z.number().int().min(0).max(MOD_SLOTS - 1) });   // take a gun mod off and put it down (undo an auto-fit)
 export const Name = z.object({ name: z.string().max(40) });
 export const Build = z.object({ id: z.enum(Object.keys(BUILDS)) });
 export const Side = z.object({ id: z.enum(['human', 'visitor']) });
