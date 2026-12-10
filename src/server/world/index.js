@@ -13,12 +13,13 @@ import {
 import { init, getRecast, generateCityWalls, navGeometry } from './city.js';
 import { botProfile } from './ladder.js';
 import { makeCrowd } from './crowd.js';
+import { plan, roles, goalOf } from './squad.js';
 
 const { TICK, STEP: DT, EXTRACT, PAD_R, STACK, POCKET, SPEED, RAIDER_R, SLOTS, GEAR, BUILDS, RELICS, PERKS, seeded } = S;
 const {
   BOT_LEAD, BOT_ACQUIRE, BOT_SPREAD, BOT_CALM, CALM, HUNT, CALM_BREAK, VS_HUMAN, CRATE_SALVAGE, DMG, SEAL_DMG,
   SEAL, WARDEN, GEAR_CHANCE, MAT_CHANCE, MOD_CHANCE, VAULT_SHARE, VAULT_TIME, VAULT_SALVAGE, VAULT_BIAS, BOT_GREED,
-  CRATE_AREA, STYLES, COVER_AT, PADS, DODGE,
+  CRATE_AREA, STYLES, COVER_AT, PADS, DODGE, SQUAD,
 } = T;
 
 const HZ = Math.round(1 / DT);   // steps a second
@@ -869,7 +870,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       if (k === 2 && f) strike(t, f.x + vx * (L.delay + L.pair), f.y + vy * (L.delay + L.pair), L.delay + L.pair, L.r, L.dmg);
       else if (k === 2) strike(t, x + Math.cos(a2) * L.r * 1.3, y + Math.sin(a2) * L.r * 1.3, L.delay + L.pair, L.r, L.dmg);
     }
-    noise.push({ x: t.x, y: t.y, t: time, who: t });
+    noise.push({ x: t.x, y: t.y, t: time, who: t }); t.lobAt = time;
     t.lobT = time + L.every * rand(0.85, 1.15) * (k !== 1 ? L.salvo || 1 : 1);
   }
   // ---------- the Seal's moves ----------
@@ -944,6 +945,46 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     }
     t.dx = t.dy = 0;
   }
+  // ---------- the Seal's squads (squad.js) ----------
+  // every half second: the sentries on each rig are a squad; read the facts, plan, hand out roles
+  function flankSpot(t, f, sq, cfg) {   // round the rig from where the squad's pinning gun stands, on this one's side
+    const a = sq.pinA + t.flank * SQUAD.flankA, r = cfg.W.range * 0.7;
+    const at = { x: f.x + Math.cos(a) * r, y: f.y + Math.sin(a) * r };
+    return inWall(at.x, at.y, RAIDER_R + 4) ? freeSpot(at.x, at.y, 20) : at;
+  }
+  function planSquads() {
+    const by = new Map();
+    for (const t of sentries) {
+      t.role = null;
+      if (t.state !== 'in' || !t.awake) continue;
+      const r = t.tgt && t.tgt.state === 'in' ? t.tgt : t.spotted && t.spotted.state === 'in' ? t.spotted : null;
+      if (r) { if (!by.has(r)) by.set(r, []); by.get(r).push(t); }
+      else t.squad = null;
+    }
+    for (const [r, ms] of by) {
+      if (ms.length < 2) { ms[0].squad = null; continue; }
+      const kindOf = t => t.elite ? 'warden' : t.kind;
+      const guns = ms.filter(t => t.kind !== 'mortar'), sight = t => t.tgt === r && !blocked(t, r) && dist(t, r) < cfgOf(t).W.range * 1.1;
+      const pins = guns.filter(t => t.kind !== 'hound' && sight(t));
+      const pin = pins.sort((a, b) => dist(a, r) - dist(b, r))[0] || guns.filter(sight)[0];
+      const pinA = pin ? Math.atan2(pin.y - r.y, pin.x - r.x) : Math.atan2(ms[0].y - r.y, ms[0].x - r.x);
+      const flanked = guns.some(t => t !== pin && sight(t) && Math.abs(Math.atan2(Math.sin(Math.atan2(t.y - r.y, t.x - r.x) - pinA), Math.cos(Math.atan2(t.y - r.y, t.x - r.x) - pinA))) > SQUAD.flanked);
+      const shelled = strikes.some(k => ms.includes(k.own) && dist2(k, r) < 200 * 200) || ms.some(t => t.kind === 'mortar' && time - (t.lobAt ?? -9) < 3);
+      const pad = r.salvage > 0 ? nearPad(r) : null;
+      const runner = !!pad && (r.bot ? r.act === 'extract' : dist(r, pad) < SQUAD.runner);
+      const cutAt = pad ? (() => { const d = dist(r, pad) || 1, k = Math.min(SQUAD.cut, d * 0.5); return freeSpot(r.x + (pad.x - r.x) / d * k, r.y + (pad.y - r.y) / d * k, 20); })() : null;
+      const prev = ms.find(t => t.squad?.rig === r)?.squad;
+      const cut = !!cutAt && ms.some(t => prev?.roles?.get(t.id) === 'cut' && dist(t, cutAt) < 60);
+      let hp = 0, hpMax = 0; for (const t of ms) { hp += t.hp; hpMax += t.hpMax; }
+      const crew = { size: ms.length, gunners: guns.filter(t => t.kind !== 'hound').length, hounds: guns.filter(t => t.kind === 'hound').length,
+        mortars: ms.length - guns.length, runner, hurt: !ms.some(t => t.elite) && hp < hpMax * SQUAD.hurt };
+      const facts = { pinned: !!pin, flanked, shelled, cut };
+      const steps = plan(facts, goalOf(crew), crew) || [];
+      const rs = roles(steps, ms.map(t => ({ id: t.id, kind: kindOf(t), sight: sight(t) ? 1 : 0, d: dist(t, r), cutD: cutAt ? dist(t, cutAt) : undefined })));
+      const sq = { rig: r, pinA, cutAt, roles: rs, plan: steps.map(a => a.name), facts };
+      for (const t of ms) { t.squad = sq; t.role = rs.get(t.id) || null; }
+    }
+  }
   const turnTo = (from, to, step) => from + clamp(Math.atan2(Math.sin(to - from), Math.cos(to - from)), -step, step);
   function sentryThink(t) {
     if (t.state !== 'in') return;
@@ -978,7 +1019,17 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (lunging) { t.dx = t.mx = t.lungeX; t.dy = t.my = t.lungeY; paceMul = cfg.pounce.speed; t.path = null; }   // a hound's lunge: straight down the line it showed
     else if (t.tgt) {
       const f = t.tgt, d = dist(t, f) || 1, ux = (f.x - t.x) / d, uy = (f.y - t.y) / d;
+      const role = t.elite ? null : t.role, sq = t.squad;
       if (t.chargeT || time < (t.holdT || 0)) { t.dx = t.dy = 0; }   // winding up a move: it stands still
+      else if (role === 'fall') {   // the squad's badly hurt: back off toward the post, still shooting
+        const hx = t.home.x - t.x, hy = t.home.y - t.y, hd = Math.hypot(hx, hy);
+        if (hd > 40) { t.dx = hx / hd * 0.8 - uy * t.strafe * 0.3; t.dy = hy / hd * 0.8 + ux * t.strafe * 0.3; } else { t.dx = -ux; t.dy = -uy; }
+        t.path = null; clearWay(t);
+      } else if (sq && ((role === 'flank' && !cfg.flank) || role === 'cut')) {   // round to its side, or across its way out
+        const at = role === 'cut' ? sq.cutAt : flankSpot(t, f, sq, cfg);
+        if (at && dist(t, at) > 24) { if (S.walkBlocked(phys, t, at)) navTo(t, at); else { const gd = dist(t, at); t.dx = (at.x - t.x) / gd; t.dy = (at.y - t.y) / gd; t.path = null; clearWay(t); } }
+        else { t.dx = -uy * t.strafe * 0.3; t.dy = ux * t.strafe * 0.3; t.path = null; clearWay(t); }   // there: hold it, drifting a little
+      }
       else if (cfg.flank && !hurtBad) {   // hounds: close in from the side, each of a pack its own way round
         const a = Math.atan2(t.y - f.y, t.x - f.x) + t.flank * 0.9, gx = f.x + Math.cos(a) * cfg.flank, gy = f.y + Math.sin(a) * cfg.flank;
         const gd = Math.hypot(gx - t.x, gy - t.y) || 1;
@@ -988,7 +1039,8 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         t.path = null; clearWay(t);
         if (random() < 0.01) t.flank = -t.flank;
       } else {   // hold off at range and drift sideways; badly hurt or too close for a lancer, back away toward the post
-        const want = hurtBad ? cfg.W.range * 1.1 : cfg.keep && d < cfg.keep ? cfg.keep + 60 : cfg.W.range * cfg.W.hold;
+        const press = role === 'press' && !cfg.keep && !cfg.lob;   // (a lancer or a mortar presses by holding where it is)
+        const want = hurtBad ? cfg.W.range * 1.1 : cfg.keep && d < cfg.keep ? cfg.keep + 60 : cfg.W.range * (press ? SQUAD.press : cfg.W.hold);
         const radial = clamp((d - want) / 60, -1, 1), side = cfg.keep ? (time < (t.shiftT || 0) ? 0.9 : 0.25) : 0.6;   // (a lancer that just fired moves off to a new angle)
         t.dx = ux * radial - uy * t.strafe * side; t.dy = uy * radial + ux * t.strafe * side; t.path = null;
         if (radial < 0 && hurtBad) { const hx = t.home.x - t.x, hy = t.home.y - t.y, hd = Math.hypot(hx, hy); if (hd > 40) { t.dx = t.dx * 0.5 + hx / hd * 0.5; t.dy = t.dy * 0.5 + hy / hd * 0.5; } }
@@ -1671,6 +1723,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         else if (p.ar < ms.arMax && dt > R.delay + R.arStagger) p.ar = Math.min(ms.arMax, p.ar + R.arRate * DT);
       }
     }
+    if (tick % 15 === 0) planSquads();
     for (let i = 0; i < sentries.length; i++) sentryThink(sentries[i]);
     landStrikes();
     indexUnits();
