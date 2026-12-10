@@ -386,12 +386,12 @@ export function critReady(me, a, W, target) {
 }
 
 // the drone to lock onto: in range, close to the aim line at angle a, not behind a wall
-export function assistTarget(me, a, range, others, blocked, { prev = null, tap = false } = {}) {
+export function assistTarget(me, a, range, others, blocked, { prev = null, tap = false, scale = 1 } = {}) {
   const fits = (t, win) => {
     const d = Math.hypot(t.x - me.x, t.y - me.y);
     if (d > range || d < 1) return -1;
     const off = angleOff(Math.atan2(t.y - me.y, t.x - me.x), a), side = d * Math.sin(Math.min(off, Math.PI / 2));
-    return off > win.cone || side > win.width ? -1 : side + 0.1 * d;
+    return off > win.cone * scale || side > win.width * scale ? -1 : side + 0.1 * d;
   };
   if (prev && others.includes(prev) && fits(prev, ASSIST.sticky) >= 0 && !blocked(me, prev)) return prev;
   let best = null, bs = Infinity;

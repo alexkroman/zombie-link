@@ -5,7 +5,7 @@ import { ITEM_LIFE } from '../../shared/constants.js';
 export const T = {
   // the world: one city, always running. People launch into it when they like and leave by extracting (or not)
   SIZE: 16000,          // the city is SIZE units on a side (a phone sees 800 across)
-  RIGS: 40,             // rigs bots keep in a simulated city (the balance tools and tests, and the live city when WORLD_RIGS is set)
+  RIGS: 20,             // rigs bots keep in a simulated city (the balance tools and tests, and the live city when WORLD_RIGS is set)
   LIVE_RIGS: 20,        // the live city's floor: bots fill the field up to this many rigs while few people are in it, and step out as people launch
   BOT_BACK: [6, 16],    // seconds before a bot that went down or got out launches again (if it's still wanted)
   BOT_LIFE: [600, 900], // a bot heads for a pad after this long in the city, whatever it carries

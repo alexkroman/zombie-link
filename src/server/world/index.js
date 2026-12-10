@@ -1080,7 +1080,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     b.think = time + 0.25;
     const keep = b.foe && b.foe.state === 'in' && (time - b.hurtT < 3 || b.seen?.who === b.foe && time - b.seen.t < 1.5) && slotOpen(b, b.foe) ? b.foe : null;
     const sight = calm(b) ? CALM.sight : HUNT.sight;
-    const sight2 = sight * sight, calmHuman2 = VS_HUMAN.calmSight * VS_HUMAN.calmSight;
+    const sight2 = sight * sight, calmHuman2 = VS_HUMAN.calmSight * VS_HUMAN.calmSight, calmBot2 = (CALM.bots ?? CALM.sight) ** 2;
     const hunting = (b.st?.sentries || b.st?.warden) && !b.jobDone;
     b.foe = keep; let fd2 = keep ? dist2(b, keep) : Infinity, sawFoe = false;
     near(b.x, b.y, Math.max(sight, SEAL.sight + 60), o => {
@@ -1091,7 +1091,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         const sLim = (b.st?.sentries || (b.st?.warden && o.elite)) && hunting ? sight : 200;
         if ((o.tgt === b || d2 < sLim * sLim) && !blocked(b, o)) { b.foe = o; fd2 = d2; sawFoe = true; }
       } else {
-        const lim2 = asBot(o) || !calm(b) ? sight2 : calmHuman2;
+        const lim2 = !calm(b) ? sight2 : asBot(o) ? Math.min(sight2, calmBot2) : calmHuman2;
         if (d2 < lim2 && slotOpen(b, o) && !blocked(b, o)) { b.foe = o; fd2 = d2; sawFoe = true; }
       }
     });
@@ -1294,12 +1294,15 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const ready = loaded(p, W);
     if ((p.trig || p.pull) && p.cool <= 0 && ready) {
       const tap = p.pull && p.aimA === null;
-      const t = S.assistTarget(p, p.aim, S.REACH + RAIDER_R, foesNear(p, S.REACH + RAIDER_R), blocked, { prev: p.lock && p.lock.state === 'in' ? p.lock : null, tap });
+      const t = S.assistTarget(p, p.aim, S.REACH + RAIDER_R, foesNear(p, S.REACH + RAIDER_R), blocked, { prev: p.lock && p.lock.state === 'in' ? p.lock : null, tap, scale: S.aaWin(W) });
       p.lock = t;
       const crit = p.aimA !== null && !!t && S.isCritLock(p, p.aimA, W, t);
       if (t) {
         const lead = dist(p, t) / W.speed;
-        p.aim = Math.atan2(t.y + (t.y - (t.ly ?? t.y)) / DT * lead - p.y, t.x + (t.x - (t.lx ?? t.x)) / DT * lead - p.x);
+        const on = Math.atan2(t.y + (t.y - (t.ly ?? t.y)) / DT * lead - p.y, t.x + (t.x - (t.lx ?? t.x)) / DT * lead - p.x);
+        // the lock bends the shot onto the target by the gun's aim assistance; a tap (no aim) takes it all
+        const bend = tap ? 1 : S.aaBend(W);
+        p.aim += Math.atan2(Math.sin(on - p.aim), Math.cos(on - p.aim)) * bend;
       }
       fire(p, W, p.aim, t ? dist(p, t) : 0, crit); p.pull = false;
     }
@@ -1324,6 +1327,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     p.acq += DT;
     const t = p.tgt, lead = BOT_LEAD * dist(p, t) / W.speed;
     p.aim = Math.atan2(t.y + (t.y - (t.ly ?? t.y)) / DT * lead - p.y, t.x + (t.x - (t.lx ?? t.x)) / DT * lead - p.x);
+    p.aim += rand(-S.THUMB, S.THUMB) * (1 - S.aaBend(W));   // a bot aims like a thumb, and its gun's assist takes some of the error away
     if (p.acq >= (asBot(t) ? BOT_ACQUIRE : VS_HUMAN.acquire) && p.cool <= 0 && ready) fire(p, W, p.aim, dist(p, t));
   }
   const removeItem = it => { const idx = items.indexOf(it); if (idx >= 0) items.splice(idx, 1); it._gone = true; ver.items++; };

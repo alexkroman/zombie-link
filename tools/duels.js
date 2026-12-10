@@ -95,7 +95,7 @@ function steer(g, walls, p, foe, st, rand, delay) {
   }
   const seen = d <= S.REACH + S.RAIDER_R && !S.lineBlocked(g.phys, p, foe);
   const ready = g.time >= delay;
-  const a = Math.atan2(dy0, dx0) + (rand() - 0.5) * 0.08;
+  const a = Math.atan2(dy0, dx0) + (rand() * 2 - 1) * S.THUMB;   // a thumb's aim; the gun's assist bends some of the error away
   g.input(p, 'input', { dx: mx, dy: my, a, aiming: ready && seen, f: ready && seen });
 }
 

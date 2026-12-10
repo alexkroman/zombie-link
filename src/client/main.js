@@ -645,7 +645,7 @@ let hushed = null;   // { ids: Set, until: time a swap's drop still counts as pa
 let fightT = -1e9;   // the last time you aimed or fired: the card stays out of the way in a fight, and a moment after
 const REACH = 70;   // a little inside the server's 72 (GRAB in game.js), so the button never offers what the server would refuse
 const statsOf = g => !g ? [] : g.slot === 'weapon'
-  ? [['HIT', g.dmg * (g.pellets || 1) + (g.blast ? g.dmg * 0.5 : 0)], ['RATE', g.rate], ['RANGE', g.range], ['AIM', 1 - g.spread * 4], ['MAG', g.mag || 0], ['SPEED', 1 + (g.move || 0)]]   // HIT: one shot, every pellet (a blast counts a bit more: it hits a crowd)
+  ? [['HIT', g.dmg * (g.pellets || 1) + (g.blast ? g.dmg * 0.5 : 0)], ['RATE', g.rate], ['RANGE', g.range], ['AIM', 1 - g.spread * 4], ['ASSIST', g.aa ?? 50], ['MAG', g.mag || 0], ['SPEED', 1 + (g.move || 0)]]   // HIT: one shot, every pellet (a blast counts a bit more: it hits a crowd)
   : g.slot === 'armor' ? [['ARMOR', g.ar], ['SPEED', 1 + (g.move || 0)]] : [];
 const TOP = {};   // the best of each stat in each slot, for the bars
 for (const g of Object.values(GEAR)) for (const [k, v] of statsOf(g)) TOP[g.slot + k] = Math.max(TOP[g.slot + k] || 0, v);
@@ -995,7 +995,7 @@ class Battle {
       others.push(o);
     });
     const prev = this.lock && this.lock.s === 'in' ? this.lock : null;
-    this.lock = phys ? S.assistTarget(sp, aimA, S.REACH + S.RAIDER_R, others, (a, b) => S.lineBlocked(phys, a, b), { prev }) : null;
+    this.lock = phys ? S.assistTarget(sp, aimA, S.REACH + S.RAIDER_R, others, (a, b) => S.lineBlocked(phys, a, b), { prev, scale: S.aaWin(GEAR[self.weapon]) }) : null;
     autoFire = !!this.lock;
   }
 
