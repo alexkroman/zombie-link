@@ -2090,7 +2090,7 @@ class Battle {
             ${myMods.length ? html`<div class="mods">MOD: ${myMods.map(id => S.MODS[id].name).join(' + ')}</div>` : nothing}
             ${activeTraits.length ? html`<div class="tr">${activeTraits.map(t => t.tag).join('  ')}</div>` : nothing}
           </div>
-          <div class="bag-row">${Array.from({ length: cap }, (_, i, _a, safeN = self.relics || matsN ? 1 : Math.ceil(S.POCKET / S.STACK)) => {   // the safe pocket: a relic or material, else its salvage slots
+          <div class="bag-row" style="--per:${cap > 12 ? Math.ceil(cap / 2) : cap}">${Array.from({ length: cap }, (_, i, _a, safeN = self.relics || matsN ? 1 : Math.ceil(S.POCKET / S.STACK)) => {   // the safe pocket: a relic or material, else its salvage slots
             if (i < self.relics) return html`<span class="slot relic ${i === 0 ? 'safe' : ''}"><i></i></span>`;
             if (i < self.relics + matsN) return html`<span class="slot mat ${i === 0 ? 'safe' : ''}"><i></i></span>`;
             if (i >= usedBag - cargoN && i < usedBag) return html`<span class="slot cargo"><i></i></span>`;

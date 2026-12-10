@@ -383,7 +383,7 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #hud .kit .mods { color: #bfe8ff; }
 #hud .kit .tr { color: #7ff0c8; border: none; padding: 0; background: none; font-size: 9px; }
 #hud .bagl { font-size: 9px; }
-#hud .bag-row { display: flex; gap: 2px; margin: 1px 0; }
+#hud .bag-row { display: grid; grid-template-columns: repeat(var(--per, 12), max-content); gap: 2px; margin: 1px 0; }   /* a big bag: two rows */
 #hud .slot { width: 10px; height: 10px; border: 1px solid #5a5248; background: #0b0a08; position: relative; }
 #hud .slot.safe { border-color: #8ce36a; }
 #hud .slot i { position: absolute; left: 1px; right: 1px; bottom: 1px; display: block; background: #e8b830; }

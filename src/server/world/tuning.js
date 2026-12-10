@@ -28,40 +28,73 @@ export const T = {
     camper: { w: 2, calm: 0.8, flee: 45, chase: 2, hear: 350, camp: true },
   },
   COVER_AT: 60,
+  // the Seal's squads (squad.js): pressing in they hold at this share of their gun's range; a flanker goes this far round
+  // (radians) from the squad's pinning gun, and counts as flanking past `flanked`; a rig with salvage this near a pad is
+  // making a run for it, and a cutter stands up to `cut` along its way there; below `hurt` of its health a squad falls back
+  // what a bot or sentry can see: all round within `near`; further off, within `cone` (radians either side) of where it
+  // faces. A bot glances about when standing; a sentry looks round its post; being shot shows them who
+  VIEW: { bot: { cone: 1.9, near: 170 }, watcher: { cone: 1.05, near: 100 }, hound: { cone: 1.4, near: 130 }, lancer: { cone: 0.9, near: 90 },
+    mortar: { cone: 1.2, near: 110 }, warden: { cone: 1.3, near: 130 } },
+  // the AI Director (director.js): damage taken /100 is intensity; past `peak` a rig gets a breather until it drains to
+  // `calm` (it drains `drain` a second once it's gone `quiet` seconds unhurt): no new fights picked with it; over `hush`
+  // its lift is hushed (the Seal doesn't come running for it). Alone `lonely` seconds, a free bot `send` units off is
+  // drawn to loot round it for up to `drift` s (loot counts `pull` x its distance from the rig as further off), until
+  // it's within `met`. `bots`: in a city of only bots it paces the bots, a bot lonely after this many s alone (later than a
+  // person: a bot drawn to another is a fight, and each costs a run, so a bot-only city sends company more sparingly)
+  DIRECTOR: { peak: 0.6, calm: 0.25, hush: 0.35, drain: 0.05, quiet: 4, lonely: 25, send: [500, 3000], drift: 45, pull: 0.8, met: 350, bots: 60 },
+  // danger on the navigation mesh (navareas.js): the ground within `postR` of a live sentry's post, and within `hotR` of
+  // where a rig went down (for `downed` s) or a shell's coming (until `shelled` s after it lands), costs this much per
+  // unit to path across, against open ground's 1, by way of playing (job: a bot out to down sentries)
+  AVOID: { postR: 240, hotR: 140, downed: 20, shelled: 3,
+    costs: { hunter: { post: 1.6, hot: 1.2 }, looter: { post: 4, hot: 5 }, camper: { post: 3, hot: 3 }, job: { post: 1, hot: 2 } } },
+  // a bot's memory (what it has seen or heard): a rig's record fades after `rig` s, a sentry's after `sentry`; within
+  // `near` and the last `wary` s it counts as a threat (a fresher one more); loot within `post` of a sentry it has seen
+  // counts as `postShun` x DODGE.shun further off
+  MEMORY: { rig: 12, sentry: 60, near: 380, wary: 6, post: 220, postShun: 0.5 },
+  // a bot's choices (utility scoring): the act it's doing scores `loyal` more, and `fresh` more again for its first
+  // `commit` seconds (so it sees a choice through a moment before changing its mind)
+  UTILITY: { loyal: 0.08, fresh: 0.2, commit: { flee: 1.5, extract: 2.5, fight: 0.8, hunt: 1.5, camp: 2 } },
+  SQUAD: { press: 0.45, flankA: 1.7, flanked: 1.1, runner: 700, cut: 150, hurt: 0.4 },
+  DODGE: { miss: 0.15, fightMiss: 3, fightReact: 0.45, memory: 60, wide: 380, shun: 450 },
+  // bots and shells: the share of rings a bot never sees (x1.5 for a new player, x0.5 a veteran; x fightMiss mid-fight),
+  // and how much later it sees one mid-fight; where the Seal hurt it it remembers for `memory` s, and loot within `wide`
+  // of there counts as up to `shun` units further off
   // personal space: sentries spawn at least `sentry` apart round a post and drift apart when closer; a moving bot steers
   // round another rig closer than `bot` that it isn't fighting (w: how hard, against its way at 1). Bodies alone only part at touching
-  SPACE: { sentry: 80, pack: 40, bot: 56, w: 0.9 },   // pack: sentries holding the same post (a hound pack) keep this much
+  SPACE: { sentry: 80, pack: 40, w: 0.9 },   // pack: sentries holding the same post (a hound pack) keep this much
   VS_HUMAN: { acquire: 0.75, spread: 0.1, calmSight: 90, crit: 0.6 },
-  CRATE_SALVAGE: [12, 26],
+  CRATE_SALVAGE: [11, 23],
   CRATE_AREA: 160000,
   FILL: 0.16,
   COVER: [240, 5],
-  VAULT_SHARE: 0.08, VAULT_TIME: 4, VAULT_SALVAGE: [26, 52], VAULT_BIAS: 0.5,
+  VAULT_SHARE: 0.065, VAULT_TIME: 4, VAULT_SALVAGE: [26, 52], VAULT_BIAS: 0.5,
   DMG: 4,               // every rig's gun hits this many times its table damage (fights land near Destiny's and Marathon's pace)
   SEAL_DMG: 3,          // the Seal's guns and shells: kept apart, so faster rig fights don't make a sentry a one-shot (a lancer's bolt is 22 x this)
-  BOT_GREED: [900, 1200],
+  BOT_GREED: [1350, 1800],
   BOT_CONTRACT: 0.15,   // how often a bot takes a contract step instead of one of the three bounties (each step weighs this much against a bounty's 1)
   SEAL: { per: 0.7, hp: 280, speed: 0.62, patrol: 0.6, sight: 300, hear: 650, vault: 900, call: 1300, respond: 0.3, acquire: 0.5, guard: 140, leash: 450,
-    W: { range: 280, dmg: 5.5, rate: 1.6, spread: 0.06, speed: 650, hold: 0.6, mag: 8, reload: 2.2 }, salvage: [29, 49], respawn: 45, coreChance: 0.15, answer: 60, link: 650, rally: 4, retreat: 0.35 },
+    W: { range: 280, dmg: 5.5, rate: 1.6, spread: 0.06, speed: 650, hold: 0.6, mag: 8, reload: 2.2 }, salvage: [27, 45], respawn: 45, coreChance: 0.105, answer: 60, link: 650, rally: 4, retreat: 0.35 },
   // the Seal's kinds (SENTRY_KINDS): each overrides SEAL's numbers (and its gun's). w: share of the Seal's posts; pack: how many hold a post.
   // A sentry that sees a rig calls the others within SEAL.link; a hurt one backs off toward its post.
   // Each kind has a pattern of its own, and every big move shows before it lands (a beam, a cone, a ring):
   //   watcher: bursts of `burst.n` with a rest between; after every `fan.every` bursts it stops and sweeps a fan of slow bolts
   //   hound: one of a pack at a time crouches (`pounce.charge`), lunges down the line it showed and fires at the end of it
   //   lancer: after a shot it sidesteps to a new angle; `double.p` of the time a quick, weaker second shot follows
-  //   mortar: its salvos go round: one shell, then one on you and one where you're heading, then a line of them walking through you
+  //   mortar: its salvos go round: a bracket (one on you, one either side across your way), then one on you and one where
+  //   you're heading, then a line of them walking through you. It leads a moving rig, and shells what other sentries see
   SENTRIES: {
     watcher: { w: 5, pack: [1, 1], burst: { n: 3, gap: 0.15, rest: 1.5 },
       fan: { every: 3, charge: 0.7, turn: 2.2, n: 5, gap: 0.16, rest: 1.2, W: { range: 300, dmg: 4, rate: 1, spread: 0.01, speed: 520 } } },
     hound: { w: 2, pack: [2, 3], hp: 110, speed: 0.95, patrol: 0.7, sight: 280, hear: 550, acquire: 0.25, guard: 110, leash: 650, flank: 95,
       pounce: { within: 200, min: 70, charge: 0.45, turn: 0.8, speed: 3.2, steps: 9, cd: [5, 8] },
-      W: { range: 150, dmg: 3.5, pellets: 4, rate: 1.1, spread: 0.2, speed: 620, hold: 0.5, mag: 3, reload: 1.8 }, salvage: [12, 21], coreChance: 0.06 },
+      W: { range: 150, dmg: 3.5, pellets: 4, rate: 1.1, spread: 0.2, speed: 620, hold: 0.5, mag: 3, reload: 1.8 }, salvage: [12, 21], coreChance: 0.04 },
     lancer: { w: 2, pack: [1, 1], hp: 170, speed: 0.5, sight: 390, hear: 600, acquire: 0.2, guard: 70, leash: 380, keep: 230, charge: 0.9, turn: 1.6,
       double: { p: 0.3, charge: 0.4, dmg: 0.45, rest: 0.8 }, shift: 1.1,
-      W: { range: 380, dmg: 22, rate: 0.45, spread: 0.006, speed: 1400, hold: 0.85, mag: 1, reload: 1.4 }, salvage: [36, 55], coreChance: 0.2 },
+      W: { range: 380, dmg: 22, rate: 0.45, spread: 0.006, speed: 1400, hold: 0.85, mag: 1, reload: 1.4 }, salvage: [36, 55], coreChance: 0.14 },
     mortar: { w: 1, pack: [1, 1], hp: 380, speed: 0.3, patrol: 0.4, sight: 300, hear: 900, acquire: 0.3, guard: 50, leash: 280,
-      lob: { range: 560, min: 150, r: 70, dmg: 16, delay: 1.4, every: 3.4, memory: 6, scatter: 45, salvo: 1.3, pair: 0.25, line: { n: 3, step: 80, gap: 0.3 } },
-      W: { range: 170, dmg: 5, rate: 1.4, spread: 0.08, speed: 600, hold: 0.8, mag: 6, reload: 2.4 }, salvage: [46, 72], coreChance: 0.275 },
+      lob: { range: 560, min: 150, r: 84, dmg: 18, delay: 1.15, every: 2.6, memory: 6, scatter: 45, salvo: 1.3, pair: 0.25, lead: 0.6, line: { n: 3, step: 80, gap: 0.3 },
+        bracket: { spread: 1.3, r: 0.9, after: 0.2 } },
+      W: { range: 170, dmg: 5, rate: 1.4, spread: 0.08, speed: 600, hold: 0.8, mag: 6, reload: 2.4 }, salvage: [46, 72], coreChance: 0.19 },
   },
   WARDEN: { hp: 520, speed: 0.48, patrol: 0.55, sight: 340, hear: 750, vault: 1100, call: 1000, acquire: 0.45, guard: 160, leash: 520,
     W: { range: 310, dmg: 7, pellets: 2, rate: 1.15, spread: 0.08, speed: 620, hold: 0.65, mag: 6, reload: 2.5 }, salvage: [39, 59],
