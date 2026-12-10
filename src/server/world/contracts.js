@@ -16,7 +16,7 @@ export const CT = {
   CRATE: { time: 3, r: 46, keep: 3 },   // standing still at the crate this long leaves or takes one thing; it holds 3
   GHOST: { speed: 60, wait: [2, 6] },   // the Exit Four rig: its pace, and how long it stands between walks
   HAULER: { speed: 62, hp: 900, gap: [150, 240], first: [20, 60], escort: 450, spill: 300, r: 18, loud: 2,
-    wave: [3, 14], pack: [2, 3], hurry: [8, 20] },   // the Seal's first pack once a guard shows, then one every 14 s; a guard taken on calls the next run this soon
+    wave: [3, 14], pack: [2, 3], hurry: [8, 20], sealHit: 3 },   // the Seal's first pack once a guard shows, then one every 14 s; a guard taken on calls the next run this soon
   SPOTS: { relay: 3, pumps: 3, sheds: 3, respawn: 40 },
   UNHURT: 0.08,
   BOT_GIVE_UP: 120,     // a bot that hasn't finished its step's errand in this long gives it up and loots instead         // a scan that must go unhurt starts over if a hit landed this recently
@@ -131,6 +131,7 @@ export function makeContracts(ctx) {
   // a hit on the hauler: d damage from src. Returns the damage done
   function hurtHauler(h, d, src) {
     if (!h.on || h.state !== 'in') return 0;
+    if (src && src.sentry && ctx.time() - h.guardT < 1) d *= CT.HAULER.sealHit;
     h.hp -= d; h.hitT = ctx.time();
     if (h.hp > 0) return d;
     ctx.addItem(h.x, h.y, 's', CT.HAULER.spill, 'rig');
