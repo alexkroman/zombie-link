@@ -35,6 +35,12 @@ export const T = {
   // faces. A bot glances about when standing; a sentry looks round its post; being shot shows them who
   VIEW: { bot: { cone: 1.9, near: 170 }, watcher: { cone: 1.05, near: 100 }, hound: { cone: 1.4, near: 130 }, lancer: { cone: 0.9, near: 90 },
     mortar: { cone: 1.2, near: 110 }, warden: { cone: 1.3, near: 130 } },
+  // the AI Director (director.js): damage taken /100 is intensity; past `peak` a rig gets a breather until it drains to
+  // `calm` (it drains `drain` a second once it's gone `quiet` seconds unhurt): no new fights picked with it; over `hush`
+  // its lift is hushed (the Seal doesn't come running for it). Alone `lonely` seconds, a free bot `send` units off is
+  // drawn to loot round it for up to `drift` s (loot counts `pull` x its distance from the rig as further off), until
+  // it's within `met`. `bots`: in a city of only bots, it paces the bots
+  DIRECTOR: { peak: 0.6, calm: 0.25, hush: 0.35, drain: 0.05, quiet: 4, lonely: 25, send: [500, 3000], drift: 45, pull: 0.8, met: 350, bots: true },
   SQUAD: { press: 0.45, flankA: 1.7, flanked: 1.1, runner: 700, cut: 150, hurt: 0.4 },
   DODGE: { miss: 0.15, fightMiss: 3, fightReact: 0.45, memory: 60, wide: 380, shun: 450 },
   // bots and shells: the share of rings a bot never sees (x1.5 for a new player, x0.5 a veteran; x fightMiss mid-fight),

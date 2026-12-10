@@ -14,12 +14,13 @@ import { init, getRecast, generateCityWalls, navGeometry } from './city.js';
 import { botProfile } from './ladder.js';
 import { makeCrowd } from './crowd.js';
 import { plan, roles, goalOf } from './squad.js';
+import { makeDirector } from './director.js';
 
 const { TICK, STEP: DT, EXTRACT, PAD_R, STACK, POCKET, SPEED, RAIDER_R, SLOTS, GEAR, BUILDS, RELICS, PERKS, seeded } = S;
 const {
   BOT_LEAD, BOT_ACQUIRE, BOT_SPREAD, BOT_CALM, CALM, HUNT, CALM_BREAK, VS_HUMAN, CRATE_SALVAGE, DMG, SEAL_DMG,
   SEAL, WARDEN, GEAR_CHANCE, MAT_CHANCE, MOD_CHANCE, VAULT_SHARE, VAULT_TIME, VAULT_SALVAGE, VAULT_BIAS, BOT_GREED,
-  CRATE_AREA, STYLES, COVER_AT, PADS, DODGE, SQUAD, VIEW,
+  CRATE_AREA, STYLES, COVER_AT, PADS, DODGE, SQUAD, VIEW, DIRECTOR,
 } = T;
 
 const HZ = Math.round(1 / DT);   // steps a second
@@ -51,7 +52,8 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   for (const c of Object.values(KINDS)) if (c.double) c.double = { ...c.double, W: { ...c.W, dmg: c.W.dmg * c.double.dmg } };   // a lancer's second shot
   const cfgOf = t => (t.elite ? WARDEN : KINDS[t.kind] || KINDS.watcher);
   const pickKind = (only = null) => { const ks = only || S.SENTRY_KINDS, tot = ks.reduce((a, k) => a + (KINDS[k].w || 0), 0); let x = random() * tot; for (const k of ks) if ((x -= KINDS[k].w || 0) < 0) return k; return ks[0]; };
-  let strikes = [], strikeN = 0;   // mortar shells on their way down: {x, y, t, r, dmg, own}
+  let strikes = [], strikeN = 0;
+  const director = makeDirector(DIRECTOR);   // pacing (director.js)   // mortar shells on their way down: {x, y, t, r, dmg, own}
   const units = makeGrid(), crateGrid = makeGrid(), itemGrid = makeGrid(), noiseGrid = makeGrid();
   let itemGridVer = -1;
   const shift = () => Math.floor(time / T.SHIFT);   // the buyers' bounties change every SHIFT seconds
@@ -292,7 +294,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       const st = STYLES[p.style];
       p.born = time;
       p.calm = time + rand(...BOT_CALM) * st.calm; p.calmAt = null; p.calmBy = null; p.calmProg = false; p.greed = rand(...BOT_GREED) * (st.greed || 1) * (0.6 + 0.4 * Math.min(1, (pr.day - 1) / 29));   // a new player leaves with less; a veteran trusts its kit to carry a full bag
-      p.life = rand(...T.BOT_LIFE); const sk = Math.min(1, (pr.day - 1) / 29); p.react = rand(0.25, 0.6) + 0.25 * (1 - sk); p.miss = DODGE.miss * (1.5 - sk); p.steerI = -1; p.beamDash = null; p.hot = null; p.fleeTo = null;   // life: after this long in the city it heads for a pad, whatever it carries; react: how long before it notices a shell's ring or a wind-up
+      p.life = rand(...T.BOT_LIFE); const sk = Math.min(1, (pr.day - 1) / 29); p.react = rand(0.25, 0.6) + 0.25 * (1 - sk); p.miss = DODGE.miss * (1.5 - sk); p.steerI = -1; p.beamDash = null; p.drift = null; p.hot = null; p.fleeTo = null;   // life: after this long in the city it heads for a pad, whatever it carries; react: how long before it notices a shell's ring or a wind-up
       Object.assign(p, { seen: null, hold: null, cover: null, camp: null, roam: null });
     }
     // your build's kit, with the gear you got out with last time in place of it (carried in: lost if you go down)
@@ -339,6 +341,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (p.log) { p.log.taken += d; p.log.low = Math.min(p.log.low, Math.max(0, p.hp)); if (src && src.sentry) p.log.sealTaken += d; }
     if (src && src.log && src !== p) { src.log.dealt += d; src.log.hits++; }
     if (src && src !== p) p.lastHurtBy = src;
+    if (src !== p) director.hurt(p, d, time);
     if (p.holding) { p.holding.hits++; p.holding.firstHit ??= +(time - p.holding.t).toFixed(1); p.holding.hurt.add(p); }   // shot while holding a called pad
     if (src && src !== p) { const e = (p.hitBy ||= {})[src.id]; if (!e || time - e.last > 5) p.hitBy[src.id] = { t0: time, last: time }; else e.last = time; }   // an exchange: when src started hitting p (5 s quiet ends it)
     p.hurtT = p.hitT = time;
@@ -680,7 +683,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
           ver.pads++;
           say(`${on[0].name} CALLED THE LIFT`, d); if (on[0].log) on[0].log.called++;
           // the Seal answers some lifts: a sentry sent to the pad, for a while
-          if (withSeal && !near(d.x, d.y, 480, q => q.sentry && q.state === 'in') && random() < SEAL.respond) {
+          if (withSeal && director.intensity(on[0]) <= DIRECTOR.hush && !near(d.x, d.y, 480, q => q.sentry && q.state === 'in') && random() < SEAL.respond) {   // (not for a rig that's just been through a fight: the Director's call)
             const s = makeSentry(null, answerSpawn(d), false, pickKind(['watcher', 'hound', 'lancer']));
             if (s) { s.home = { x: d.x, y: d.y }; s.alert = { x: d.x, y: d.y, t: time }; s.lift = true; s.until = time + SEAL.answer; sentries.push(s); units.add(s); }
           }
@@ -688,7 +691,11 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       }
       if (!d.call) continue;
       const c = d.call, left = time - c.t;
-      if (left >= c.n) { c.n++; noise.push({ x: d.x, y: d.y, t: time, who: on[0] || null, loud: SEAL.call }); }
+      if (left >= c.n) {   // the lift's coming: loud, the Seal hears it far off; for a rig just through a fight the Director hushes it to
+        c.n++;           // an ordinary noise (only sentries near their own posts hear it, and don't come running as for a lift)
+        const hush = on.some(p => director.intensity(p) > DIRECTOR.hush);
+        noise.push(hush ? { x: d.x, y: d.y, t: time, who: on[0] || null } : { x: d.x, y: d.y, t: time, who: on[0] || null, loud: SEAL.call, lift: true });
+      }
       for (const p of on) { p.ext = left; p.holding = c; c.held.add(p); c.on.set(p, left); if (p.log) p.log.held += DT; }
       if (c.seal === null && near(d.x, d.y, SEAL.W.range, q => q.sentry && q.state === 'in' && dist(q, d) < SEAL.W.range)) c.seal = +left.toFixed(1);
       if (left >= EXTRACT) { for (const p of on) extract(p); endCall(d, on); d.cool = time + 3; d.arm = 0; ver.pads++; }
@@ -1015,9 +1022,9 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         noiseGrid.each(t.x, t.y, Math.max(cfg.hear, SEAL.call, SEAL.vault), o => {
           if (o.who && o.who.sentry) return;
           const d = dist(o, t);
-          if (d < (o.loud || cfg.hear) && (o.loud === SEAL.call || leashed(o)) && d < nd) { nd = d; n = o; }
+          if (d < (o.loud || cfg.hear) && (o.lift || leashed(o)) && d < nd) { nd = d; n = o; }
         });
-        if (n) { t.alert = { x: n.x, y: n.y, t: time }; t.lift = n.loud === SEAL.call; if (cfg.lob) t.seen = { x: n.x, y: n.y, t: time }; }
+        if (n) { t.alert = { x: n.x, y: n.y, t: time }; t.lift = !!n.lift; if (cfg.lob) t.seen = { x: n.x, y: n.y, t: time }; }
       }
       if (random() < 0.1 && time > (t.strafeT || 0)) { t.strafe = -t.strafe; t.strafeT = time + 0.8; }   // it changes sides now and then, not twice in a breath
     }
@@ -1136,6 +1143,27 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     else if (t.dx || t.dy) t.aim = turnTo(t.aim, Math.atan2(t.dy, t.dx), 5 * DT);   // it looks where it's going, turning to it
   }
 
+  // ---------- the Director (director.js) ----------
+  // once a second: people first (in a city of only bots, the bots); a rig left alone too long gets a bot drawn its way
+  const COMPANY = Math.min(S.VIEW.short, S.VIEW.long) / 2;   // on screen on every device
+  const drifting = b => b.drift && time < b.drift.until && b.drift.to.state === 'in';
+  const spared = (o, by) => director.relaxing(o) && o.tgt !== by && o.foe !== by && by.lastHurtBy !== o;   // a rig having a breather: no new fights
+  function direct() {
+    const live = rs.filter(p => p.state === 'in'), people = live.filter(p => !p.bot);
+    const who = people.length ? people : DIRECTOR.bots ? live : [];
+    const lonely = director.tick(who, r => near(r.x, r.y, COMPANY * 1.5, o => !o.sentry && o !== r && o.state === 'in' && Math.abs(o.x - r.x) < COMPANY && Math.abs(o.y - r.y) < COMPANY), time, 1);
+    for (const r of lonely) {
+      let best = null, bd = Infinity;
+      for (const b of live) {
+        if (!b.bot || b === r || drifting(b) || (b.foe && b.foe.state === 'in') || b.act === 'extract' || b.act === 'flee' || b.act === 'camp') continue;
+        const d = dist(b, r); if (d < DIRECTOR.send[0] || d > DIRECTOR.send[1]) continue;
+        const sc = d * (calm(b) ? 0.7 : 1);   // (a calm one rather: company first, not a fight)
+        if (sc < bd) { bd = sc; best = b; }
+      }
+      if (best) { best.drift = { to: r, until: time + DIRECTOR.drift }; director.sent(r, best); best.goalT = 0; }
+    }
+  }
+
   // ---------- bot raiders ----------
   // Each bot loots crates and gear near it, fights what it sees (keeping at range and strafing, running when badly
   // hurt), and after a while (or with a full bag) gets to a pad. A behavior tree picks which each tick; walking
@@ -1184,7 +1212,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         if ((o.tgt === b || d2 < sLim * sLim) && (o.tgt === b && time - b.hurtT < 3 || inView(b, o)) && !blocked(b, o)) { b.foe = o; fd2 = d2; sawFoe = true; }
       } else {
         const lim2 = !calm(b) ? sight2 : asBot(o) ? Math.min(sight2, calmBot2) : calmHuman2;
-        if (d2 < lim2 && slotOpen(b, o) && (inView(b, o) || o === b.lastHurtBy && time - b.hurtT < 3) && !blocked(b, o)) { b.foe = o; fd2 = d2; sawFoe = true; }
+        if (d2 < lim2 && slotOpen(b, o) && !spared(o, b) && (inView(b, o) || o === b.lastHurtBy && time - b.hurtT < 3) && !blocked(b, o)) { b.foe = o; fd2 = d2; sawFoe = true; }
       }
     });
     if (random() < 0.15) b.strafe = -b.strafe;
@@ -1409,6 +1437,8 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   const LOOK = 1100;   // how far a bot looks for loot
   function loot(b) {   // the nearest worthwhile thing, or a wander about its patch of the city
     const ok = t => t !== b.shun || time > b.shunT;
+    const pull = drifting(b) ? b.drift.to : null;   // the Director wants it near a rig that's been alone a while
+    if (pull && dist(b, pull) < DIRECTOR.met) b.drift = null;
     const there = b.goal && b.goal.open === undefined && !b.goal.k && !b.goal.sentry && dist(b, b.goal) < 16;
     const nofit = b.goal && (noRoomFor(b, b.goal.k) || (b.goal.k === 'g' && !better(b, b.goal.v)) || (b.goal.k === 'd' && !betterMod(b, b.goal.v).ok));
     if (!b.goal || there || nofit || time > b.goalT || b.goal.open || (b.goal.k && b.goal._gone) || (b.goal.sentry && b.goal.state !== 'in')) {
@@ -1416,12 +1446,12 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       refreshItems();
       itemGrid.each(b.x, b.y, LOOK + 300, it => {
         if (it._gone || !ok(it) || (it.k === 'g' && !better(b, it.v)) || (it.k === 'd' && !betterMod(b, it.v).ok) || noRoomFor(b, it.k)) return;
-        const s = dist(b, it) - (it.k === 'g' ? 220 : it.k === 'm' ? 300 : it.k === 'd' ? 190 : it.k === 's' || it.k === 'r' ? 260 : 40) + heat(b, it);
+        const s = dist(b, it) - (it.k === 'g' ? 220 : it.k === 'm' ? 300 : it.k === 'd' ? 190 : it.k === 's' || it.k === 'r' ? 260 : 40) + heat(b, it) + (pull ? dist(it, pull) * DIRECTOR.pull : 0);
         if (s < bs) { bs = s; best = it; }
       });
       crateGrid.each(b.x, b.y, LOOK + 600, c => {
         if (c.open || !ok(c) || (c.claim && c.claim !== b.id && time < c.claimT)) return;
-        const s = dist(b, c) - (c.vault ? b.st?.vault || 250 : 0) + heat(b, c); if (s < bs) { bs = s; best = c; }
+        const s = dist(b, c) - (c.vault ? b.st?.vault || 250 : 0) + heat(b, c) + (pull ? dist(c, pull) * DIRECTOR.pull : 0); if (s < bs) { bs = s; best = c; }
       });
       if ((b.st?.sentries || b.st?.warden) && !b.jobDone) near(b.x, b.y, LOOK + 600, t => {
         if (!t.sentry || t.state !== 'in' || (b.st.warden && !b.st.sentries && !t.elite)) return;
@@ -1429,6 +1459,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       });
       if (best && best.open === false) { best.claim = b.id; best.claimT = time + 8; }
       if (!best) {   // nothing near: wander, about where it is (and drifting, so it finds a new patch)
+        if (pull) b.roam = { x: pull.x, y: pull.y };
         b.roam ||= { x: b.x, y: b.y };
         const R = 900; b.roam = { x: clamp(b.roam.x + rand(-300, 300), -half * 0.9, half * 0.9), y: clamp(b.roam.y + rand(-300, 300), -half * 0.9, half * 0.9) };
         best = freeSpot(b.roam.x + rand(-R, R), b.roam.y + rand(-R, R), 20);
@@ -1523,7 +1554,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       const cands = [];   // [how far, rig], nearest first
       for (const t of foesNear(p, reach)) if (ok(t)) cands.push([dist(p, t), t]);
       cands.sort((a, b) => a[0] - b[0]);
-      for (const [d, t] of cands) { if (d >= bd) break; if ((t === p.foe || t === p.lastHurtBy && time - p.hurtT < 3 || inView(p, t)) && !blocked(p, t)) { best = t; break; } }
+      for (const [d, t] of cands) { if (d >= bd) break; if (!t.sentry && t !== p.foe && spared(t, p)) continue; if ((t === p.foe || t === p.lastHurtBy && time - p.hurtT < 3 || inView(p, t)) && !blocked(p, t)) { best = t; break; } }
       if (best !== p.tgt) p.acq = 0;
       p.tgt = best;
     }
@@ -1698,7 +1729,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     tick++; time += DT;
     if (noise.length) noise = noise.filter(n => time - n.t < 1);
     noiseGrid.clear(); for (const n of noise) noiseGrid.add(n);
-    if (tick % HZ === 0) { population(); refillCrates(); expireItems(); sealUpkeep(); }
+    if (tick % HZ === 0) { population(); refillCrates(); expireItems(); sealUpkeep(); direct(); }
     rs = raiders(); indexUnits();   // (before launches: deploy keeps away from the sentries in the grid)
     let dropped = false;
     for (const k in players) { const p = players[k]; if (p.launch && evac) p.launch = false; if (p.launch && time - p.endT >= T.RELAUNCH) { p.launch = false; if (p.state !== 'in') { deploy(p); dropped = true; } } }
