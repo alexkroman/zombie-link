@@ -36,7 +36,7 @@ function binInvolved(about, e, i) {
 }
 const NONE = [];
 const JOIN = [['name', 'name', 'name'], ['build', 'build', 'id'], ['side', 'side', 'id'], ['job', 'job', 'id'], ['have', 'have', 'relics'],
-  ['plate', 'plate', 'lvl'], ['bench', 'bench', 'lvl'], ['carry'], ['mods', 'mods', 'mods'], ['rigMods', 'rigmods', 'mods']];
+  ['plate', 'plate', 'lvl'], ['bench', 'bench', 'lvl'], ['carry'], ['mods', 'mods', 'mods'], ['rigMods', 'rigmods', 'mods'], ['crew', 'crew', 'code']];
 
 export class WorldRoom extends Room {
   maxClients = WORLD_MAX;
@@ -185,15 +185,19 @@ export class WorldRoom extends Room {
     if (this.crateGridN !== st.crates.size) {   // (crates stand still: filed again only when there are new ones)
       this.crateGridN = st.crates.size; crates.clear(); st.crates.forEach(s => crates.add(s));
     }
+    // crews: a phone sees its crewmates wherever they are in the city (they're on its map)
+    const crews = new Map(), ps = this.world.players;
+    for (const k in ps) if (ps[k].team) { const s = st.players.get(k); if (s) bin(crews, ps[k].team, s); }
     let p = null, v = null, seen = null;
     const look = s => { if (seen.has(s)) return; const dx = s.x - p.x, dy = s.y - p.y; if (dx * dx + dy * dy < IN) { v.add(s); seen.add(s); } };
     for (const client of this.clients) {
       const u = client.userData; v = client.view; if (!u || !v) continue;
       p = u.eye || u.p; seen = u.seen;
-      const mine = st.players.get(String(u.p.id));
+      const mine = st.players.get(String(u.p.id)), crew = (u.p.team && crews.get(u.p.team)) || NONE;
       if (mine && !seen.has(mine)) { v.add(mine); seen.add(mine); }
+      for (const s of crew) if (!seen.has(s)) { v.add(s); seen.add(s); }
       for (const s of seen) {
-        if (s === mine) continue;
+        if (s === mine || crew.includes(s)) continue;
         const dx = s.x - p.x, dy = s.y - p.y;
         if (dx * dx + dy * dy > OUT) { v.remove(s); seen.delete(s); }
       }

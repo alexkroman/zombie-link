@@ -12,6 +12,7 @@ import { SHAKE, SND, raiderSpr, sentrySpr, wardenSpr, crateSpr, vaultSpr, ITEMS 
 import { wallCanvas, groundCanvas } from './render/ruins.js';
 import { ZZFX, SFX, sfx } from './audio.js';
 const PX = 3;                                    // screen px per art pixel
+const CREW_COL = '#5cf08a';                      // your crewmates: name tags, map dots and edge markers
 const MINI = 84, MINI_Y = 28;                     // the minimap: its side and top, in screen px (top right, under KILLS)
 const MINI_BG = 600, MINI_WIN = 3000;             // the whole city small (px), and how much of it the minimap shows (units across)
 const WCELL = 512, DECOR = 1024, VAULT_NEAR = 2000;                  // the wall grid's cell, and a decor chunk's side (units)
@@ -482,6 +483,10 @@ function renderBuilds() {
       <button class="watch" @pointerdown=${tap(nextWatch)}><b>${watchName() ? `WATCHING ${watchName()}` : 'WATCHING THE CITY'}</b><span>NEXT RIG ›</span></button>
       <button class="hide" aria-label="Hide the menus and just watch" title="Hide UI (H)" @pointerdown=${tap(() => setUiOff(true))}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8h2V6h2V5h6v1h2v2h2v1h-2v2h-2v1H5v-1H3V9H1z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 6.5h3v3h-3z" fill="currentColor"/></svg></button>
     </div>
+    <button class="arch-btn crew-btn" @pointerdown=${tap(shareCrew)}>
+      <b>${Date.now() - crewCopied < 2000 ? 'LINK COPIED: SEND IT!' : 'INVITE FRIENDS: COPY LINK'}</b>
+      <span class="wanted">${crewSize() > 1 ? `CREW: ${crewSize()} ONLINE` : 'PLAY AS A CREW ›'}</span>
+    </button>
     <button class="launch" @pointerdown=${tap(launch)}>${launching ? 'LAUNCHING...' : 'LAUNCH INTO THE CITY'}<span>${cur.name} · ${pickedJob.name} · ${curCostTxt}</span></button>
     <div class="jobs">
       ${offered.map(b => {
@@ -547,6 +552,33 @@ let watchId = 0;
 const watched = () => { const st = watchId && room && room.state, k = String(watchId); return st && st.players ? st.players.get(k) || st.sentries.get(k) : null; };   // (a rig, or the Warden when the field is empty)
 const watchName = () => { const p = watched(); return p ? clean(p.name) : ''; };
 const nextWatch = () => { if (room) room.send('watch', {}); };
+// your crew: the code in the link you send (?crew=...). Everyone who opens it is on your crew: you drop in next to each
+// other, see each other on the map, share what you pick up and can't shoot each other. Opened without one, the link is
+// your own (kept on this phone, so a link you sent yesterday still finds you)
+const CREW_RE = /^[a-z0-9]{4,12}$/;
+const newCrew = () => Math.random().toString(36).slice(2, 10).padEnd(8, '0');
+const crewCode = (() => {
+  const q = (new URLSearchParams(location.search).get('crew') || '').toLowerCase();
+  if (CREW_RE.test(q)) return q;
+  try { return CREW_RE.test(localStorage.rcrew || '') ? localStorage.rcrew : (localStorage.rcrew = newCrew()); } catch { return newCrew(); }
+})();
+const crewLink = () => `${location.origin}/?crew=${crewCode}`;
+const myTeam = () => { const st = room && room.state, p = st && st.players && st.players.get(String(me)); return p ? p.team : 0; };
+const crewmate = p => !!(p && p.id !== me && p.team && p.team === myTeam());
+const crewSize = () => { const t = myTeam(); let n = 0; if (t) room.state.players.forEach(p => { if (p.team === t) n++; }); return n || 1; };
+let crewCopied = 0;
+async function shareCrew() {
+  const url = crewLink();
+  try {
+    if (TOUCH && navigator.share) { await navigator.share({ title: 'Braking Light', text: 'Join my crew in the city', url }); return; }
+    await navigator.clipboard.writeText(url);
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;   // (closed the share sheet)
+    try { const t = document.createElement('textarea'); t.value = url; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); } catch { prompt('Send this link to your friends:', url); return; }
+  }
+  crewCopied = Date.now(); renderBuilds();
+  setTimeout(() => { if (Date.now() - crewCopied >= 1900) renderBuilds(); }, 2000);
+}
 // HIDE UI on the launch screen (the eye by WATCHING, or H on a keyboard): every panel off the screen, just the city and
 // the rig you're watching; SHOW UI (or H again) brings them back, and so does dropping into a run.
 const uiToggle = document.getElementById('ui-toggle');
@@ -944,7 +976,7 @@ class Battle {
     if (aimA === null) { autoFire = false; this.lock = null; return; }
     const others = this.lockTargets || (this.lockTargets = []);
     others.length = 0;
-    st.players.forEach(p => { if (p.s === 'in' && p.id !== me) others.push(p); });
+    st.players.forEach(p => { if (p.s === 'in' && p.id !== me && !crewmate(p)) others.push(p); });
     const sobj = this.sobj || (this.sobj = {});
     st.sentries.forEach((q, id) => {
       const k = 's' + id, o = sobj[k] || (sobj[k] = { id: k, x: 0, y: 0, s: 'in' });
@@ -1576,7 +1608,8 @@ class Battle {
         c.fillStyle = '#8ce36a';
         for (let i = 0; i < 24 * p.ext / 100; i++) { const a = -Math.PI / 2 + (i / 24) * Math.PI * 2; c.fillRect(Math.round(X + Math.cos(a) * 9), Math.round(Y - 2 + Math.sin(a) * 9), 1, 1); }
       }
-      canvasText(c, p.name, X, Y - 22, 1, p.id === me ? '#ffffff' : p.color, 'center');
+      canvasText(c, p.name, X, Y - 22, 1, p.id === me ? '#ffffff' : crewmate(p) ? CREW_COL : p.color, 'center');
+      if (crewmate(p)) { fillR(c, X - 1, Y - 28, 3, 3, '#0b0a08'); fillR(c, X, Y - 27, 1, 1, CREW_COL); }
       fillR(c, X - 7, Y - 16, 15, 4, '#0b0a08'); fillR(c, X - 6, Y - 15, 13, 2, '#3a0c10');
       fillR(c, X - 6, Y - 15, Math.max(1, Math.round(13 * p.hp / 100)), 2, p.hp < 30 && blink ? '#ff8a8a' : '#d8232e');
       if (p.ar) fillR(c, X - 6, Y - 15, Math.max(1, Math.round(13 * p.ar / 100)), 1, '#7ab8ff');
@@ -1653,6 +1686,13 @@ class Battle {
           edgeLabel(st.wname || 'WARDEN', mx, my < LH / 2 ? my + 7 : my - 11, st.whot ? '#ff7a5a' : '#ffbf3f');
         }
       }
+      for (const p of players) {   // your crew, wherever they are
+        if (p.s !== 'in' || !crewmate(p)) continue;
+        const at6 = edge(P(p.x) + ox, P(p.y) + oy, 5, 6); if (!at6) continue;
+        const [mx, my] = at6;
+        fillR(c, mx - 3, my - 3, 7, 7, '#0b0a08'); fillR(c, mx - 2, my - 2, 5, 5, CREW_COL); fillR(c, mx - 1, my - 1, 3, 3, p.color);
+        edgeLabel(`${clean(p.name)} ${Math.round(Math.hypot(p.x - self.x, p.y - self.y) / 100) * 100}M`, mx, my < LH / 2 ? my + 6 : my - 10, CREW_COL);
+      }
       const scanR = (GEAR[self.gadget] || {}).scan || 700;
       if (S.does(self.gadget) === 'scanner') for (const p of players) {
         if (p.s !== 'in' || p.id === me || Math.hypot(p.x - self.x, p.y - self.y) > scanR * S.sensorMult(self.gt)) continue;
@@ -1690,6 +1730,7 @@ class Battle {
       for (const n of this.heard || []) if (now - n.t < 900) dot(n.x, n.y, 1, n.seal ? '#ff3a2a' : '#ffb03a', 1 - (now - n.t) / 900);
       const scanR = (GEAR[self.gadget] || {}).scan || 700;
       if (S.does(self.gadget) === 'scanner') for (const p of players) if (p.s === 'in' && p.id !== me && Math.hypot(p.x - self.x, p.y - self.y) <= scanR * S.sensorMult(self.gt)) dot(p.x, p.y, 1, blink ? '#ff3a2a' : '#7a1a10');
+      for (const p of players) if (p.s === 'in' && crewmate(p)) { dot(p.x, p.y, 2, '#0b0a08', 1, true); dot(p.x, p.y, 1, CREW_COL, 1, true); }
       dot(sp.rx, sp.ry, 2, '#0b0a08'); dot(sp.rx, sp.ry, 1, '#fff');
       if (aimA !== null) { const [X, Y] = mm(sp.rx, sp.ry); fillR(mc, X + Math.round(Math.cos(aimA) * 3), Y + Math.round(Math.sin(aimA) * 3), 1, 1, '#fff', 0.8); }
       mc.globalAlpha = 1;
@@ -1700,7 +1741,7 @@ class Battle {
     const waiting = self.s !== 'in';   // the launch screen: pick a mission and a rig, then LAUNCH
     if ((buildBar.style.display === 'grid') !== waiting) buildBar.style.display = waiting ? 'grid' : 'none';
     if (!waiting && uiOff) setUiOff(false);
-    if (waiting && watchName() !== this.watchShown) { this.watchShown = watchName(); renderBuilds(); }   // (the name arrives with the rig's state)
+    if (waiting && `${watchName()}|${crewSize()}` !== this.watchShown) { this.watchShown = `${watchName()}|${crewSize()}`; renderBuilds(); }   // (the name arrives with the rig's state)
     const branded = self.s === 'spec';   // (a run's results take the top of the screen instead)
     if ((brandEl.style.display === 'flex') !== branded) { brandEl.style.display = branded ? 'flex' : 'none'; brandEl.classList.toggle('vet', !firstRun()); }   // (the controls hint is for a first launch: small screens drop it after)
     this.renderHud(st, self, players, now, blink);
@@ -2281,7 +2322,7 @@ addEventListener('pointerdown', () => ZZFX.audioContext.resume(), { once: true }
     try { anon = localStorage.ranon || (localStorage.ranon = Math.random().toString(36).slice(2, 14).padEnd(10, '0')); first = localStorage.rfirst || (localStorage.rfirst = today()); } catch {}
     const ac = activeCarry();
     // your picks come with you, in case you drop straight in
-    room = await client.joinOrCreate('world', { name, build, side, job: job().id, have: archive, plate, bench, carry: ac.kit, carryTiers: ac.tiers, mods: modPick, rigMods: activeRigMods, anon, first, touch: TOUCH });
+    room = await client.joinOrCreate('world', { name, build, side, job: job().id, have: archive, plate, bench, carry: ac.kit, carryTiers: ac.tiers, mods: modPick, rigMods: activeRigMods, anon, first, touch: TOUCH, crew: crewCode });
     startPrediction();
   } catch (e) {
     console.error(e);

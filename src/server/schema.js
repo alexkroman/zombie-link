@@ -15,6 +15,7 @@ export const Player = schema({
   kills: t.uint8().default(0), score: t.uint16().default(0), killer: t.string().default(''), killerId: t.uint16().default(0), build: t.string().default(''), side: t.string().default('human'), bot: t.boolean().default(false),
   ammo: t.uint8().default(0), rl: t.uint8().default(0),
   salvage: t.uint16().default(0), cores: t.uint8().default(0), relics: t.uint8().default(0), mats: t.uint8().default(0), ext: t.uint8().default(0),
+  team: t.uint16().default(0),   // a crew (everyone who came in on one invite link): 0 for none
 }, 'Player');
 
 export const Item = schema({ x: t.int16().default(0), y: t.int16().default(0), k: t.string().default('s'), v: t.string().default(''), t: t.uint8().default(1) }, 'Item');
@@ -61,6 +62,7 @@ export const Have = z.object({ relics: z.array(z.string().max(40)).max(64) });
 export const Anon = z.object({ anon: z.string().regex(/^[a-z0-9]{8,16}$/), first: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), touch: z.boolean() });
 export const Perf = z.object({ fps: z.number().min(0).max(1000), low: z.number().min(0).max(1000), long: z.number().min(0).max(1), ping: z.number().min(0).max(60000), w: z.number().int().min(0).max(10000), h: z.number().int().min(0).max(10000), secs: z.number().min(0).max(36000) });
 export const Away = z.object({}).strict();
+export const Crew = z.object({ code: z.string().regex(/^[a-z0-9]{4,12}$/) });
 export const Plate = z.object({ lvl: z.number().int().min(0).max(PLATING.length) });
 export const Bench = z.object({ lvl: z.number().int().min(0).max(ENERGY_LEVELS.length - 1) });
 export const RigMods = z.object({ mods: z.array(z.enum(RIG_MOD_IDS)).max(MAX_RIG_MODS) });
@@ -75,7 +77,7 @@ export const JoinOptions = z.object({
   name: opt(Name.shape.name), build: opt(Build.shape.id), side: opt(Side.shape.id), job: opt(Job.shape.id),
   have: opt(Have.shape.relics), plate: opt(Plate.shape.lvl), bench: opt(Bench.shape.lvl),
   carry: opt(Carry.shape.kit), carryTiers: opt(Carry.shape.tiers), mods: opt(Mods.shape.mods), rigMods: opt(RigMods.shape.mods),
-  anon: opt(Anon.shape.anon), first: opt(Anon.shape.first), touch: opt(Anon.shape.touch),
+  anon: opt(Anon.shape.anon), first: opt(Anon.shape.first), touch: opt(Anon.shape.touch), crew: opt(Crew.shape.code),
 }).catch({});
 
 // ---------- world -> Colyseus state sync ----------
@@ -93,6 +95,7 @@ const PLAYER = {
   killer: p => p.killer || '', killerId: p => p.killerId || 0, build: p => p.build, side: p => p.side, bot: p => !!p.bot,
   ammo: p => Math.max(0, p.ammo ?? 0), rl: p => { if (!(p.reloadT > 0)) return 0; const W = weaponOf(p); return W && W.reload ? Math.max(1, Math.min(100, Math.round(100 * (1 - p.reloadT / W.reload)))) : 0; },
   salvage: p => Math.min(65535, p.salvage || 0), cores: p => Math.min(255, p.cores || 0), relics: p => Math.min(255, (p.relics || []).length), mats: p => Math.min(255, (p.mats || []).length), ext: p => Math.min(100, Math.round(100 * (p.ext || 0) / EXTRACT)),
+  team: p => p.team || 0,
 };
 const ITEM = { x: it => it.x | 0, y: it => it.y | 0, k: it => it.k, v: it => String(it.v), t: it => it.t || 1 };
 const CRATE = { x: c => c.x | 0, y: c => c.y | 0, open: c => c.open, t: c => Math.round(c.t * 20) / 20, v: c => !!c.vault };
