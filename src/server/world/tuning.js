@@ -34,7 +34,7 @@ export const T = {
   // of there counts as up to `shun` units further off
   // personal space: sentries spawn at least `sentry` apart round a post and drift apart when closer; a moving bot steers
   // round another rig closer than `bot` that it isn't fighting (w: how hard, against its way at 1). Bodies alone only part at touching
-  SPACE: { sentry: 80, pack: 40, bot: 56, w: 0.9 },   // pack: sentries holding the same post (a hound pack) keep this much
+  SPACE: { sentry: 80, pack: 40, w: 0.9 },   // pack: sentries holding the same post (a hound pack) keep this much
   VS_HUMAN: { acquire: 0.75, spread: 0.1, calmSight: 90, crit: 0.6 },
   CRATE_SALVAGE: [12, 26],
   CRATE_AREA: 160000,
