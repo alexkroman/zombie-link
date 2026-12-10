@@ -1609,6 +1609,10 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       const it = items.find(i => i.id === d.id && (i.k === 'g' || i.k === 'd'));
       if (it && p.state === 'in' && dist(p, it) < GRAB && !blocked(p, it)) equip(p, it, d.slot);
     }
+    if (type === 'drop' && p.state === 'in') {   // a gun mod off the rig, onto the ground at its feet (undoing an auto-fit)
+      const cur = p.kit.mods || [], id = cur[d.mod];
+      if (id) { cur.splice(d.mod, 1); p._wKey = ''; addItem(p.x, p.y, 'd', id); p.ignore = items[items.length - 1]; }
+    }
     // into the city, with the build and bounty picked on the launch screen (no sooner than RELAUNCH after the last life ended)
     if (type === 'launch' && !p.bot && p.state !== 'in') p.launch = true;
     if (type === 'mods') p.modPick = S.cleanMods(d.mods);

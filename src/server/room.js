@@ -7,7 +7,7 @@ import { createWorld, TICK, TUNE } from './world/index.js';
 import { navPool } from './nav-worker.js';
 import { makeGrid } from './world/helpers.js';
 import {
-  State, Wall, District, MoveInput, Equip, Name, Build, Side, Job, Mods, Have, Perf, Away, Plate, Bench, RigMods, Carry, JoinOptions,
+  State, Wall, District, MoveInput, Equip, Drop, Name, Build, Side, Job, Mods, Have, Perf, Away, Plate, Bench, RigMods, Carry, JoinOptions,
   WALL, copy, mirror,
 } from './schema.js';
 import { stat, load } from './stats.js';
@@ -47,7 +47,7 @@ export class WorldRoom extends Room {
   // (a message is only taken from a client that has joined, so client.userData is always there in these)
   forward = (Schema, type) => validate(Schema, (client, d) => this.world.input(client.userData.p, type, d));
   messages = {
-    equip: this.forward(Equip, 'equip'), name: this.forward(Name, 'name'), build: this.forward(Build, 'build'),
+    equip: this.forward(Equip, 'equip'), drop: this.forward(Drop, 'drop'), name: this.forward(Name, 'name'), build: this.forward(Build, 'build'),
     side: this.forward(Side, 'side'), job: this.forward(Job, 'job'), mods: this.forward(Mods, 'mods'), have: this.forward(Have, 'have'),
     plate: this.forward(Plate, 'plate'), bench: this.forward(Bench, 'bench'), rigmods: this.forward(RigMods, 'rigmods'), carry: this.forward(Carry, 'carry'),
     perf: validate(Perf, (client, d) => stat('perf', { room: this.roomId, anon: client.userData.p.anon || '', ...d })),
