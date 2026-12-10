@@ -1285,7 +1285,7 @@ function pickLog(n, side = 'human', last = null, { first = false, seen = null, r
 // the lines once it's done and you're out. choice: who gets what a finished contract brought out
 const CONTRACTS = [
  { id: 'exit4', name: 'EXIT FOUR', giver: 'HALE', side: 'human', from: 4, steps: [
-  { id: 'exit4_1', name: 'THE DEAD RADIO', desc: 'FIND THE EXIT FOUR RIG IN THE SOUTH RUN AND STAY WITH IT FOR 8 SECONDS', pay: 200, goal: 'scan', at: 'ghost', n: 8,
+  { id: 'exit4_1', name: 'THE DEAD RADIO', desc: 'FILM THE EXIT FOUR RIG IN THE SOUTH RUN: 8 SECONDS OF FOOTAGE PROVES IT WALKS', pay: 200, goal: 'scan', at: 'ghost', n: 8,
     why: 'Hale has asked every post on the wall to tell him if they see a rig from Exit Four, and he pays for proof that it walks.',
     brief: 'HALE: SOUTH RUN. A RIG WITH EXIT FOUR ON ITS PLATE. DON\'T SHOOT IT. WATCH IT.',
     after: ['LOG: THE EXIT FOUR RIG WALKED THE SOUTH RUN ALL WINDOW. IT NEVER RAISED ITS ARM.', 'HALE: IT\'S REAL, THEN. I HOPED SOMEONE WOULD TELL ME I WAS WRONG.'] },
@@ -1305,10 +1305,10 @@ const CONTRACTS = [
     after: ['LOG: THE MANIFEST IS TWO LISTS ON ONE PAGE. OURS IN INK. THE CAMP\'S IN KNOTS.'] },
  ] },
  { id: 'haul', name: 'THE HAULER', giver: 'HALE', side: 'human', from: 0, repeat: true, steps: [
-  { id: 'haul', name: 'SEE IT THROUGH', desc: 'BE NEAR THE HAULER WHEN IT REACHES THE FAR GATE', pay: 200, goal: 'escort', at: 'hauler',
+  { id: 'haul', name: 'SEE IT THROUGH', desc: 'GUARD THE HAULER FOR 30 SECONDS: THE SEAL WILL COME FOR IT', pay: 200, goal: 'escort', at: 'hauler', n: 30,
     why: 'The birth room at Nine\'s north bay runs on the water the truck carries. Hale pays to see the copper cart through as well: a road safe for one is safe for both.',
-    brief: 'OREN: THE HAULER\'S ON THE ROAD. NOBODY FIRES ON IT. THAT ISN\'T A RULE. YET.',
-    after: ['LOG: THE HAULER MADE THE FAR GATE. NOBODY FIRED ON IT. NOBODY SAID WHY.'] },
+    brief: 'OREN: THE HAULER\'S ON THE ROAD, AND THE SEAL CAN HEAR IT. STAY BY IT.',
+    after: ['LOG: THE SEAL CAME FOR THE HAULER. A RIG STOOD BY IT. NOBODY SAID WHY.'] },
  ] },
  { id: 'pump', name: 'PURIFIER 4', giver: 'HALE', side: 'human', from: 0, repeat: true, shared: { need: 8, done: 'LOG: PURIFIER 4 RAN TODAY. WYN TESTED THE WATER TWICE.' }, steps: [
   { id: 'pump', name: 'IMPELLER', desc: 'GET A PUMP IMPELLER OUT OF THE RUINS\' PUMP HOUSES', pay: 200, goal: 'fetch', at: 'pumps', cargo: 'impeller',
@@ -1323,10 +1323,10 @@ const CONTRACTS = [
     after: ['LOG: THE MANIFEST IS TWO LISTS ON ONE PAGE. OURS IN CORD-COUNT. NINE\'S IN INK.'] },
  ] },
  { id: 'haul_v', name: 'THE HAULER', giver: 'IXIL', side: 'visitor', from: 0, repeat: true, steps: [
-  { id: 'haul_v', name: 'SEE IT THROUGH', desc: 'BE NEAR THE HAULER WHEN IT REACHES THE FAR GATE', pay: 200, goal: 'escort', at: 'hauler',
+  { id: 'haul_v', name: 'SEE IT THROUGH', desc: 'GUARD THE HAULER FOR 30 SECONDS: THE SEAL WILL COME FOR IT', pay: 200, goal: 'escort', at: 'hauler', n: 30,
     why: 'The cold store\'s copper crosses Carrow in that cart. Ixil pays to see Nine\'s truck through as well: a thing given is a thing used.',
-    brief: 'OREN: THE HAULER\'S ON THE ROAD. NOBODY FIRES ON IT. THAT ISN\'T A RULE. YET.',
-    after: ['LOG: THE HAULER MADE THE FAR GATE. NOBODY FIRED ON IT. NOBODY SAID WHY.'] },
+    brief: 'OREN: THE HAULER\'S ON THE ROAD, AND THE SEAL CAN HEAR IT. STAY BY IT.',
+    after: ['LOG: THE SEAL CAME FOR THE HAULER. A RIG STOOD BY IT. NOBODY SAID WHY.'] },
  ] },
  { id: 'fans', name: 'DECK FOUR\'S FANS', giver: 'IXIL', side: 'visitor', from: 0, repeat: true, shared: { need: 8, done: 'LOG: DECK FOUR\'S FANS ARE ALL TURNING. ILI COUNTED THEM ALOUD.' }, steps: [
   { id: 'fans', name: 'FAN MOTOR', desc: 'GET A FAN MOTOR OUT OF THE YARD\'S MOTOR SHEDS', pay: 200, goal: 'fetch', at: 'sheds', cargo: 'motor',
@@ -1335,7 +1335,7 @@ const CONTRACTS = [
     after: ['LOG: A FAN MOTOR WENT UP THE HILL. HESH CARRIED IT UP THE RAIL ALONE.'] },
  ] },
  { id: 'watch', name: 'THE HEAVY WATCHER\'S WALK', giver: 'IXIL', side: 'visitor', from: 8, repeat: true, steps: [
-  { id: 'watch', name: 'WATCH IT', desc: 'STAY WITHIN SIGHT OF THE WARDEN FOR 20 SECONDS WITHOUT TAKING A HIT', pay: 400, goal: 'scan', at: 'warden', n: 20, unhurt: true,
+  { id: 'watch', name: 'WATCH IT', desc: 'MAP THE WARDEN\'S PATROL: 20 SECONDS TRACKING IT, WITHOUT TAKING A HIT', pay: 400, goal: 'scan', at: 'warden', n: 20, unhurt: true,
     why: 'The camp\'s oldest pilots swear the Warden walks a different way every stand-down. Ixil wants it watched, not downed.',
     brief: 'IXIL: WATCH THE HEAVY WATCHER. DO NOT FIRE. WE WANT TO KNOW WHERE IT GOES.',
     after: ['LOG: THE WARDEN WALKED A NEW WAY AFTER WE WATCHED IT. IT MAY HAVE BEEN DUE TO.'] },

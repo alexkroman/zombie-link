@@ -1027,18 +1027,18 @@ The test is the same as for a bounty: every step needs an honest reason. A contr
 
 **How contracts work** (`id goal place [cargo] number [flags]`)
 
-- **scan**: get within sight of a moving thing and stay there for that many seconds. `unhurt`: a hit starts the count over.
+- **scan**: film or track a moving thing: keep it in sight for that many seconds. `unhurt`: a hit starts the count over.
 - **fetch**: something named lies at a named place, or comes out of it. Pick it up, carry it out. Contract cargo takes up bag space, falls out of the rig like the rest of its load when the rig goes down, and shows on every rig's map while anyone carries it. Only a rig on the same contract can pick it up.
 - **hold**: stand at a named place for a few seconds, that many times in one run. While you hold it, everyone in the city sees where you are.
 - **leave**: you carry something in, and stand at a named place for that many seconds to leave it there. `clean`: only if you have downed no rig.
-- **escort**: be near a hauler when it reaches the far side of the city.
+- **escort**: stay near the hauler for that many seconds of one run. While a rig on the contract stands by it, the Seal sends packs at it; if it goes down, the count starts over on the next run.
 - **shared**: every load brought out by every crew counts toward one total, and the total is what the buyer pays attention to.
 
 **The places**
 
 - **The Exit Four rig.** A war rig with Exit Four on its plate that walks the south run with its radio dead. It never raises its arm. Shots do not stop it.
 - **Carrow Savings.** One vault in the city, marked on everyone's map. Whoever cracks it while on the contract shakes out the cache manifest.
-- **The hauler.** Every few minutes a hauler crosses Carrow on the old arterial, on a remote link, slow and loud. Nine's water truck and the camp's copper cart take turns. The river road washed out, and the only flat way from the north bay pumps to Nine, or from the scrap yards to the camp's cold store, runs through the city during a stand-down. Its noise brings the Seal. A rig that downs a hauler gets the salvage it spills (300), and it loses 100 standing with both buyers.
+- **The hauler.** Every few minutes a hauler crosses Carrow on the old arterial, on a remote link, slow and loud. Nine's water truck and the camp's copper cart take turns. The river road washed out, and the only flat way from the north bay pumps to Nine, or from the scrap yards to the camp's cold store, runs through the city during a stand-down. Its noise brings the Seal, and when a rig stands guard by it, the Seal sends packs at it. A rig that downs a hauler gets the salvage it spills (300), and it loses 100 standing with both buyers.
 - **The pump houses** in the ruins, where pump impellers lie. **The motor sheds** in the yard, where fan motors lie.
 - **The relay rooms.** Three, far apart, wired to the wall's gun board.
 - **The old frame.** A human war rig on its back, at the edge of the yard.
@@ -1048,10 +1048,10 @@ The test is the same as for a bounty: every step needs an honest reason. A contr
 
 | Contract | Step | The job | Pays | Rule | Why |
 |---|---|---|---|---|---|
-| EXIT FOUR (Hale, from 4 relics) | THE DEAD RADIO | Find the Exit Four rig in the south run and stay with it for 8 seconds | 200 | `exit4_1 scan ghost 8` | Hale has asked every post on the wall to tell him if they see a rig from Exit Four, and he pays for proof that it walks. |
+| EXIT FOUR (Hale, from 4 relics) | THE DEAD RADIO | Film the Exit Four rig in the south run: 8 seconds of footage proves it walks | 200 | `exit4_1 scan ghost 8` | Hale has asked every post on the wall to tell him if they see a rig from Exit Four, and he pays for proof that it walks. |
 | | THE RECORDER | Pull the Exit Four rig's recorder (stand beside it for 5 seconds) and get it out | 400 | `exit4_2 fetch ghost recorder 5` | Every war rig logged its orders. Hale wants to know who has given this one orders since Exit Four went quiet. |
 | CARROW SAVINGS | CACHE MANIFEST | Crack Carrow Savings and get its manifest out | 400 | `carrow fetch vault manifest` | The war cached Nine's spares in Carrow's banks, and the manifest says which bank holds what. |
-| THE HAULER | SEE IT THROUGH | Be near the hauler when it reaches the far gate | 200 | `haul escort hauler` | The birth room at Nine's north bay runs on the water the truck carries. Hale pays to see the copper cart through as well: a road safe for one is safe for both. |
+| THE HAULER | SEE IT THROUGH | Guard the hauler for 30 seconds while the Seal comes for it | 200 | `haul escort hauler 30` | The birth room at Nine's north bay runs on the water the truck carries. Hale pays to see the copper cart through as well: a road safe for one is safe for both. |
 | PURIFIER 4 (shared) | IMPELLER | Get a pump impeller out of the ruins' pump houses | 200 | `pump fetch pumps impeller shared` | Dov's shed can true a bent impeller, but not fast enough. Purifier 4 has been down since spring. |
 
 **The camp**
@@ -1059,9 +1059,9 @@ The test is the same as for a bounty: every step needs an honest reason. A contr
 | Contract | Step | The job | Pays | Rule | Why |
 |---|---|---|---|---|---|
 | CARROW SAVINGS | CACHE MANIFEST | Crack Carrow Savings and get its manifest out | 400 | `carrow_v fetch vault manifest` | The camp's rigs cached air-plant parts in Carrow's banks in the war's last years, and the manifest is the only list of where. |
-| THE HAULER | SEE IT THROUGH | Be near the hauler when it reaches the far gate | 200 | `haul_v escort hauler` | The cold store's copper crosses Carrow in that cart. Ixil pays to see Nine's truck through as well: a thing given is a thing used. |
+| THE HAULER | SEE IT THROUGH | Guard the hauler for 30 seconds while the Seal comes for it | 200 | `haul_v escort hauler 30` | The cold store's copper crosses Carrow in that cart. Ixil pays to see Nine's truck through as well: a thing given is a thing used. |
 | DECK FOUR'S FANS (shared) | FAN MOTOR | Get a fan motor out of the yard's motor sheds | 200 | `fans fetch sheds motor shared` | Deck Four took in Deck Seven's people. Its fans run day and night, and wear out. |
-| THE HEAVY WATCHER'S WALK (Ixil, from 8 relics) | WATCH IT | Stay within sight of the Warden for 20 seconds without taking a hit | 400 | `watch scan warden 20 unhurt` | The camp's oldest pilots swear the Warden walks a different way every stand-down. Ixil wants it watched, not downed. |
+| THE HEAVY WATCHER'S WALK (Ixil, from 8 relics) | WATCH IT | Map the Warden's patrol: 20 seconds tracking it, without taking a hit | 400 | `watch scan warden 20 unhurt` | The camp's oldest pilots swear the Warden walks a different way every stand-down. Ixil wants it watched, not downed. |
 | THE CORD (Thessa, from 8 relics) | THE SECOND KNOT | Carry Thessa's cord to the old frame and tie it there (4 seconds), downing no rigs | 100 | `cord leave wreck cord 4 clean` | Thessa has stopped firing by the river. She wants a second knot tied beside the first, on the frame of the pilot it names. |
 
 **Either buyer** (the north mast's own work, paid from the crew's shares)
@@ -1085,8 +1085,8 @@ Exit Four's recorder takes four slots of the bag, the manifest one, an impeller 
     LOG: THE MANIFEST IS TWO LISTS ON ONE PAGE. OURS IN INK. THE CAMP'S IN KNOTS.
     IXIL: THE BANK THEY CALL CARROW SAVINGS. NINE HAS POSTED IT AS WELL. BE QUICK.
     LOG: THE MANIFEST IS TWO LISTS ON ONE PAGE. OURS IN CORD-COUNT. NINE'S IN INK.
-    OREN: THE HAULER'S ON THE ROAD. NOBODY FIRES ON IT. THAT ISN'T A RULE. YET.
-    LOG: THE HAULER MADE THE FAR GATE. NOBODY FIRED ON IT. NOBODY SAID WHY.
+    OREN: THE HAULER'S ON THE ROAD, AND THE SEAL CAN HEAR IT. STAY BY IT.
+    LOG: THE SEAL CAME FOR THE HAULER. A RIG STOOD BY IT. NOBODY SAID WHY.
     HALE: PURIFIER 4 NEEDS IMPELLERS. THE RUINS' PUMP HOUSES STILL HAVE SOME.
     LOG: AN IMPELLER WENT OUT ON THE TRUCK. DOV SIGNED FOR IT WITHOUT LOOKING UP.
     LOG: PURIFIER 4 RAN TODAY. WYN TESTED THE WATER TWICE.

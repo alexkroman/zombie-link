@@ -3,8 +3,8 @@
 //   the marked places: three relay rooms, the old frame, the crate at the east door, Carrow Savings (a vault),
 //     the pump houses (ruins) and motor sheds (yard), where impellers and fan motors lie
 //   the Exit Four rig: walks the south run with its radio dead, never fires, can't be stopped
-//   the hauler: crosses the city every few minutes, slow and loud (the Seal hears it); downing it spills salvage and
-//     costs the rig that did it standing with both buyers
+//   the hauler: crosses the city every few minutes, slow and loud; downing it spills salvage and costs the rig that
+//     did it standing with both buyers. While a rig on SEE IT THROUGH stands by it, the Seal sends packs at it
 //   the shared totals (PURIFIER 4, DECK FOUR'S FANS): every load anyone gets out counts
 // and, for every rig in the field on a contract, how far along its step is (p.cprog, p.cmet, p.cheld, p.cargo).
 import * as S from '../../shared/sim.js';
@@ -15,7 +15,8 @@ export const CT = {
   HOLD: 6,              // seconds a relay room has to be held
   CRATE: { time: 3, r: 46, keep: 3 },   // standing still at the crate this long leaves or takes one thing; it holds 3
   GHOST: { speed: 60, wait: [2, 6] },   // the Exit Four rig: its pace, and how long it stands between walks
-  HAULER: { speed: 62, hp: 900, gap: [150, 240], first: [20, 60], escort: 450, spill: 300, r: 18, loud: 2 },
+  HAULER: { speed: 62, hp: 900, gap: [150, 240], first: [20, 60], escort: 450, spill: 300, r: 18, loud: 2,
+    wave: [3, 14], pack: [2, 3], hurry: [8, 20] },   // the Seal's first pack once a guard shows, then one every 14 s; a guard taken on calls the next run this soon
   SPOTS: { relay: 3, pumps: 3, sheds: 3, respawn: 40 },
   UNHURT: 0.08,
   BOT_GIVE_UP: 120,     // a bot that hasn't finished its step's errand in this long gives it up and loots instead         // a scan that must go unhurt starts over if a hit landed this recently
@@ -93,7 +94,7 @@ export function makeContracts(ctx) {
     if (path.length < 2) { hauler.nextT = ctx.time() + 10; return; }
     const water = hauler.runs % 2 === 0;
     Object.assign(hauler, { on: true, x: a.x, y: a.y, end: b, path, hp: CT.HAULER.hp, hpMax: CT.HAULER.hp, water, name: water ? 'WATER TRUCK' : 'COPPER CART',
-      hauler: true, state: 'in', ar: 0, aim: 0, hitT: -9, id: hauler.id || ctx.takeId(), noiseT: 0, t0: ctx.time() });
+      hauler: true, state: 'in', ar: 0, aim: 0, hitT: -9, guardT: -9, waveT: 0, id: hauler.id || ctx.takeId(), noiseT: 0, t0: ctx.time() });
     hauler.col = ctx.addDrone(hauler); if (hauler.col) hauler.col.r = CT.HAULER.r;
     ctx.say(`THE ${hauler.name} IS ON THE ROAD`);
   }
@@ -105,6 +106,14 @@ export function makeContracts(ctx) {
     const h = hauler, t = ctx.time();
     if (!h.on) { if (t >= h.nextT && !ctx.closing()) startHauler(); return; }
     if (t >= h.noiseT) { h.noiseT = t + CT.HAULER.loud; ctx.noise(h); }
+    // a guard by it: the Seal comes for it, a pack at a time
+    if (t - h.guardT < 1) {
+      if (!h.waveT) h.waveT = t + CT.HAULER.wave[0];
+      else if (t >= h.waveT) {
+        h.waveT = t + CT.HAULER.wave[1];
+        if (ctx.ambush(h, Math.round(rand(...CT.HAULER.pack)))) ctx.say(`THE SEAL IS COMING FOR THE ${h.name}`, h);
+      }
+    }
     while (h.path.length && dist(h, h.path[0]) < 8) h.path.shift();
     if (!h.path.length) { arrive(); return; }
     const n = h.path[0], d = dist(h, n) || 1;
@@ -125,7 +134,7 @@ export function makeContracts(ctx) {
     h.hp -= d; h.hitT = ctx.time();
     if (h.hp > 0) return d;
     ctx.addItem(h.x, h.y, 's', CT.HAULER.spill, 'rig');
-    ctx.say(`${src ? src.name : 'THE CITY'} DOWNED THE ${h.name}`);
+    ctx.say(`${src ? (src.sentry ? 'THE SEAL' : src.name) : 'THE CITY'} DOWNED THE ${h.name}`);
     if (src && !src.sentry && !src.bot) ctx.event(['T', src.id, h.name]);
     h.state = 'down';
     stopHauler();
@@ -151,6 +160,7 @@ export function makeContracts(ctx) {
     p.cmet = false; p.cprog = 0; p.cheld = new Set(); p.cp = 0; p.cn = 0; p.crateT = 0; p.cargo = [];
     const j = stepOf(p);
     if (j && j.goal === 'leave') p.cargo.push(j.cargo);
+    if (j && j.goal === 'escort' && !hauler.on && !hauler.quiet && !ctx.closing()) hauler.nextT = Math.min(hauler.nextT, ctx.time() + rand(...CT.HAULER.hurry));
   }
   function met(p) {
     if (p.cmet) return;
@@ -176,6 +186,12 @@ export function makeContracts(ctx) {
       else if (t && dist(p, t) < CT.SCAN_R && !ctx.blocked(p, t)) p.cprog += dt;
       p.cp = Math.min(100, Math.round(100 * p.cprog / j.n));
       if (p.cprog >= j.n) { met(p); if (j.at === 'warden' && t) ctx.repostWarden(t); }
+    } else if (j.goal === 'escort' && !p.cmet) {   // n seconds near this run of the hauler; it goes down or gets in, and the count starts over
+      const h = hauler, up = h.on && h.state === 'in';
+      if (!up || p.cRun !== h.t0) { p.cprog = 0; p.cRun = up ? h.t0 : null; }
+      if (up && dist(p, h) < CT.HAULER.escort) { p.cprog += dt; h.guardT = ctx.time(); }
+      p.cp = Math.min(100, Math.round(100 * p.cprog / j.n));
+      if (p.cprog >= j.n) met(p);
     } else if (j.goal === 'fetch' && j.at === 'ghost' && !p.cargo.includes(j.cargo)) {
       if (dist(p, ghost) < CT.NEAR + 10) p.cprog += dt; else p.cprog = Math.max(0, p.cprog - dt);
       p.cp = Math.min(100, Math.round(100 * p.cprog / j.n));
@@ -285,7 +301,7 @@ export function makeContracts(ctx) {
   return {
     place, update, opened, dropped, out, marks, wants, roomFor, take, launch, hurtHauler, carrying,
     // no hauler on the road (the tests' bare arenas: a truck driving through a duel isn't what they measure)
-    quiet() { if (hauler) { if (hauler.on) stopHauler(); hauler.nextT = Infinity; } },
+    quiet() { if (hauler) { if (hauler.on) stopHauler(); hauler.nextT = Infinity; hauler.quiet = true; } },
     get ghost() { return ghost; }, get hauler() { return hauler; }, get spots() { return spots; }, get shared() { return shared; },
     // a bot's errand for its contract: where to go, and whether to stand there (null: nothing to do for it now)
     botGoal(b) {
