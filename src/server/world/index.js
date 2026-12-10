@@ -444,6 +444,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const keptS = keptR.length || keptM.length ? 0 : Math.min(POCKET, p.salvage);
     p.relics = p.relics.slice(keptR.length); p.salvage -= keptS;
     if (keptR.length || keptM.length || keptS) events.push(['k', p.id, keptS, keptR, keptM]);
+    const before = items.length;
     for (const sl of SLOTS) if (p.kit[sl] && !sidearm(p.kit[sl])) addItem(p.x + rand(-34, 34), p.y + rand(-34, 34), 'g', p.kit[sl], p.tiers && p.tiers[sl]);
     for (const m of p.kit.mods || []) addItem(p.x + rand(-34, 34), p.y + rand(-34, 34), 'd', m);
     if (p.salvage > 0) addItem(p.x + rand(-20, 20), p.y + rand(-20, 20), 's', p.salvage, 'rig');
@@ -451,9 +452,13 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     for (const r of p.relics) addItem(p.x + rand(-24, 24), p.y + rand(-24, 24), 'r', r);
     for (const m of mats) addItem(p.x + rand(-24, 24), p.y + rand(-24, 24), 'm', m);
     p.salvage = 0; p.cores = 0; p.relics = []; p.mats = [];
-    events.push(['x', p.x | 0, p.y | 0, src ? src.id : 0, p.id]);
+    // revenge: a person downing the rig that last downed them (their rival) gets REVENGE_PAY on top of the bounty
+    const revenge = !!(src && !src.sentry && !src.bot && src.rival === p);
+    events.push(['x', p.x | 0, p.y | 0, src ? src.id : 0, p.id, revenge ? 1 : 0, items.length - before]);   // (the last: how much it dropped, for the wreck marker)
     say(`${by} DOWNED ${p.name}`, p);
     if (src && !src.sentry) { src.kills++; src.bounty += S.KILL_BOUNTY; events.push(['p', src.id, `+${S.KILL_BOUNTY} BOUNTY`, '#e8b830']); bountyCheck(src, 'kill'); shaveCalm(src, 0, true); onKillPerks(src); }
+    if (revenge) { src.rival = null; src.bounty += S.REVENGE_PAY; events.push(['p', src.id, `REVENGE +${S.REVENGE_PAY}`, '#ff5a3a']); }
+    if (!p.bot && src && !src.sentry) p.rival = src;   // the rig that downed a person is theirs to get back at (until they do)
     Object.assign(p, { killer: by, killerId: src && !src.sentry ? src.id : 0, ar: 0, hp: 0 });
     offField(p, 'dead');
   }
@@ -1621,6 +1626,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     dropDrone(p); p.state = 'gone';
     const i = rs.indexOf(p); if (i >= 0) rs.splice(i, 1);
     delete players[p.id]; ids.give(p.id);
+    for (const k in players) if (players[k].rival === p) players[k].rival = null;   // (a rig that's gone is nobody's rival)
     if (p.team && !Object.values(players).some(o => o.team === p.team)) for (const [code, n] of crewIds) if (n === p.team) crewIds.delete(code);
   }
   // the numbers the HUD needs that aren't stored anywhere

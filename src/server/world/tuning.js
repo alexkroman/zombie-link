@@ -1,5 +1,6 @@
 // The world's tuning table (overridable via TUNE='{"RIGS":20}', and SIZE via WORLD_SIZE) and world-level constants.
 import { z } from 'zod';
+import { ITEM_LIFE } from '../../shared/constants.js';
 
 export const T = {
   // the world: one city, always running. People launch into it when they like and leave by extracting (or not)
@@ -11,7 +12,7 @@ export const T = {
   SPAWN_CLEAR: 1800,    // a launch lands this far from every other rig where it can (over two screens: nobody sees you arrive), else as far as it finds
   RELAUNCH: 2,          // a person can launch again this long after going down or getting out
   CRATE_BACK: [90, 180], VAULT_BACK: [240, 420],   // an opened crate (vault) fills up again this long after (once nobody is near)
-  ITEM_LIFE: 150,       // loot left on the ground is gone after this long
+  ITEM_LIFE,            // loot left on the ground is gone after this long (150 s, shared with the phone, which shows your wreck that long)
   WARDEN_BACK: 480,     // the Warden is back this long after going down
   SHIFT: 600,           // the buyers put up new bounties this often
   PADS: { area: 64e6, warn: 20, open: [100, 170], gap: [4, 12] },   // a lift pad for every area units^2; announced warn s ahead, open a while, then it moves

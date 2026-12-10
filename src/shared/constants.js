@@ -63,6 +63,10 @@ export const WARDEN_NAMES = ['WARDEN-04', 'WARDEN-07', 'WARDEN-11', 'WARDEN-14']
 // a kill pays this much salvage at once, kept even if you go down later: a downed rig is the richest salvage in the
 // city (LORE.md). Your match score is your bounties plus what you extract
 export const KILL_BOUNTY = 100;
+// whoever downs a person becomes their rival: downing that rig later (in this run or a later one) pays this on top
+export const REVENGE_PAY = 150;
+// loot left on the ground is gone after this long (the server's ITEM_LIFE; your wreck shows on your next run until then)
+export const ITEM_LIFE = 150;
 
 // standing with each buyer (Hale for Nine, Ixil for the camp): independent per buyer ("nobody asks who you fly for").
 // Extracting, finishing bounties, and delivering buyer-wanted materials raise standing; higher ranks pay more and cut build costs

@@ -226,6 +226,23 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   ok(S.EXTRACT <= 15, 'extraction: a called lift comes within 15 seconds');
   g6.dispose();
 }
+{ // revenge: the rig that downs a person is their rival, and downing it later (another run too) pays REVENGE_PAY on top
+  const g = world({ seed: 6 }), A = g.addPlayer('A', false), B = g.addPlayer('B', false), C = g.addPlayer('C', false); arena(g, A, B, C);
+  g.damageRaider(A, 999, B);
+  ok(A.rival === B && !B.rival, 'whoever downs you is your rival (not the other way round)');
+  arena(g, A); g.damageRaider(C, 999, A);
+  ok(A.bounty === S.KILL_BOUNTY && A.rival === B, 'downing someone else is a plain kill');
+  g.damageRaider(B, 999, A);
+  const x = g.events.find(e => e[0] === 'x' && e[3] === A.id && e[4] === B.id);
+  ok(A.bounty === 2 * S.KILL_BOUNTY + S.REVENGE_PAY && x && x[5] === 1 && g.events.some(e => e[0] === 'p' && e[1] === A.id && /REVENGE/.test(e[2])), 'downing your rival pays the bounty and REVENGE_PAY, and says so');
+  ok(A.rival === null && B.rival === A, 'the score is settled: no rival left, and now you are theirs');
+  g.removePlayer(A);
+  ok(B.rival === null, 'a rig that leaves is nobody\'s rival');
+  const H = g.addPlayer('H', false), bot = g.addPlayer('Bot', true); arena(g, H, bot);
+  g.damageRaider(bot, 999, H);
+  ok(!bot.rival, 'bots keep no rivals (the bot-only economy runs are unchanged)');
+  g.dispose();
+}
 { // bounties: each side has its own pool; every shift the buyers offer a fresh three of them, and doing yours pays at once
   ok(S.BOUNTIES.human.length >= 10 && S.BOUNTIES.visitor.length >= 10 && new Set(S.BOUNTY_IDS).size === S.BOUNTY_IDS.length, 'each side has a big pool of its own bounties');
   const offers = n => S.bountiesOn(n, 'human').map(b => b.id).join();
