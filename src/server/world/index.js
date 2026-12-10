@@ -715,13 +715,38 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   function makeSentry(post, atSpot = null, elite = false, kind = 'watcher') {
     const id = sentryIds.take(); if (!id) return null;
     const cfg = elite ? WARDEN : KINDS[kind], lim = half * 0.8;
-    const at = atSpot || (post ? freeSpot(post.x + rand(-60, 60), post.y + rand(-60, 60), 20) : freeSpot(rand(-lim, lim), rand(-lim, lim), 20));
+    const at = atSpot || (post ? roomAt(post, elite) : freeSpot(rand(-lim, lim), rand(-lim, lim), 20));
     const name = elite ? S.WARDEN_NAMES[(seed + wardens) % S.WARDEN_NAMES.length] : 'A SENTRY';
     const t = { id, sentry: true, elite, kind: elite ? 'watcher' : kind, flank: random() < 0.5 ? 1 : -1, chargeT: 0, lobT: 0, rallyT: -9, bot: true, name, state: 'in', x: at.x, y: at.y, lx: at.x, ly: at.y, home: { x: at.x, y: at.y }, post,
       hp: cfg.hp, hpMax: cfg.hp, ar: 0, kit: { weapon: '', armor: '', gadget: '' }, W: cfg.W, aim: random() * 6.28, cool: 0, acq: 0, tgt: null, alert: null, goal: null, goalT: 0,
       path: null, think: 0, strafe: 1, hurtT: -9, hitT: -9, lastHurtBy: null, kills: 0, bounty: 0, dx: 0, dy: 0, deadT: 0, awake: false };
     if (phys) t.col = S.addDrone(phys, t.x, t.y, t);
     return t;
+  }
+  // a spot by a post with room: the first at least SPACE.sentry from every sentry (else the roomiest), looking a little
+  // wider each try, so a lone sentry stands where it always did and a second one (a pack, the Warden) steps aside
+  const packMate = (o, post, elite) => !elite && !o.elite && o.post === post;   // a pack holds a post together: closer, but not on top of each other
+  function roomAt(post, elite = false) {
+    let best = null, bd = -1;
+    for (let i = 0; i < 14; i++) {
+      const w = 60 + i * 6, s = freeSpot(post.x + rand(-w, w), post.y + rand(-w, w), 20);
+      let m = Infinity; for (const o of sentries) if (o.state === 'in') m = Math.min(m, dist(o, s) * (packMate(o, post, elite) ? T.SPACE.sentry / T.SPACE.pack : 1));
+      if (m >= T.SPACE.sentry) return s;
+      if (m > bd) { bd = m; best = s; }
+    }
+    return best;
+  }
+  // personal space: a way out from the units within r that `from` says to keep clear of, stronger the closer they are
+  function spread(u, r, from) {
+    let sx = 0, sy = 0;
+    near(u.x, u.y, r, o => {
+      if (o === u || o.state !== 'in' || !from(o)) return;
+      const ox = u.x - o.x, oy = u.y - o.y, d = Math.hypot(ox, oy);
+      if (d >= r) return;
+      if (d < 0.01) { const a = (u.id * 2.4) % 6.28; sx += Math.cos(a); sy += Math.sin(a); return; }
+      const f = 1 - d / r; sx += ox / d * f; sy += oy / d * f;
+    });
+    return [sx, sy];
   }
   function spawnWarden() {
     const vs = crates.filter(c => c.vault && !rigWithin(c, WARDEN.sight + 400));
@@ -963,6 +988,11 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         }
         if (t.goal) navTo(t, t.goal); else t.dx = t.dy = 0;
       }
+    }
+    if (!lunging && !t.chargeT) {   // room from the other sentries: a pack spreads out, two at one post stand apart
+      let [sx, sy] = spread(t, T.SPACE.sentry, o => o.sentry && !packMate(o, t.post, t.elite));
+      if (t.post && !t.elite) { const [px, py] = spread(t, T.SPACE.pack, o => o.sentry && packMate(o, t.post, false)); sx += px; sy += py; }
+      if (sx || sy) { const l0 = Math.hypot(t.dx, t.dy); t.dx += sx * T.SPACE.w; t.dy += sy * T.SPACE.w; const l = Math.hypot(t.dx, t.dy), cap = Math.max(1, l0); if (l > cap) { t.dx *= cap / l; t.dy *= cap / l; } }
     }
     // it turns into its way a little at a time: no twitch when the path or its mind changes
     t.mx = (t.mx || 0) + (t.dx - (t.mx || 0)) * 0.3; t.my = (t.my || 0) + (t.dy - (t.my || 0)) * 0.3;
@@ -1458,13 +1488,17 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (dropped) { rs = raiders(); indexUnits(); }
     pruneAttackers();
     for (const b of rs) if (b.bot && ((tick + b.id) % 2 === 0 || !b.act)) botThink(b);
+    for (const b of rs) if (b.bot && (b.dx || b.dy)) {   // a moving bot steers round other rigs close by that it isn't fighting (one standing still, on a pad or at a crate, keeps its place)
+      const [sx, sy] = spread(b, T.SPACE.bot, o => !o.sentry && o !== b.tgt && o.tgt !== b);   // (not a fight: a foe is closed on)
+      if (sx || sy) { const x = b.dx + sx * T.SPACE.w, y = b.dy + sy * T.SPACE.w, k = Math.hypot(b.dx, b.dy) / (Math.hypot(x, y) || 1); b.sdx = x * k; b.sdy = y * k; } else b.sdx = b.sdy = null;   // (its way bent, at its own pace)
+    } else if (b.bot) b.sdx = b.sdy = null;
     for (const p of rs) {   // the same step the phone predicts for its own drone (shared/sim.js)
       const x0 = p.x, y0 = p.y;
       if (p.dashReq) { startDash(p); p.dashReq = false; }
       const dashing = p.dashN > 0, ms = moveStatsOf(p);
       const r = dashing
         ? S.moveDrone(phys, p.col, p.x, p.y, p.dashDx, p.dashDy, S.DASH.speed, DT, half)
-        : S.moveDrone(phys, p.col, p.x, p.y, p.dx, p.dy, ms.base * (p.stimT > 0 ? 1.5 : 1) * (p.recoilN > 0 ? ms.kick : 1), DT, half);
+        : S.moveDrone(phys, p.col, p.x, p.y, p.sdx ?? p.dx, p.sdy ?? p.dy, ms.base * (p.stimT > 0 ? 1.5 : 1) * (p.recoilN > 0 ? ms.kick : 1), DT, half);
       p.x = r.x; p.y = r.y;
       if (p.dashN > 0) p.dashN--;
       if (p.dashCd > 0) p.dashCd--;
