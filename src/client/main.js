@@ -480,6 +480,7 @@ function renderBuilds() {
         @focus=${e => e.target.select()} @change=${e => setName(e.target.value)} @keydown=${e => { if (e.key === 'Enter') e.target.blur(); }}>
       <button class="roll" aria-label="Pick another random callsign" @pointerdown=${tap(() => setName(S.randomPilotName(pilotName())))}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12v12H2z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 4.5h2v2h-2zM9.5 4.5h2v2h-2zM7 7h2v2H7zM4.5 9.5h2v2h-2zM9.5 9.5h2v2h-2z" fill="currentColor"/></svg></button>
       <button class="watch" @pointerdown=${tap(nextWatch)}><b>${watchName() ? `WATCHING ${watchName()}` : 'WATCHING THE CITY'}</b><span>NEXT RIG ›</span></button>
+      <button class="hide" aria-label="Hide the menus and just watch" title="Hide UI (H)" @pointerdown=${tap(() => setUiOff(true))}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8h2V6h2V5h6v1h2v2h2v1h-2v2h-2v1H5v-1H3V9H1z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 6.5h3v3h-3z" fill="currentColor"/></svg></button>
     </div>
     <button class="launch" @pointerdown=${tap(launch)}>${launching ? 'LAUNCHING...' : 'LAUNCH INTO THE CITY'}<span>${cur.name} · ${pickedJob.name} · ${curCostTxt}</span></button>
     <div class="jobs">
@@ -546,6 +547,20 @@ let watchId = 0;
 const watched = () => { const st = watchId && room && room.state, k = String(watchId); return st && st.players ? st.players.get(k) || st.sentries.get(k) : null; };   // (a rig, or the Warden when the field is empty)
 const watchName = () => { const p = watched(); return p ? clean(p.name) : ''; };
 const nextWatch = () => { if (room) room.send('watch', {}); };
+// HIDE UI on the launch screen (the eye by WATCHING, or H on a keyboard): every panel off the screen, just the city and
+// the rig you're watching; SHOW UI (or H again) brings them back, and so does dropping into a run.
+const uiToggle = document.getElementById('ui-toggle');
+let uiOff = false, onViewBand = null;
+function setUiOff(on) {
+  uiOff = !!on;
+  document.body.classList.toggle('ui-off', uiOff);
+  if (onViewBand) onViewBand();
+}
+uiToggle.addEventListener('pointerdown', tap(() => setUiOff(!uiOff)));
+addEventListener('keydown', e => {
+  if (e.code !== 'KeyH' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'INPUT') return;
+  if (buildBar.style.display === 'grid') setUiOff(!uiOff);
+});
 // into the city with what's picked here (the room already has the picks: they're sent as they change)
 let launching = false;
 function launch() {
@@ -854,9 +869,10 @@ class Battle {
     // the open screen between the top plate and the launch panel: the rig you're watching is kept in the middle of it
     this.viewTop = 0; this.viewBot = screenH(); this.viewOff = 0;
     const band = () => {
-      this.viewTop = brandEl.style.display === 'flex' ? brandEl.getBoundingClientRect().bottom : 0;
-      this.viewBot = buildBar.style.display === 'grid' ? buildBar.getBoundingClientRect().top : screenH();
+      this.viewTop = !uiOff && brandEl.style.display === 'flex' ? brandEl.getBoundingClientRect().bottom : 0;
+      this.viewBot = !uiOff && buildBar.style.display === 'grid' ? buildBar.getBoundingClientRect().top : screenH();
     };
+    onViewBand = band;
     addEventListener('resize', () => { this.resize(); band(); });
     if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(band); ro.observe(buildBar); ro.observe(brandEl); }
     this.resize();
@@ -1683,6 +1699,7 @@ class Battle {
     updateLoot(self, st, { x: sp.rx, y: sp.ry });
     const waiting = self.s !== 'in';   // the launch screen: pick a mission and a rig, then LAUNCH
     if ((buildBar.style.display === 'grid') !== waiting) buildBar.style.display = waiting ? 'grid' : 'none';
+    if (!waiting && uiOff) setUiOff(false);
     if (waiting && watchName() !== this.watchShown) { this.watchShown = watchName(); renderBuilds(); }   // (the name arrives with the rig's state)
     const branded = self.s === 'spec';   // (a run's results take the top of the screen instead)
     if ((brandEl.style.display === 'flex') !== branded) { brandEl.style.display = branded ? 'flex' : 'none'; brandEl.classList.toggle('vet', !firstRun()); }   // (the controls hint is for a first launch: small screens drop it after)
