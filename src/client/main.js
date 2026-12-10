@@ -462,19 +462,17 @@ function renderBuilds() {
   render(html`
     ${hasStash || carry ? html`<div class="carry ${hasStash && !stashOn ? 'off' : ''}">
       ${hasStash ? html`
-        <b>${stashOn ? 'STASH LOADOUT:' : 'STASH SAVED:'}</b> ${stashLoadoutNames()}<br>
-        <i>${stashOn ? 'Free launch · lost if downed — switch to Free Gear to keep safe, or sell:' : 'Safe in Locker · dropping with your selected Frame rig:'}</i>
-        <div class="chips">
-          <button class="mode ${stashOn ? 'on' : ''}" @pointerdown=${tap(() => setUseStash(true))}>STASH LOADOUT</button>
+        <div class="crow">
+          <span class="what"><b>STASH:</b> ${stashLoadoutNames()}${stashOn ? nothing : html`<i>SAFE IN LOCKER</i>`}</span>
+          <button class="mode ${stashOn ? 'on' : ''}" @pointerdown=${tap(() => setUseStash(true))}>TAKE IT</button>
           <button class="mode ${!stashOn ? 'on' : ''}" @pointerdown=${tap(() => setUseStash(false))}>FREE GEAR</button>
-          ${stashOn && held.length ? html`
-            ${held.map(sl => html`<button class="fence" @pointerdown=${tap(() => fenceCarry(sl))}>SELL ${GEAR[carry[sl]].name} +${S.fencePrice(carry[sl], stPts)}</button>`)}
-            ${held.length > 1 ? html`<button class="fence" @pointerdown=${tap(() => fenceCarry('all'))}>SELL ALL +${totalFence}</button>` : nothing}
-          ` : nothing}
         </div>
+        ${stashOn ? html`<div class="chips"><i class="warn">LOST IF DOWNED${held.length ? ' · OR SELL:' : ''}</i>
+          ${held.map(sl => html`<button class="fence" @pointerdown=${tap(() => fenceCarry(sl))}>SELL ${GEAR[carry[sl]].name} +${S.fencePrice(carry[sl], stPts)}</button>`)}
+          ${held.length > 1 ? html`<button class="fence" @pointerdown=${tap(() => fenceCarry('all'))}>SELL ALL +${totalFence}</button>` : nothing}
+        </div>` : nothing}
       ` : html`
-        <b>KEEPING GUN MODS:</b> ${carryNames()}<br>
-        <i>Carried mods stay free</i>
+        <span class="what"><b>KEEPING GUN MODS:</b> ${carryNames()}<i>FREE</i></span>
       `}
     </div>` : nothing}
     <div class="front">
@@ -484,7 +482,6 @@ function renderBuilds() {
       <button class="watch" @pointerdown=${tap(nextWatch)}><b>${watchName() ? `WATCHING ${watchName()}` : 'WATCHING THE CITY'}</b><span>NEXT RIG ›</span></button>
     </div>
     <button class="launch" @pointerdown=${tap(launch)}>${launching ? 'LAUNCHING...' : 'LAUNCH INTO THE CITY'}<span>${cur.name} · ${pickedJob.name} · ${curCostTxt}</span></button>
-    <div class="sec-lbl">PICK A MISSION<span>Bonus salvage when done · new jobs every few minutes</span></div>
     <div class="jobs">
       ${offered.map(b => {
         const t = S.TIERS[b.tier] || S.TIERS[0];
@@ -530,7 +527,7 @@ function renderBuilds() {
       <span class="wanted">RIG MODS ${activeRigMods.reduce((s, m) => s + (S.RIG_MODS[m] ? S.RIG_MODS[m].cost : 0), 0)}/${S.energyOf(bench)}E ›</span>
     </button>
     <button class="arch-btn" @pointerdown=${tap(openArchive)}>
-      <b>ARMOR &amp; ARCHIVE<em> (${archive.length}/${S.RELICS.length})</em></b>
+      <b>ARCHIVE<em> (${archive.length}/${S.RELICS.length})</em></b>
       <span class="wanted">${lockedN ? `UNLOCK ${lockedN} MORE RIGS ›` : `BONUS: ${S.wantedOn(today())} ›`}</span>
     </button>
   `, buildBar);
@@ -854,12 +851,14 @@ class Battle {
     this.kickT = -1e9; this.kickX = 0; this.kickY = 0; this.kickLen = 1; this.hurtT = -1e9;
     this.nums = []; this.stopT = -1e9; this.crackT = -1e9;
     bindInput(this.canvas);
-    addEventListener('resize', () => this.resize());
-    if (typeof ResizeObserver === 'function') {
-      new ResizeObserver(() => {
-        this.barTop = buildBar.style.display === 'grid' ? buildBar.getBoundingClientRect().top : screenH();
-      }).observe(buildBar);
-    }
+    // the open screen between the top plate and the launch panel: the rig you're watching is kept in the middle of it
+    this.viewTop = 0; this.viewBot = screenH(); this.viewOff = 0;
+    const band = () => {
+      this.viewTop = brandEl.style.display === 'flex' ? brandEl.getBoundingClientRect().bottom : 0;
+      this.viewBot = buildBar.style.display === 'grid' ? buildBar.getBoundingClientRect().top : screenH();
+    };
+    addEventListener('resize', () => { this.resize(); band(); });
+    if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(band); ro.observe(buildBar); ro.observe(brandEl); }
     this.resize();
     const tick = t => {
       const delta = Math.max(0, t - this.lastT); this.lastT = t; this.now = t;
@@ -1288,7 +1287,9 @@ class Battle {
       if (eyeId !== this.eyeId) { this.eyeId = eyeId; this.leadX = this.leadY = 0; }
       const s = seen && !seen.id ? this.seen['s' + watchId] || { rx: seen.x, ry: seen.y } : pos(eye), L = Math.min(140, Math.min(w, h) * 0.16 * U / PX), on = self.s === 'in' && aimA !== null, k = Math.min(1, dt * 6);
       this.leadX += ((on ? Math.cos(aimA) * L : 0) - this.leadX) * k; this.leadY += ((on ? Math.sin(aimA) * L : 0) - this.leadY) * k;
-      this.camX = s.rx + this.leadX; this.camY = s.ry + this.leadY; this.camSet = true;
+      const want = seen && this.viewBot - this.viewTop > 40 ? h / 2 - (this.viewTop + this.viewBot) / 2 : 0;   // (screen px the rig sits above center)
+      this.viewOff = this.camSet ? this.viewOff + (want - this.viewOff) * k : want;
+      this.camX = s.rx + this.leadX; this.camY = s.ry + this.leadY + this.viewOff * U / PX; this.camSet = true;
     }
     if (this.prevS === 'in' && self.s !== 'in') this.leftT = now;
     if (this.prevS === 'in' && self.s === 'dead') { this.cut(0.9, '', 1); sfx('lost'); }

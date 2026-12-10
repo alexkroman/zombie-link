@@ -112,14 +112,18 @@ button:disabled { cursor: default; }
 #builds button.job .t1 { color: #ffd27a; }
 #builds button.job .t2 { color: #ff7a5a; }
 #builds button.job .relic-tag { color: #bfe8ff; background: #142636; border: 1px solid #355878; padding: 0 3px; font-size: 8px; }
-#builds .carry { grid-column: 1 / -1; padding: 6px 9px; background: #131c11f5; border: 2px solid #8ce36a; box-shadow: 3px 3px 0 #000; color: #d8c8a8; }
+#builds .carry { grid-column: 1 / -1; padding: 4px 4px 4px 8px; background: #131c11f5; border: 2px solid #8ce36a; box-shadow: 3px 3px 0 #000; color: #d8c8a8; }
 #builds .carry.off { background: #16110cf5; border-color: #4a3a26; }
 #builds .carry b { color: #8ce36a; letter-spacing: 1px; margin-right: 4px; }
 #builds .carry.off b { color: #e8b830; }
 #builds .carry i { font-style: normal; color: #9ab094; }
 #builds .carry.off i { color: #a89f8e; }
-#builds .carry .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
-#builds .carry button.mode { grid-column: auto; min-height: 26px; padding: 2px 8px; font-size: 10px; font-weight: bold; letter-spacing: 0.5px;
+#builds .carry .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+#builds .carry .crow { display: flex; align-items: center; gap: 4px; }
+#builds .carry .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#builds .carry .chips .warn { align-self: center; color: #ff9a6a; font-size: 9px; letter-spacing: 0.4px; }
+#builds .carry .what i { margin-left: 6px; font-size: 9px; letter-spacing: 0.4px; }
+#builds .carry button.mode { grid-column: auto; flex: none; min-height: 26px; padding: 2px 7px; font-size: 10px; font-weight: bold; letter-spacing: 0.5px;
   background: #1a140e; color: #a89f8e; border: 2px solid #3a2c1c; box-shadow: none; justify-content: center; }
 #builds .carry button.mode.on { background: #142614; color: #8ce36a; border-color: #4a8a4a; }
 #builds .carry button.fence { grid-column: auto; min-height: 26px; padding: 2px 7px; font-size: 10px; background: #261b0e; color: #ffd27a; border: 2px solid #6a4d1e; box-shadow: none; }
@@ -150,17 +154,18 @@ button:disabled { cursor: default; }
 #builds .front input, #builds .front button { min-height: 32px; }
 #builds .front button.roll { width: 32px; }
 #builds .front button { justify-content: center; gap: 0; }
-#builds button.launch { min-height: 42px; padding: 4px 8px; font-size: 14px; }
+#builds button.launch { min-height: 40px; padding: 3px 8px; font-size: 14px; }
 #builds button.launch span { margin-top: 0; }
 #builds .sec-lbl { margin-top: 0; padding: 2px 7px; }
 #builds .sec-lbl span { display: none; }
 #builds .jobs, #builds .lo-drawer, #builds .modrow { gap: 4px; }
 #builds button.job { min-height: 0; padding: 4px 5px; }
 #builds button.job.on { padding: 3px 4px; }
-#builds .loadout-bar { min-height: 36px; padding: 4px 8px; }
-#builds button.ws-btn, #builds button.arch-btn { grid-column: span 3; min-height: 36px; padding: 4px 8px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-width: 0; }
+#builds .loadout-bar { min-height: 32px; padding: 3px 8px; }
+#builds button.ws-btn, #builds button.arch-btn { grid-column: span 3; min-height: 30px; padding: 3px 7px; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
+#builds button.ws-btn b, #builds button.arch-btn b { font-size: 10px; flex: none; }
 #builds button.ws-btn b em, #builds button.arch-btn b em { display: none; }
-#builds button.ws-btn .wanted, #builds button.arch-btn .wanted { font-size: 9px; text-align: left; max-width: 100%; }
+#builds button.ws-btn .wanted, #builds button.arch-btn .wanted { font-size: 9px; text-align: right; min-width: 0; }
 
 /* ---------- Bea's mod bench overlay ---------- */
 #modbench { z-index: 6; position: fixed; inset: 0; display: none; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; -webkit-overflow-scrolling: touch;
