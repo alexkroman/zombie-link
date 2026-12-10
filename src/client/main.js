@@ -3,12 +3,12 @@
 // at 1/PX resolution, scaled up pixelated so one art pixel is PX screen pixels.
 import { Client } from '@colyseus/sdk';
 import { Predict } from '@colyseus/sdk/predict';
-import { html, render, nothing } from 'lit-html';
+import { html, svg, render, nothing } from 'lit-html';
 import nipplejs from 'nipplejs';
 import * as S from '../shared/sim.js';
 import * as L from '../shared/lore.js';   // the world's words, from LORE.md
 import { clean, compact, canvasText, fade } from './render/font.js';
-import { SHAKE, SND, raiderSpr, sentrySpr, wardenSpr, crateSpr, vaultSpr, ITEMS } from './render/sprites.js';
+import { SHAKE, SND, raiderSpr, sentrySpr, wardenSpr, crateSpr, vaultSpr, ITEMS, rigRows } from './render/sprites.js';
 import { wallCanvas, groundCanvas } from './render/ruins.js';
 import { ZZFX, SFX, sfx } from './audio.js';
 const PX = 3;                                    // screen px per art pixel
@@ -422,6 +422,31 @@ const job = () => {
 const setJobAuto = on => { jobAuto = on; try { localStorage.rjobauto = on ? '1' : '0'; } catch {} };
 // your rival (the rig that last downed you: down it for REVENGE_PAY) and your wreck (where you went down: your dropped
 // loot lies there for ITEM_LIFE, and your next run marks it)
+// the downed-rig glyph: your rig (human or visitor, in your color) lying on its side, a limb torn off, its eyes gone dark,
+// smoke rising and salvage spilled out across the street
+const wreckCache = {};
+function wreckGlyph(visitor, color) {
+  const key = (visitor ? 'v' : 'h') + color;
+  if (wreckCache[key]) return wreckCache[key];
+  const rows = rigRows(visitor), W = rows[0].length, H = rows.length, ground = 20, ox = 3, oy = ground - W;
+  const pal = visitor ? { k: '#0d0b09', a: '#3e5058', A: '#25323a', s: color, e: '#3a1a14', E: '#5a2a1a', c: '#3a1a14' }
+    : { k: '#0d0b09', a: '#c4c7cd', A: '#767b84', s: color, e: '#3a1a14', c: '#3a1a14' };
+  const px = [];
+  rows.forEach((r, y) => [...r].forEach((ch, x) => {
+    if (!pal[ch]) return;
+    const torn = y >= H - 3 && x >= W / 2;   // one foot (or the tail's tip) lies apart from the rest
+    px.push(svg`<rect x=${ox + y + (torn ? 3 : 0)} y=${oy + (W - 1 - x) + (torn ? 1 : 0)} width="1" height="1" fill=${pal[ch]}/>`);
+  }));
+  const eye = visitor ? [ox + 3, oy + 5] : [ox + 2, oy + 4];   // the last ember in a dead eye
+  return (wreckCache[key] = html`<svg class="wreck-glyph" viewBox="0 0 40 22" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="0" y=${ground} width="40" height="1" fill="#3a2a18"/>
+    <g class="smoke" fill="#6a625a"><rect x="8" y="6" width="3" height="3" opacity=".7"/><rect x="10" y="3" width="2" height="2" opacity=".5"/><rect x="7" y="1" width="2" height="2" opacity=".3"/></g>
+    ${px}
+    <rect class="ember" x=${eye[0]} y=${eye[1]} width="1" height="1" fill="#ff5a3a"/>
+    <g fill="#e8b830"><rect x="21" y="18" width="2" height="2"/><rect x="24" y="19" width="1" height="1"/><rect x="26" y="18" width="2" height="2"/><rect x="31" y="19" width="1" height="1"/><rect x="34" y="19" width="2" height="1"/><rect x="23" y="17" width="1" height="1"/></g>
+    <rect x="29" y="18" width="2" height="2" fill="#7fe0ff"/>
+  </svg>`);
+}
 let rival = null, wreck = null, watchRival = false;
 const isRival = p => !!(rival && p && p.id === rival.id && p.name === rival.name);
 // seconds your wreck's loot has left while you're out on another run (0: none, gone, or you've reached it)
@@ -1901,15 +1926,9 @@ class Battle {
     // what happened to your last rig: a short strip at the very top, so the city (and who's still in it) stays in view
     let banner = nothing;
     const bandTop = 'calc(env(safe-area-inset-top, 0px) + 6px)';
-    if (self.s === 'dead') {
-      const kept = (this.pocket || '').split(' · ')[0];
-      banner = html`<div class="banner" style="top:${bandTop}">
-        <div style="font-size:16px;color:#ff5a3a">RIG DESTROYED</div>
-        <div style="font-size:11px;color:#e8dcc0">${self.score} PTS · ${self.kills} ${self.kills === 1 ? 'KILL' : 'KILLS'} · BY ${clean(self.killer)}</div>
-        ${rival && self.killerId === rival.id ? html`<div style="font-size:10px;color:#ff8a6a">REVENGE ON ${clean(rival.name)}: +${S.REVENGE_PAY}</div>`
-          : wreck ? html`<div style="font-size:10px;color:#ff9a5a">YOUR WRECK IS MARKED: GO BACK FOR IT</div>` : nothing}
-        ${kept ? html`<div style="font-size:10px;color:#8ce36a">${kept}</div>` : nothing}
-      </div>`;
+    if (self.s === 'dead') {   // just the wreck: a downed rig on its side, its salvage spilled across the street
+      const rigName = (S.BUILDS[self.build] || S.BUILDS[build] || {}).name || 'RIG';   // the wreck is named for the rig you lost
+      banner = html`<div class="banner wrecked" style="top:${bandTop}" role="img" aria-label=${`${rigName} destroyed`}>${wreckGlyph(self.side === 'visitor', self.color || '#e8b830')}<div class="wreck-name">${rigName}</div></div>`;
     } else if (self.s === 'out') {
       const notes = payout ? payout.notes : [];
       banner = html`<div class="banner" style="top:${bandTop}">

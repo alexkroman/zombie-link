@@ -428,6 +428,14 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
   #hud .slot { width: 15px; height: 15px; }
   #builds, #brand { zoom: 1.2; }
 }
+#hud .banner.wrecked { padding: 4px 12px; }
+#hud .wreck-glyph { width: 120px; height: 66px; display: block; }
+#hud .wreck-name { font-size: 11px; color: #a89f8e; letter-spacing: 2px; margin-top: -2px; }
+#hud .wreck-glyph .ember { animation: ember 0.9s steps(2) infinite; }
+#hud .wreck-glyph .smoke { animation: smoke 2.4s steps(4) infinite; }
+@keyframes ember { 50% { fill: #ffd27a; } }
+@keyframes smoke { 0% { transform: translateY(1px); } 100% { transform: translateY(-2px); opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { #hud .wreck-glyph .ember, #hud .wreck-glyph .smoke { animation: none; } }
 
 /* ---------- simple first, depth a tap away ---------- */
 /* launch screen: your callsign (and the settings under it), the mission as one line, the next upgrade as one button */
