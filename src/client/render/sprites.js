@@ -43,6 +43,9 @@ for (const visitor of [false, true]) for (const back of [false, true]) for (let 
   RROWS[(visitor ? 'v' : '') + (back ? 'b' : '') + f] = back ? backOf(rows) : rows;
 }
 
+// a rig's standing rows (frame 0), for drawing it elsewhere, e.g. the downed-rig glyph
+export const rigRows = visitor => RROWS[(visitor ? 'v' : '') + '0'];
+
 export const SHAKE = { pistol: 2, rifle: 1.5, scatter: 4, rail: 5, smg: 1, bouncer: 2, frag: 6, nailer: 3, seal_carbine: 3 };
 export const SND = { seal_carbine: 'seal' };
 for (const [k, g] of Object.entries(GEAR)) if (g.like && g.slot === 'weapon') { SHAKE[k] ??= SHAKE[g.like]; SND[k] = 'v' + g.like; }
