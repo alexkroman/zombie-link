@@ -127,16 +127,13 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #builds .carry.off b { color: #e8b830; }
 #builds .carry i { font-style: normal; color: #9ab094; }
 #builds .carry.off i { color: #a89f8e; }
-#builds .carry .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 #builds .carry .crow { display: flex; align-items: center; gap: 4px; }
 #builds .carry .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#builds .carry .chips .warn { align-self: center; color: #ff9a6a; font-size: 9px; letter-spacing: 0.4px; }
+#builds .carry .warn { flex: none; color: #ff9a6a; font-size: 9px; letter-spacing: 0.4px; }
 #builds .carry .what i { margin-left: 6px; font-size: 9px; letter-spacing: 0.4px; }
 #builds .carry button.mode { grid-column: auto; flex: none; min-height: 26px; padding: 2px 7px; font-size: 10px; font-weight: bold; letter-spacing: 0.5px;
   background: #1a140e; color: #a89f8e; border: 2px solid #3a2c1c; box-shadow: none; justify-content: center; }
 #builds .carry button.mode.on { background: #142614; color: #8ce36a; border-color: #4a8a4a; }
-#builds .carry button.fence { grid-column: auto; min-height: 26px; padding: 2px 7px; font-size: 10px; background: #261b0e; color: #ffd27a; border: 2px solid #6a4d1e; box-shadow: none; }
-#builds .carry button.fence:active { transform: translate(1px, 1px); }
 /* compact 2-slot gun mod row in the launch bar */
 #builds .modrow { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 #builds button.mslot { grid-column: auto; min-height: 38px; padding: 4px 6px; border-color: #3a5248; background: #121714f2; }
