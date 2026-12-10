@@ -5,7 +5,7 @@ import { ITEM_LIFE } from '../../shared/constants.js';
 export const T = {
   // the world: one city, always running. People launch into it when they like and leave by extracting (or not)
   SIZE: 16000,          // the city is SIZE units on a side (a phone sees 800 across)
-  RIGS: 40,             // rigs bots keep in a simulated city (the balance tools and tests, and the live city when WORLD_RIGS is set)
+  RIGS: 20,             // rigs bots keep in a simulated city (the balance tools and tests, and the live city when WORLD_RIGS is set)
   LIVE_RIGS: 20,        // the live city's floor: bots fill the field up to this many rigs while few people are in it, and step out as people launch
   BOT_BACK: [6, 16],    // seconds before a bot that went down or got out launches again (if it's still wanted)
   BOT_LIFE: [600, 900], // a bot heads for a pad after this long in the city, whatever it carries
@@ -32,16 +32,16 @@ export const T = {
   // round another rig closer than `bot` that it isn't fighting (w: how hard, against its way at 1). Bodies alone only part at touching
   SPACE: { sentry: 80, pack: 40, bot: 56, w: 0.9 },   // pack: sentries holding the same post (a hound pack) keep this much
   VS_HUMAN: { acquire: 0.75, spread: 0.1, calmSight: 90, crit: 0.6 },
-  CRATE_SALVAGE: [18, 40],
+  CRATE_SALVAGE: [12, 26],
   CRATE_AREA: 160000,
   FILL: 0.16,
   COVER: [240, 5],
-  VAULT_SHARE: 0.08, VAULT_TIME: 4, VAULT_SALVAGE: [40, 80], VAULT_BIAS: 0.9,
+  VAULT_SHARE: 0.08, VAULT_TIME: 4, VAULT_SALVAGE: [26, 52], VAULT_BIAS: 0.5,
   DMG: 4,               // every rig's gun hits this many times its table damage (fights land near Destiny's and Marathon's pace)
   SEAL_DMG: 3,          // the Seal's guns and shells: kept apart, so faster rig fights don't make a sentry a one-shot (a lancer's bolt is 22 x this)
   BOT_GREED: [900, 1200],
   SEAL: { per: 0.7, hp: 280, speed: 0.62, patrol: 0.6, sight: 300, hear: 650, vault: 900, call: 1300, respond: 0.3, acquire: 0.5, guard: 140, leash: 450,
-    W: { range: 280, dmg: 5.5, rate: 1.6, spread: 0.06, speed: 650, hold: 0.6, mag: 8, reload: 2.2 }, salvage: [45, 75], respawn: 45, coreChance: 0.3, answer: 60, link: 650, rally: 4, retreat: 0.35 },
+    W: { range: 280, dmg: 5.5, rate: 1.6, spread: 0.06, speed: 650, hold: 0.6, mag: 8, reload: 2.2 }, salvage: [29, 49], respawn: 45, coreChance: 0.15, answer: 60, link: 650, rally: 4, retreat: 0.35 },
   // the Seal's kinds (SENTRY_KINDS): each overrides SEAL's numbers (and its gun's). w: share of the Seal's posts; pack: how many hold a post.
   // A sentry that sees a rig calls the others within SEAL.link; a hurt one backs off toward its post.
   // Each kind has a pattern of its own, and every big move shows before it lands (a beam, a cone, a ring):
@@ -54,16 +54,16 @@ export const T = {
       fan: { every: 3, charge: 0.7, turn: 2.2, n: 5, gap: 0.16, rest: 1.2, W: { range: 300, dmg: 4, rate: 1, spread: 0.01, speed: 520 } } },
     hound: { w: 2, pack: [2, 3], hp: 110, speed: 0.95, patrol: 0.7, sight: 280, hear: 550, acquire: 0.25, guard: 110, leash: 650, flank: 95,
       pounce: { within: 200, min: 70, charge: 0.45, turn: 0.8, speed: 3.2, steps: 9, cd: [5, 8] },
-      W: { range: 150, dmg: 3.5, pellets: 4, rate: 1.1, spread: 0.2, speed: 620, hold: 0.5, mag: 3, reload: 1.8 }, salvage: [18, 32], coreChance: 0.12 },
+      W: { range: 150, dmg: 3.5, pellets: 4, rate: 1.1, spread: 0.2, speed: 620, hold: 0.5, mag: 3, reload: 1.8 }, salvage: [12, 21], coreChance: 0.06 },
     lancer: { w: 2, pack: [1, 1], hp: 170, speed: 0.5, sight: 390, hear: 600, acquire: 0.2, guard: 70, leash: 380, keep: 230, charge: 0.9, turn: 1.6,
       double: { p: 0.3, charge: 0.4, dmg: 0.45, rest: 0.8 }, shift: 1.1,
-      W: { range: 380, dmg: 22, rate: 0.45, spread: 0.006, speed: 1400, hold: 0.85, mag: 1, reload: 1.4 }, salvage: [55, 85], coreChance: 0.4 },
+      W: { range: 380, dmg: 22, rate: 0.45, spread: 0.006, speed: 1400, hold: 0.85, mag: 1, reload: 1.4 }, salvage: [36, 55], coreChance: 0.2 },
     mortar: { w: 1, pack: [1, 1], hp: 380, speed: 0.3, patrol: 0.4, sight: 300, hear: 900, acquire: 0.3, guard: 50, leash: 280,
       lob: { range: 560, min: 150, r: 70, dmg: 16, delay: 1.4, every: 3.4, memory: 6, scatter: 45, salvo: 1.3, pair: 0.25, line: { n: 3, step: 80, gap: 0.3 } },
-      W: { range: 170, dmg: 5, rate: 1.4, spread: 0.08, speed: 600, hold: 0.8, mag: 6, reload: 2.4 }, salvage: [70, 110], coreChance: 0.55 },
+      W: { range: 170, dmg: 5, rate: 1.4, spread: 0.08, speed: 600, hold: 0.8, mag: 6, reload: 2.4 }, salvage: [46, 72], coreChance: 0.275 },
   },
   WARDEN: { hp: 520, speed: 0.48, patrol: 0.55, sight: 340, hear: 750, vault: 1100, call: 1000, acquire: 0.45, guard: 160, leash: 520,
-    W: { range: 310, dmg: 7, pellets: 2, rate: 1.15, spread: 0.08, speed: 620, hold: 0.65, mag: 6, reload: 2.5 }, salvage: [60, 90],
+    W: { range: 310, dmg: 7, pellets: 2, rate: 1.15, spread: 0.08, speed: 620, hold: 0.65, mag: 6, reload: 2.5 }, salvage: [39, 59],
     // the Warden's fight, in three phases by its health (phases: the shares where the next begins). On top of its gun it
     // takes a turn at a pattern every `every` seconds (x rage in the last phase): 1 the lance, a charged beam that goes
     // through rigs; 2 and a barrage, a line of shells walking through where you stand; 3 and a cage, a ring of shells
@@ -78,11 +78,11 @@ export const T = {
     {day: 1, w: 0.125, plate: 0, energy: 0, rig: 0, mk: 0, builds: 0, sets: 0, carry: 0.15, mods: 0},
     {day: 2, w: 0.05, plate: 4, energy: 1, rig: 2, mk: 0, builds: 0, sets: 0, carry: 0.35, mods: 0.5},
     {day: 3, w: 0.064, plate: 6, energy: 1, rig: 2, mk: 1, builds: 0, sets: 0, carry: 0.7, mods: 0.5},
-    {day: 5, w: 0.047, plate: 7, energy: 2, rig: 3, mk: 3, builds: 1, sets: 1, carry: 0.7, mods: 1},
-    {day: 7, w: 0.057, plate: 9, energy: 2, rig: 5, mk: 3, builds: 1, sets: 2, carry: 0.7, mods: 1},
-    {day: 10, w: 0.062, plate: 10, energy: 3, rig: 7, mk: 3, builds: 2, sets: 3, carry: 0.7, mods: 1},
-    {day: 14, w: 0.088, plate: 10, energy: 4, rig: 8, mk: 4, builds: 3, sets: 4, carry: 0.7, mods: 1.5},
-    {day: 21, w: 0.092, plate: 10, energy: 5, rig: 8, mk: 6, builds: 5, sets: 7, carry: 0.7, mods: 1.5},
+    {day: 5, w: 0.047, plate: 7, energy: 1, rig: 3, mk: 3, builds: 1, sets: 1, carry: 0.7, mods: 1},
+    {day: 7, w: 0.057, plate: 8, energy: 2, rig: 4, mk: 3, builds: 1, sets: 2, carry: 0.7, mods: 1},
+    {day: 10, w: 0.062, plate: 10, energy: 3, rig: 6, mk: 3, builds: 2, sets: 4, carry: 0.7, mods: 1},
+    {day: 14, w: 0.088, plate: 10, energy: 4, rig: 7, mk: 3, builds: 4, sets: 5, carry: 0.7, mods: 1.5},
+    {day: 21, w: 0.092, plate: 10, energy: 5, rig: 8, mk: 4, builds: 6, sets: 8, carry: 0.7, mods: 1.5},
     {day: 30, w: 0.231, plate: 10, energy: 5, rig: 8, mk: 6, builds: 6, sets: 9, carry: 0.7, mods: 1.5},
     {day: 60, w: 0.182, plate: 10, energy: 5, rig: 8, mk: 6, builds: 6, sets: 9, carry: 0.7, mods: 1.5},
   ],

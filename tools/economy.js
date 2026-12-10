@@ -220,7 +220,10 @@ export function cohort(meas, { players = 300, perDay = 6, days = 30, seed = 7 } 
     boughtBy: d => med(P.map(p => p.log.filter(e => e.kind === 'buy' && e.d <= d).length)),
     stillGoing: frac(p => p.bought < sinks().length || p.archive < S.RELICS.length || p.prints < PRINTABLE),
     printsBy: d => med(P.map(p => p.log.filter(e => e.kind === 'print' && e.d <= d).length)),   // after `days`, most players still have something to chase
-    jackpot: meas.lives.filter(l => l.income >= 3 * meas.income.median).length / meas.lives.length,   // lives that pay 3x the usual: the big win that brings people back
+    // lives that pay twice the average life: the big win that brings people back. Against the average, not the median:
+    // about half of lives are downed for next to nothing, so the median sits on the cliff between a wipe and a haul and
+    // "3x the median" only counted extractions
+    jackpot: (() => { const a = avg(meas.lives.map(l => l.income)); return meas.lives.filter(l => l.income >= 2 * a).length / meas.lives.length; })(),
   };
 }
 
@@ -284,7 +287,7 @@ export function economyReport(meas, pad = '') {
     r.push(`  days         with a reward (upgrade, set or blueprint) by week: ${c.weekly.map(v => `${(100 * v).toFixed(0)}%`).join(' ')}; sessions ending within half a session of the next upgrade ${(100 * c.pull).toFixed(0)}%`);
     r.push(`  dry & bust   sessions with nothing new ${(100 * c.dry).toFixed(0)}%, paying under a quarter of the usual ${(100 * c.bust).toFixed(0)}%; by day 7/14/30: ${[7, 14, 30].map(d => `${c.boughtBy(d)} upgrades, ${c.setsBy(d)} sets, ${c.printsBy(d)} blueprints`).join(' / ')}`);
   }
-  r.push(`  big wins     ${(100 * cohort(meas, { players: 1 }).jackpot).toFixed(0)}% of runs pay 3x the median (target 10%-35%)`);
+  r.push(`  big wins     ${(100 * cohort(meas, { players: 1 }).jackpot).toFixed(0)}% of runs pay 2x the average run (target 10%-35%)`);
   r.push(`  each sink    runs of average income: ` + sinks().map(s => `${s.id} ${runsFor(s, pl).toFixed(1)}`).join(', '));
   return r.map(l => pad + l);
 }

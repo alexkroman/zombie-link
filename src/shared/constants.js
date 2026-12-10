@@ -130,8 +130,8 @@ export const PLATING = [   // ten small steps (each +3), the later ones dear, so
   { cost: 250,  ar: 3 },  { cost: 400,  ar: 6 },
   { cost: 600,  ar: 9 },  { cost: 900,  ar: 12 },
   { cost: 1300, ar: 15 }, { cost: 1800, ar: 18 },
-  { cost: 2400, ar: 21 }, { cost: 3100, ar: 24 },
-  { cost: 3900, ar: 27 }, { cost: 4800, ar: 30 },
+  { cost: 2800, ar: 21 }, { cost: 3800, ar: 24 },
+  { cost: 5000, ar: 27 }, { cost: 6400, ar: 30 },
 ];
 export const PLATING_V = 2;   // the save format of a phone's plating level: v1 had five steps of +6, so a v1 level doubles
 export const platingAr = lvl => lvl > 0 ? PLATING[Math.min(lvl, PLATING.length) - 1].ar : 0;
@@ -143,8 +143,8 @@ export const ENERGY_LEVELS = [
   { cap: 6,  salvage: 400,  cores: 2 },
   { cap: 7,  salvage: 800,  cores: 4 },
   { cap: 8,  salvage: 1500, cores: 7 },
-  { cap: 9,  salvage: 2500, cores: 10 },
-  { cap: 10, salvage: 4000, cores: 13 },
+  { cap: 9,  salvage: 3200, cores: 12 },
+  { cap: 10, salvage: 5600, cores: 18 },
 ];
 export const energyOf = lvl => ENERGY_LEVELS[Math.max(0, Math.min(ENERGY_LEVELS.length - 1, Math.floor(+lvl) || 0))].cap;
 export const MAX_RIG_MODS = 3;
@@ -174,6 +174,12 @@ export const AIM_HOLD = 0.5;   // after you let go of the aim stick, the gun kee
 export const faceOf = (dx, dy, prev) => (Math.hypot(dx, dy) >= FACE_MIN ? Math.atan2(dy, dx) : prev);
 export const REACH = 400;
 export const FAR = { spread: 0.22, dmg: 0.5 };   // (dmg: the falloff floor of a gun with none of its own)
+// aim assistance, per gun (gear.js AIM_ASSIST, 0-100, as Destiny's stat): how wide the lock window is (aaWin: 1 at 50,
+// today's window) and how much of the aim's error a lock bends away (aaBend: all of it from 70 up). A low-assist gun
+// (the rail, the frag tube) needs the thumb close to the target; a high-assist one (a sidearm, an SMG) forgives it
+export const aaWin = W => 0.5 + (W && W.aa != null ? W.aa : 50) / 100;
+export const aaBend = W => Math.min(1, 0.4 + 0.86 * (W && W.aa != null ? W.aa : 50) / 100);
+export const THUMB = 0.1;   // radians: a thumb's typical aim error on glass, either way (bots and the duel tool aim this loosely)
 export const ASSIST = { width: 85, cone: 0.9, sticky: { width: 110, cone: 1.1 }, tap: { width: 140, cone: 0.9 } };
 // precision lock (Destiny-style sweet spot): actively tracking dead-center within your gun's range tightens spread and crits
 export const PRECISION = { width: 13, cone: 0.16, spread: 0.6 };
