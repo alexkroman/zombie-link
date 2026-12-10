@@ -279,7 +279,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       const st = STYLES[p.style];
       p.born = time;
       p.calm = time + rand(...BOT_CALM) * st.calm; p.calmAt = null; p.calmBy = null; p.calmProg = false; p.greed = rand(...BOT_GREED) * (st.greed || 1) * (0.6 + 0.4 * Math.min(1, (pr.day - 1) / 29));   // a new player leaves with less; a veteran trusts its kit to carry a full bag
-      p.life = rand(...T.BOT_LIFE);   // after this long in the city it heads for a pad, whatever it carries
+      p.life = rand(...T.BOT_LIFE); p.react = rand(0.25, 0.6); p.dodge = null; p.step = null;   // life: after this long in the city it heads for a pad, whatever it carries; react: how long before it notices a shell's ring or a wind-up
       Object.assign(p, { seen: null, hold: null, cover: null, camp: null, roam: null });
     }
     // your build's kit, with the gear you got out with last time in place of it (carried in: lost if you go down)
@@ -835,7 +835,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   // a mortar's shell: the spot shows to the phones near it, then it lands
   // a shell on its way to (x, y): the spot shows to the phones near it (a ring closing in), then it lands
   function strike(own, x, y, delay, r, dmg) {
-    strikes.push({ x, y, t: time + delay, r, dmg: dmg * (own.sentry ? SEAL_DMG : DMG), own });
+    strikes.push({ x, y, t0: time, t: time + delay, r, dmg: dmg * (own.sentry ? SEAL_DMG : DMG), own });
     events.push(['m', x | 0, y | 0, Math.round(delay * 10), r, own.id]);
   }
   // a line of n shells from one step short of `at`, walking on away from `from`, each landing gap after the last
@@ -1067,11 +1067,12 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   }
 
   // the bot's brain, as a priority list with commitment: look around, then the first of these that applies
+  //   dodge -> get out from under a shell that's coming down, or off the line of a shot being wound up
   //   flee -> back off when badly hurt      extract -> get to a pad        fight -> keep at range, strafe, duck into cover
   //   hunt -> go where a rig was last seen, or a shot was heard            camp -> wait in cover near an open pad
   //   search -> wait at a crate             loot -> go get something
   const BOT_ACTS = [
-    ['flee', flee, 1.5, true], ['extract', goExtract, 2.5, false], ['fight', fight, 0.8, ['hunt', 'camp']],
+    ['dodge', dodge, 0, true], ['flee', flee, 1.5, true], ['extract', goExtract, 2.5, false], ['fight', fight, 0.8, ['hunt', 'camp']],
     ['hunt', hunt, 1.5, false], ['camp', camp, 2, false], ['search', search, 0, false], ['loot', loot, 0, false],
   ];
   const calm = b => time < b.calm;
@@ -1150,6 +1151,76 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     b.cover = { at: best, from: f, t: time };
     return best;
   }
+  // the shells coming down near b that it has noticed (a beat after the ring shows) and that would catch a rig at pt
+  // (a wall between the shell and pt keeps it off, as in blast())
+  const SHELL_PAD = RAIDER_R + 8;
+  function shellsOver(b, pt, ks) { return ks.filter(k => dist(pt, k) < k.r + SHELL_PAD && !blocked(k, pt)); }
+  function dodge(b) {
+    if (!strikes.length) { b.dodge = null; return winding.length ? sidestep(b) : false; }
+    const ks = strikes.filter(k => k.own !== b && !sameCrew(k.own, b) && time - k.t0 >= b.react && k.t - time < 2.5 && dist(b, k) < k.r + 300);
+    const now = shellsOver(b, b, ks);
+    if (!now.length) { b.dodge = null; return winding.length ? sidestep(b) : false; }
+    // keep the spot it picked while it's still clear (no flicking between two ways out)
+    if (!b.dodge || shellsOver(b, b.dodge, ks).length || S.walkBlocked(phys, b, b.dodge)) {
+      const soon = Math.min(...now.map(k => k.t)) - time, pace = moveStatsOf(b).base || SPEED;
+      const head = Math.atan2(b.dy || 0, b.dx || 0), going = b.dx || b.dy;
+      let best = null, bs = Infinity, least = null, ls = Infinity;
+      for (const r of [50, 90, 130, 180]) for (let i = 0; i < 16; i++) {
+        const a = i / 16 * Math.PI * 2, pt = { x: b.x + Math.cos(a) * r, y: b.y + Math.sin(a) * r };
+        if (inWall(pt.x, pt.y, RAIDER_R + 2) || S.walkBlocked(phys, b, pt)) continue;
+        const over = shellsOver(b, pt, ks).length, turn = going ? (1 - Math.cos(a - head)) * 20 : 0;   // (rather on its way than back)
+        if (!over) { const sc = r + turn + (r / pace > soon ? 400 : 0); if (sc < bs) { bs = sc; best = pt; } }
+        else if (over * 1000 + r < ls) { ls = over * 1000 + r; least = pt; }
+      }
+      b.dodge = best || least;
+      if (!b.dodge) return false;
+      if (dist(b, b.dodge) / pace > soon - 0.15) b.dashReq = true;   // can't walk it in time: dash
+    }
+    const d = dist(b, b.dodge) || 1; b.dx = (b.dodge.x - b.x) / d; b.dy = (b.dodge.y - b.y) / d; b.path = null;
+    return true;
+  }
+  // a sentry winding up a shot shows its line (a lancer's beam, a watcher's fan, a hound's crouch, the Warden's lance).
+  // Its aim follows slowly, so walking out isn't enough: step off the line (or behind a wall close by) and dash just
+  // before it lets go, each bot with its own timing, so some are early or late
+  const BEAM_PAD = RAIDER_R + 10;
+  let winding = [];
+  function laneOf(t) {
+    const cfg = cfgOf(t);
+    switch (t.act) {
+      case 'shot': case 'tap': return { len: cfg.W.range, w: BEAM_PAD };
+      case 'fan': return { len: cfg.fan.W.range, w: BEAM_PAD, fan: cfg.fan.gap * (cfg.fan.n - 1) / 2 };
+      case 'lance': return { len: cfg.pattern.lance.W.range, w: BEAM_PAD };
+      case 'pounce': return { len: cfg.pounce.within + 40, w: BEAM_PAD + 6 };
+    }
+    return null;
+  }
+  function inLane(t, L, pt) {
+    const ux = Math.cos(t.aim), uy = Math.sin(t.aim), rx = pt.x - t.x, ry = pt.y - t.y, along = rx * ux + ry * uy;
+    if (along < 0 || along > L.len + RAIDER_R) return 0;
+    const off = rx * uy - ry * ux;   // which side of the line pt is on, and how far
+    return Math.abs(off) < L.w + (L.fan ? along * Math.sin(L.fan) : 0) ? (off >= 0 ? 1 : -1) : 0;
+  }
+  function sidestep(b) {
+    let threat = null, L = null, soon = Infinity;
+    for (const t of winding) {
+      if (t.state !== 'in' || !t.chargeT || time - t.chargeS < b.react * 0.6 || t.chargeT - time > soon || dist2(t, b) > 230400) continue;
+      const l = laneOf(t); if (!l || !inLane(t, l, b) || blocked(t, b)) continue;
+      threat = t; L = l; soon = t.chargeT - time;
+    }
+    if (!threat) { b.step = null; return false; }
+    if (!b.step || b.step.from !== threat || b.step.at !== threat.chargeS) {
+      const c = coverFrom(b, threat);   // a wall close by beats any dodge
+      b.step = { from: threat, at: threat.chargeS, side: inLane(threat, L, b) || (random() < 0.5 ? 1 : -1), dashAt: rand(0.05, 0.3), cover: c && dist(b, c) < 70 ? c : null };
+    }
+    const st = b.step;
+    if (st.cover) { const d = dist(b, st.cover) || 1; if (d > 4) { b.dx = (st.cover.x - b.x) / d; b.dy = (st.cover.y - b.y) / d; } else b.dx = b.dy = 0; b.path = null; return true; }
+    const ux = Math.cos(threat.aim), uy = Math.sin(threat.aim);
+    let px = uy * st.side, py = -ux * st.side;   // square off the line, on the side it's already on
+    if (inWall(b.x + px * 24, b.y + py * 24, RAIDER_R)) { st.side = -st.side; px = -px; py = -py; }   // a wall that way: the other
+    b.dx = px; b.dy = py; b.path = null;
+    if (soon < st.dashAt) b.dashReq = true;
+    return true;
+  }
   function flee(b) {
     const f = b.foe;
     if (!f || f.state !== 'in') return false;
@@ -1186,16 +1257,25 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     const f = b.foe;
     if (!f || f.state !== 'in') return false;
     const W = weaponOf(b), d = dist(b, f), ux = (f.x - b.x) / (d || 1), uy = (f.y - b.y) / (d || 1);
-    if (blocked(b, f) && b.seen?.who === f && time - b.hurtT > 0.5) { navTo(b, b.seen); return true; }
+    // lost sight of it: go where it was seen. With some give both ways, so a bot at a corner doesn't flick between
+    // stepping out to look and backing off to keep its range
+    const lost = blocked(b, f), v = b.vis?.f === f ? b.vis : (b.vis = { f, lostT: null, sawT: null });
+    if (lost) { v.sawT = null; v.lostT ??= time; } else { v.lostT = null; v.sawT ??= time; }
+    const chasing = b.chase === f && (lost || time - v.sawT < 0.4);   // once out, look a moment longer before backing off
+    if ((chasing || lost && time - v.lostT > 0.25) && b.seen?.who === f && time - b.hurtT > 0.5) { b.chase = f; navTo(b, b.seen); return true; }
+    b.chase = null;
     if ((b.hp + b.ar < COVER_AT || (W.rate < 1.5 && b.cool > 0.3)) && d < W.range * 1.2) {
       const c = coverFrom(b, f);
       if (c) { navTo(b, c); if (b.hp + b.ar < COVER_AT) b.dashReq = true; return true; }
     }
     const outgunned = weaponOf(f).range > W.range;
-    const want = W.range * (outgunned ? 0.4 : W.hold || 0.7), radial = clamp((d - want) / 60, -1, 1);
+    const shy = b.st?.shy && !b.jobDone && !f.sentry;   // (one that won't fight keeps out past where it would run: flee())
+    const want = shy ? Math.max(340, W.range * 0.7) : W.range * (outgunned ? 0.4 : W.hold || 0.7);
+    let radial = clamp((d - want) / 60, -1, 1);
+    if (radial < 0 && blocked({ x: b.x - ux * 40, y: b.y - uy * 40 }, f)) radial = 0;   // backing off would put a wall in the way: hold here
     const mx = ux * radial - uy * b.strafe * 0.8, my = uy * radial + ux * b.strafe * 0.8;
     const l = Math.hypot(mx, my) || 1; b.dx = mx / l; b.dy = my / l;
-    if (inWall(b.x + b.dx * 24, b.y + b.dy * 24, RAIDER_R)) b.strafe = -b.strafe;
+    if (inWall(b.x + b.dx * 24, b.y + b.dy * 24, RAIDER_R) && time - (b.flipT ?? -9) > 0.6) { b.strafe = -b.strafe; b.flipT = time; }   // (not every tick in a corner)
     b.path = null;
     return true;
   }
@@ -1496,6 +1576,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     for (const k in players) { const p = players[k]; if (p.launch && evac) p.launch = false; if (p.launch && time - p.endT >= T.RELAUNCH) { p.launch = false; if (p.state !== 'in') { deploy(p); dropped = true; } } }
     if (dropped) { rs = raiders(); indexUnits(); }
     pruneAttackers();
+    winding = sentries.filter(t => t.chargeT && t.state === 'in');   // sentries showing a shot's line (dodge)
     for (const b of rs) if (b.bot && ((tick + b.id) % 2 === 0 || !b.act)) botThink(b);
     for (const b of rs) if (b.bot && (b.dx || b.dy)) {   // a moving bot steers round other rigs close by that it isn't fighting (one standing still, on a pad or at a crate, keeps its place)
       const [sx, sy] = spread(b, T.SPACE.bot, o => !o.sentry && o !== b.tgt && o.tgt !== b);   // (not a fight: a foe is closed on)
