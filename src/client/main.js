@@ -406,6 +406,18 @@ let deal = 0;   // the world's start in the bounty draw (state.deal): offers are
 const job = () => S.bountyFor(jobs[side], side, deal + jobsOf);
 // your rival (the rig that last downed you: down it for REVENGE_PAY) and your wreck (where you went down: your dropped
 // loot lies there for ITEM_LIFE, and your next run marks it)
+// the downed-rig glyph: a hull slumped on its side, a fan pod torn off, smoke rising and salvage spilled out across the street
+const WRECK_GLYPH = html`<svg class="wreck-glyph" viewBox="0 0 40 22" shape-rendering="crispEdges" aria-hidden="true">
+  <rect x="0" y="20" width="40" height="1" fill="#3a2a18"/>
+  <g class="smoke" fill="#6a625a"><rect x="10" y="8" width="3" height="3" opacity=".7"/><rect x="12" y="4" width="2" height="2" opacity=".5"/><rect x="9" y="1" width="2" height="2" opacity=".3"/></g>
+  <rect x="6" y="12" width="16" height="8" fill="#5a5248"/><rect x="7" y="12" width="14" height="1" fill="#8a8070"/><rect x="6" y="19" width="16" height="1" fill="#3a342e"/>
+  <path d="M12 13h1v1h-1zM13 14h1v1h-1zM12 15h1v1h-1zM13 16h1v1h-1zM14 17h1v2h-1z" fill="#1a1410"/>
+  <rect x="16" y="14" width="4" height="2" fill="#1a1410"/><rect class="ember" x="17" y="14" width="2" height="1" fill="#ff5a3a"/>
+  <rect x="22" y="14" width="1" height="6" fill="#1a1410"/>
+  <rect x="1" y="17" width="4" height="3" fill="#4a443c"/><rect x="0" y="16" width="3" height="1" fill="#8a8070"/><rect x="3" y="15" width="2" height="1" fill="#8a8070"/>
+  <g fill="#e8b830"><rect x="23" y="18" width="2" height="2"/><rect x="26" y="19" width="1" height="1"/><rect x="28" y="18" width="2" height="2"/><rect x="33" y="19" width="1" height="1"/><rect x="36" y="19" width="2" height="1"/><rect x="25" y="17" width="1" height="1"/></g>
+  <rect x="31" y="18" width="2" height="2" fill="#7fe0ff"/>
+</svg>`;
 let rival = null, wreck = null, watchRival = false;
 const isRival = p => !!(rival && p && p.id === rival.id && p.name === rival.name);
 // seconds your wreck's loot has left while you're out on another run (0: none, gone, or you've reached it)
@@ -1805,15 +1817,8 @@ class Battle {
     // what happened to your last rig: a short strip at the very top, so the city (and who's still in it) stays in view
     let banner = nothing;
     const bandTop = 'calc(env(safe-area-inset-top, 0px) + 6px)';
-    if (self.s === 'dead') {
-      const kept = (this.pocket || '').split(' · ')[0];
-      banner = html`<div class="banner" style="top:${bandTop}">
-        <div style="font-size:16px;color:#ff5a3a">RIG DESTROYED</div>
-        <div style="font-size:11px;color:#e8dcc0">${self.score} PTS · ${self.kills} ${self.kills === 1 ? 'KILL' : 'KILLS'} · BY ${clean(self.killer)}</div>
-        ${rival && self.killerId === rival.id ? html`<div style="font-size:10px;color:#ff8a6a">REVENGE ON ${clean(rival.name)}: +${S.REVENGE_PAY}</div>`
-          : wreck ? html`<div style="font-size:10px;color:#ff9a5a">YOUR WRECK IS MARKED: GO BACK FOR IT</div>` : nothing}
-        ${kept ? html`<div style="font-size:10px;color:#8ce36a">${kept}</div>` : nothing}
-      </div>`;
+    if (self.s === 'dead') {   // just the wreck: a downed rig on its side, its salvage spilled across the street
+      banner = html`<div class="banner wrecked" style="top:${bandTop}" role="img" aria-label="Rig destroyed">${WRECK_GLYPH}</div>`;
     } else if (self.s === 'out') {
       const notes = payout ? payout.notes : [];
       banner = html`<div class="banner" style="top:${bandTop}">
