@@ -170,9 +170,15 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 /* one layout on every screen: a slim title and a tight launch panel, so most of the screen is the rig you're watching (big screens only scale it up) */
 #brand { top: max(6px, env(safe-area-inset-top)); gap: 3px; padding: 4px 8px; background: #16120db8; }
 #brand .tagline, #brand.vet .hint { display: none; }
+@media (max-height: 420px) { #brand .hint { display: none; } }   /* (a phone on its side: the title stays one slim plate and the launch panel gets the room) */
 #brand .stash { gap: 3px; }
 #brand .pill { padding: 1px 4px; letter-spacing: 0; }
 #builds { gap: 4px; bottom: max(8px, calc(env(safe-area-inset-bottom) + 6px)); }
+/* a short screen (a phone on its side): the panel never runs up over the title or off the top; it scrolls instead */
+#builds { --room: calc(100dvh - var(--brand-bot, 0px) - max(8px, calc(env(safe-area-inset-bottom) + 6px)) - 8px);
+  max-height: var(--room); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; padding: 0 3px 3px 0; }
+#builds * { touch-action: pan-y; }   /* (it and its mission list scroll under a thumb: a drag scrolls, a tap presses) */
+#builds::-webkit-scrollbar { display: none; }
 #builds button { box-shadow: 2px 2px 0 #000; }
 #builds .front input, #builds .front button { min-height: 32px; }
 #builds .front button.roll, #builds .front button.hide { width: 32px; }
@@ -273,7 +279,7 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #workshop .sec { color: #a89f8e; font-size: 11px; letter-spacing: 1px; margin: 12px 0 4px; text-transform: uppercase; }
 #workshop .chips { display: flex; gap: 5px; margin: 4px 0 6px; flex-wrap: wrap; }
 #workshop .chips button { flex: 1; min-height: 32px; padding: 0 6px; font-size: 10px; letter-spacing: 0.6px; background: #16110c; color: #a89f8e; border: 1px solid #3a2c1c; box-shadow: none; }
-#workshop .chips button span { color: #6a6052; }
+#workshop .chips button span { color: #8f8474; }
 #workshop .chips button.on { color: #fff3cf; border-color: #7fe0ff; background: #182830; }
 #workshop .chips button.on span { color: #7fe0ff; }
 #workshop .card i.delta { color: #7fe0ff; }
@@ -392,10 +398,14 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #hud .slot.cargo i { top: 1px; background: #3a6a8a; box-shadow: inset 0 0 0 1px #7fe0ff; }
 #hud .info { font-size: 9px; display: flex; flex-wrap: wrap; gap: 6px; }
 #hud .bounty { font-size: 9px; color: #ffd27a; }
+#mini { top: 28px; }   /* the minimap, under the KILLS plate */
 #hud .top-r { top: 6px; right: 10px; text-align: right; min-width: 84px; padding: 2px 6px; font-size: 10px; }
 #hud .feed { top: 120px; right: 10px; max-width: min(260px, 44vw); text-align: right; font-size: 9px; padding: 4px 6px; background: #0b0a08a8; border-color: #2c2218; display: flex; flex-direction: column; gap: 1px; }
 #hud .feed.spec { top: 112px; } #hud .feed.lobby { top: 28px; }
-#hud .lift-box { position: fixed; top: 28%; left: 50%; transform: translateX(-50%); background: #0b0a08d4; border: 1px solid #3ddbd9; padding: 8px 16px; text-align: center; }
+/* the radio toast and the lift countdown share one column in the middle, the countdown under the toast, so they never sit on each other */
+#hud .mid-stack { position: fixed; left: 50%; transform: translateX(-50%); top: max(22%, 214px); display: flex; flex-direction: column; align-items: center; gap: 6px; width: max-content; max-width: 92vw; }
+#hud .mid-stack > * { position: static; transform: none; }
+#hud .lift-box { background: #0b0a08d4; border: 1px solid #3ddbd9; padding: 8px 16px; text-align: center; }
 #hud .lift-box b { display: block; font-size: 16px; color: #bff8ff; }
 #hud .lift-box span { font-size: 11px; color: #8ce36a; }
 #hud .center-msg { position: fixed; left: 50%; transform: translateX(-50%); text-align: center; }
@@ -442,8 +452,10 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
   #hud .bars { width: 150px; } #hud .bar { height: 12px; } #hud .bar.ar { height: 5px; }
   #hud .kit, #hud .info, #hud .bounty, #hud .feed, #hud .kit .tr, #hud .bagl { font-size: 13px; }
   #hud .top-r { font-size: 13px; }
+  #mini { top: 42px; } #hud .feed { top: 134px; }   /* (the KILLS plate is taller here: the minimap and the feed go under it) */
   #hud .slot { width: 15px; height: 15px; }
   #builds, #brand { zoom: 1.2; }
+  #builds { max-height: calc(var(--room) / 1.2); }
 }
 #hud .banner.wrecked { padding: 4px 12px; }
 #hud .wreck-glyph { width: 120px; height: 66px; display: block; }
@@ -496,7 +508,7 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #offer .pw b { color: #fff3cf; }
 #offer .acts button.more { flex: none; width: auto; min-width: 64px; font-size: 11px; background: #1a140e; color: #e8b830; border: 2px solid #4a3822; }
 /* a note with UNDO over the HUD */
-#hud .toast { position: fixed; left: 50%; transform: translateX(-50%); top: max(22%, 214px); display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px;
+#hud .toast { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px;
   background: #0b0a08e0; border: 1px solid currentColor; font-size: 11px; white-space: nowrap; }
 #hud .toast span { color: inherit; }
 #hud .toast { max-width: min(92vw, 520px); white-space: normal; text-align: center; line-height: 1.35; }
@@ -507,7 +519,9 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 @media (max-width: 619px) { #hud .top-r .rigs { display: none; } }
 
 /* mission types: the verb a job opens with, as a chip of its own colour */
-#builds .verb { display: inline-block; margin-right: 5px; padding: 0 3px; font-size: 0.85em; letter-spacing: 0.6px; border: 1px solid currentColor; vertical-align: 1px; }
+#builds .verb { display: inline-block; margin-right: 6px; padding: 2px 4px 0; font-size: 0.85em; line-height: 1.05; letter-spacing: 0.6px; border: 1px solid currentColor; vertical-align: 0.1em; }
+/* a line that opens with a mission tag gets the room for it: the tag's box doesn't crowd the line it wraps onto */
+#builds button.mission .lo-info b, #builds button.job > span { line-height: 1.55; }
 #builds .v-retrieve { color: #7fc8ff; } #builds .v-record { color: #d8a0ff; } #builds .v-hold { color: #7fe0ff; } #builds .v-deliver { color: #ff9a5a; }
 #builds .v-guard { color: #8ce36a; } #builds .v-hunt { color: #ff6a4a; } #builds .v-haul { color: #e8b830; }
 #builds button.mission .mission-sub { display: flex; gap: 6px; align-items: center; min-width: 0; }

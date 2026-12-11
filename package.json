@@ -14,7 +14,8 @@
     "duels": "node tools/duels.js",
     "logs": "node tools/logs.js",
     "load": "node tools/load.js",
-    "playtest": "node tools/playtest.js"
+    "playtest": "node tools/playtest.js",
+    "fuzz": "node tools/fuzz.js"
   },
   "license": "ISC",
   "dependencies": {

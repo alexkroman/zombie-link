@@ -70,6 +70,7 @@ Open http://<your-computer-ip>:3000 on phones on the same Wi-Fi.
     npm run economy -- 30          # what 30 minutes of bot runs pay, what everything costs, and how long the progression loop lasts
     npm run progression            # what a player owns by day of play, how much it wins, and a fresh BOT_LADDER to paste
     npm run playtest -- --phones 2 # scripted iPhones play real runs in a local world
+    npm run fuzz -- --shots out    # phones and desktops in random sizes mash the client: errors, and screens that don't look right
     npm run load                   # how many people one world holds on a capped server (0.5 CPU, 512 MB; Linux, root)
     npm run logs                   # how real people play on the live server (see Play log below)
 
@@ -127,7 +128,8 @@ Every tunable number (city size, bots, pads, crate refills, bot calm time, vault
     TUNE='{"PEOPLE":true}' npm run balance            # bots treat each other like people: a stand-in for a city of people
 
 The server logs the world's seed. `SEED=<seed> npm start` builds that city again (its loot and bots replay; people
-don't). The play test's options are listed at the top of `tools/playtest.js`.
+don't). The play test's options are listed at the top of `tools/playtest.js`, and the fuzz test's at the top of `tools/fuzz.js`
+(with `--shots <dir>` it saves screenshots, and lists the screens that don't look right in `<dir>/looks.md`).
 
 ## Play log
 

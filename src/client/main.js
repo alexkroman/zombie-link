@@ -13,7 +13,7 @@ import { wallCanvas, groundCanvas } from './render/ruins.js';
 import { ZZFX, SFX, sfx } from './audio.js';
 const PX = 3;                                    // screen px per art pixel
 const CREW_COL = '#5cf08a';                      // your crewmates: name tags, map dots and edge markers
-const MINI = 84, MINI_Y = 28;                     // the minimap: its side and top, in screen px (top right, under KILLS)
+const MINI = 84;                                  // the minimap: its side in screen px (top right, under KILLS: #mini in styles.css)
 const MINI_BG = 600, MINI_WIN = 3000;             // the whole city small (px), and how much of it the minimap shows (units across)
 const WCELL = 512, DECOR = 1024, VAULT_NEAR = 2000;                  // the wall grid's cell, and a decor chunk's side (units)
 const { GEAR, SLOTS, PAD_R, EXTRACT } = S;   // the gear table and extraction sizes are shared with the server
@@ -98,13 +98,14 @@ const setPref = (k, v) => { pref[k] = v; try { localStorage.rpref = JSON.stringi
 try {
   // a new pilot gets a callsign from the list, kept from then on; they can type their own or roll another
   if (!localStorage.rname) localStorage.rname = S.randomPilotName();
-  if (localStorage.rstash !== undefined) stash = +localStorage.rstash || 0;
-  if (localStorage.rcores !== undefined) cores = Math.max(0, +localStorage.rcores || 0);
+  const count = v => { const n = Math.floor(+v); return Number.isFinite(n) && n > 0 ? n : 0; };   // (a whole number, 0 or more, whatever the save holds)
+  if (localStorage.rstash !== undefined) stash = count(localStorage.rstash);
+  if (localStorage.rcores !== undefined) cores = count(localStorage.rcores);
   archive = arr(localStorage.rarchive).filter(r => S.RELICS.includes(r));
-  plate = +localStorage.rplate || 0;
+  plate = count(localStorage.rplate);
   if (plate && +localStorage.rplateV !== S.PLATING_V) plate *= 2;   // a save from the five-step plating: same armor, twice the steps
   plate = Math.min(S.PLATING.length, plate);
-  bench = Math.max(0, Math.min(S.ENERGY_LEVELS.length - 1, +localStorage.rbench || 0));
+  bench = Math.min(S.ENERGY_LEVELS.length - 1, count(localStorage.rbench));
   if (localStorage.rlocker !== undefined) {
     locker = arr(localStorage.rlocker).filter(it => it && GEAR[it.id] && !S.SIDEARMS.includes(it.id))
       .slice(0, S.STASH_MAX).map(it => ({ uid: String(it.uid || mkUid()), id: it.id, tier: S.clampTier(it.tier) }));
@@ -402,8 +403,25 @@ const screenW = () => document.documentElement.clientWidth, screenH = () => docu
 // every touch's default (pinch, double-tap zoom, the magnifier) is cancelled before anything else sees it.
 // The sticks and the Equip button run on pointer events, which still fire.
 // Touches on the game's canvas and touch sticks are left to their own handlers.
-const noDefault = e => { if (!e.target.closest || !(e.target.closest('#builds .front,#builds .prefs,#archive,#modbench,#workshop,#sticks') || e.target.tagName === 'CANVAS')) e.preventDefault(); };
+// (the launch panel and the full-screen panels scroll, so their touches keep their default: a drag scrolls them)
+const noDefault = e => { if (e.cancelable && (!e.target.closest || !(e.target.closest('#builds,#archive,#modbench,#workshop,#sticks') || e.target.tagName === 'CANVAS'))) e.preventDefault(); };
 for (const ev of ['touchstart', 'touchmove', 'touchend', 'dblclick', 'gesturestart', 'gesturechange', 'gestureend']) addEventListener(ev, noDefault, { passive: false, capture: true });
+// buttons fire on pointerdown (quick, in a fight), but in a list that scrolls a thumb that lands on a button to drag the
+// list would press it: there, a touch on a button only counts when the finger lifts without having scrolled (the browser
+// cancels the touch once it turns into a scroll). Mouse clicks and scripted taps go straight through.
+const SCROLLS = '#builds,#archive,#modbench,#workshop';
+let heldTap = null, replaying = false;
+addEventListener('pointerdown', e => {
+  if (replaying || e.pointerType !== 'touch' || !e.target.closest) return;
+  const btn = e.target.closest('button'); if (!btn || !btn.closest(SCROLLS)) return;
+  e.stopImmediatePropagation(); heldTap = { btn, id: e.pointerId, x: e.clientX, y: e.clientY };
+}, { capture: true });
+addEventListener('pointerup', e => {
+  const h = heldTap; if (!h || e.pointerId !== h.id) return; heldTap = null;
+  if (Math.hypot(e.clientX - h.x, e.clientY - h.y) > 12 || !h.btn.isConnected) return;
+  replaying = true; try { h.btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch', clientX: e.clientX, clientY: e.clientY })); } finally { replaying = false; }
+}, { capture: true });
+addEventListener('pointercancel', e => { if (heldTap && e.pointerId === heldTap.id) heldTap = null; }, { capture: true });
 // and if the phone zooms anyway, setting the viewport again snaps it back to 1x
 const viewport = document.querySelector('meta[name=viewport]'), VIEW = viewport.content;
 if (window.visualViewport) visualViewport.addEventListener('resize', () => {
@@ -1061,9 +1079,11 @@ function openModBench(slotIdx = 0) {
 const hudEl = document.getElementById('hud');
 // the HUD's boxes on screen (CSS px), for world text to keep clear of: looked up a few times a second, not every frame
 let hudBoxCache = [], hudBoxT = 0;
+// the launch screen's feed goes between the title and the launch panel: only when there's room for it (a tall panel takes it)
+const feedFits = n => { const f = hudEl.querySelector('.feed'); return buildBar.style.display !== 'grid' || buildBar.getBoundingClientRect().top > brandEl.getBoundingClientRect().bottom + 8 + (f ? f.offsetHeight : 18 * n + 10) + 6; };
 const hudBoxes = () => {
   const t = performance.now(); if (t - hudBoxT < 250) return hudBoxCache;
-  hudBoxT = t; hudBoxCache = [...hudEl.querySelectorAll('.plate, .toast'), ...(battle && battle.miniCanvas ? [battle.miniCanvas] : [])].map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
+  hudBoxT = t; hudBoxCache = [...hudEl.querySelectorAll('.plate, .toast, .lift-box'), ...(battle && battle.miniCanvas ? [battle.miniCanvas] : [])].map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
   return hudBoxCache;
 };
 const sticksEl = document.getElementById('sticks');
@@ -1084,7 +1104,8 @@ class Battle {
     parent.appendChild(this.canvas);
     this.miniCanvas = document.createElement('canvas');
     this.miniCanvas.width = this.miniCanvas.height = MINI;
-    this.miniCanvas.style.cssText = `position:fixed;top:${MINI_Y}px;right:10px;width:${MINI}px;height:${MINI}px;z-index:1;pointer-events:none;border:1px solid #6a4a24;display:none;image-rendering:pixelated`;
+    this.miniCanvas.id = 'mini';   // (its top is in the stylesheet: big screens' taller KILLS plate pushes it down)
+    this.miniCanvas.style.cssText = `position:fixed;right:10px;width:${MINI}px;height:${MINI}px;z-index:1;pointer-events:none;border:1px solid #6a4a24;display:none;image-rendering:pixelated`;
     parent.appendChild(this.miniCanvas);
     this.mctx = this.miniCanvas.getContext('2d', { alpha: false });
     this.groundPat = this.ctx.createPattern(groundCanvas(), 'repeat');
@@ -1102,6 +1123,7 @@ class Battle {
     this.viewTop = 0; this.viewBot = screenH(); this.viewOff = 0;
     const band = () => {
       this.viewTop = !uiOff && brandEl.style.display === 'flex' ? brandEl.getBoundingClientRect().bottom : 0;
+      document.documentElement.style.setProperty('--brand-bot', `${Math.round(this.viewTop)}px`);   // (the launch panel stops under the title and scrolls on a short screen)
       this.viewBot = !uiOff && buildBar.style.display === 'grid' ? buildBar.getBoundingClientRect().top : screenH();
     };
     onViewBand = band;
@@ -2162,10 +2184,10 @@ class Battle {
           </div>
           ${bountyRaw ? html`<div class="bounty" style="color:${jobDone ? '#8ce36a' : '#ffd27a'}">${bountyRaw}</div>` : nothing}
         </div>
-        ${toast ? html`<div class="toast" style="color:${toast.color}"><span>${toast.text}</span>${toast.act ? html`<button @pointerdown=${tap(() => { const a = toast && toast.act; toast = null; if (a) a.fn(); })}>${toast.act.label}</button>` : nothing}</div>` : nothing}
-        ${self.ext > 0 ? html`<div class="lift-box"><b>LIFT IN ${Math.ceil(EXTRACT * (1 - self.ext / 100))}</b><span>STAY ON THE PAD</span></div>` : nothing}
+        ${toast || self.ext > 0 ? html`<div class="mid-stack">${toast ? html`<div class="toast" style="color:${toast.color}"><span>${toast.text}</span>${toast.act ? html`<button @pointerdown=${tap(() => { const a = toast && toast.act; toast = null; if (a) a.fn(); })}>${toast.act.label}</button>` : nothing}</div>` : nothing}
+        ${self.ext > 0 ? html`<div class="lift-box"><b>LIFT IN ${Math.ceil(EXTRACT * (1 - self.ext / 100))}</b><span>STAY ON THE PAD</span></div>` : nothing}</div>` : nothing}
       ` : nothing}
-      ${feed.length ? html`<div class="plate feed ${live ? '' : 'spec'}" style=${self.s === 'spec' ? `top:${Math.round(brandEl.getBoundingClientRect().bottom) + 8}px` : ''}>${feed.map(f => html`<div style="color:${feedCol(f)}">${f}</div>`)}</div>` : nothing}
+      ${feed.length && (self.s !== 'spec' || feedFits(feed.length)) ? html`<div class="plate feed ${live ? '' : 'spec'}" style=${self.s === 'spec' ? `top:${Math.round(brandEl.getBoundingClientRect().bottom) + 8}px` : ''}>${feed.map(f => html`<div style="color:${feedCol(f)}">${f}</div>`)}</div>` : nothing}
       ${banner}
       ${linkDown ? html`<div class="center-msg" style="top:42%"><div style="font-size:22px;color:#f0ece0">SIGNAL LOST</div><div style="font-size:13px;color:${blink ? '#c8bca0' : '#8a8070'}">RECONNECTING</div></div>`
         : cutShow ? html`<div class="center-msg" style="top:62%;font-size:18px;color:#f0ece0">${cutShow}</div>` : nothing}
