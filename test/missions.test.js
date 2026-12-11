@@ -100,6 +100,16 @@ test('RECORD: every record mission takes its seconds in sight, no more, and only
   assert.ok(h.cprog > 4);
   h.hurtT = w.time; w.update();
   assert.ok(h.cprog === 0, 'unhurt: a hit starts the count over');
+  // the Warden's watch is done from out of its sight: a ring past WARDEN.sight that still counts, and bots wait in it
+  const ww = S.CONTRACT_STEPS.find(s => s.id === 'watch'), sight = G.TUNE.WARDEN.sight;
+  assert.ok(ww.keep > sight && ww.r > ww.keep + 20 && ww.r <= S.VIEW.short / 2, `watch: the ring ${ww.keep}-${ww.r} is past the Warden's sight (${sight}) and on screen`);
+  const ring = go(w, ww), out = inSight(w, w.warden, (ww.keep + ww.r) / 2);
+  run(w, 3, () => { holdFire(w); put(ring, out); });
+  assert.ok(ring.cprog > 2, `watch: from ${Math.round(Math.hypot(out.x - w.warden.x, out.y - w.warden.y))} off, out of its sight, it counts`);
+  const goal = C.botGoal(ring);
+  assert.ok(goal && goal.stand, 'watch: a bot in the ring with a clear line stays there');
+  put(ring, inSight(w, w.warden, 150)); const back = C.botGoal(ring), bd = back && Math.hypot(back.x - w.warden.x, back.y - w.warden.y);
+  assert.ok(back && !back.stand && bd > ww.keep && bd < ww.r, `watch: a bot too close backs off into the ring (${bd && bd.toFixed(0)})`);
   w.dispose();
 });
 

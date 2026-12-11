@@ -225,6 +225,8 @@ export function makeContracts(ctx) {
     for (const s of [...spots.pumps, ...spots.sheds]) if (s.cargo === v && dist(s, p) < 120) s.t = ctx.time();
   }
   // what a RECORD step films for p: the one thing, or of a kind of thing that moves, the nearest in sight (else the nearest)
+  // how near a RECORD step has to be: its own r, else SCAN_R. keep: how far off it has to stay (the Warden's: just out of its sight)
+  const scanR = j => j.r || CT.SCAN_R;
   function targetOf(j, p) {
     if (j.at === 'ghost') return ghost;
     if (j.at === 'warden') return ctx.warden();
@@ -239,7 +241,7 @@ export function makeContracts(ctx) {
     if (j.goal === 'scan' && !p.cmet) {
       const t = targetOf(j, p);
       if (j.unhurt && ctx.time() - p.hurtT < CT.UNHURT) p.cprog = 0;
-      else if (t && dist(p, t) < CT.SCAN_R && !ctx.blocked(p, t)) p.cprog += dt;
+      else if (t && dist(p, t) < scanR(j) && !ctx.blocked(p, t)) p.cprog += dt;
       p.cp = Math.min(100, Math.round(100 * p.cprog / j.n));
       if (p.cprog >= j.n) { met(p); if (j.at === 'warden' && t) ctx.repostWarden(t); }
     } else if (j.goal === 'escort' && !p.cmet) {   // n seconds near this run of the hauler (or this ward); it goes down or gets in, and the count starts over
@@ -368,7 +370,15 @@ export function makeContracts(ctx) {
       const j = stepOf(b); if (!j || b.cmet || !spots) return null;
       if (b.cStart === undefined || b.cFor !== j) { b.cStart = ctx.time(); b.cFor = j; }
       if (ctx.time() - b.cStart > CT.BOT_GIVE_UP) return null;   // (couldn't get it done: back to looting)
-      if (j.goal === 'scan') { const t = targetOf(j, b); return t ? { x: t.x, y: t.y, stand: dist(b, t) < CT.SCAN_R * 0.7 && !ctx.blocked(b, t) } : null; }
+      if (j.goal === 'scan') {
+        const t = targetOf(j, b); if (!t) return null;
+        const d = dist(b, t), seen = !ctx.blocked(b, t);
+        if (!j.keep) return { x: t.x, y: t.y, stand: d < scanR(j) * 0.7 && seen };
+        // one that has to stay off: a spot in the ring between keep and r, on its own side, until it's there with a clear line
+        if (d > j.keep && d < scanR(j) - 10 && seen) return { x: b.x, y: b.y, stand: true };
+        const at = (j.keep + scanR(j)) / 2, k = at / (d || 1);
+        return { x: t.x + (b.x - t.x) * k, y: t.y + (b.y - t.y) * k, stand: false };
+      }
       if (j.goal === 'fetch') {
         if (b.cargo.includes(j.cargo)) return null;   // (now it's a run for a pad: goExtract)
         if (j.at === 'ghost') return { x: ghost.x, y: ghost.y, stand: dist(b, ghost) < CT.NEAR * 0.6 };

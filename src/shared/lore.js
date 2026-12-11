@@ -1336,9 +1336,9 @@ const CONTRACTS = [
     after: ['LOG: A FAN MOTOR WENT UP THE HILL. HESH CARRIED IT UP THE RAIL ALONE.'] },
  ] },
  { id: 'watch', name: 'THE HEAVY WATCHER\'S WALK', giver: 'IXIL', side: 'visitor', from: 8, repeat: true, steps: [
-  { id: 'watch', name: 'WATCH IT', desc: 'RECORD: THE WARDEN\'S PATROL, 20 SECONDS IN SIGHT WITHOUT TAKING A HIT', pay: 400, goal: 'scan', at: 'warden', n: 20, unhurt: true,
+  { id: 'watch', name: 'WATCH IT', desc: 'RECORD: THE WARDEN\'S PATROL, 20 SECONDS IN SIGHT WITHOUT TAKING A HIT', pay: 400, goal: 'scan', at: 'warden', n: 20, unhurt: true, r: 400, keep: 360,   // (r and keep: from just out of its sight, WARDEN.sight 340, to the screen's edge)
     why: 'The camp\'s oldest pilots swear the Warden walks a different way every stand-down. Ixil wants it watched, not downed.',
-    brief: 'IXIL: WATCH THE HEAVY WATCHER. DO NOT FIRE. WE WANT TO KNOW WHERE IT GOES.',
+    brief: 'IXIL: WATCH IT FROM OUT OF ITS SIGHT. DO NOT FIRE. WE WANT TO SEE WHERE IT GOES.',
     after: ['LOG: THE WARDEN WALKED A NEW WAY AFTER WE WATCHED IT. IT MAY HAVE BEEN DUE TO.'] },
  ] },
  { id: 'cord', name: 'THE CORD', giver: 'THESSA', side: 'visitor', from: 8, steps: [
