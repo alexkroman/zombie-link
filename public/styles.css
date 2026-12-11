@@ -144,8 +144,8 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #builds .carry.off b { color: #e8b830; }
 #builds .carry i { font-style: normal; color: #9ab094; }
 #builds .carry.off i { color: #a89f8e; }
-#builds .carry .crow { display: flex; align-items: center; gap: 4px; }
-#builds .carry .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#builds .carry .crow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+#builds .carry .what { flex: 1 1 100%; min-width: 0; line-height: 1.35; }   /* (the gear list in full, the toggle under it) */
 #builds .carry .warn { flex: none; color: #ff9a6a; font-size: 9px; letter-spacing: 0.4px; }
 #builds .carry .what i { margin-left: 6px; font-size: 9px; letter-spacing: 0.4px; }
 #builds .carry button.mode { grid-column: auto; flex: none; min-height: 26px; padding: 2px 7px; font-size: 10px; font-weight: bold; letter-spacing: 0.5px;
@@ -496,7 +496,7 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #offer .pw b { color: #fff3cf; }
 #offer .acts button.more { flex: none; width: auto; min-width: 64px; font-size: 11px; background: #1a140e; color: #e8b830; border: 2px solid #4a3822; }
 /* a note with UNDO over the HUD */
-#hud .toast { position: fixed; left: 50%; transform: translateX(-50%); top: 22%; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px;
+#hud .toast { position: fixed; left: 50%; transform: translateX(-50%); top: max(22%, 214px); display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px;
   background: #0b0a08e0; border: 1px solid currentColor; font-size: 11px; white-space: nowrap; }
 #hud .toast span { color: inherit; }
 #hud .toast { max-width: min(92vw, 520px); white-space: normal; text-align: center; line-height: 1.35; }
@@ -505,3 +505,13 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #workshop .tabs { flex-wrap: nowrap; } #workshop .tabs button { min-width: 0; padding: 0 4px; letter-spacing: 0.3px; }
 #workshop button.more { width: 100%; margin: 4px 0 8px; }
 @media (max-width: 619px) { #hud .top-r .rigs { display: none; } }
+
+/* mission types: the verb a job opens with, as a chip of its own colour */
+#builds .verb { display: inline-block; margin-right: 5px; padding: 0 3px; font-size: 0.85em; letter-spacing: 0.6px; border: 1px solid currentColor; vertical-align: 1px; }
+#builds .v-retrieve { color: #7fc8ff; } #builds .v-record { color: #d8a0ff; } #builds .v-hold { color: #7fe0ff; } #builds .v-deliver { color: #ff9a5a; }
+#builds .v-guard { color: #8ce36a; } #builds .v-hunt { color: #ff6a4a; } #builds .v-haul { color: #e8b830; }
+#builds button.mission .mission-sub { display: flex; gap: 6px; align-items: center; min-width: 0; }
+#builds button.mission .mission-sub i { font-style: normal; font-size: 9px; color: #a89f8e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the mission list scrolls inside the panel: with every contract open it's taller than the screen, and growing upward it ran under the title */
+#builds .jobs { max-height: min(40vh, 340px); grid-auto-rows: max-content; overflow-y: auto; overscroll-behavior: contain; align-content: start; scrollbar-width: thin; scrollbar-color: #46371e transparent; }
+#builds .carry .crow .warn + button.mode, #builds .carry .crow .what + button.mode { margin-left: auto; }
