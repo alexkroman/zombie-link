@@ -13,7 +13,7 @@ import { wallCanvas, groundCanvas } from './render/ruins.js';
 import { ZZFX, SFX, sfx } from './audio.js';
 const PX = 3;                                    // screen px per art pixel
 const CREW_COL = '#5cf08a';                      // your crewmates: name tags, map dots and edge markers
-const MINI = 84, MINI_Y = 28;                     // the minimap: its side and top, in screen px (top right, under KILLS)
+const MINI = 84;                                  // the minimap: its side in screen px (top right, under KILLS: #mini in styles.css)
 const MINI_BG = 600, MINI_WIN = 3000;             // the whole city small (px), and how much of it the minimap shows (units across)
 const WCELL = 512, DECOR = 1024, VAULT_NEAR = 2000;                  // the wall grid's cell, and a decor chunk's side (units)
 const { GEAR, SLOTS, PAD_R, EXTRACT } = S;   // the gear table and extraction sizes are shared with the server
@@ -98,13 +98,14 @@ const setPref = (k, v) => { pref[k] = v; try { localStorage.rpref = JSON.stringi
 try {
   // a new pilot gets a callsign from the list, kept from then on; they can type their own or roll another
   if (!localStorage.rname) localStorage.rname = S.randomPilotName();
-  if (localStorage.rstash !== undefined) stash = +localStorage.rstash || 0;
-  if (localStorage.rcores !== undefined) cores = Math.max(0, +localStorage.rcores || 0);
+  const count = v => { const n = Math.floor(+v); return Number.isFinite(n) && n > 0 ? n : 0; };   // (a whole number, 0 or more, whatever the save holds)
+  if (localStorage.rstash !== undefined) stash = count(localStorage.rstash);
+  if (localStorage.rcores !== undefined) cores = count(localStorage.rcores);
   archive = arr(localStorage.rarchive).filter(r => S.RELICS.includes(r));
-  plate = +localStorage.rplate || 0;
+  plate = count(localStorage.rplate);
   if (plate && +localStorage.rplateV !== S.PLATING_V) plate *= 2;   // a save from the five-step plating: same armor, twice the steps
   plate = Math.min(S.PLATING.length, plate);
-  bench = Math.max(0, Math.min(S.ENERGY_LEVELS.length - 1, +localStorage.rbench || 0));
+  bench = Math.min(S.ENERGY_LEVELS.length - 1, count(localStorage.rbench));
   if (localStorage.rlocker !== undefined) {
     locker = arr(localStorage.rlocker).filter(it => it && GEAR[it.id] && !S.SIDEARMS.includes(it.id))
       .slice(0, S.STASH_MAX).map(it => ({ uid: String(it.uid || mkUid()), id: it.id, tier: S.clampTier(it.tier) }));
@@ -402,8 +403,25 @@ const screenW = () => document.documentElement.clientWidth, screenH = () => docu
 // every touch's default (pinch, double-tap zoom, the magnifier) is cancelled before anything else sees it.
 // The sticks and the Equip button run on pointer events, which still fire.
 // Touches on the game's canvas and touch sticks are left to their own handlers.
-const noDefault = e => { if (!e.target.closest || !(e.target.closest('#builds .front,#builds .prefs,#archive,#modbench,#workshop,#sticks') || e.target.tagName === 'CANVAS')) e.preventDefault(); };
+// (the launch panel and the full-screen panels scroll, so their touches keep their default: a drag scrolls them)
+const noDefault = e => { if (e.cancelable && (!e.target.closest || !(e.target.closest('#builds,#archive,#modbench,#workshop,#sticks') || e.target.tagName === 'CANVAS'))) e.preventDefault(); };
 for (const ev of ['touchstart', 'touchmove', 'touchend', 'dblclick', 'gesturestart', 'gesturechange', 'gestureend']) addEventListener(ev, noDefault, { passive: false, capture: true });
+// buttons fire on pointerdown (quick, in a fight), but in a list that scrolls a thumb that lands on a button to drag the
+// list would press it: there, a touch on a button only counts when the finger lifts without having scrolled (the browser
+// cancels the touch once it turns into a scroll). Mouse clicks and scripted taps go straight through.
+const SCROLLS = '#builds,#archive,#modbench,#workshop';
+let heldTap = null, replaying = false;
+addEventListener('pointerdown', e => {
+  if (replaying || e.pointerType !== 'touch' || !e.target.closest) return;
+  const btn = e.target.closest('button'); if (!btn || !btn.closest(SCROLLS)) return;
+  e.stopImmediatePropagation(); heldTap = { btn, id: e.pointerId, x: e.clientX, y: e.clientY };
+}, { capture: true });
+addEventListener('pointerup', e => {
+  const h = heldTap; if (!h || e.pointerId !== h.id) return; heldTap = null;
+  if (Math.hypot(e.clientX - h.x, e.clientY - h.y) > 12 || !h.btn.isConnected) return;
+  replaying = true; try { h.btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch', clientX: e.clientX, clientY: e.clientY })); } finally { replaying = false; }
+}, { capture: true });
+addEventListener('pointercancel', e => { if (heldTap && e.pointerId === heldTap.id) heldTap = null; }, { capture: true });
 // and if the phone zooms anyway, setting the viewport again snaps it back to 1x
 const viewport = document.querySelector('meta[name=viewport]'), VIEW = viewport.content;
 if (window.visualViewport) visualViewport.addEventListener('resize', () => {
@@ -1061,9 +1079,11 @@ function openModBench(slotIdx = 0) {
 const hudEl = document.getElementById('hud');
 // the HUD's boxes on screen (CSS px), for world text to keep clear of: looked up a few times a second, not every frame
 let hudBoxCache = [], hudBoxT = 0;
+// the launch screen's feed goes between the title and the launch panel: only when there's room for it (a tall panel takes it)
+const feedFits = n => { const f = hudEl.querySelector('.feed'); return buildBar.style.display !== 'grid' || buildBar.getBoundingClientRect().top > brandEl.getBoundingClientRect().bottom + 8 + (f ? f.offsetHeight : 18 * n + 10) + 6; };
 const hudBoxes = () => {
   const t = performance.now(); if (t - hudBoxT < 250) return hudBoxCache;
-  hudBoxT = t; hudBoxCache = [...hudEl.querySelectorAll('.plate, .toast'), ...(battle && battle.miniCanvas ? [battle.miniCanvas] : [])].map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
+  hudBoxT = t; hudBoxCache = [...hudEl.querySelectorAll('.plate, .toast, .lift-box'), ...(battle && battle.miniCanvas ? [battle.miniCanvas] : [])].map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
   return hudBoxCache;
 };
 const sticksEl = document.getElementById('sticks');
@@ -1084,7 +1104,8 @@ class Battle {
     parent.appendChild(this.canvas);
     this.miniCanvas = document.createElement('canvas');
     this.miniCanvas.width = this.miniCanvas.height = MINI;
-    this.miniCanvas.style.cssText = `position:fixed;top:${MINI_Y}px;right:10px;width:${MINI}px;height:${MINI}px;z-index:1;pointer-events:none;border:1px solid #6a4a24;display:none;image-rendering:pixelated`;
+    this.miniCanvas.id = 'mini';   // (its top is in the stylesheet: big screens' taller KILLS plate pushes it down)
+    this.miniCanvas.style.cssText = `position:fixed;right:10px;width:${MINI}px;height:${MINI}px;z-index:1;pointer-events:none;border:1px solid #6a4a24;display:none;image-rendering:pixelated`;
     parent.appendChild(this.miniCanvas);
     this.mctx = this.miniCanvas.getContext('2d', { alpha: false });
     this.groundPat = this.ctx.createPattern(groundCanvas(), 'repeat');
@@ -1102,6 +1123,7 @@ class Battle {
     this.viewTop = 0; this.viewBot = screenH(); this.viewOff = 0;
     const band = () => {
       this.viewTop = !uiOff && brandEl.style.display === 'flex' ? brandEl.getBoundingClientRect().bottom : 0;
+      document.documentElement.style.setProperty('--brand-bot', `${Math.round(this.viewTop)}px`);   // (the launch panel stops under the title and scrolls on a short screen)
       this.viewBot = !uiOff && buildBar.style.display === 'grid' ? buildBar.getBoundingClientRect().top : screenH();
     };
     onViewBand = band;
@@ -1260,6 +1282,16 @@ class Battle {
       } else if (k === 'm') {   // a mortar shell on its way: mark where it lands until it does
         (this.shells ||= []).push({ x, y, r: e[4], t0: now, t1: now + e[3] * 100 });
         if (near(x, y)) sfx('frag', 0.35, 0.6);
+      } else if (k === 'F') {   // a watcher's flare: 0 winding up (id, tenths), 1 up (id, s it hangs), 2 a drop coming down here (tenths, r), 3 shot off
+        const sub = e[3], far = Math.hypot(x - this.camX, y - this.camY);
+        if (sub === 0) { (this.flaring ||= {})[e[4]] = now + e[5] * 100 + 250; if (near(x, y)) sfx('seal', 0.5, 0.5); }
+        else if (sub === 1) {
+          if (this.flaring) delete this.flaring[e[4]];
+          (this.flares ||= []).push({ x, y, t0: now, t1: now + e[5] * 1000 });
+          if (far < 1600) sfx('lift', far < 700 ? 0.7 : 0.35, 1.8);
+          if (!near(x, y) && far < 1600) (this.heard ||= []).push({ x, y, t: now, seal: true });
+        } else if (sub === 2) { (this.shells ||= []).push({ x, y, r: e[5], t0: now, t1: now + e[4] * 100, drop: true }); }
+        else if (sub === 3 && this.flaring) { delete this.flaring[e[4]]; if (near(x, y)) this.floater('FLARE STOPPED', '#e8b830'); }
       } else if (k === 'w') this.burst('w', x / U, y / U - 4, 2);
       else if (k === 'D') {
         const who = e[3], p = room.state.players.get(String(who));
@@ -1736,14 +1768,21 @@ class Battle {
       else if (cr.v && !cr.open) lab(P(cr.x), P(cr.y) + 6, close ? 'VAULT: STAND CLOSE' : 'VAULT', '#bfe8ff', close ? 50 : 25);
       else if (cr === nearCrate) lab(P(cr.x), P(cr.y) + 6, 'STAND CLOSE TO SEARCH', '#e8b830', 45);
     });
-    st.sentries.forEach(q => {
+    st.sentries.forEach((q, qid) => {
       const r = shown(q), X = Math.round(r.x / U), Y = Math.round(r.y / U), bob = Math.round(Math.sin(now / 300 + X) * 1), boss = !!q.e;
       const sw = q.on ? 0 : Math.sin(now / 700 + X) * 0.6;
       c.globalAlpha = q.on ? 0.7 : 0.35; c.fillStyle = q.on ? '#ff3a2a' : boss ? '#ff9f2a' : '#ffc040';
       for (let i = 6; i < (q.on ? (boss ? 48 : 40) : (boss ? 32 : 26)); i += 3) c.fillRect(Math.round(X + Math.cos(q.a + sw) * i), Math.round(Y - 5 + bob + Math.sin(q.a + sw) * i), 1, 1);
       c.globalAlpha = 1;
       const kind = S.SENTRY_KINDS[q.k] || 'watcher';
-      if (q.ch > 0) {   // winding up a move: what's coming shows, brighter as it comes, blinking just before
+      const flaring = q.ch > 0 && this.flaring?.[qid] > now;
+      if (flaring) {   // a flare about to go up: a red light climbing out of it, blinking faster as it comes
+        const f = q.ch / 100, H = 4 + Math.round(10 * f), on = Math.floor(now / (f > 0.6 ? 60 : 140)) % 2;
+        c.globalAlpha = 0.5 + 0.5 * f; c.fillStyle = '#ff3a2a';
+        for (let i = 0; i < H; i += 2) c.fillRect(X, Y - 9 + bob - i, 1, 1);
+        fillR(c, X - 1, Y - 10 + bob - H, 3, 3, on ? '#ffffff' : '#ff3a2a');
+        c.globalAlpha = 1;
+      } else if (q.ch > 0) {   // winding up a move: what's coming shows, brighter as it comes, blinking just before
         // a lancer's (and the Warden's lance's) beam; a watcher's fan, as the cone it will sweep; a hound's lunge, as the line it will take
         const f = q.ch / 100, blink = f > 0.75 && Math.floor(now / 60) % 2;
         const [len, col, arms] = boss ? [400, '#ff2a2a', [-0.012, 0, 0.012]] : kind === 'watcher' ? [300, '#ffb020', [-0.32, -0.16, 0, 0.16, 0.32]] : kind === 'hound' ? [185, '#ff7a2a', [0]] : [380, '#ff2a2a', [0]];
@@ -1752,6 +1791,7 @@ class Battle {
         for (const da of arms) for (let i = 6; i < L; i += f > 0.5 || arms.length > 1 ? (arms.length > 3 ? 3 : 1) : 2) c.fillRect(Math.round(X + Math.cos(q.a + da) * i), Math.round(Y - 5 + bob + Math.sin(q.a + da) * i), 1, 1);
         c.globalAlpha = 1;
       }
+      if (flaring) lab(X, Y - 30 + bob, 'FLARE!', Math.floor(now / 120) % 2 ? '#ff3a2a' : '#ffffff', 90);
       lab(X, Y - (boss ? 21 : 17) + bob, boss ? (q.name || 'WARDEN') : S.SENTRY_LABEL[kind], boss ? (q.on ? '#ff5a3a' : '#ffbf3f') : (q.on ? '#ff7a5a' : '#e8b830'), boss ? 85 : (q.on ? 80 : 35) - Math.min(9, Math.hypot(q.x - sp.rx, q.y - sp.ry) / 100), boss ? null : `k${kind}${q.on ? 1 : 0}`);   // (one label a kind, the nearest: a pack all saying SENTRY is noise)
       const hpMax = q.hpMax || 280;
       if (boss || q.hp < hpMax) {
@@ -1764,10 +1804,23 @@ class Battle {
       this.shells = this.shells.filter(m => now < m.t1);
       for (const m of this.shells) {
         const f = Math.min(1, (now - m.t0) / Math.max(1, m.t1 - m.t0)), X = Math.round(m.x / U), Y = Math.round(m.y / U), R = m.r / U;
-        c.globalAlpha = 0.18 + 0.3 * f; c.fillStyle = '#ff3a2a';
+        c.globalAlpha = 0.18 + 0.3 * f; c.fillStyle = m.drop ? '#ffb020' : '#ff3a2a';
         c.beginPath(); c.arc(X, Y, R * f, 0, 6.283); c.fill();
-        c.globalAlpha = 0.85; c.strokeStyle = Math.floor(now / 90) % 2 ? '#ff3a2a' : '#ffd0c0'; c.lineWidth = 1;
+        c.globalAlpha = 0.85; c.strokeStyle = Math.floor(now / 90) % 2 ? (m.drop ? '#ffb020' : '#ff3a2a') : '#ffd0c0'; c.lineWidth = 1;
         c.beginPath(); c.arc(X, Y, R, 0, 6.283); c.stroke();
+        c.globalAlpha = 1;
+        if (m.drop) lab(X, Y - 3, 'DROP', '#ffb020', 70);
+      }
+    }
+    if (this.flares && this.flares.length) {   // a flare up over where it was fired: a red light, its glow on the ground, falling slowly
+      this.flares = this.flares.filter(m => now < m.t1);
+      for (const m of this.flares) {
+        const age = (now - m.t0) / 1000, left = (m.t1 - now) / 1000, X = Math.round(m.x / U), Y = Math.round(m.y / U);
+        const h = age < 0.8 ? 46 * age / 0.8 : 46 - 4 * (age - 0.8), fx = X + Math.round(Math.sin(age * 1.7) * 2), fy = Y - Math.round(h), fade = Math.min(1, left / 1.5);
+        c.globalAlpha = (0.1 + 0.04 * Math.sin(now / 70)) * fade; c.fillStyle = '#ff3a2a';
+        c.beginPath(); c.arc(fx, Y, 46, 0, 6.283); c.fill();
+        c.globalAlpha = 0.5 * fade; for (let i = 2; i < Math.min(h, 10); i += 2) c.fillRect(fx, fy + i, 1, 1);   // its trail
+        c.globalAlpha = fade; fillR(c, fx - 1, fy - 1, 3, 3, Math.floor(now / 80) % 2 ? '#ffffff' : '#ff3a2a', fade);
         c.globalAlpha = 1;
       }
     }
@@ -2131,10 +2184,10 @@ class Battle {
           </div>
           ${bountyRaw ? html`<div class="bounty" style="color:${jobDone ? '#8ce36a' : '#ffd27a'}">${bountyRaw}</div>` : nothing}
         </div>
-        ${toast ? html`<div class="toast" style="color:${toast.color}"><span>${toast.text}</span>${toast.act ? html`<button @pointerdown=${tap(() => { const a = toast && toast.act; toast = null; if (a) a.fn(); })}>${toast.act.label}</button>` : nothing}</div>` : nothing}
-        ${self.ext > 0 ? html`<div class="lift-box"><b>LIFT IN ${Math.ceil(EXTRACT * (1 - self.ext / 100))}</b><span>STAY ON THE PAD</span></div>` : nothing}
+        ${toast || self.ext > 0 ? html`<div class="mid-stack">${toast ? html`<div class="toast" style="color:${toast.color}"><span>${toast.text}</span>${toast.act ? html`<button @pointerdown=${tap(() => { const a = toast && toast.act; toast = null; if (a) a.fn(); })}>${toast.act.label}</button>` : nothing}</div>` : nothing}
+        ${self.ext > 0 ? html`<div class="lift-box"><b>LIFT IN ${Math.ceil(EXTRACT * (1 - self.ext / 100))}</b><span>STAY ON THE PAD</span></div>` : nothing}</div>` : nothing}
       ` : nothing}
-      ${feed.length ? html`<div class="plate feed ${live ? '' : 'spec'}" style=${self.s === 'spec' ? `top:${Math.round(brandEl.getBoundingClientRect().bottom) + 8}px` : ''}>${feed.map(f => html`<div style="color:${feedCol(f)}">${f}</div>`)}</div>` : nothing}
+      ${feed.length && (self.s !== 'spec' || feedFits(feed.length)) ? html`<div class="plate feed ${live ? '' : 'spec'}" style=${self.s === 'spec' ? `top:${Math.round(brandEl.getBoundingClientRect().bottom) + 8}px` : ''}>${feed.map(f => html`<div style="color:${feedCol(f)}">${f}</div>`)}</div>` : nothing}
       ${banner}
       ${linkDown ? html`<div class="center-msg" style="top:42%"><div style="font-size:22px;color:#f0ece0">SIGNAL LOST</div><div style="font-size:13px;color:${blink ? '#c8bca0' : '#8a8070'}">RECONNECTING</div></div>`
         : cutShow ? html`<div class="center-msg" style="top:62%;font-size:18px;color:#f0ece0">${cutShow}</div>` : nothing}

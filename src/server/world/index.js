@@ -55,6 +55,8 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   const cfgOf = t => (t.elite ? WARDEN : KINDS[t.kind] || KINDS.watcher);
   const pickKind = (only = null) => { const ks = only || S.SENTRY_KINDS, tot = ks.reduce((a, k) => a + (KINDS[k].w || 0), 0); let x = random() * tot; for (const k of ks) if ((x -= KINDS[k].w || 0) < 0) return k; return ks[0]; };
   let strikes = [], strikeN = 0;
+  let flares = [], drops = [], dropN = 0;   // flares fired lately ({x, y, t}), and drops on their way down ({x, y, at, to, pack})
+  const FLARE = KINDS.watcher.flare;
   const director = makeDirector(DIRECTOR);   // pacing (director.js)   // mortar shells on their way down: {x, y, t, r, dmg, own}
   const units = makeGrid(), crateGrid = makeGrid(), itemGrid = makeGrid(), noiseGrid = makeGrid();
   let itemGridVer = -1;
@@ -615,7 +617,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     sentries = [];
     const nS = withSeal ? Math.round(size * size / 1e6 * SEAL.per) : 0;
     const posts = postsFor(nS);
-    strikes = [];
+    strikes = []; flares = []; drops = [];
     for (let i = 0, made = 0; made < nS; i++) {   // a post gets one kind; hounds come in a pack
       const kind = pickKind(), cfg = KINDS[kind], n = Math.min(nS - made, Math.round(rand(...(cfg.pack || [1, 1]))));
       for (let j = 0; j < n; j++) { const t = makeSentry(posts[i] || null, null, false, kind); if (t) { t.pack = i; sentries.push(t); } }
@@ -854,6 +856,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (t.state !== 'in') return 0;
     if (src && src.rigModFx && src.rigModFx.sealDmg > 1) d *= src.rigModFx.sealDmg;
     t.hp -= d; t.hurtT = t.hitT = time; t.awake = true;
+    if (t.act === 'flare' && (t.flareHurt += d) >= FLARE.stagger && t.hp > 0) { calmDown(t); t.flareT = time + 4; events.push(['F', t.x | 0, t.y | 0, 3, t.id, 0]); }   // shot off its flare
     if (src && src.log) { src.log.dealt += d; src.log.hits++; }
     if (src && src.state === 'in' && !src.sentry) { if (!t.tgt) t.acq = 0; t.tgt = src; t.lastHurtBy = src; t.alert = { x: src.x, y: src.y, t: time }; }
     if (t.hp <= 0) {
@@ -874,8 +877,8 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         wardenT = time + T.WARDEN_BACK;
       } else {
         const cfg = cfgOf(t);
-        addItem(t.x, t.y, 's', Math.round(rand(...cfg.salvage) * svMul), 'sentry');
-        if (random() < (cfg.coreChance ?? 0.4)) addItem(t.x + rand(-14, 14), t.y + rand(-14, 14), 'c', 1);
+        addItem(t.x, t.y, 's', Math.round(rand(...cfg.salvage) * svMul * (t.dropped ? FLARE.pay : 1)), 'sentry');
+        if (!t.dropped && random() < (cfg.coreChance ?? 0.4)) addItem(t.x + rand(-14, 14), t.y + rand(-14, 14), 'c', 1);
         events.push(['X', t.x | 0, t.y | 0, src ? src.id : 0, t.id]);
       }
     }
@@ -889,6 +892,43 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       if (!o.sentry || o === t || o.state !== 'in' || o.tgt) return;
       if (o.pack !== t.pack && dist(o, t) > SEAL.link) return;
       o.alert = { x: f.x, y: f.y, t: time }; o.awake = true; o.seen = { x: f.x, y: f.y, t: time };
+    });
+  }
+  // the flare: a watcher on its post that spots a rig (not one already answering a call, or a dropped one), when no
+  // flare has gone up near here lately
+  const canFlare = t => !t.elite && !t.dropped && !t.lift && time >= (t.flareT || 0) && !flares.some(f => time - f.t < FLARE.every && dist2(f, t) < FLARE.area * FLARE.area);
+  function flare(t) {
+    const f = t.tgt && t.tgt.state === 'in' ? t.tgt : null; if (!f) return;
+    t.flareT = time + FLARE.every;
+    flares = flares.filter(o => time - o.t < FLARE.every); flares.push({ x: t.x, y: t.y, t: time });
+    events.push(['F', t.x | 0, t.y | 0, 1, t.id, FLARE.lit]);
+    let came = 0;   // every sentry in reach comes (not the Warden: it keeps its vault)
+    near(t.x, t.y, FLARE.r, o => {
+      if (!o.sentry || o === t || o.elite || o.state !== 'in') return;
+      if (o.tgt) { if (o.tgt === f) came++; return; }
+      o.alert = { x: f.x, y: f.y, t: time }; o.seen = { x: f.x, y: f.y, t: time }; o.awake = true; o.lift = true; came++;   // (lift: answering a call, out past its leash)
+    });
+    const live = sentries.filter(o => o.dropped && o.state === 'in').length + drops.length;
+    const n = came < FLARE.few ? Math.min(FLARE.drop, FLARE.max - live) : 0, pack = 'drop' + ++dropN;
+    for (let i = 0; i < n; i++) {   // not enough came: a drop, round the rig
+      const a = random() * 6.283, r = rand(...FLARE.near), s = freeSpot(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r, 20);
+      drops.push({ x: s.x, y: s.y, at: time + FLARE.land, to: f, pack });
+      events.push(['F', s.x | 0, s.y | 0, 2, Math.round(FLARE.land * 10), 60]);
+    }
+    if (areas) areas.hot(f.x, f.y, FLARE.lit, time, FLARE.hot);   // looters path round it
+    near(t.x, t.y, FLARE.seen, b => { if (b.bot && !b.sentry && b !== f && b.state === 'in') remember(b, f, f.x, f.y, 'heard'); });   // and every bot that saw it go up knows who it's on
+  }
+  function landDrops() {
+    if (!drops.length) return;
+    drops = drops.filter(d => {
+      if (time < d.at) return true;
+      const s = makeSentry(null, { x: d.x, y: d.y }, false, pickKind(['watcher', 'hound']));
+      if (s) {
+        const to = d.to.state === 'in' ? d.to : null, at = to ? { x: to.x, y: to.y } : { x: d.x, y: d.y };
+        Object.assign(s, { dropped: true, pack: d.pack, home: { x: d.x, y: d.y }, until: time + FLARE.stay, awake: true, lift: true, alert: { ...at, t: time }, seen: { ...at, t: time } });
+        sentries.push(s); units.add(s);
+      }
+      return false;
     });
   }
   // a mortar's shell: the spot shows to the phones near it, then it lands
@@ -940,6 +980,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     } else if (k === 'tap') { fire(t, cfg.double.W, t.aim); t.cool += cfg.double.rest; }
     else if (k === 'fan') { const F = cfg.fan; for (let i = 0; i < F.n; i++) fire(t, F.W, t.aim + (i - (F.n - 1) / 2) * F.gap); t.cool = F.rest; }
     else if (k === 'lance') fire(t, cfg.pattern.lance.W, t.aim);
+    else if (k === 'flare') flare(t);
     else if (k === 'pounce') { t.lungeN = cfg.pounce.steps; t.lungeX = Math.cos(t.aim); t.lungeY = Math.sin(t.aim); }
   }
   // the Warden's fight (WARDEN.pattern): its phase from its health, a slam for whoever comes close, and a pattern in turn
@@ -1167,6 +1208,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         const d = dist(t, f), can = t.acq >= cfg.acquire && time >= (t.holdT || 0);
         if (t.elite && can) wardenAct(t, cfg, f, d);
         if (t.chargeT || !can) { /* a pattern took this step */ }
+        else if (cfg.flare && canFlare(t)) { windUp(t, 'flare', FLARE.charge, 0); t.flareHurt = 0; events.push(['F', t.x | 0, t.y | 0, 0, t.id, Math.round(FLARE.charge * 10)]); }
         else if (cfg.pounce && !hurtBad && d > cfg.pounce.min && d < cfg.pounce.within && time >= (t.pounceT ??= time + rand(1, 3)) && ready
           && !(t.pack !== undefined && sentries.some(o => o !== t && o.pack === t.pack && o.state === 'in' && (o.act === 'pounce' || o.lungeN > 0)))) windUp(t, 'pounce', cfg.pounce.charge, cfg.pounce.turn);
         else if (t.cool <= 0 && d < cfg.W.range + RAIDER_R && ready) {
@@ -1961,7 +2003,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     }
     if (tick % 15 === 0) planSquads();
     for (let i = 0; i < sentries.length; i++) sentryThink(sentries[i]);
-    landStrikes();
+    landStrikes(); landDrops();
     indexUnits();
     // drones don't overlap: nudge apart, still sliding on walls
     const pushR = RAIDER_R * 2, pushR2 = pushR * pushR;

@@ -84,7 +84,14 @@ export const T = {
   //   you're heading, then a line of them walking through you. It leads a moving rig, and shells what other sentries see
   SENTRIES: {
     watcher: { w: 5, pack: [1, 1], burst: { n: 3, gap: 0.15, rest: 1.5 },
-      fan: { every: 3, charge: 0.7, turn: 2.2, n: 5, gap: 0.16, rest: 1.2, W: { range: 300, dmg: 4, rate: 1, spread: 0.01, speed: 520 } } },
+      fan: { every: 3, charge: 0.7, turn: 2.2, n: 5, gap: 0.16, rest: 1.2, W: { range: 300, dmg: 4, rate: 1, spread: 0.01, speed: 520 } },
+      // the flare (after Helldivers 2's bot flares): a watcher that spots a rig stands still `charge` s with its flare
+      // showing, then fires it. `stagger` damage in that time, losing sight, or going down stops it. A flare calls
+      // every sentry within `r` (not just SEAL.link) to the rig; if fewer than `few` come or are on it, a drop of `drop`
+      // sentries lands `near` off it `land` s later (its rings show first), stays `stay` s, and pays `pay` x salvage, no
+      // core. At most one flare every `every` s per watcher and per `area`, and at most `max` dropped sentries in the
+      // city. Bots within `seen` see where it went up (hunters go, looters path round it for `lit` s)
+      flare: { charge: 1.3, stagger: 70, r: 1400, few: 2, drop: 2, near: [240, 380], land: 3, stay: 45, pay: 0.5, every: 35, area: 900, max: 8, seen: 1400, lit: 8, hot: 300 } },
     hound: { w: 2, pack: [2, 3], hp: 110, speed: 0.95, patrol: 0.7, sight: 280, hear: 550, acquire: 0.25, guard: 110, leash: 650, flank: 95,
       pounce: { within: 200, min: 70, charge: 0.45, turn: 0.8, speed: 3.2, steps: 9, cd: [5, 8] },
       W: { range: 150, dmg: 3.5, pellets: 4, rate: 1.1, spread: 0.2, speed: 620, hold: 0.5, mag: 3, reload: 1.8 }, salvage: [12, 21], coreChance: 0.04 },
