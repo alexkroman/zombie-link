@@ -49,3 +49,29 @@ export function canvasText(c, s, x, y, sc, col, align = 'left', shadow = '#000')
 const hexCache = Object.create(null);
 export const hex = c => (hexCache[c] ??= parseInt(c.slice(1), 16));
 export const fade = (now, t0, len) => Math.max(0, 1 - (now - t0) / len);
+
+// World labels (in screen art px), laid out once a frame: the art is coarse (an art pixel is several screen pixels on a phone), so the
+// smallest text is still big, and labels left where they fall pile up on each other. Most important first (pri), each
+// kept inside the view (x0..x1, y0..y1), and one that would land on another already placed tries a row up, then a row
+// down, and otherwise isn't drawn this frame. labels: [x (center), y (top), text, color, pri]
+// once: a key; only the first (most important) label with it is drawn.
+// blocks: rects [x, y, w, h] no label may cover (the HUD, edge markers, rigs' health bars). A label whose place is
+// well outside the view (behind the thumb sticks, say) isn't pulled in: it would point at the wrong thing.
+export function layText(c, labels, x0, y0, x1, y1, blocks = []) {
+  labels.sort((a, b) => b[4] - a[4]);
+  const placed = [...blocks], seen = new Set();
+  for (const [x, y, s, col, , once] of labels) {
+    if (y < y0 - 6 || y > y1 + 2 || x < x0 - 6 || x > x1 + 6) continue;
+    if (once && seen.has(once)) continue;
+    const w = clean(s).length * 4 + 1, h = 7;
+    const lx = Math.max(x0 + 1, Math.min(x1 - w - 1, Math.round(x - w / 2)));
+    for (const dy of [0, -7, 7]) {
+      const ly = Math.max(y0 + 1, Math.min(y1 - h - 1, y + dy));
+      if (placed.some(r => lx < r[0] + r[2] && r[0] < lx + w && ly < r[1] + r[3] && r[1] < ly + h)) continue;
+      placed.push([lx, ly, w, h]);
+      canvasText(c, s, lx + 1, ly + 1, 1, col);
+      if (once) seen.add(once);
+      break;
+    }
+  }
+}
