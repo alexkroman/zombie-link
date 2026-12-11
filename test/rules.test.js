@@ -207,7 +207,7 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   ok(v.open && A.relics.length === 1 && S.RELICS.includes(A.relics[0]), `a cracked vault drops a relic, named when it's picked up (${A.relics[0]})`);
   // with all but one, the one still missing turns up far more often than chance
   let hits = 0; for (let i = 0; i < 200; i++) { A.relics = []; g7.items = [...g7.items, { id: 9900 + i, x: A.x, y: A.y, k: 'r', v: '?' }]; at(A, A.x, A.y); hold(); g7.update(); hits += A.relics[0] === S.RELICS.at(-1); }
-  ok(hits > 100, `a vault relic is usually one you're missing (${hits}/200)`);
+  ok(hits > 60, `a vault relic is far more often one you're missing than chance (${hits}/200, chance ~${Math.round(200 / S.RELICS.length)}; about half are biased)`);
   ok(S.rewardsOf(S.RELICS.slice(0, 4)).has('scout') && !S.rewardsOf(S.RELICS.slice(0, 3)).size, 'a full set of four unlocks its reward');
   g7.input(A, 'have', { relics: S.ARCHIVE.find(a => a.reward === 'quick').relics });
   ok(A.perks.has('quick'), 'the VISITORS set gives QUICK HANDS');
@@ -293,7 +293,7 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
       for (const b of Object.values(m.players)) {
         if (b.state !== 'in') { delete seen[b.id]; continue; }
         const h = (seen[b.id] ??= []); h.push({ x: b.x, y: b.y, act: b.act }); if (h.length > 7) h.shift();
-        const onPad = m.pads.some(d => Math.hypot(d.x - b.x, d.y - b.y) < G.PAD_R), busy = h.some(s => ['search', 'fight', 'camp'].includes(s.act)) || (h.filter(s => s.act !== 'contract').length <= 1 && b.job && b.job.contract && b.job.n > 0);   // (a contract to watch, hold, pull, tie or guard: standing there for its seconds is the job, and it's only just set off when it's done)
+        const onPad = m.pads.some(d => Math.hypot(d.x - b.x, d.y - b.y) < G.PAD_R), busy = h.some(s => ['search', 'fight', 'camp'].includes(s.act)) || (h.slice(0, -1).every(s => s.act === 'contract') && b.job && b.job.contract && b.job.n > 0);   // (a contract to watch, hold, pull, tie or guard: standing there for its seconds is the job; the newest sample may be the tick it set off again)
         if (b.state === 'in' && h.length === 7 && !onPad && !busy && h.every(s => Math.hypot(s.x - b.x, s.y - b.y) < 20)) stuck.push(`seed ${seed} ${b.name} @${m.time | 0}s ${b.act}`);
       }
     }
@@ -479,10 +479,16 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   g.walls = []; g.crates = []; g.items = []; g.pads = [];
   const [t] = g.sentries; g.sentries = [t];   // one, to watch
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
-  Object.assign(t, { x: 0, y: 0, lx: 0, ly: 0, home: { x: 0, y: 0 } }); t.col.setTranslation({ x: 0, y: 0 });
+  Object.assign(t, { x: 0, y: 0, lx: 0, ly: 0, home: { x: 0, y: 0 }, aim: Math.PI }); t.col.setTranslation({ x: 0, y: 0 });
   const step = (s, f) => { for (let i = 0; i < 30 * s; i++) { f(); g.update(); } };
   A.hp = 100; A.ar = 0;
-  step(3, () => { at(A, 180, 0); at(B, -1500, -1500); });
+  { // it sees ahead of it, and all round only up close: a rig at its back, out past that, goes unseen
+    const V = G.TUNE.VIEW[t.kind] || G.TUNE.VIEW.watcher, far = Math.min(V.near + 80, G.TUNE.SENTRIES[t.kind]?.sight || 250);
+    step(1.5, () => { at(A, far, 0); at(B, -1500, -1500); t.aim = Math.PI; t.dx = t.dy = 0; });
+    ok(A.hp === 100 && t.tgt !== A, `a sentry doesn't see a rig behind it (${far | 0} off, its view all round ${V.near})`);
+    t.alert = null; t.seen = null;
+  }
+  step(3, () => { at(A, 180, 0); at(B, -1500, -1500); if (!t.tgt) t.aim = 0; });
   ok(A.hp < 100, `a sentry fires on a rig it sees (A hp ${A.hp | 0})`);
   at(A, 1500, 1500); t.tgt = null; t.alert = null; step(0.5, () => { at(A, 1500, 1500); at(B, -1500, -1500); });
   B.aimA = 0; B.trig = true; at(B, 320, 200);
@@ -1185,7 +1191,7 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
     const t = g.sentries.find(q => (elite ? q.elite : q.kind === kind && !q.elite)) || proto;
     g.sentries = [t];
     Object.assign(t, { kind: elite ? 'watcher' : kind, elite, state: 'in', x: 0, y: 0, lx: 0, ly: 0, home: { x: 0, y: 0 }, tgt: null, alert: null, awake: true, cool: 0, acq: 0, chargeT: 0, act: null, lungeN: 0,
-      pounceT: undefined, patT: 0, patN: 0, phase: 1, called: false, slamT: 0, holdT: 0, burstN: 0, bursts: 0, salvo: 0, lobT: 0, magOf: null, think: 0 });
+      pounceT: undefined, patT: 0, patN: 0, phase: 1, called: false, slamT: 0, holdT: 0, burstN: 0, bursts: 0, salvo: 0, lobT: 0, magOf: null, think: 0, aim: 0 });   // (facing A)
     const cfg = elite ? G.TUNE.WARDEN : { ...G.TUNE.SEAL, ...G.TUNE.SENTRIES[kind] };
     t.hp = t.hpMax = cfg.hp; t.W = elite ? cfg.W : { ...G.TUNE.SEAL.W, ...(cfg.W || {}) };
     if (!t.col) t.col = S.addDrone(g.phys, 0, 0, t); t.col.setTranslation({ x: 0, y: 0 });
@@ -1223,10 +1229,14 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
     const t = one('lancer'), L = watch(t, 300, 6);
     ok(L.acts.has('shot') && L.shots.length >= 1, 'a lancer winds up its shot where you can see it, then fires');
   }
-  { // mortar: its salvos go round: one shell, two, a line of three
+  { // mortar: its salvos go round: a bracket of three across the way, two, a line of three along it
     const t = one('mortar'), L = watch(t, 400, 16, () => { t.seen = { x: 400, y: 0, t: g.time }; });   // (it heard A, out past its sight)
-    const sizes = Object.values(L.shells.reduce((m, v) => { const k = v.t.toFixed(3); m[k] = (m[k] || 0) + 1; return m; }, {}));
-    ok([1, 2, 3].every(n => sizes.includes(n)), `a mortar's salvos go round: one shell, then two, then a line of three (${sizes.join(' ')})`);
+    const groups = Object.values(L.shells.reduce((m, v) => { (m[v.t.toFixed(3)] ||= []).push(v); return m; }, {}));
+    const sizes = groups.map(s => s.length);
+    // a three's spread from the mortar's line (it stands at the origin, shelling out along x): across it (a bracket) or along it (a line)
+    const across = s => { const xs = s.map(v => v.x), ys = s.map(v => v.y); return Math.max(...ys) - Math.min(...ys) > Math.max(...xs) - Math.min(...xs); };
+    const threes = groups.filter(s => s.length === 3);
+    ok(sizes.includes(2) && threes.some(across) && threes.some(s => !across(s)), `a mortar's salvos go round: a bracket across the way, two, a line along it (${sizes.join(' ')})`);
   }
   { // the Warden: the lance, then (hurt) the barrage, then the cage and its hounds; and a slam for whoever comes close
     const P = G.TUNE.WARDEN.pattern;

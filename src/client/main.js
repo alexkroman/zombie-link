@@ -75,7 +75,6 @@ const stashLoadoutNames = () => SLOTS.map(sl => {
   const it = lockerByUid(loadout[sl]);
   return it && GEAR[it.id] ? GEAR[it.id].name + tierShort(it.tier) : '';
 }).filter(Boolean).join(' · ');
-const carriedGear = () => { const ac = activeCarry(); return !!(ac.kit && SLOTS.some(sl => ac.kit[sl])); };
 const carriedMods = () => S.cleanMods(keptGunMods);
 const carryNames = () => {
   const ac = activeCarry();
@@ -484,10 +483,10 @@ const wreckLeft = self => {
   return left;
 };
 let jobDone = false, launchedJob = null;   // this life's bounty (as the server set it at launch), and whether it's done
-const buildLaunchCost = id => (carriedGear() ? 0 : S.buildCost(id, standing[side]));
+const buildLaunchCost = id => S.buildCost(id, standing[side]);   // a rig costs the same whether or not you bring gear
 const modLaunchCost = (ms = modPick) => S.cleanMods(ms).reduce((s, id) => s + (carriedMods().includes(id) ? 0 : (S.MODS[id]?.cost || 0)), 0);
 const launchWeapon = () => (carry && carry.weapon) || (S.BUILDS[build] ? S.BUILDS[build].kit.weapon : S.STARTERS[side].weapon);
-const canLaunch = id => isOpen(id) && (buildLaunchCost(id) <= stash);   // carrying gear in, any open build is free
+const canLaunch = id => isOpen(id) && (buildLaunchCost(id) <= stash);
 function trimMods() {
   modPick = S.cleanMods(modPick);
   const avail = Math.max(0, stash - buildLaunchCost(build));
@@ -549,9 +548,9 @@ function renderBuilds() {
   const sideBuilds = Object.entries(S.BUILDS).filter(([, d]) => d.side === side);
   const openBuilds = sideBuilds.filter(([id]) => isOpen(id));
   const lockedN = sideBuilds.length - openBuilds.length;
-  const hasGear = carriedGear(), hasStash = hasStashLoadout(), stashOn = useStash && hasStash, stPts = standing[side], cm = carriedMods();
+  const hasStash = hasStashLoadout(), stashOn = useStash && hasStash, stPts = standing[side], cm = carriedMods();
   const cur = S.BUILDS[build] || openBuilds[0][1];
-  const curCost = S.buildCost(build, stPts), curCostTxt = !curCost || hasGear ? 'FREE' : `${curCost} SALVAGE`;
+  const curCost = S.buildCost(build, stPts), curCostTxt = curCost ? `${curCost} SALVAGE` : 'STARTER';
   const up = S.nextUpgrade(upOpts(), stash, cores), upReady = up && canPay(up);
   const veteran = !firstRun();   // (the Workshop and Archive show once your first run is over)
   const nUps = readyUps().length, nCraft = readyCrafts().length;
@@ -629,8 +628,8 @@ function renderBuilds() {
         </button>
       `)}
       ${openBuilds.map(([id, d]) => {
-        const cost = S.buildCost(id, stPts), price = !cost || hasGear ? 'FREE' : `${cost} SALVAGE`;
-        const cls = [!d.cost && 'scav', id === build && 'on', !hasGear && cost > stash && 'poor'].filter(Boolean).join(' ');
+        const cost = S.buildCost(id, stPts), price = cost ? `${cost} SALVAGE` : 'STARTER';
+        const cls = [!d.cost && 'scav', id === build && 'on', cost > stash && 'poor'].filter(Boolean).join(' ');
         return html`<button class=${cls} @pointerdown=${tap(() => pickBuild(id))}>
           <b>${d.name}<i>${price}</i></b><span>${buildDesc(d)}</span>${d.trait ? html`<span class="trait">${d.trait}</span>` : nothing}
         </button>`;
@@ -1313,7 +1312,8 @@ class Battle {
           locker = locker.filter(it => !used.has(it.uid));
           loadout = { weapon: '', armor: '', gadget: '' };
           useStash = false;
-        } else stash = Math.max(0, stash - S.buildCost(e[2], standing[side]));
+        }
+        stash = Math.max(0, stash - S.buildCost(e[2], standing[side]));
         for (const mId of e[5] || []) stash = Math.max(0, stash - (S.MODS[mId]?.cost || 0));
         keptGunMods = []; carry = null; benchEl.style.display = 'none'; workshopEl.style.display = 'none';
         saveStash(); syncRigToRoom(); pickBuild(build);
@@ -2117,7 +2117,7 @@ class Battle {
             ${myMods.length ? html`<div class="mods">MOD: ${myMods.map(id => S.MODS[id].name).join(' + ')}</div>` : nothing}
             ${activeTraits.length ? html`<div class="tr">${activeTraits.map(t => t.tag).join('  ')}</div>` : nothing}
           </div>
-          <div class="bag-row">${Array.from({ length: cap }, (_, i, _a, safeN = self.relics || matsN ? 1 : Math.ceil(S.POCKET / S.STACK)) => {   // the safe pocket: a relic or material, else its salvage slots
+          <div class="bag-row" style="--per:${cap > 12 ? Math.ceil(cap / 2) : cap}">${Array.from({ length: cap }, (_, i, _a, safeN = self.relics || matsN ? 1 : Math.ceil(S.POCKET / S.STACK)) => {   // the safe pocket: a relic or material, else its salvage slots
             if (i < self.relics) return html`<span class="slot relic ${i === 0 ? 'safe' : ''}"><i></i></span>`;
             if (i < self.relics + matsN) return html`<span class="slot mat ${i === 0 ? 'safe' : ''}"><i></i></span>`;
             if (i >= usedBag - cargoN && i < usedBag) return html`<span class="slot cargo"><i></i></span>`;
@@ -2492,7 +2492,7 @@ function openWorkshop(tab = wsTab) {
     body = html`
       <div class="sec">LAUNCH LOADOUT</div>
       <div class="card${stashOn ? ' on' : ''}">
-        <b>${stashOn ? 'BRINGING YOUR GEAR (FREE LAUNCH)' : "USING YOUR RIG'S OWN KIT"}</b>
+        <b>${stashOn ? 'BRINGING YOUR GEAR' : "USING YOUR RIG'S OWN KIT"}</b>
         <i>${stashOn ? "Your Locker gear comes with you: lost if you go down, back in the Locker when you get out. Your rig's perk still applies." : "Your rig launches with its own kit. Pick gear from your Locker to bring something better (and risk it)."}</i>
         <div class="row">
           <button class="${!stashOn ? 'ok' : 'alt'}" @click=${actMode(false)}>RIG'S OWN KIT</button>

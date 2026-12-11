@@ -404,11 +404,12 @@ export function assistTarget(me, a, range, others, blocked, { prev = null, tap =
 const DCELL = 256, dkey = (cx, cy) => (cx + 4096) * 8192 + (cy + 4096);
 export function syncQueries(phys) {
   if (!phys) return;
-  const g = phys.dgrid || (phys.dgrid = new Map());
-  for (const b of g.values()) b.length = 0;
+  const g = phys.dgrid || (phys.dgrid = new Map()), used = phys.dused || (phys.dused = []);   // (only the cells in use are cleared)
+  for (let i = 0; i < used.length; i++) used[i].length = 0;
+  used.length = 0;
   for (let i = 0; i < phys.drones.length; i++) {
     const d = phys.drones[i], k = dkey(Math.floor(d.x / DCELL), Math.floor(d.y / DCELL));
-    let b = g.get(k); if (!b) g.set(k, b = []); b.push(d);
+    let b = g.get(k); if (!b) g.set(k, b = []); if (!b.length) used.push(b); b.push(d);
   }
 }
 const _near = [];
