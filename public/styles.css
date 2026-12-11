@@ -492,3 +492,24 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #builds .mission .mission-sub { display: flex; gap: 6px; align-items: center; min-width: 0; }
 #builds .mission .mission-sub i { font-style: normal; font-size: 9px; color: #a89f8e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #builds .carry .crow .warn + button.mode, #builds .carry .crow .what + button.mode { margin-left: auto; }
+
+/* ---------- readability pass ---------- */
+/* the story card is one column: its OK / choice buttons span it (a launch-panel button spans 3 of 6 columns, which made a second column here) */
+#builds .story > * { grid-column: 1 / -1; }
+#builds .story b { font-size: 12px; }
+#builds .story p { font-size: 11px; }
+/* the launch button: one big word, the primary action under the mission and rig it launches */
+#builds button.launch { min-height: 48px; font-size: 17px; letter-spacing: 3px; justify-content: center; }
+/* the title's controls hint and the small secondary lines: readable contrast */
+#brand .hint { font-size: 10px; color: #b8ac94; }
+#builds .loadout-bar .lo-info span, #builds button.up-btn span, #builds .mission .mission-sub i { color: #b0a690; }
+/* in a run: the kit plate is the gun and its ammo, a touch bigger */
+#hud .kit { font-size: 10px; }
+#hud .info, #hud .bounty { font-size: 10px; }
+/* a radio line or a logged find: a narrower note that leaves the middle of the field in view */
+#hud .toast { max-width: min(78vw, 360px); font-size: 10px; padding: 5px 8px; }
+#builds .story button.ok { align-items: center; justify-content: center; text-align: center; font-weight: bold; letter-spacing: 1px; }
+/* a pile of loot: its tabs are one row you swipe, not a tower over the field */
+#offer .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; margin-right: 38px; }
+#offer .tabs::-webkit-scrollbar { display: none; }
+#offer .tabs button { flex: none; white-space: nowrap; touch-action: pan-x; }

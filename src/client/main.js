@@ -282,7 +282,7 @@ const buzz = ms => {
 if (TOUCH) document.body.classList.add('touch');
 const syncHints = () => {
   const ch = document.getElementById('ctrl-hint');
-  if (ch) ch.textContent = TOUCH ? 'Left thumb moves. Right thumb aims, and the gun fires on a lock. Stand by crates to loot, hold a green pad to get out.' : 'WASD moves, the mouse aims. Stand by crates to loot (E equips), hold a green pad to get out.';
+  if (ch) ch.textContent = TOUCH ? 'Left thumb moves, right thumb aims (it fires on a lock). Stand by crates to loot; hold a green pad to get out.' : 'WASD moves, the mouse aims. Stand by crates to loot (E equips), hold a green pad to get out.';
 };
 syncHints();
 addEventListener('resize', syncHints);
@@ -600,11 +600,6 @@ function renderBuilds() {
       <button class="tog" @pointerdown=${tap(() => { setPref('autoTake', !pref.autoTake); renderBuilds(); })}>TAKE STRONGER GEAR BY ITSELF ${togLbl(pref.autoTake, 'ON', 'OFF')}</button>
       <button class="tog" @pointerdown=${tap(() => { setPref('feedAll', !pref.feedAll); renderBuilds(); })}>NEWS FEED ${togLbl(pref.feedAll, 'EVERYTHING', 'NEAR YOU')}</button>
     </div>` : nothing}
-    <button class="arch-btn crew-btn" @pointerdown=${tap(shareCrew)}>
-      <b>${Date.now() - crewCopied < 2000 ? 'LINK COPIED: SEND IT!' : 'INVITE FRIENDS'}</b>
-      <span class="wanted">${crewSize() > 1 ? `CREW: ${crewSize()} ONLINE` : 'PLAY AS A CREW ›'}</span>
-    </button>
-    <button class="launch" @pointerdown=${tap(launch)}>${launching ? 'LAUNCHING...' : 'LAUNCH INTO THE CITY'}<span>${cur.name} · ${curCostTxt}</span></button>
     <div class="mission">
       <div class="lo-info"><b>${jobLine(pickedJob)}</b><span class="mission-sub">${tierTag(pickedJob)}${pickedJob.contract ? html`<i>${pickedJob.cname} · ${pickedJob.giver}</i>` : nothing}</span></div>
       <button class="reroll" aria-label="Another mission" title="Another mission" @pointerdown=${tap(rerollJob)}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.5 1.5h4v4z" fill="currentColor"/></svg></button>
@@ -639,6 +634,7 @@ function renderBuilds() {
         })}
       </div>
     </div>
+    <button class="launch" @pointerdown=${tap(launch)}>${launching ? 'LAUNCHING...' : 'LAUNCH'}${curCost ? html`<span>${cur.name} · ${curCostTxt}</span>` : nothing}</button>
     ${up ? (upReady
       ? html`<button class="up-btn ready" @pointerdown=${tap(() => buyUpgrade(up))}><b>UPGRADE: ${upName(up)}</b><span>${upWhy(up)} · ${costTxt(up)}</span></button>`
       : html`<button class="up-btn" @pointerdown=${tap(() => openWorkshop('ready'))}><b>NEXT UPGRADE: ${upName(up)}</b><span>${shortTxt(up)} MORE TO GO ›</span></button>`) : nothing}
@@ -651,6 +647,10 @@ function renderBuilds() {
         <b>ARCHIVE<em> (${archive.length}/${S.RELICS.length})</em></b>
         <span class="wanted">${lockedN ? `UNLOCK ${lockedN} MORE RIGS ›` : `BONUS: ${S.wantedOn(today())} ›`}</span>
       </button>` : nothing}
+    <button class="arch-btn crew-btn" @pointerdown=${tap(shareCrew)}>
+      <b>${Date.now() - crewCopied < 2000 ? 'LINK COPIED: SEND IT!' : 'INVITE FRIENDS'}</b>
+      <span class="wanted">${crewSize() > 1 ? `CREW: ${crewSize()} ONLINE` : 'PLAY AS A CREW ›'}</span>
+    </button>
   `, buildBar);
   renderStash();
 }
@@ -1769,7 +1769,7 @@ class Battle {
     for (const m of st.marks) {
       if (!inView(m)) continue;
       const X = P(m.x), Y = P(m.y), dme = Math.hypot(m.x - self.x, m.y - self.y), pri = m.k === wantK || m.k === 'hauler' || m.k === 'ward' ? 70 : m.k === 'cargo' ? 60 : 30;
-      const tag = t => tagList.push([...t, pri]);
+      const tag = t => tagList.push([...t, pri - Math.min(dme, 5000) / 1e4]);   // (nearer first among equals)
       if (m.k === 'ghost') {   // a war rig in Exit Four's grey, its eyes dark, walking (or standing) with its arm down
         const fr = m.on ? 1 + (Math.floor(now / 160) % 4) : 0, flip = Math.cos(m.v / 10) < 0;
         sortables.push({ y: m.y / U, fn: () => { fillR(c, X - 4, Y + 3, 9, 2, '#000', 0.5); drawSpr(raiderSpr('#5a5a52', fr, flip, false, false, false, false), X, Y + 4); } });
@@ -2053,7 +2053,7 @@ class Battle {
         for (let i = 0; i < 24 * p.cp / 100; i++) { const a = -Math.PI / 2 + (i / 24) * Math.PI * 2; c.fillRect(Math.round(X + Math.cos(a) * 12), Math.round(Y - 2 + Math.sin(a) * 12), 1, 1); }
       }
     }
-    for (const [X, Y, t, col, pri] of this.markTags || []) lab(X, Y, t, col, pri ?? 40);
+    for (const [X, Y, t, col, pri] of this.markTags || []) lab(X, Y, t, col, pri ?? 40, t);   // (one tag per name: the nearest)
     c.restore();
 
     // ---------- screen space (art px) ----------
@@ -2255,11 +2255,10 @@ class Battle {
     const [dirTxt, dirCol] = self.ext > 0 ? ['HOLD THE PAD!', '#8ce36a'] : isFull ? ['BAG FULL: GO TO A LIFT', blink ? '#ff9f1c' : '#ffd27a']
       : self.cp > 0 ? [`${cpLabel(launchedJob, self)} ${self.cp}%`, '#7fe0ff']
       : pad && pad.call && padFar <= 900 ? [`LIFT CALLED ${padFar}M AWAY`, '#bff8ff']
-      : firstRun() ? [launchedJob && launchedJob.type && launchedJob.type !== 'haul' && !jobDone ? 'DO THE MISSION, THEN FIND A GREEN PAD' : 'LOOT CRATES, THEN FIND A GREEN PAD', '#d8c8a8'] : ['', ''];
+      : firstRun() ? [launchedJob && launchedJob.type && launchedJob.type !== 'haul' && !jobDone ? 'DO THE MISSION, THEN A GREEN PAD' : 'LOOT, THEN A GREEN PAD', '#d8c8a8'] : ['', ''];
     const myMods = live ? S.cleanMods(self.mods) : [], curW = live ? S.weaponStats(self.weapon, myMods) : null;
-    const activeTraits = live ? [...S.traitsOf(self.weapon, myMods), ...S.traitsOf(self.armor), ...S.combosOf(self.weapon, myMods).map(c => ({ tag: c.name }))] : [];   // (a gun's crit rule is on its loot card; the yellow brackets show it in a fight)
     const tierMap = { [self.weapon]: self.wt || 1, [self.armor]: self.at || 1, [self.gadget]: self.gt || 1 }, meFx = S.rigModEffects(activeRigMods);
-    const kitRows = live ? [self.weapon, self.armor, self.gadget].filter(v => GEAR[v]) : [];
+    const kitRows = live && GEAR[self.weapon] ? [self.weapon] : [];   // (just the gun and its ammo: armor is the blue bar, the rest is on the loot card)
     const lj = launchedJob, held = lj && lj.goal === 'hold' && lj.n > 1 ? ` (${self.cn || 0}/${lj.n})` : '';
     const bountyRaw = lj ? (jobDone === 'half' ? `${lj.contract ? 'CONTRACT' : 'MISSION'} DONE: EXTRACT` : jobDone ? `${lj.contract ? 'CONTRACT' : 'MISSION'} DONE`
       : lj.contract && lj.goal === 'fetch' && myCargo.includes(lj.cargo) ? `CONTRACT: GET THE ${S.CARGO[lj.cargo].name} OUT` : `${lj.desc}${held}`) : '';
@@ -2293,12 +2292,10 @@ class Battle {
           </div>
           <div class="kit">
             ${kitRows.map(v => {
-              const ti = tierMap[v] || 1, maxMag = v === self.weapon && curW && curW.mag ? Math.max(1, Math.round((S.gearStats(v, ti)?.mag || curW.mag) * meFx.mag)) : 0;
+              const ti = tierMap[v] || 1, tw = v === self.weapon && curW && curW.mag ? S.weaponStats(S.gearStats(v, ti) || GEAR[v], myMods) : null, maxMag = tw && tw.mag ? Math.max(1, Math.round(tw.mag * meFx.mag)) : 0;   // (as the server counts it: tier, then gun mods, then rig mods)
               const empty = maxMag && !self.rl && self.ammo <= Math.ceil(maxMag / 4);
               return html`<div style="color:${ti === 3 ? '#ffd23f' : GEAR[v].color}">${GEAR[v].name}${tierShort(ti)}${maxMag ? html`<span class="ammo" style="color:${self.rl ? (blink ? '#ffd27a' : '#a89f8e') : empty ? '#ff9a5a' : '#e8dcc0'}">${self.rl ? 'RELOAD' : `${self.ammo}/${maxMag}`}</span>` : nothing}</div>`;
             })}
-            ${myMods.length ? html`<div class="mods">MOD: ${myMods.map(id => S.MODS[id].name).join(' + ')}</div>` : nothing}
-            ${activeTraits.length ? html`<div class="tr">${activeTraits.map(t => t.tag).join('  ')}</div>` : nothing}
           </div>
           <div class="bag-row" style="--per:${cap > 12 ? Math.ceil(cap / 2) : cap}">${Array.from({ length: cap }, (_, i, _a, safeN = self.relics || matsN ? 1 : Math.ceil(S.POCKET / S.STACK)) => {   // the safe pocket: a relic or material, else its salvage slots
             if (i < self.relics) return html`<span class="slot relic ${i === 0 ? 'safe' : ''}"><i></i></span>`;
@@ -2310,7 +2307,7 @@ class Battle {
           <div class="info">
             <span style="color:${isFull ? (blink ? '#ff9f1c' : '#ffd27a') : '#e8b830'}">${isFull ? `SALVAGE ${self.salvage} · BAG FULL!` : `SALVAGE ${self.salvage}`}</span>
             ${self.cores > 0 ? html`<span style="color:#7fe0ff">CORES ${self.cores}</span>` : nothing}
-            ${myCargo.map(v => html`<span style="color:${(S.CARGO[v] || {}).color || '#f0e0b0'}">${(S.CARGO[v] || {}).name || v}</span>`)}
+            ${myCargo.filter(v => !bountyRaw.includes((S.CARGO[v] || {}).name || v)).map(v => html`<span style="color:${(S.CARGO[v] || {}).color || '#f0e0b0'}">${(S.CARGO[v] || {}).name || v}</span>`)}
           </div>
           ${bountyRaw ? html`<div class="bounty" style="color:${jobDone ? '#8ce36a' : '#ffd27a'}">${bountyRaw}</div>` : nothing}
         </div>
