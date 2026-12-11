@@ -15,6 +15,14 @@ export const keepableTiers = (kit, tiers) => {
   return Object.keys(k).length ? k : null;
 };
 
+// what a rig starts every run with (deploy, and the duel tool's arena): a fresh object each call
+export const freshRun = () => ({
+  hp: 100, ar: 0, lastHurtBy: null, stimT: 0, stimCd: 0, offer: null, state: 'in', kills: 0, salvage: 0, cores: 0, relics: [], mats: [], ext: 0,
+  banked: 0, bankedCores: 0, bankedRelics: 0, bankedMats: 0, bounty: 0, sentriesDowned: 0, wardensDowned: 0,
+  cool: 0, acq: 0, tgt: null, foe: null, goal: null, path: null, hurtT: -9, hitT: -9, aimA: null, trig: false, pull: false,
+  killer: '', killerId: 0, magOf: null, reloadT: 0, shotT: -9, hitBy: null,
+});
+
 export const LOOT = Object.keys(GEAR).filter(k => !sidearm(k) && !GEAR[k].boss);
 export const PAID = Object.keys(BUILDS).filter(k => BUILDS[k].cost);
 

@@ -513,23 +513,39 @@ const tap = fn => e => { e.preventDefault(); e.stopPropagation(); fn(); };
 // the next permanent upgrade (S.nextUpgrade: the cheapest you can afford, else the cheapest to save for), what it's
 // called, what it does and what it costs; the launch screen offers it as one button, the Workshop lists the rest
 const upOpts = () => ({ plate, bench, owned: [...ownedRigMods], items: SLOTS.map(sl => lockerByUid(loadout[sl])).filter(Boolean) });
-const upName = u => u.kind === 'plating' ? `+${u.ar} ARMOR, FOR GOOD` : u.kind === 'energy' ? `RIG ENERGY ${u.cap - 1}→${u.cap}`
-  : u.kind === 'rigmod' ? `RIG MOD: ${S.RIG_MODS[u.id].name}` : `${GEAR[u.id].name} → ${S.GEAR_TIERS[u.tier].name}`;
-const upWhy = u => u.kind === 'plating' ? 'EVERY LAUNCH STARTS WITH MORE ARMOR' : u.kind === 'energy' ? 'ROOM FOR ANOTHER RIG MOD'
-  : u.kind === 'rigmod' ? S.RIG_MODS[u.id].desc
-  : GEAR[u.id].slot === 'weapon' ? 'MORE DAMAGE, MAG AND RANGE' : GEAR[u.id].slot === 'armor' ? 'MORE ARMOR' : 'A STRONGER GADGET';
+// each kind of upgrade: its name, what it does, and buying it (false: it can't be bought now). 'upgrade' is a locker gear tier
+const UPGRADES = {
+  plating: {
+    name: u => `+${u.ar} ARMOR, FOR GOOD`, why: () => 'EVERY LAUNCH STARTS WITH MORE ARMOR',
+    buy: () => { if (!S.PLATING[plate]) return false; plate++; if (room) room.send('plate', { lvl: plate }); return true; },
+  },
+  energy: {
+    name: u => `RIG ENERGY ${u.cap - 1}→${u.cap}`, why: () => 'ROOM FOR ANOTHER RIG MOD',
+    buy: () => { if (!S.ENERGY_LEVELS[bench + 1]) return false; bench++; return true; },
+  },
+  rigmod: {
+    name: u => `RIG MOD: ${S.RIG_MODS[u.id].name}`, why: u => S.RIG_MODS[u.id].desc,
+    buy: u => {
+      if (ownedRigMods.has(u.id)) return false;
+      ownedRigMods.add(u.id);
+      activeRigMods = S.validRigMods([...activeRigMods, u.id], bench);   // socketed at once if it fits
+      return true;
+    },
+  },
+  upgrade: {
+    name: u => `${GEAR[u.id].name} → ${S.GEAR_TIERS[u.tier].name}`,
+    why: u => (GEAR[u.id].slot === 'weapon' ? 'MORE DAMAGE, MAG AND RANGE' : GEAR[u.id].slot === 'armor' ? 'MORE ARMOR' : 'A STRONGER GADGET'),
+    buy: u => { const it = lockerByUid(u.uid); if (!it || it.tier >= 3) return false; it.tier++; return true; },
+  },
+};
+const upKind = u => UPGRADES[u.kind] || UPGRADES.upgrade;
+const upName = u => upKind(u).name(u);
+const upWhy = u => upKind(u).why(u);
 const costTxt = c => `${c.salvage}S${c.cores ? ` + ${c.cores}C` : ''}`;
 const canPay = c => stash >= c.salvage && cores >= c.cores;
 const shortTxt = c => [stash < c.salvage && `${c.salvage - stash}S`, cores < c.cores && `${c.cores - cores}C`].filter(Boolean).join(' + ');
 function buyUpgrade(u) {
-  if (!u || !canPay(u)) return false;
-  if (u.kind === 'plating') { if (!S.PLATING[plate]) return false; plate++; if (room) room.send('plate', { lvl: plate }); }
-  else if (u.kind === 'energy') { if (!S.ENERGY_LEVELS[bench + 1]) return false; bench++; }
-  else if (u.kind === 'rigmod') {
-    if (ownedRigMods.has(u.id)) return false;
-    ownedRigMods.add(u.id);
-    activeRigMods = S.validRigMods([...activeRigMods, u.id], bench);   // socketed at once if it fits
-  } else { const it = lockerByUid(u.uid); if (!it || it.tier >= 3) return false; it.tier++; }
+  if (!u || !canPay(u) || !upKind(u).buy(u)) return false;
   stash -= u.salvage; cores -= u.cores; sfx('pickup');
   saveStash(); syncRigToRoom(); pickBuild(build);
   return true;
@@ -1833,7 +1849,7 @@ class Battle {
     const sents = [];
     st.sentries.forEach((q, id) => {
       const k = 's' + id, r = shown(q), s = this.seen[k] || (this.seen[k] = { rx: r.x, ry: r.y }); s.rx = r.x; s.ry = r.y;
-      const o = (this.sobj ||= {})[k] || (this.sobj[k] = { id: k }); Object.assign(o, { x: q.x, y: q.y, s: 'in', a: q.a, ar: 0 }); sents.push(o);
+      const o = (this.sobj ||= {})[k] || (this.sobj[k] = { id: k }); o.x = q.x; o.y = q.y; o.s = 'in'; o.a = q.a; o.ar = 0; sents.push(o);
       const sv = this.shoveAt(+id, now), X = Math.round(r.x / U) + (sv ? sv.x : 0), Y = Math.round(r.y / U) + (sv ? sv.y : 0), bob = Math.round(Math.sin(now / 300 + X) * 1), boss = !!q.e;
       fillR(c, X - (boss ? 6 : 4), Y + 3, boss ? 13 : 9, 2, '#000', 0.45);
       const hurt = q.hurt || now - (this.flashT[+id] ?? -1e9) < 90;
@@ -1864,7 +1880,7 @@ class Battle {
       else if (cr === nearCrate) lab(P(cr.x), P(cr.y) + 6, 'STAND CLOSE TO SEARCH', '#e8b830', 45);
     });
     st.sentries.forEach((q, qid) => {
-      const r = shown(q), X = Math.round(r.x / U), Y = Math.round(r.y / U), bob = Math.round(Math.sin(now / 300 + X) * 1), boss = !!q.e;
+      const r = this.seen['s' + qid], X = Math.round(r.rx / U), Y = Math.round(r.ry / U), bob = Math.round(Math.sin(now / 300 + X) * 1), boss = !!q.e;   // (where the pass above drew it)
       const sw = q.on ? 0 : Math.sin(now / 700 + X) * 0.6;
       c.globalAlpha = q.on ? 0.7 : 0.35; c.fillStyle = q.on ? '#ff3a2a' : boss ? '#ff9f2a' : '#ffc040';
       for (let i = 6; i < (q.on ? (boss ? 48 : 40) : (boss ? 32 : 26)); i += 3) c.fillRect(Math.round(X + Math.cos(q.a + sw) * i), Math.round(Y - 5 + bob + Math.sin(q.a + sw) * i), 1, 1);
