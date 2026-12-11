@@ -295,6 +295,10 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
   #archive .arch-top { grid-template-columns: 1fr; }
 }
 #archive .arch-card { padding: 11px 12px; border: 2px solid #3a2c1c; background: #16120d; box-shadow: 3px 3px 0 #000; }
+#archive .act-card { margin: 10px 0 2px; padding: 9px 12px; border: 2px solid #3a2c1c; border-left-width: 6px; border-left-color: #e8b830; background: #120f0b; box-shadow: 3px 3px 0 #000; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+#archive .act-card b { color: #e8b830; font-size: 12px; letter-spacing: 1px; }
+#archive .act-card q { color: #e8dcb8; font-style: italic; font-size: 12px; quotes: none; flex: 1 1 auto; }
+#archive .act-card span { color: #8a7a5a; font-size: 10px; }
 #archive .arch-card p { margin: 0 0 8px; color: #c4b89e; font-size: 11px; line-height: 1.45; }
 #archive .arch-card p:last-child { margin-bottom: 0; }
 #archive .want-bar { background: #221a0e; border: 1px solid #6b4e1a; padding: 6px 8px; color: #ffd27a; font-weight: bold; font-size: 11px; margin-bottom: 8px; letter-spacing: 0.4px; }
@@ -332,6 +336,7 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #archive summary { cursor: pointer; color: #bfe8ff; font-size: 11px; min-height: 28px; display: flex; align-items: center; justify-content: space-between; gap: 6px; list-style: none; }
 #archive summary::-webkit-details-marker { display: none; }
 #archive summary .side-tag { font-size: 9px; padding: 1px 4px; border: 1px solid #4a3a22; color: #e8b830; background: #20170c; letter-spacing: 0.5px; flex-shrink: 0; }
+#archive summary .tags { display: flex; gap: 4px; flex-shrink: 0; }
 #archive summary .side-tag.v { border-color: #285654; color: #7ff0c8; background: #102424; }
 #archive .rd { margin: 6px 0 2px; font-size: 11px; line-height: 1.45; color: #d2c6aa; border-top: 1px solid #2e2418; padding-top: 5px; }
 #archive .rd b { display: inline; color: #bfe8ff; letter-spacing: 0; font-size: 11px; }

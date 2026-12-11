@@ -8,7 +8,7 @@ import nipplejs from 'nipplejs';
 import * as S from '../shared/sim.js';
 import * as L from '../shared/lore.js';   // the world's words, from LORE.md
 import { clean, compact, canvasText, fade, layText } from './render/font.js';
-import { SHAKE, SND, raiderSpr, sentrySpr, wardenSpr, crateSpr, vaultSpr, ITEMS, haulerSpr, relaySpr, frameSpr } from './render/sprites.js';
+import { SHAKE, SND, raiderSpr, sentrySpr, wardenSpr, crateSpr, vaultSpr, ITEMS, haulerSpr, relaySpr, frameSpr, remnantSpr } from './render/sprites.js';
 import { wallCanvas, groundCanvas } from './render/ruins.js';
 import { ZZFX, SFX, sfx } from './audio.js';
 const PX = 3;                                    // screen px per art pixel
@@ -18,6 +18,7 @@ const MINI_BG = 600, MINI_WIN = 3000;             // the whole city small (px), 
 const WCELL = 512, DECOR = 1024, VAULT_NEAR = 2000;                  // the wall grid's cell, and a decor chunk's side (units)
 const { GEAR, SLOTS, PAD_R, EXTRACT } = S;   // the gear table and extraction sizes are shared with the server
 let room = null, me = 0, walls = [];
+const JOURNAL_MAX = 80, REMNANT_NEAR = 56;   // the cards the archive keeps; how near a rig walks to a thing the city kept to log it
 let districts = [];   // the city's district centres ({x, y, k}): the ground and the ruins look their kind (a point belongs to the nearest)
 let districtOf = S.districtLookup(districts);
 // the canvas's resolution: screen pixels per CSS pixel, at most RES. The art is PX CSS pixels a pixel, so a lower
@@ -44,6 +45,9 @@ let standing = { human: 0, visitor: 0 };
 // contracts (LORE.md: Contracts): how far along each chain you are ({ contract: steps done }), who got what a finished one
 // brought out ({ contract: choice }), and what came of the steps you finished (cards on the launch screen, read once)
 let cprog = {}, cchoices = {}, story = [], sharedSeen = null;
+// the story kept: every card the contracts told (journal: newest last, read again in the archive's ON THE WIRE), and
+// what the city kept that your camera has logged ({ remnant id: the side whose line you logged it in, or both })
+let journal = [], cityLog = {};
 // persistent gear stash & custom loadout (ARC Raiders style) + Rig Combat Mods (Destiny 2 style) + Bea's Bench gun mods
 let locker = [];   // [{ uid, id, tier }] persistent gear stash (max S.STASH_MAX)
 let loadout = { weapon: '', armor: '', gadget: '' };   // locker item UIDs equipped for a Stash Loadout run
@@ -136,9 +140,26 @@ try {
   for (const [k, v] of Object.entries(obj(localStorage.rcontracts))) if (S.contractById(k)) cprog[k] = Math.max(0, Math.floor(+v) || 0);
   for (const [k, v] of Object.entries(obj(localStorage.rchoices))) if (S.contractById(k) && typeof v === 'string') cchoices[k] = v;
   story = arr(localStorage.rstory).filter(x => x && typeof x.title === 'string' && Array.isArray(x.lines)).slice(-4);
+  journal = arr(localStorage.rjournal).filter(x => x && typeof x.title === 'string' && Array.isArray(x.lines)).slice(-JOURNAL_MAX);
+  for (const [k, v] of Object.entries(obj(localStorage.rcity))) if (L.REMNANTS.some(r => r.id === k) && ['human', 'visitor', 'both'].includes(v)) cityLog[k] = v;
 } catch {}
-const saveContracts = () => { try { Object.assign(localStorage, { rcontracts: JSON.stringify(cprog), rchoices: JSON.stringify(cchoices), rstory: JSON.stringify(story) }); } catch {} };
-const tell = (title, lines, choice = null) => { story = [...story, { title, lines: lines.filter(Boolean), choice }].slice(-4); saveContracts(); };
+const saveContracts = () => { try { Object.assign(localStorage, { rcontracts: JSON.stringify(cprog), rchoices: JSON.stringify(cchoices), rstory: JSON.stringify(story), rjournal: JSON.stringify(journal) }); } catch {} };
+const tell = (title, lines, choice = null) => {
+  lines = lines.filter(Boolean); story = [...story, { title, lines, choice }].slice(-4);
+  const key = title + '|' + lines.join('|');
+  if (lines.length && !journal.some(x => x.title + '|' + x.lines.join('|') === key)) journal = [...journal, { title, lines, act: L.actOf(archive.length).n }].slice(-JOURNAL_MAX);
+  saveContracts();
+};
+// a thing the city kept, walked up to: your camera logs it, in the line of the side you fly for (once a side: flying
+// for the other buyer later logs their line beside it; the archive keeps both)
+const cityHas = (id, sd) => cityLog[id] === 'both' || cityLog[id] === sd;
+const logRemnant = (id, sd) => {
+  sd = sd === 'visitor' ? 'visitor' : 'human';
+  const r = L.REMNANTS.find(x => x.id === id); if (!r || cityHas(id, sd)) return null;
+  cityLog[id] = cityLog[id] ? 'both' : sd;
+  try { localStorage.rcity = JSON.stringify(cityLog); } catch {}
+  return r[sd];
+};
 // a contract step done and got out with: the chain moves on, and its people say what came of it
 function finishStep(step) {
   cprog[step.contract] = (cprog[step.contract] || 0) + 1;
@@ -1823,6 +1844,18 @@ class Battle {
         sortables.push({ y: m.y / U, fn: () => drawSpr(crateSpr(false), X, Y + 3) });
         if (dme < 400) tag([X, Y - 12, `THE CRATE${m.v ? ` (${m.v})` : ''}`, '#ff9a5a']);
         if (dme < 60 && self.s === 'in') tag([X, Y + 6, m.v ? 'STAND STILL: TAKE WHAT IS IN IT' : 'STAND STILL: LEAVE A RELIC OR MATERIAL', '#c8bca0']);
+      } else if (m.k === 'remnant') {   // a thing the city kept: drawn small, a glint on it till your camera has logged it
+        const r = L.REMNANTS.find(x => x.id === m.n); if (!r) continue;
+        const logged = cityHas(r.id, self.side || side);
+        sortables.push({ y: m.y / U, fn: () => {
+          drawSpr(remnantSpr(r.at), X, Y + 2);
+          if (!logged && Math.floor(now / 420) % 3 === 0) fillR(c, X + 3, Y - 4, 1, 1, '#fff6d0');
+        } });
+        if (dme < (logged ? 160 : 340)) tag([X, Y - 9, r.name, logged ? '#8a8270' : '#e8dcb8']);
+        if (!logged && dme < REMNANT_NEAR && self.s === 'in') {
+          const line = logRemnant(r.id, self.side || side);
+          if (line) { showToast(line, '#e8dcb8', null, 6500); sfx('pickup', 0.35, 0.6); }
+        }
       } else if ((m.k === 'pump' || m.k === 'shed' || m.k === 'vault') && dme < 450) tag([X, Y - 14, m.n, m.k === 'vault' ? '#bfe8ff' : '#8ce36a']);
       else if (m.k === 'cargo' && m.v !== me) tag([X, Y - 30, `CARRYING ${m.n}`, '#7fe0ff']);
     }
@@ -2507,6 +2540,7 @@ function bank(salvage, got, gotMats = [], flew = side, pocket = false, gotCores 
     if (r === S.wantedOn(today())) { pay += S.DUPE_PAY * S.WANTED_PAY; notes.push([`WANTED TODAY! +${S.DUPE_PAY * S.WANTED_PAY}`, '#ffd27a']); }
   }
   if (L.DOCUMENTS.some(d => d.minRelics && before < d.minRelics && archive.length >= d.minRelics)) notes.push(['MAST FILE OPENED IN ARCHIVE', '#ffd27a']);
+  if (L.actOf(before) !== L.actOf(archive.length)) { const a = L.actOf(archive.length); notes.push([`ACT ${a.n} BEGINS: ${a.name}. ${a.ask.toUpperCase()}`, '#ffd27a']); }
   if (repGain > 0) {
     const rep = addStanding(flew, repGain);
     if (rep && rep.rankedUp) notes.push([`STANDING UP: ${buyer.name} R${rep.rank.level} ${rep.rank.name}`, '#ffbf3f']);
@@ -2534,6 +2568,31 @@ const docNote = d => {
     ${d.body.map(p => html`<p class="dbody">${p}</p>`)}
   </details>`;
 };
+// where the archive stands in the long arc (LORE.md: The acts): the act, and the question it asks
+const actCard = () => {
+  const a = L.actOf(archive.length), next = L.ACTS[L.ACTS.indexOf(a) + 1];
+  return html`<div class="act-card"><b>ACT ${a.n} · ${a.name}</b><q>${a.ask}</q>
+    ${next ? html`<span>${next.from - archive.length} MORE RELIC${next.from - archive.length === 1 ? '' : 'S'} TO ACT ${next.n}</span>` : nothing}</div>`;
+};
+// what the city kept that your camera has logged (LORE.md: What the city kept), in the line you logged it in
+const cityCard = () => {
+  const got = L.REMNANTS.filter(r => cityLog[r.id]);
+  return html`<div class="set">
+    <div class="set-head"><b>THE CITY</b><span class="cnt">${got.length}/${L.REMNANTS.length}</span></div>
+    <i class="rew">THINGS LEFT IN CARROW. WALK A RIG UP TO ONE TO LOG IT. EACH SIDE SEES IT DIFFERENTLY</i>
+    ${got.length ? got.map(r => { const sides = ['human', 'visitor'].filter(sd => cityHas(r.id, sd));
+      return html`<details><summary><span>${r.name}</span><span class="tags">${sides.map(sd => html`<span class="side-tag${sd === 'visitor' ? ' v' : ''}">${sd === 'visitor' ? 'VISITOR' : 'HUMAN'}</span>`)}</span></summary>
+        ${sides.map(sd => html`<p class="rd"><b>${sd === 'visitor' ? 'VISITOR' : 'HUMAN'}:</b> ${r[sd]}</p>`)}</details>`; })
+      : html`<span class="doc-lock">NOTHING LOGGED YET. LOOK FOR A GLINT IN THE STREETS</span>`}
+  </div>`;
+};
+// every card the contracts told, to read again: newest first
+const wireCard = () => html`<div class="set">
+  <div class="set-head"><b>ON THE WIRE</b><span class="cnt">${journal.length}</span></div>
+  <i class="rew">WHAT CAME OF THE WORK, AS IT WAS SAID</i>
+  ${journal.length ? [...journal].reverse().map(x => html`<details><summary><span>${x.title}</span>${x.act ? html`<span class="side-tag">ACT ${x.act}</span>` : nothing}</summary>${x.lines.map(l => html`<p class="rd">${l}</p>`)}</details>`)
+    : html`<span class="doc-lock">FINISH A CONTRACT AND GET OUT. WHAT ITS PEOPLE SAY IS KEPT HERE</span>`}
+</div>`;
 function openArchive() {
   const scroll = archiveEl.scrollTop;
   const want = S.wantedOn(today());
@@ -2559,6 +2618,7 @@ function openArchive() {
         </div>
       </div>
     </div>
+    ${actCard()}
     <div class="sec-hd">RELIC SETS <span>Collect 4 in a set to unlock its rig or perk</span></div>
     <div class="arch-grid">
       ${S.ARCHIVE.map(a => {
@@ -2586,6 +2646,8 @@ function openArchive() {
         <i class="rew">UNLOCKED BY TOTAL RELICS COLLECTED</i>
         ${mastDocs.map(d => (archive.length >= d.minRelics ? docNote(d) : html`<span class="doc-lock">SEALED FILE: REACH ${d.minRelics} RELICS TO OPEN</span>`))}
       </div>` : nothing}
+      ${cityCard()}
+      ${wireCard()}
       <div class="set" style="grid-column:1/-1">
         <div class="set-head"><b>GUNS &amp; ATTACHMENTS</b></div>
         <i class="rew">TAP ANY GUN OR MOD FOR DETAILS</i>

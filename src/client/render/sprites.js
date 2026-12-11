@@ -142,3 +142,11 @@ export const frameSpr = cords => sprite('frame' + Math.min(cords, 3), [
   '.kkAaaaaAkk' + (cords ? 'c' : 'k') + '.',
   '...kkkkkk' + (cords > 1 ? 'cc' : '..') + '..',
 ], { k: '#0d0b09', a: '#767b84', A: '#4a4744', c: '#d8a0ff' });
+// what the city kept (LORE.md): a small thing left in the street, drawn by the kind of district it stands in
+const REMNANT = {
+  plaza: [['.......', '.kk.kk.', 'kaAkaAk', 'kkkkkkk'], { k: '#16120c', a: '#8a6a4a', A: '#b89470' }],                       // a pair of shoes
+  downtown: [['..kkk..', '.k...k.', 'kaaaaak', 'kaAaAak', 'kaaaaak', 'kkkkkkk'], { k: '#14100c', a: '#6a5444', A: '#c8a060' }],   // a suitcase
+  ruins: [['.w.w.', 'wywyw', '.wgw.', '..g..', '.gg.g'], { w: '#dcdccc', y: '#c8d0a0', g: '#7a8a6a' }],                          // pale flowers
+  yard: [['.kkkkk.', 'kaaaaak', 'kAaaaAk', 'kaaaaak', '.kkkkk.'], { k: '#141208', a: '#5e6a3c', A: '#7e8a54' }],                 // a sandbag
+};
+export const remnantSpr = kind => { const [rows, pal] = REMNANT[kind] || REMNANT.downtown; return sprite('remnant' + kind, rows, pal); };

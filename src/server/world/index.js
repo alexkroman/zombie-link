@@ -1930,7 +1930,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   const C = makeContracts({
     random: crand, time: () => time, get half() { return half; }, districts: () => districtsOf, crates: () => crates, items: () => items,
     field: () => rs, sentries: () => sentries, warden: () => sentries.find(t => t.elite && t.state === 'in') || null, closing: () => !!evac,
-    freeSpot: (x, y, pad) => freeSpot(x, y, pad, crand), pathTo, blocked: (a, b) => blocked(a, b), say, event: e => events.push(e), bountyCheck,
+    freeSpot: (x, y, pad, rnd) => freeSpot(x, y, pad, rnd || crand), pathTo, blocked: (a, b) => blocked(a, b), say, event: e => events.push(e), bountyCheck,
     addItem: (x, y, k, v, src) => addItem(x, y, k, v, src || ''), takeId: () => sentryIds.take(),
     noise: (at, who = null) => noise.push({ x: at.x, y: at.y, t: time, who, loud: SEAL.call }),
     addDrone: h => (phys ? S.addDrone(phys, h.x, h.y, h) : null), removeDrone: col => { if (phys) S.removeDrone(phys, col); },
