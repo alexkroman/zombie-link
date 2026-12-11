@@ -129,6 +129,7 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #builds .job.contract b { display: flex; justify-content: space-between; gap: 6px; color: #e8dcc0; }
 #builds .job.contract b i { font-style: normal; color: #7fe0ff; font-size: 9px; white-space: nowrap; }
 #builds .job.contract.locked { display: flex; flex-direction: column; padding: 4px 6px; border: 2px dashed #2f4048; color: #6a7a80; font-size: 9px; opacity: 0.8; }
+#builds .job.locked:not(.contract) { border-style: dashed; opacity: 0.6; }
 #builds .job.contract .shared { color: #8ce36a; font-size: 9px; }
 #builds .story { grid-column: 1 / -1; grid-template-columns: 1fr; padding: 8px 10px; background: #0f1418f5; border: 2px solid #7fe0ff; box-shadow: 3px 3px 0 #000; color: #e8dcc0; display: grid; gap: 5px; }
 #builds .story b { color: #7fe0ff; font-size: 11px; letter-spacing: 0.6px; }

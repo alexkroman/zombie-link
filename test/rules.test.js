@@ -1013,7 +1013,7 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   const w = world({ seed: 41 }), P = w.addPlayer('P', false), Q = w.addPlayer('Q', false);
   const at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
   ok(P.state === 'spec' && !P.job, 'a person who joins is on the launch screen');
-  const offers = S.bountiesOn(w.deal + w.shift, 'human'), pick = offers[offers.length - 1];
+  const offers = S.bountiesOn(w.deal + w.shift, 'human').filter(o => !S.needsWarden(o)), pick = offers[offers.length - 1];   // (a city without the Seal has no Warden to hunt)
   w.input(P, 'job', { id: pick.id }); w.input(P, 'launch', {}); w.update();
   ok(P.state === 'in' && P.job && P.job.id === pick.id && !P.jobDone && Q.state === 'spec', `launching drops you in with the bounty you picked (${pick.id}), and nobody else`);
   w.input(P, 'job', { id: 'not-a-bounty' });

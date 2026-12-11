@@ -15,7 +15,8 @@
     "logs": "node tools/logs.js",
     "load": "node tools/load.js",
     "playtest": "node tools/playtest.js",
-    "fuzz": "node tools/fuzz.js"
+    "fuzz": "node tools/fuzz.js",
+    "fuzz:world": "node tools/worldfuzz.js"
   },
   "license": "ISC",
   "dependencies": {
