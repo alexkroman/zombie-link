@@ -48,6 +48,8 @@ test('mission types: seven, five or more of each, every job opens with its verb,
   assert.ok(S.autoPick(hauls, '', 2).tier === 2 && S.autoPick(hauls, '', 0).tier === 0, 'of a type, the one at the tier that suits the rig');
 });
 
+// a pump house or motor shed with m's part lying at it (one restocks a while after its part is taken)
+const stocked = (w, m) => w.contracts.spots[m.at].find(s => w.items.some(it => it.k === 'q' && it.v === m.cargo && Math.hypot(it.x - s.x, it.y - s.y) < 80)) || w.contracts.spots[m.at][0];
 test('RETRIEVE: every retrieve mission is got and carried out, and what you carry is a target', () => {
   const w = world({ seed: 41 }), C = w.contracts;
   for (const m of of('retrieve')) {
@@ -57,7 +59,7 @@ test('RETRIEVE: every retrieve mission is got and carried out, and what you carr
       const v = C.spots.vault; v.open = false; put(p, v, 30); w.openCrate(v, p); w.update();
       const it = w.items.find(i => i.k === 'q' && i.v === m.cargo); assert.ok(it || p.cargo.includes(m.cargo), `${m.id}: cracking the vault shakes it out`);
       if (it) run(w, 0.5, () => put(p, it));
-    } else run(w, 2, () => put(p, C.spots[m.at][0]));
+    } else { w.update(); const at = stocked(w, m); run(w, 2, () => put(p, at)); }
     assert.ok(p.cargo.includes(m.cargo), `${m.id}: got the ${m.cargo}`);
     assert.ok(w.marks.some(k => k.k === 'cargo' && k.v === p.id), `${m.id}: every map shows who carries it`);
     w.extract(p);
@@ -65,7 +67,7 @@ test('RETRIEVE: every retrieve mission is got and carried out, and what you carr
   }
   // the threat: it falls when you go down, and only a rig on the same mission can take it up
   const m = of('retrieve').find(x => x.at === 'pumps'), a = go(w, m), b = go(w, m), c = go(w, S.bountyById('water'));
-  run(w, 2, () => put(a, C.spots.pumps[1]));
+  w.update(); const at = stocked(w, m); run(w, 2, () => put(a, at));
   assert.ok(a.cargo.includes(m.cargo));
   w.damageRaider(a, 999, b);
   const fell = w.items.find(it => it.k === 'q' && it.v === m.cargo);
@@ -245,4 +247,21 @@ test("the Warden's missions are only on offer while it's in the city", () => {
   const jobs = []; run(bw, 40, () => { for (const p of Object.values(bw.players)) if (p.bot && p.state === 'in' && p.job && !jobs.includes(p)) jobs.push(p); });
   assert.ok(jobs.length > 10 && !jobs.some(p => S.needsWarden(p.job)), `${jobs.length} bots launched, none on a Warden mission`);
   w.dispose(); bw.dispose();
+});
+
+test("a part carried for one person's errand is spoken for, and a favor carried in shows on no one's map", () => {
+  const w = world({ seed: 47 }), C = w.contracts;
+  const pump = S.contractStep('pump'), nell = S.contractStep('births_2');
+  for (const m of [nell, pump]) {
+    const p = go(w, m), before = C.shared.pump;
+    w.update(); const at = stocked(w, m); run(w, 2, () => put(p, at));
+    assert.ok(p.cargo.includes('impeller'), `${m.id}: got the impeller`);
+    w.extract(p);
+    assert.ok(p.jobDone && C.shared.pump === before + (m === pump ? 1 : 0), `${m.id}: ${m === pump ? 'counts toward Purifier 4' : "goes to Nell's birth room, not Purifier 4"}`);
+  }
+  for (const id of ['cord', 'knot', 'thread', 'ninth_2']) {
+    const m = S.contractStep(id), p = go(w, m);
+    assert.ok(p.cargo.includes(m.cargo) && S.CARGO[m.cargo].quiet && !w.marks.some(k => k.k === 'cargo' && k.v === p.id), `${id}: the ${m.cargo} is carried, and not on the map`);
+  }
+  w.dispose();
 });

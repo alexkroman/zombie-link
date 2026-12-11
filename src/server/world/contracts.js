@@ -322,22 +322,25 @@ export function makeContracts(ctx) {
       work(p, dt); useCrate(p, dt);
     }
   }
-  // a crate opened: Carrow Savings shakes out the manifest for a rig on that contract (once at a time)
+  // a crate opened: Carrow Savings shakes out what a rig on a contract fetching from it is after (the cache manifest,
+  // the deed ledger), once at a time
   function opened(c, by) {
-    if (!spots || c !== spots.vault || !by.job || by.job.cargo !== 'manifest') return;
-    if (ctx.items().some(it => it.k === 'q' && it.v === 'manifest') || ctx.field().some(p => p.cargo && p.cargo.includes('manifest'))) return;
-    ctx.addItem(c.x, c.y + 26, 'q', 'manifest');
+    const j = by && by.job;
+    if (!spots || c !== spots.vault || !j || j.goal !== 'fetch' || j.at !== 'vault' || !j.cargo) return;
+    if (ctx.items().some(it => it.k === 'q' && it.v === j.cargo) || ctx.field().some(p => p.cargo && p.cargo.includes(j.cargo))) return;
+    ctx.addItem(c.x, c.y + 26, 'q', j.cargo);
   }
   // the rig went down: its contract cargo falls with the rest of its load (what it carried in, too)
   function dropped(p) {
     for (const v of p.cargo || []) ctx.addItem(p.x + rand(-24, 24), p.y + rand(-24, 24), 'q', v);
     p.cargo = [];
   }
-  // the rig got out: a fetch is done if it carried the cargo out; a shared load counts toward the total
+  // the rig got out: a fetch is done if it carried the cargo out; a shared load counts toward the total (only one
+  // carried for the shared contract: an impeller for Nell's birth room or a motor for Yeth's bench is spoken for)
   function out(p) {
     for (const v of p.cargo || []) {
       const id = v === 'impeller' ? 'pump' : v === 'motor' ? 'fans' : null;
-      if (!id) continue;
+      if (!id || (p.job && p.job.contract && p.job.contract !== id)) continue;
       if (++shared[id] >= needOf(id)) { shared[id] = 0; shared[id + 'Runs'] = (shared[id + 'Runs'] || 0) + 1; ctx.say(id === 'pump' ? 'PURIFIER 4 IS RUNNING' : "DECK FOUR'S FANS ARE TURNING"); }
     }
   }
@@ -355,7 +358,7 @@ export function makeContracts(ctx) {
     for (const s of spots.sheds) out.push({ k: 'shed', x: s.x, y: s.y, n: 'MOTOR SHED', v: 0, on: !!s.by });
     for (const w of wards()) out.push({ k: 'ward', x: w.x, y: w.y, n: w.name, v: Math.max(1, Math.round(100 * w.hp / w.hpMax)), on: t - w.hitT < 2 });
     if (spots.vault) out.push({ k: 'vault', x: spots.vault.x, y: spots.vault.y, n: 'CARROW SAVINGS', v: 0, on: !!spots.vault.open });
-    for (const p of ctx.field()) for (const v of p.cargo || []) if (v !== 'cord' && v !== 'thread') out.push({ k: 'cargo', x: p.x, y: p.y, n: (S.CARGO[v] || {}).name || v, v: p.id, on: true });
+    for (const p of ctx.field()) for (const v of p.cargo || []) if (!(S.CARGO[v] || {}).quiet) out.push({ k: 'cargo', x: p.x, y: p.y, n: (S.CARGO[v] || {}).name || v, v: p.id, on: true });
     return out;
   }
   return {
