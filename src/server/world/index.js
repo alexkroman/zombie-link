@@ -383,6 +383,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   function onKillPerks(src) {
     if (!src || src.sentry || src.state !== 'in') return;
     const b = BUILDS[src.build], me = src.rigModFx, W = weaponOf(src);
+    src.dashCd = 0;   // a kill gives your dash back: keep moving, keep killing
     const heal = (b && b.killHeal ? b.killHeal : 0) + (W && W.mwHeal ? W.mwHeal : 0) + (me && me.siphon ? me.siphon : 0);
     if (heal > 0) src.hp = Math.min(100, src.hp + heal);
     if (b && b.killAr) src.ar = Math.min(armorOf(src), src.ar + b.killAr);

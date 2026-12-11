@@ -610,6 +610,10 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   gd.input(p, 'input', { dx: 1, dy: 0, a: 0, aiming: false, f: false, dash: true });
   for (let i = 0; i < S.DASH.steps; i++) { gd.update(); gd.input(p, 'input', { dx: 1, dy: 0, a: 0, aiming: false, f: false, dash: false }); }
   ok(p.x < 30 - S.RAIDER_R + 1, `a wall stops a dash cleanly (x=${p.x.toFixed(1)})`);
+  // a kill gives the dash back at once
+  ok(p.dashCd > 0, 'the dash is cooling down after use');
+  q.build = ''; gd.damageRaider(q, 999, p);
+  ok(q.state !== 'in' && p.dashCd === 0, 'downing a rig gives your dash back');
   gd.dispose();
 }
 

@@ -154,7 +154,7 @@ export const STEP = TICK / 1000;   // the server's step, which the phone's predi
 export const RECOIL = 6;           // steps (0.2 s): counted in whole steps so the phone and the server agree exactly
 // dash: a short burst of speed in your move direction (or facing direction when still), counted in whole steps
 // so phone prediction and the server stay in lockstep
-export const DASH = { steps: 5, cd: 90, speed: 540 };   // ~0.17 s (~90 units), 3 s cooldown
+export const DASH = { steps: 5, cd: 45, speed: 540 };   // ~0.17 s (~90 units), 1.5 s cooldown; a kill gives it back at once
 export const dashDir = (dx, dy, face) => {
   const l = Math.hypot(dx, dy);
   return l > 0.01 ? { x: dx / l, y: dy / l } : { x: Math.cos(face || 0), y: Math.sin(face || 0) };

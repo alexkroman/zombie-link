@@ -1093,7 +1093,12 @@ const FX = {
   c: [['#ffffff', '#bfe0ff', '#7ab8ff'], 90, 0.35, 1],
   x: [['#c03028', '#6a1a14', '#3a2a20', '#8a7a5c'], 30, 0.7, 2],
   stim: [['#ffd23f'], 2, 0.3, 1], dash: [['#7fe0ff', '#bfe8ff', '#d8d0c0'], 35, 0.22, 1],
+  sp: [['#fff4c0', '#ffd27a', '#ff9a3a'], 70, 0.2, 1],   // sparks off a wall
 };
+// how hard the screen shakes, all told: hits, kills and blasts pile it up (trauma), and it drains away fast;
+// the shake is trauma squared, so small taps barely move it and a pile-up really rattles
+const TRAUMA = { max: 7, drain: 2.5, shotCap: 0.5 };
+const STREAK = ['', '', 'DOUBLE', 'TRIPLE', 'QUAD', 'RAMPAGE'];
 const fillR = (c, x, y, w, h, col, a = 1) => { c.globalAlpha = a; c.fillStyle = col; c.fillRect(x, y, w, h); };
 
 class Battle {
@@ -1118,6 +1123,8 @@ class Battle {
     this.cutT = -1e9; this.cutLen = 1; this.cutLabel = ''; this.cutPow = 0; this.prevS = '';
     this.kickT = -1e9; this.kickX = 0; this.kickY = 0; this.kickLen = 1; this.hurtT = -1e9;
     this.nums = []; this.stopT = -1e9; this.crackT = -1e9;
+    this.trauma = 0; this.pushT = {}; this.punchT = -1e9; this.punchLen = 1; this.punchX = 0; this.punchY = 0; this.glows = [];
+    this.hitN = 0; this.hitAt = -1e9; this.streakN = 0; this.streakAt = -1e9; this.beatT = 0;
     bindInput(this.canvas);
     // the open screen between the top plate and the launch panel: the rig you're watching is kept in the middle of it
     this.viewTop = 0; this.viewBot = screenH(); this.viewOff = 0;
@@ -1153,10 +1160,13 @@ class Battle {
     if (sticks) sticks.place();
   }
 
-  burst(kind, x, y, n) {
+  // a burst flies out fast and then hangs (drag, in the particle loop); given an angle, most of it sprays that way
+  burst(kind, x, y, n, ang = null, cone = 0.7) {
     const [cols, sp, life, sz] = FX[kind];
     for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2, v = sp * (0.3 + Math.random() * 0.7), dur = life * (0.5 + Math.random() * 0.5);
+      const aimed = ang !== null && Math.random() < 0.75;
+      const a = aimed ? ang + (Math.random() - 0.5) * 2 * cone : Math.random() * Math.PI * 2;
+      const v = sp * 2.2 * (aimed ? 0.5 + Math.random() * 0.8 : 0.3 + Math.random() * 0.7), dur = life * (0.6 + Math.random() * 0.6);
       this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, dur, col: cols[(Math.random() * cols.length) | 0], sz });
     }
     if (this.parts.length > 260) this.parts.splice(0, this.parts.length - 260);
@@ -1171,8 +1181,10 @@ class Battle {
       const lowN = Math.max(1, Math.ceil(W.mag * 0.25));
       if (ammoLeft <= lowN) pitch = 1.08 + 0.22 * (1 - Math.max(0, ammoLeft - 1) / lowN);
     }
-    sfx(SFX[self.weapon] ? self.weapon : SND[self.weapon] || 'pistol', 1, pitch);
+    sfx(SFX[self.weapon] ? self.weapon : SND[self.weapon] || 'pistol', 1, pitch * (0.96 + Math.random() * 0.08));
     this.kick(-Math.cos(a), -Math.sin(a), SHAKE[self.weapon] || 1, 110);
+    this.shake(0.05 + 0.04 * (SHAKE[self.weapon] || 1), TRAUMA.shotCap);
+    this.glow(sp.x + Math.cos(a) * 10 * this.U, sp.y + Math.sin(a) * 10 * this.U - 3 * this.U, (SHAKE[self.weapon] || 1) >= 4 ? 14 : 9, W && W.make === 'visitor' ? '#7ff0e8' : '#ffc060', 50);
     if (W && W.make !== 'visitor') {
       const sideDir = Math.random() < 0.5 ? -1 : 1, v = 40 + Math.random() * 40;
       this.casings.push({ x: sp.x, y: sp.y, vx: -Math.sin(a) * sideDir * v - Math.cos(a) * 15, vy: Math.cos(a) * sideDir * v - Math.sin(a) * 15, z: 6, vz: 50 + Math.random() * 30, t: 0 });
@@ -1182,8 +1194,9 @@ class Battle {
     const sp = shown(self);
     this.localDashT = this.now;
     this.burst('dash', sp.x / this.U, sp.y / this.U - 2, 8);
-    sfx(self.side === 'visitor' ? 'vdash' : 'dash', 0.7);
+    sfx(self.side === 'visitor' ? 'vdash' : 'dash', 0.7, 0.95 + Math.random() * 0.1);
     this.kick(-dx, -dy, 1.5, 110);
+    this.shake(0.12, 0.4);
   }
   updateLock() {
     if (!room || !room.state || !room.state.players || !me || !predict) { autoFire = false; this.lock = null; return; }
@@ -1238,23 +1251,31 @@ class Battle {
               const lowN = Math.max(1, Math.ceil(W.mag * 0.25));
               if (sh.ammo <= lowN) pitch = 1.08 + 0.22 * (1 - Math.max(0, sh.ammo - 1) / lowN);
             }
-            sfx(SFX[sh.weapon] ? sh.weapon : SND[sh.weapon] || 'pistol', who === me ? 1 : 0.4, pitch);
+            sfx(SFX[sh.weapon] ? sh.weapon : SND[sh.weapon] || 'pistol', who === me ? 1 : 0.4, pitch * (0.96 + Math.random() * 0.08));
           }
+          if (sh && near(x, y) && !echoed) this.glow(x, y - 3 * U, (SHAKE[sh.weapon] || 1) >= 4 ? 14 : 9, W && W.make === 'visitor' ? '#7ff0e8' : '#ffc060', 50);
+          if (seal && near(x, y)) this.glow(x, y - 3 * U, 9, '#ff5a3a', 50);
           if (sh && who !== me && (near(x, y) || (meState()?.gadget && S.does(meState().gadget) === 'ear' && Math.hypot(x - this.camX, y - this.camY) < 1400))) (this.heard ||= []).push({ x, y, t: now });
-          if (who === me && sh && !echoed) this.kick(-Math.cos(a), -Math.sin(a), SHAKE[sh.weapon] || 1, 110);
+          if (who === me && sh && !echoed) { this.kick(-Math.cos(a), -Math.sin(a), SHAKE[sh.weapon] || 1, 110); this.shake(0.05 + 0.04 * (SHAKE[sh.weapon] || 1), TRAUMA.shotCap); }
           if (W && W.make !== 'visitor' && near(x, y) && !echoed) {
             const sd = Math.random() < 0.5 ? -1 : 1, v = 40 + Math.random() * 40;
             this.casings.push({ x, y, vx: -Math.sin(a) * sd * v - Math.cos(a) * 15, vy: Math.cos(a) * sd * v - Math.sin(a) * 15, z: 6, vz: 50 + Math.random() * 30, t: 0 });
           }
         }
       } else if (k === 'h') {
-        const [, , , by, vic, dmg = 0, fl = 0] = e, crit = fl & S.HIT.CRIT, crack = fl & S.HIT.BREAK, armorHit = !(fl & S.HIT.HEALTH), mine = by === me;
-        if (armorHit && !crack) this.burst('ar', x / U, y / U - 4, 6);
-        else this.burst('h', x / U, y / U - 4, crit ? 10 : 6);
-        if (crit) this.burst('cr', x / U, y / U - 4, 7);
+        const [, , , by, vic, dmg = 0, fl = 0] = e, crit = fl & S.HIT.CRIT, crack = fl & S.HIT.BREAK, armorHit = !(fl & S.HIT.HEALTH), mine = by === me, kill = fl & S.HIT.KILL;
         const i = this.shots.findIndex(s => Math.hypot(s.x - x, s.y - y) < 40);
+        // which way the shot was going: the tracer's own heading, or else from whoever fired it
+        let ha = null;
+        if (i >= 0) ha = Math.atan2(this.shots[i].vy, this.shots[i].vx);
+        else { const sh = room.state.players.get(String(by)) || room.state.sentries.get(String(by)); if (sh) ha = Math.atan2(y - sh.y, x - sh.x); }
+        if (armorHit && !crack) this.burst('ar', x / U, y / U - 4, 8, ha);
+        else this.burst('h', x / U, y / U - 4, crit ? 14 : 9, ha);
+        if (crit) this.burst('cr', x / U, y / U - 4, 9, ha, 0.4);
         if (i >= 0) { if (this.shots[i].pierce > 0) this.shots[i].pierce--; else this.shots.splice(i, 1); }
         this.flashT[vic] = now;
+        if (ha !== null) this.shove(vic, ha, Math.min(5, 2 + dmg / 8));
+        if (kill && ha !== null) this.debris(x, y, 6, ha, armorHit ? ['#7ab8ff', '#3a4250', '#8a8278'] : ['#c03028', '#3a2a20', '#8a7a5c']);
         this.splat(x, y, 2 + ((Math.random() * 2) | 0), 10);
         if (dmg && mine) {
           const st = this.nums.filter(n => n.vic === vic && now - n.t0 < 350).length % 4;
@@ -1264,21 +1285,38 @@ class Battle {
         if (mine) {
           this.marks.push({ x, y, t: now, hf: fl });
           if (this.marks.length > 8) this.marks.shift();
-          sfx(crit ? 'crit' : armorHit ? 'hitAr' : 'hit');
-          if (fl & S.HIT.KILL) sfx('kill', 0.85);
+          // hits close together climb in pitch: a string of them sings
+          this.hitN = now - this.hitAt < 600 ? Math.min(12, this.hitN + 1) : 0; this.hitAt = now;
+          sfx(crit ? 'crit' : armorHit ? 'hitAr' : 'hit', 1, 1 + this.hitN * 0.035);
+          this.shake(crit ? 0.1 : 0.05);
+          if (dmg >= 15) this.hitStop(25);
+          if (crit && dmg >= 10) this.hitStop(35);
+          if (kill) {
+            this.streakN = now - this.streakAt < 2000 ? this.streakN + 1 : 1; this.streakAt = now;
+            const n = Math.min(this.streakN, STREAK.length - 1);
+            sfx('kill', 0.85, 1 + 0.08 * (n - 1));
+            this.hitStop(Math.min(170, 85 + 25 * (n - 1) + (crit ? 20 : 0)));
+            this.shake(0.3 + 0.1 * n); this.punch(x, y, 2 + Math.min(2, n - 1));
+            this.burst('cr', x / U, y / U - 4, 8 + 3 * n);
+            if (n >= 2) this.floater(STREAK[n] + (this.streakN > n ? ` x${this.streakN}` : ''), n >= 4 ? '#ff5a3a' : '#ffd23f');
+            if (dashCd > 0) { dashCd = 0; const m = meState(); if (m) { this.shockwave(m.x, m.y, '#3ddbd9', 14); sfx('dash', 0.3, 1.7); } }   // (the server gave it back too: see onKillPerks)
+          }
         }
         if (crack) {
           this.burst('c', x / U, y / U - 6, 16); this.shockwave(x, y, '#7ab8ff', 22);
           if (mine || vic === me || near(x, y)) sfx('crack', mine || vic === me ? 1 : 0.5);
-          if (mine) this.kick(Math.random() - 0.5, Math.random() - 0.5, 2, 130);
-          if (vic === me) { this.crackT = now; this.floater('ARMOR BROKEN', '#ff5a3a'); }
+          if (mine) { this.kick(Math.random() - 0.5, Math.random() - 0.5, 2, 130); this.hitStop(45); this.shake(0.2); }
+          if (vic === me) { this.crackT = now; this.floater('ARMOR BROKEN', '#ff5a3a'); this.shake(0.35); }
         }
-        if (vic === me) { sfx('hurt'); this.hurtT = now; this.kickFrom(by, 2, 160, false); }
-        if ((fl & 8) && mine) { this.stopT = now + (crit ? 75 : 50); sfx('kill'); }
+        if (vic === me) { sfx('hurt', 1, 0.95 + Math.random() * 0.1); this.hurtT = now; this.kickFrom(by, 2, 160, false); this.shake(0.15 + Math.min(0.3, dmg / 60)); if (dmg >= 15) this.hitStop(40); }
       } else if (k === 'B') {
         const i = this.shots.findIndex(s => s.blast > 0 && Math.hypot(s.x - x, s.y - y) < 60); if (i >= 0) this.shots.splice(i, 1);
-        this.burst('x', x / U, y / U - 4, 18); this.burst('h', x / U, y / U - 4, 10); this.shockwave(x, y); this.splat(x, y, 8, e[3] * 0.6);
-        if (near(x, y)) { sfx('wreck', 0.7); const m = meState(); if (m && m.s === 'in' && Math.hypot(m.x - x, m.y - y) < 400) this.kick(m.x - x, m.y - y, 3, 220); }
+        this.burst('x', x / U, y / U - 4, 22); this.burst('h', x / U, y / U - 4, 14); this.shockwave(x, y); this.splat(x, y, 8, e[3] * 0.6);
+        this.glow(x, y - 4 * U, 28, '#ffb030', 120);
+        if (near(x, y)) {
+          sfx('wreck', 0.7, 0.9 + Math.random() * 0.2); const m = meState();
+          if (m && m.s === 'in') { const d = Math.hypot(m.x - x, m.y - y); if (d < 400) this.kick(m.x - x, m.y - y, 3, 220); this.shake(0.55 * Math.max(0, 1 - d / 600)); if (d < 160) this.hitStop(40); }
+        }
       } else if (k === 'm') {   // a mortar shell on its way: mark where it lands until it does
         (this.shells ||= []).push({ x, y, r: e[4], t0: now, t1: now + e[3] * 100 });
         if (near(x, y)) sfx('frag', 0.35, 0.6);
@@ -1301,17 +1339,23 @@ class Battle {
         if (who === me) this.kick(-dashDx, -dashDy, 1.5, 110);
       } else if (k === 'X') {
         const boss = !!e[5];
-        this.burst('x', x / U, y / U - 4, boss ? 28 : 16); this.splat(x, y, boss ? 12 : 6, boss ? 24 : 16); this.decals.push({ x, y, k: 'w' });
-        if (near(x, y)) { sfx('wreck', boss ? 0.9 : 0.6); this.shockwave(x, y); }
+        const kq = room.state.players.get(String(e[3])), ka = kq ? Math.atan2(y - kq.y, x - kq.x) : Math.random() * Math.PI * 2;
+        this.burst('x', x / U, y / U - 4, boss ? 34 : 20, ka, 1.1); this.splat(x, y, boss ? 12 : 6, boss ? 24 : 16); this.decals.push({ x, y, k: 'w' });
+        this.debris(x, y, boss ? 14 : 8, ka, ['#5a544c', '#8a8278', '#ff6a2a', '#2a2420']); this.glow(x, y - 4 * U, boss ? 40 : 24, '#ff8a3a', 160);
+        if (near(x, y)) { sfx('wreck', boss ? 0.9 : 0.6); this.shockwave(x, y); this.shake(boss ? 0.8 : 0.3); }
+        if (e[3] === me && boss) this.hitStop(180);
         if (e[3] === me) this.floater(boss ? `${e[5]} DOWN` : 'SENTRY DOWN', boss ? '#ffbf3f' : '#e8b830');
       } else if (k === 'k' && e[1] === me) {
         const km = e[4] || [], pk = bank(e[2], e[3] || [], km, (meState() || {}).side || side, true);
         const kept = e[2] ? `SAFE POCKET KEPT ${e[2]} SALVAGE` : km.length ? `SAFE POCKET KEPT ${(S.MATERIALS[km[0]] || {}).name || km[0]}` : `SAFE POCKET KEPT ${(e[3] || [])[0]}`;
         this.pocket = [kept, ...pk.notes.map(n => n[0])].join(' · ');
       } else if (k === 'x') {
-        this.burst('x', x / U, y / U - 4, 22);
+        const kq = room.state.players.get(String(e[3])), ka = kq ? Math.atan2(y - kq.y, x - kq.x) : Math.random() * Math.PI * 2;
+        this.burst('x', x / U, y / U - 4, 26, ka, 1.1);
+        this.debris(x, y, 10, ka, ['#5a544c', '#8a8278', '#c03028', '#2a2420']); this.glow(x, y - 4 * U, 30, '#ff8a3a', 160);
         this.splat(x, y, 10, 22); this.decals.push({ x, y, k: 'w' });
-        if (e[3] === me) this.kick(Math.random() - 0.5, Math.random() - 0.5, 3, 200);
+        if (e[3] === me) { this.kick(Math.random() - 0.5, Math.random() - 0.5, 3, 200); this.shake(0.5); }
+        if (e[4] === me) this.shake(0.9);
         if (near(x, y)) { sfx('wreck', 0.8); this.shockwave(x, y); }
         if (e[3] === me) { this.floater('RIG DOWN', '#ff5a3a'); stash += S.KILL_BOUNTY + (e[5] ? S.REVENGE_PAY : 0); if (e[5]) rival = null; saveStash(); pickBuild(build); }
         if (e[4] === me) {   // you: mark the wreck, and whoever did it is your rival
@@ -1398,6 +1442,26 @@ class Battle {
   }
   cut(len, label = '', pow = 1) { this.cutT = this.now; this.cutLen = len * 1000; this.cutLabel = label; this.cutPow = pow; }
   shockwave(x, y, col = null, maxR = 36) { this.rings.push({ x, y, t0: this.now, col, maxR }); }
+  shake(t, cap = 1) { if (this.trauma < cap) this.trauma = Math.min(cap, this.trauma + t); }
+  hitStop(ms) { this.stopT = Math.max(this.stopT, this.now + ms); }
+  // the screen lunges a little toward what you just hit hard
+  punch(x, y, px, ms = 140) { const m = meState(); if (!m) return; const d = Math.hypot(x - m.x, y - m.y) || 1; this.punchT = this.now; this.punchLen = ms; this.punchX = (x - m.x) / d * px; this.punchY = (y - m.y) / d * px; }
+  // a hit shoves the sprite back along the shot (just the picture: where it really is stays the server's)
+  shove(id, a, px = 3) { this.pushT[id] = { t: this.now, dx: Math.cos(a) * px, dy: Math.sin(a) * px }; }
+  shoveAt(id, now) {
+    const q = this.pushT[id]; if (!q) return null;
+    const k = (now - q.t) / 110; if (k >= 1) { delete this.pushT[id]; return null; }
+    const e = (1 - k) * (1 - k); return { x: Math.round(q.dx * e), y: Math.round(q.dy * e), sq: k < 0.4 };
+  }
+  // chunks of a wreck: thrown up and out along the killing shot, bouncing once on the ground
+  debris(x, y, n, a, cols) {
+    for (let i = 0; i < n; i++) {
+      const b = a + (Math.random() - 0.5) * 1.6, v = 60 + Math.random() * 120;
+      this.casings.push({ x, y, vx: Math.cos(b) * v, vy: Math.sin(b) * v, z: 8, vz: 80 + Math.random() * 90, t: 0, col: cols[(Math.random() * cols.length) | 0], sz: 1 + (Math.random() < 0.5), hop: 1 });
+    }
+    if (this.casings.length > 160) this.casings.splice(0, this.casings.length - 160);
+  }
+  glow(x, y, r, col, ms = 60) { this.glows.push({ x, y, r, col, t0: this.now, ms }); if (this.glows.length > 30) this.glows.shift(); }
   splat(x, y, n, r) {
     for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, d = Math.random() * r; this.decals.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, k: 'o', s: 1 + (Math.random() < 0.3) }); }
     if (this.decals.length > 600) this.decals.splice(0, this.decals.length - 600);
@@ -1537,7 +1601,7 @@ class Battle {
 
   update(now, delta) {
     if (room && predict) { this.updateLock(); sendSteps(this); }
-    if (now < this.stopT) return;
+    if (now < this.stopT) { if (sticks) sticks.update(); return; }   // hit-stop: the world holds a beat (the thumbs don't)
     const dt = Math.min(0.05, delta / 1000);
     if (room && room.state && room.state.pads && me) this.draw(now, dt);
     if (sticks) sticks.update();
@@ -1593,8 +1657,11 @@ class Battle {
       this.wasRl = self.rl > 0; this.rlWep = self.weapon;
     } else this.wasRl = false;
 
-    const kk = fade(now, this.kickT, this.kickLen) ** 2;
-    const camAx = Math.round(this.camX / U + this.kickX * kk), camAy = Math.round(this.camY / U + this.kickY * kk);
+    const kk = fade(now, this.kickT, this.kickLen) ** 2, pk = fade(now, this.punchT, this.punchLen || 1) ** 2;
+    this.trauma *= Math.exp(-TRAUMA.drain * dt); if (this.trauma < 0.01) this.trauma = 0;
+    const tq = TRAUMA.max * this.trauma * this.trauma, tn = now / 1000;
+    const shX = tq * (Math.sin(tn * 47) + Math.sin(tn * 71 + 1.3)) / 2, shY = tq * (Math.sin(tn * 53 + 2.1) + Math.sin(tn * 83 + 0.4)) / 2;
+    const camAx = Math.round(this.camX / U + this.kickX * kk + this.punchX * pk + shX), camAy = Math.round(this.camY / U + this.kickY * kk + this.punchY * pk + shY);
     const ox = Math.round(LW / 2) - camAx, oy = Math.round(LH / 2) - camAy;
     { const s = pos(self); selfAt.x = w / 2 + (s.rx - this.camX) / U * PX; selfAt.y = h / 2 + (s.ry - this.camY) / U * PX; }
     const blink = Math.floor(now / 250) % 2 === 0;
@@ -1647,6 +1714,8 @@ class Battle {
     const sp = pos(self);
     st.items.forEach((it, id) => { const d = Math.hypot(it.x - sp.rx, it.y - sp.ry); if ((it.k === 'g' || it.k === 'd') && d > REACH && d < nd) { nd = d; near = id; } });
     const drawSpr = (spr, x, y, a = 1) => { c.globalAlpha = a; c.drawImage(spr, x - Math.round(spr.width / 2), y - spr.height); c.globalAlpha = 1; };
+    // the frame or two right after a hit: flattened and wider, standing on the same feet
+    const drawSquash = (spr, x, y) => { const w2 = spr.width + 2, h2 = spr.height - 2; c.drawImage(spr, x - Math.round(w2 / 2), y - h2, w2, h2); };
     st.items.forEach((it, id) => {
       const X = P(it.x), Y = P(it.y) + Math.round(Math.sin(now / 250 + it.x) * 0.8);
       fillR(c, X - 3, P(it.y) + 1, 7, 1, '#000', 0.45);
@@ -1714,7 +1783,7 @@ class Battle {
     this.ghosts = this.ghosts.filter(g => now - g.t0 < 160);
     for (const g of this.ghosts) sortables.push({ y: g.depth - 0.05, fn: () => drawSpr(g.spr, g.X, g.Y, 0.35 * (1 - (now - g.t0) / 160)) });
     for (const p of players) if (p.s === 'in') {
-      const s = pos(p), X = Math.round(s.rx / U), Y = Math.round(s.ry / U);
+      const s = pos(p), sv = this.shoveAt(p.id, now), X = Math.round(s.rx / U) + (sv ? sv.x : 0), Y = Math.round(s.ry / U) + (sv ? sv.y : 0);
       if (p.stim && Math.random() < 0.6) this.burst('stim', X + (Math.random() - 0.5) * 4, Y - 2, 1);
       const isDashing = p.id === me ? dashN > 0 : p.dash, aim = p.id === me ? facing() : p.aim;
       const moving = now - s.moving < 150, frame = isDashing ? 1 : moving ? 1 + (Math.floor(s.walk / 9) % 4) : 0;
@@ -1734,17 +1803,17 @@ class Battle {
           fillR(c, fx - 1, fy - 1, big ? 3 : 2, big ? 3 : 2, '#fff4c0');
         }
       };
-      sortables.push({ y: s.ry / U, fn: () => { if (gunBehind) drawGun(); drawSpr(spr, X, Y + 4 - bob); if (!gunBehind) drawGun(); } });
+      sortables.push({ y: s.ry / U, fn: () => { if (gunBehind) drawGun(); if (sv && sv.sq) drawSquash(spr, X, Y + 4 - bob); else drawSpr(spr, X, Y + 4 - bob); if (!gunBehind) drawGun(); } });
     }
     const sents = [];
     st.sentries.forEach((q, id) => {
       const k = 's' + id, r = shown(q), s = this.seen[k] || (this.seen[k] = { rx: r.x, ry: r.y }); s.rx = r.x; s.ry = r.y;
       const o = (this.sobj ||= {})[k] || (this.sobj[k] = { id: k }); Object.assign(o, { x: q.x, y: q.y, s: 'in', a: q.a, ar: 0 }); sents.push(o);
-      const X = Math.round(r.x / U), Y = Math.round(r.y / U), bob = Math.round(Math.sin(now / 300 + X) * 1), boss = !!q.e;
+      const sv = this.shoveAt(+id, now), X = Math.round(r.x / U) + (sv ? sv.x : 0), Y = Math.round(r.y / U) + (sv ? sv.y : 0), bob = Math.round(Math.sin(now / 300 + X) * 1), boss = !!q.e;
       fillR(c, X - (boss ? 6 : 4), Y + 3, boss ? 13 : 9, 2, '#000', 0.45);
       const hurt = q.hurt || now - (this.flashT[+id] ?? -1e9) < 90;
       const spr = boss ? wardenSpr(q.on, hurt) : sentrySpr(q.on, hurt, S.SENTRY_KINDS[q.k] || 'watcher');
-      sortables.push({ y: r.y / U, fn: () => drawSpr(spr, X, Y - 1 + bob) });
+      sortables.push({ y: r.y / U, fn: () => (sv && sv.sq ? drawSquash : drawSpr)(spr, X, Y - 1 + bob) });
     });
     sortables.sort((a, b) => a.y - b.y);
     for (const s of sortables) s.fn();
@@ -1752,8 +1821,9 @@ class Battle {
     // top world layer: casings, crate bars, sentry sweeps, aim line, rings, hitmarkers, shots, particles, damage nums, floaters, rig bars
     this.casings = this.casings.filter(cs => {
       cs.t += dt; cs.x += cs.vx * dt; cs.y += cs.vy * dt; cs.vz -= 320 * dt; cs.z += cs.vz * dt;
-      if (cs.z > 0) { fillR(c, P(cs.x), P(cs.y) - Math.round(cs.z / U) - 3, 1, 1, '#e8c060'); return true; }
-      if (this.decals.length < 600) this.decals.push({ x: cs.x, y: cs.y, k: 'c' }); return false;
+      if (cs.z > 0) { fillR(c, P(cs.x), P(cs.y) - Math.round(cs.z / U) - 3, cs.sz || 1, cs.sz || 1, cs.col || '#e8c060'); return true; }
+      if (cs.hop) { cs.hop--; cs.z = 0.1; cs.vz = -cs.vz * 0.35; cs.vx *= 0.5; cs.vy *= 0.5; return true; }
+      if (this.decals.length < 600) this.decals.push({ x: cs.x, y: cs.y, k: cs.col ? 'o' : 'c', s: cs.sz || 1 }); return false;
     });
     let nearCrate = null, nearCrateD = 140;
     if (self.s === 'in') st.crates.forEach(cr => {
@@ -1868,8 +1938,13 @@ class Battle {
       b.life -= dt; if (b.life <= 0) return false;
       const hit = phys && S.castWallRay(phys, b.x, b.y, b.vx, b.vy, dt);
       if (hit) {
+        const ix = b.x + b.vx * hit.t, iy = b.y + b.vy * hit.t;
+        if (Math.hypot(ix - this.camX, iy - this.camY) < 700) {
+          this.burst('sp', ix / U, iy / U - 3, b.blast ? 2 : 4, Math.atan2(hit.ny, hit.nx), 0.8);
+          if (!(b.bounce > 0) && this.decals.length < 600) this.decals.push({ x: ix, y: iy, k: 'o', s: 1 });
+        }
         if (!(b.bounce > 0)) return false;
-        b.bounce--; const ix = b.x + b.vx * hit.t, iy = b.y + b.vy * hit.t, dot = b.vx * hit.nx + b.vy * hit.ny;
+        b.bounce--; const dot = b.vx * hit.nx + b.vy * hit.ny;
         if (dot < 0) { b.vx -= 2 * dot * hit.nx; b.vy -= 2 * dot * hit.ny; } else { b.vx = -b.vx; b.vy = -b.vy; }
         b.x = ix + hit.nx * 0.5; b.y = iy + hit.ny * 0.5; return true;
       }
@@ -1884,11 +1959,13 @@ class Battle {
       const X = P(b.x), Y = P(b.y) - 3, l = Math.hypot(b.vx, b.vy) || 1;
       if (b.k === 'frag') { fillR(c, X - 1, Y - 1, 3, 3, '#1a1410'); fillR(c, X, Y, 1, 1, Math.floor(now / 80) % 2 ? '#ff5a3a' : '#ffd27a'); continue; }
       const tc = b.k === 'seal' ? ['#701010', '#ff3a2a', '#ffd0c0'] : b.k === 'nailer' ? ['#50586a', '#b0b8c8', '#f0f4ff'] : b.k === 'bouncer' ? ['#1a6a4a', '#5ad8a0', '#d8ffe8'] : b.beam ? ['#1a6a70', '#3ddbd9', '#d8ffff'] : ['#a05a1a', '#e8a040', '#ffe27a'];
-      for (let i = 3; i > 0; i--) fillR(c, Math.round(X - (b.vx / l) * (i - 1) * 2), Math.round(Y - (b.vy / l) * (i - 1) * 2), 1, 1, tc[3 - i]);
-      fillR(c, X, Y, 2, 2, b.crit ? '#fff4a0' : tc[2]);
+      const tl = l >= 1500 ? 5 : 3;
+      for (let i = tl; i > 0; i--) fillR(c, Math.round(X - (b.vx / l) * (i - 1) * 2), Math.round(Y - (b.vy / l) * (i - 1) * 2), 1, 1, tc[Math.min(2, Math.max(0, 3 - i))], i > 3 ? 0.5 : 1);
+      if (b.crit) fillR(c, X - 1, Y - 1, 3, 3, '#fff4a0'); else fillR(c, X, Y, 2, 2, tc[2]);
     }
     this.parts = this.parts.filter(pt => {
       pt.t += dt; if (pt.t >= pt.dur) return false;
+      const dr = Math.exp(-7 * dt); pt.vx *= dr; pt.vy *= dr;   // out fast, then hang
       pt.x += pt.vx * dt; pt.y += pt.vy * dt;
       fillR(c, Math.round(pt.x), Math.round(pt.y), pt.sz, pt.sz, pt.col, 1 - 0.7 * (pt.t / pt.dur));
       return true;
@@ -1898,6 +1975,17 @@ class Battle {
       const k = (now - n.t0) / NUM_LIFE, rise = 12 * (1 - (1 - k) ** 3);
       c.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4;
       canvasText(c, String(n.v), P(n.x), Math.round(P(n.y) - rise), n.big ? 2 : 1, n.crit ? '#ffd23f' : n.red ? '#ff6a4a' : '#f4f0e6', 'center');
+    }
+    // light: muzzle flashes and blasts brighten what's around them for a moment
+    this.glows = this.glows.filter(g => now - g.t0 < g.ms);
+    if (this.glows.length) {
+      c.globalCompositeOperation = 'lighter';
+      for (const g of this.glows) {
+        const k = (now - g.t0) / g.ms, X = P(g.x), Y = P(g.y), r = g.r * (0.7 + 0.3 * k);
+        const gr = c.createRadialGradient(X, Y, 0, X, Y, r); gr.addColorStop(0, g.col); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        c.globalAlpha = 0.45 * (1 - k); c.fillStyle = gr; c.fillRect(X - r, Y - r, 2 * r, 2 * r);
+      }
+      c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
     }
     this.floaters = this.floaters.filter(fl => {
       const k = (now - fl.t0) / 1300; if (k >= 1) return false;
@@ -1938,6 +2026,14 @@ class Battle {
     fillR(c, 0, 0, LW, LH, '#ff8c3c', 0.07);
     c.fillStyle = '#e8c896'; c.globalAlpha = 0.35;
     for (let i = 0; i < 24; i++) c.fillRect(Math.round(((i * 97 + now / (40 + i)) % (LW + 20)) - 10), Math.round((i * 53 + Math.sin(now / 900 + i) * 6 + now / 300) % LH), 1, 1);
+    // low on health: the edges pulse red with a heartbeat that quickens as it drops
+    if (self.s === 'in' && self.hp > 0 && self.hp < 30) {
+      const per = 450 + 450 * (self.hp / 30);
+      if (now >= this.beatT || this.beatT - now > per) { this.beatT = now + per; sfx('beat', 0.5 + 0.5 * (1 - self.hp / 30)); }
+      const ph = 1 - (this.beatT - now) / per, beat = ph < 0.15 ? 1 - ph / 0.15 : 0;
+      const a = 0.08 + 0.14 * beat;
+      for (let i = 0; i < 3; i++) { const t = 3 + i * 3, ai = a * (1 - i / 3); fillR(c, 0, 0, LW, t, '#8a0f14', ai); fillR(c, 0, LH - t, LW, t, '#8a0f14', ai); fillR(c, 0, t, t, LH - 2 * t, '#8a0f14', ai); fillR(c, LW - t, t, t, LH - 2 * t, '#8a0f14', ai); }
+    }
     const hk = fade(now, this.hurtT, 260);
     if (hk > 0) for (let i = 0; i < 4; i++) {
       const t = 2 + i * 2, a = 0.22 * hk * (1 - i / 4);
