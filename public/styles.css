@@ -372,7 +372,7 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 
 /* ---------- live HUD, banners & touch sticks ---------- */
 #game canvas { width: 100%; height: 100%; }
-#hud { position: fixed; inset: 0; z-index: 1; pointer-events: none; font: bold 10px/1.3 ui-monospace, Menlo, Consolas, monospace; color: #e8dcc0; text-transform: uppercase; text-shadow: 1px 1px 0 #000; }
+#hud { position: fixed; inset: 0; z-index: 2; pointer-events: none; font: bold 10px/1.3 ui-monospace, Menlo, Consolas, monospace; color: #e8dcc0; text-transform: uppercase; text-shadow: 1px 1px 0 #000; }
 #hud .plate { position: fixed; background: #0b0a08b8; border: 1px solid #3a2c1c; padding: 5px 7px; }
 #hud .top-c { top: 6px; left: 50%; transform: translateX(-50%); text-align: center; min-width: 162px; padding: 4px 10px; }
 #hud .top-c .rigs { font-size: 13px; letter-spacing: 0.8px; }
@@ -422,12 +422,16 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
   #hud .slot { width: 12px; height: 12px; }
 }
 #sticks { position: fixed; inset: 0; z-index: 1; pointer-events: none; display: none; }
-#sticks .zone { position: fixed; width: 136px; height: 136px; pointer-events: auto; touch-action: none; }
-#sticks .zone .lbl { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font: bold 11px ui-monospace, Menlo, Consolas, monospace; text-shadow: 1px 1px 0 #000; pointer-events: none; }
-#sticks .aim-ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-#dash-btn { position: fixed; width: 52px; height: 52px; border-radius: 50%; border: 3px solid #7fe0ffd9; background: #3ddbd938; color: #e8ffff;
-  font: bold 16px ui-monospace, Menlo, Consolas, monospace; pointer-events: auto; touch-action: none; padding: 0; display: flex; align-items: center; justify-content: center; }
-#dash-btn svg { position: absolute; inset: -3px; width: 52px; height: 52px; pointer-events: none; }
+/* the sticks float: each half of the lower screen is a zone, and a stick appears wherever a thumb lands in it (and
+   follows the thumb past its edge). The ghost ring marks where a resting thumb goes, and hides while a stick is up */
+#sticks .zone { position: fixed; top: 38%; bottom: 0; width: 50%; pointer-events: auto; touch-action: none; }
+#stick-l { left: 0; } #stick-r { right: 0; }
+#sticks .ghost { position: absolute; width: 112px; height: 112px; border-radius: 50%; pointer-events: none;
+  box-shadow: inset 0 0 0 2px currentColor, 0 0 0 1px #0008; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; opacity: 0.8; }
+#sticks .ghost .lbl { font: bold 10px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1.2px; color: #fff3cf; text-shadow: 1px 1px 0 #000; opacity: 0.85; }
+#sticks .ghost .sub { font: bold 8px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.8px; color: #7fe0ff; text-shadow: 1px 1px 0 #000; opacity: 0.8; }
+#sticks .zone.active .ghost { display: none; }
+#sticks .aim-ring { position: absolute; width: 136px; height: 136px; pointer-events: none; }
 
 /* ---------- UI polish pass ---------- */
 #hud .banner .count { font-size: 34px; line-height: 1; letter-spacing: 2px; text-shadow: 2px 2px 0 #000; }
@@ -435,7 +439,6 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #sticks .zone .back { box-shadow: inset 0 0 0 2px currentColor, 0 0 0 1px #0008; }
 #stick-l { color: #e8b830b3; } #stick-r { color: #ff5a3ab3; }
 #sticks .zone .front { opacity: 0.5 !important; box-shadow: 0 0 0 2px #0b0a08aa; }
-#sticks .zone .lbl { bottom: 50%; transform: translateY(50%); font-size: 10px; letter-spacing: 1.2px; color: #fff3cf !important; opacity: 0.85; }
 /* narrow portrait phones: keep the status plate between the kit plate and the minimap instead of on top of them */
 @media (max-width: 519px) {
   #hud .top-l { width: 38vw; max-width: 38vw; }

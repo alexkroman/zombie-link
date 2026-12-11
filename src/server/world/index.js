@@ -388,6 +388,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   function onKillPerks(src) {
     if (!src || src.sentry || src.state !== 'in') return;
     const b = BUILDS[src.build], me = src.rigModFx, W = weaponOf(src);
+    src.dashCd = 0;   // a kill gives your dash back: keep moving, keep killing
     const heal = (b && b.killHeal ? b.killHeal : 0) + (W && W.mwHeal ? W.mwHeal : 0) + (me && me.siphon ? me.siphon : 0);
     if (heal > 0) src.hp = Math.min(100, src.hp + heal);
     if (b && b.killAr) src.ar = Math.min(armorOf(src), src.ar + b.killAr);
@@ -1801,7 +1802,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   function startDash(p) {
     if (p.state !== 'in' || p.dashN > 0 || p.dashCd > 0) return false;
     const face = p.aimA !== null && p.aimA !== undefined ? p.aimA : (p.face ?? p.aim);
-    const dir = S.dashDir(p.sdx ?? p.dx, p.sdy ?? p.dy, face);
+    const dir = p.dashTo || S.dashDir(p.sdx ?? p.dx, p.sdy ?? p.dy, face); p.dashTo = null;
     p.dashDx = dir.x; p.dashDy = dir.y;
     p.dashN = S.DASH.steps; p.dashCd = S.DASH.cd;
     events.push(['D', p.x | 0, p.y | 0, p.id]);
@@ -2086,7 +2087,12 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       let dx = Number.isFinite(+d.dx) ? +d.dx : 0, dy = Number.isFinite(+d.dy) ? +d.dy : 0; const l = Math.hypot(dx, dy);
       if (l > 1) { dx /= l; dy /= l; }
       p.dx = dx; p.dy = dy;
-      if (d.dash) p.dashReq = true;
+      if (d.dash) {
+        p.dashReq = true;
+        // the phone says which way (a flick's way, or toward the mouse); without one it goes as startDash picks
+        const ddx = +d.ddx, ddy = +d.ddy, dl = Math.hypot(ddx, ddy);
+        p.dashTo = Number.isFinite(dl) && dl > 0.5 ? { x: ddx / dl, y: ddy / dl } : null;
+      }
       if (d.f !== undefined) input(p, 'aim', { a: d.aiming ? d.a : null, f: d.f });
     }
     if (type === 'aim') {
