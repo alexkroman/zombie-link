@@ -369,7 +369,6 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #hud .bars { width: 78px; display: flex; flex-direction: column; gap: 2px; background: #0b0a08; padding: 2px; }
 #hud .bar { height: 7px; background: #3a0c10; } #hud .bar i { display: block; height: 100%; background: #d8232e; }
 #hud .bar.ar { height: 3px; background: #102234; } #hud .bar.ar i { background: #7ab8ff; }
-#hud .bar.ds { height: 3px; background: #0d1b1e; } #hud .bar.ds i { background: #2a7a80; } #hud .bar.ds.ok i { background: #7fe0ff; }
 #hud .bar.crack { outline: 1px solid #fff; }
 #hud .kit { display: flex; flex-direction: column; gap: 1px; font-size: 9px; }
 #hud .kit .ammo { margin-left: 5px; color: #e8dcc0; }
@@ -415,7 +414,6 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #sticks .ghost { position: absolute; width: 112px; height: 112px; border-radius: 50%; pointer-events: none;
   box-shadow: inset 0 0 0 2px currentColor, 0 0 0 1px #0008; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; opacity: 0.8; }
 #sticks .ghost .lbl { font: bold 10px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1.2px; color: #fff3cf; text-shadow: 1px 1px 0 #000; opacity: 0.85; }
-#sticks .ghost .sub { font: bold 8px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.8px; color: #7fe0ff; text-shadow: 1px 1px 0 #000; opacity: 0.8; }
 #sticks .zone.active .ghost { display: none; }
 #sticks .aim-ring { position: absolute; width: 136px; height: 136px; pointer-events: none; }
 

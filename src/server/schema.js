@@ -2,13 +2,12 @@
 import { z } from 'zod';
 import { schema, t } from '@colyseus/schema';
 import { EXTRACT, armorOf, weaponOf } from './world/index.js';
-import { BUILDS, PLATING, JOB_IDS, MOD_IDS, MOD_SLOTS, modKey, DASH, ENERGY_LEVELS, RIG_MOD_IDS, MAX_RIG_MODS, SENTRY_KINDS } from '../shared/sim.js';
+import { BUILDS, PLATING, JOB_IDS, MOD_IDS, MOD_SLOTS, modKey, ENERGY_LEVELS, RIG_MOD_IDS, MAX_RIG_MODS, SENTRY_KINDS } from '../shared/sim.js';
 
 // ---------- what every phone sees, kept in sync by Colyseus (only changes are sent) ----------
 export const Player = schema({
   id: t.uint16().default(0), name: t.string().default(''), color: t.string().default(''), s: t.string().default('spec'),
   x: t.float32().default(0), y: t.float32().default(0), aim: t.float32().default(0), hurt: t.boolean().default(false), stim: t.boolean().default(false),
-  dash: t.boolean().default(false), dashCd: t.uint8().default(0),
   hp: t.uint8().default(100), ar: t.uint8().default(0), arMax: t.uint8().default(0),
   weapon: t.string().default(''), armor: t.string().default(''), gadget: t.string().default(''), mods: t.string().default(''), offer: t.uint32().default(0),
   wt: t.uint8().default(1), at: t.uint8().default(1), gt: t.uint8().default(1),
@@ -53,7 +52,6 @@ export const State = schema({
 export const MoveInput = schema({
   dx: t.float32().default(0), dy: t.float32().default(0), a: t.float32().default(0), aiming: t.boolean().default(false),
   f: t.boolean().default(false), s: t.boolean().default(false),
-  dash: t.boolean().default(false), dashing: t.boolean().default(false), ddx: t.float32().default(0), ddy: t.float32().default(0),
 }, 'MoveInput');
 
 // ---------- Zod validators for client messages ----------
@@ -93,7 +91,6 @@ export const copy = (s, table, src, m) => { for (const k in table) set(s, k, tab
 const PLAYER = {
   id: p => p.id, name: p => p.name, color: p => p.color, s: p => p.state,
   x: p => p.x, y: p => p.y, aim: p => Math.round(p.aim * 50) / 50, hurt: (p, m) => m.time - p.hitT < 0.15, stim: p => p.stimT > 0,
-  dash: p => (p.dashN || 0) > 0, dashCd: p => (p.dashCd || 0) > 0 ? Math.max(1, Math.round(100 * (1 - p.dashCd / DASH.cd))) : 0,
   hp: p => Math.max(0, Math.ceil(p.hp)), ar: p => Math.ceil(p.ar), arMax: p => armorOf(p),
   weapon: p => p.kit.weapon, armor: p => p.kit.armor, gadget: p => p.kit.gadget, mods: p => modKey(p.kit.mods), offer: p => (p.offer ? p.offer.id : 0),
   wt: p => (p.tiers && p.tiers.weapon) || 1, at: p => (p.tiers && p.tiers.armor) || 1, gt: p => (p.tiers && p.tiers.gadget) || 1,

@@ -584,52 +584,6 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   gm.dispose();
 }
 
-// dash: burst of speed in move (or facing) direction, locked during burst, cooldown, wall collision, reset on deploy
-{
-  const gd = world({ seed: 11 }), p = gd.addPlayer('P', false), q = gd.addPlayer('Q', false);
-  for (const r of [p, q]) r.build = '';
-  arena(gd, p, q);
-  const place = (r, x, y) => { Object.assign(r, { x, y, dx: 0, dy: 0, lx: x, ly: y }); r.col.setTranslation({ x, y }); };
-  place(p, 0, 0); place(q, 900, 900);
-  // dash right while moving right; even if stick changes mid-dash, direction stays locked
-  gd.input(p, 'input', { dx: 1, dy: 0, a: 0, aiming: false, f: false, dash: true });
-  gd.update();
-  const dashEv = gd.events.some(e => e[0] === 'D' && e[3] === p.id);
-  gd.input(p, 'input', { dx: 0, dy: 1, a: 0, aiming: false, f: false, dash: false });
-  for (let i = 1; i < S.DASH.steps; i++) gd.update();
-  const expected = S.DASH.steps * S.DASH.speed * S.STEP;
-  ok(dashEv && Math.abs(p.x - expected) < 1 && Math.abs(p.y) < 1, `dash bursts ${expected} units in locked move direction (${p.x.toFixed(1)}, ${p.y.toFixed(1)})`);
-  // cooldown blocks an immediate second dash
-  const xBefore = p.x;
-  gd.input(p, 'input', { dx: 1, dy: 0, a: 0, aiming: false, f: false, dash: true });
-  gd.update();
-  ok(p.dashN === 0 && p.x - xBefore < S.DASH.speed * S.STEP * 0.6, 'dash cannot re-trigger during cooldown');
-  // after cooldown expires, dash works again (and falls back to facing/aim when still)
-  for (let i = 0; i < S.DASH.cd; i++) { gd.input(p, 'input', { dx: 0, dy: 0, a: Math.PI / 2, aiming: true, f: false, dash: false }); gd.update(); }
-  place(p, 0, 0);
-  gd.input(p, 'input', { dx: 0, dy: 0, a: Math.PI / 2, aiming: true, f: false, dash: true });
-  for (let i = 0; i < S.DASH.steps; i++) { gd.update(); gd.input(p, 'input', { dx: 0, dy: 0, a: Math.PI / 2, aiming: true, f: false, dash: false }); }
-  ok(Math.abs(p.y - expected) < 1 && Math.abs(p.x) < 1, `standing still dashes along aim direction (${p.x.toFixed(1)}, ${p.y.toFixed(1)})`);
-  // wall stops a dash cleanly instead of tunneling through
-  const cd0 = p.dashCd;
-  arena(gd, p, q); gd.walls = [{ x: 30, y: -100, w: 20, h: 200, k: 'w' }];
-  place(p, 0, 0); place(q, 900, 900);
-  ok(cd0 > 0 && p.dashCd === 0 && p.dashN === 0, 'a new launch resets dash state and cooldown');
-  gd.input(p, 'input', { dx: 1, dy: 0, a: 0, aiming: false, f: false, dash: true });
-  for (let i = 0; i < S.DASH.steps; i++) { gd.update(); gd.input(p, 'input', { dx: 1, dy: 0, a: 0, aiming: false, f: false, dash: false }); }
-  ok(p.x < 30 - S.RAIDER_R + 1, `a wall stops a dash cleanly (x=${p.x.toFixed(1)})`);
-  // a dash the phone gives a way to (a flick) goes that way, whatever the stick says
-  p.dashCd = 0; place(p, 0, 0); gd.walls = [];
-  gd.input(p, 'input', { dx: 1, dy: 0, a: 0, aiming: false, f: false, dash: true, ddx: 0, ddy: -1 });
-  for (let i = 0; i < S.DASH.steps; i++) { gd.update(); gd.input(p, 'input', { dx: 0, dy: 0, a: 0, aiming: false, f: false, dash: false }); }
-  ok(Math.abs(p.y + expected) < 1 && Math.abs(p.x) < 1, `a dash goes the way the phone sent (${p.x.toFixed(1)}, ${p.y.toFixed(1)})`);
-  // a kill gives the dash back at once
-  ok(p.dashCd > 0, 'the dash is cooling down after use');
-  q.build = ''; gd.damageRaider(q, 999, p);
-  ok(q.state !== 'in' && p.dashCd === 0, 'downing a rig gives your dash back');
-  gd.dispose();
-}
-
 // pacing: calm math + progress-triggered calm breaks, and the concurrent-attacker budget
 {
   const maxStyleCalm = Math.max(...Object.values(G.TUNE.STYLES).map(st => G.TUNE.BOT_CALM[1] * st.calm));

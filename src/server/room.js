@@ -25,7 +25,7 @@ const DRAIN = +process.env.DRAIN_SECS || 280;
 const RECONNECT = 30;
 const EVAC_SPARE = 25;   // seconds between the pads shutting and the server going: a called lift lands, the phones move
 const PLACED = new Set(['b', 'h', 'w', 'x', 'B', 'X', 'D', 'm']);
-const halt = (m, p) => { if (p) { m.input(p, 'input', { dx: 0, dy: 0, a: 0, aiming: false, f: false, dash: false }); p.pull = false; } };
+const halt = (m, p) => { if (p) { m.input(p, 'input', { dx: 0, dy: 0, a: 0, aiming: false, f: false }); p.pull = false; } };
 const bin = (map, k, v) => { let a = map.get(k); if (!a) map.set(k, a = []); a.push(v); };
 // the rigs an event is about (they get it wherever they are): a shot's shooter, a hit's or a downing's two sides
 function binInvolved(about, e, i) {
