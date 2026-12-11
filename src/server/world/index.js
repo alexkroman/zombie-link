@@ -325,7 +325,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       Object.assign(p, { seen: null, hold: null, cover: null, camp: null, roam: null });
       if (p.head) {   // its first launch: it drops in as if it had been out a while already, like a player met mid-run
         const ahead = random() * T.BOT_HEAD * p.life;
-        p.head = false; p.born -= ahead; p.calm -= ahead;
+        p.head = false; p.born -= ahead; p.calm -= ahead; p.ahead = ahead / p.life;
       }
     }
     // your build's kit, with the gear you got out with last time in place of it (carried in: lost if you go down)
@@ -350,6 +350,10 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (!p.bot) events.push(['l', p.id, p.build, carriedGear ? 1 : 0, p.job.id, paidMods]);   // launched: the phone pays for the build (gear or not) and bench-fitted mods
     Object.assign(p, best, { kit, tiers, lx: best.x, ly: best.y }, freshRun());
     p.ar = armorOf(p);
+    if (p.ahead) {   // ...with what it would have picked up by then: some of what it's out for, short of enough to leave on
+      p.salvage = Math.min(bagRoom(p), Math.round(p.ahead * p.greed * T.BOT_HEAD_LOOT));
+      p.ahead = 0;
+    }
     C.launch(p);
     if (p.bot) planFor(p);
     p.log = { t0: time, carried: carried ? [...SLOTS.map(sl => carried[sl]).filter(Boolean), ...(carried.mods || [])].join('+') : '', shots: 0, hits: 0, dealt: 0, taken: 0, crates: 0, equips: 0, modEquips: 0, walked: 0, seen: null, low: 100, people: humans().length, rigs: rs.length,

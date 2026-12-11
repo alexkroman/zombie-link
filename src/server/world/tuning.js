@@ -9,6 +9,7 @@ export const T = {
   LIVE_RIGS: 20,        // the live city's floor: bots fill the field up to this many rigs while few people are in it, and step out as people launch
   BOT_BACK: [6, 16],    // seconds before a bot that went down or got out launches again (if it's still wanted)
   BOT_HEAD: 0.85,       // a new bot's first launch starts up to this share of its BOT_LIFE already behind it, so a city's bots are at different stages of their runs (and don't all make for the pads together)
+  BOT_HEAD_LOOT: 0.55,  // ...and carries salvage: this share of what it's out for (its greed), times how far into its run it starts
   BOT_LIFE: [600, 900], // a bot heads for a pad after this long in the city, whatever it carries
   SPAWN_CLEAR: 1800,    // a launch lands this far from every other rig where it can (over two screens: nobody sees you arrive), else as far as it finds
   RELAUNCH: 2,          // a person can launch again this long after going down or getting out
