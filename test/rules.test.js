@@ -1270,6 +1270,34 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   g.dispose();
 }
 
+// the watcher's flare (after Helldivers 2): it winds up where you can see it, calls the Seal from far off, and a drop
+// comes if too few answer; hurt it enough while it winds up and the flare never goes up
+{
+  const g = world({ seed: 5, withSeal: true }), A = g.addPlayer('A', false);
+  g.deploy(A); g.walls = []; g.crates = []; g.items = []; g.pads = []; g.contracts.quiet();
+  const F = G.TUNE.SENTRIES.watcher.flare, at = (p, x, y) => Object.assign(p, { x, y, dx: 0, dy: 0, lx: x, ly: y });
+  const [t, o] = g.sentries.filter(q => !q.elite && q.kind === 'watcher');
+  const place = (q, x, y, aim) => { Object.assign(q, { state: 'in', x, y, lx: x, ly: y, home: { x, y }, tgt: null, alert: null, seen: null, awake: true, acq: 0, cool: 0, chargeT: 0, act: null, think: 0, aim, lift: false, flareT: 0, hp: q.hpMax }); q.col.setTranslation({ x, y }); };
+  const watch = (secs, each) => { const evs = []; for (let i = 0; i < 30 * secs; i++) { at(A, 180, 0); A.hp = 100; A.ar = 100; A.state = 'in'; each && each(); g.update(); for (const e of g.events) if (e[0] === 'F') evs.push({ sub: e[3], t: g.time, x: e[1], y: e[2] }); } return evs; };
+  g.sentries = [t, o]; place(t, 0, 0, 0); place(o, -1000, 0, Math.PI);   // o: out past SEAL.link, facing away
+  const t0 = g.time, evs = watch(F.charge + 1);
+  const up = evs.find(e => e.sub === 1), wind = evs.find(e => e.sub === 0);
+  ok(wind && up && up.t - wind.t >= F.charge - 0.05, `a watcher that spots a rig winds up a flare first (${wind && (wind.t - t0).toFixed(2)}s), then fires it (${up && (up.t - t0).toFixed(2)}s)`);
+  ok(o.alert && Math.hypot(o.alert.x - 180, o.alert.y) < 60 && o.lift, `the flare calls a sentry 1000 off, past SEAL.link (${G.TUNE.SEAL.link})`);
+  const rings = evs.filter(e => e.sub === 2);
+  ok(rings.length === F.drop && rings.every(e => Math.hypot(e.x - 180, e.y) < F.near[1] + 40), `too few came: a drop of ${F.drop} is marked round the rig (${rings.length})`);
+  watch(F.land + 0.5);
+  const dropped = g.sentries.filter(q => q.dropped && q.state === 'in');
+  ok(dropped.length === F.drop && dropped.every(q => q.until > g.time), `the drop lands, and leaves again after a while (${dropped.length})`);
+  ok(!watch(2).some(e => e.sub === 0), 'no second flare from the same spot so soon');
+  // shot during its wind-up: no flare
+  g.time += F.every + 1; g.sentries = [t]; place(t, 0, 0, 0);
+  A.kit.weapon = 'rail'; A.ammo = 99; A.aimA = Math.PI;
+  const shot = watch(F.charge + 0.5, () => { A.trig = t.act === 'flare'; A.aimA = Math.PI; });
+  A.trig = false;
+  ok(shot.some(e => e.sub === 0) && shot.some(e => e.sub === 3) && !shot.some(e => e.sub === 1), `hurt enough while it winds up, the flare never goes up (${shot.map(e => e.sub).join(' ')})`);
+}
+
 test('starting callsigns: none is reserved, all fit, and a reroll never repeats the current one', async () => {
   const { BOT_NAMES } = await import('../src/server/world/tuning.js');
   const reserved = new Set(['THE CITY', 'THE STORM', 'THE GATES', 'A SENTRY', 'WARDEN', 'THE WARDEN', 'RAIDER', ...S.WARDEN_NAMES, ...BOT_NAMES].map(n => n.toUpperCase()));

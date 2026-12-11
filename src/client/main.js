@@ -1250,6 +1250,16 @@ class Battle {
       } else if (k === 'm') {   // a mortar shell on its way: mark where it lands until it does
         (this.shells ||= []).push({ x, y, r: e[4], t0: now, t1: now + e[3] * 100 });
         if (near(x, y)) sfx('frag', 0.35, 0.6);
+      } else if (k === 'F') {   // a watcher's flare: 0 winding up (id, tenths), 1 up (id, s it hangs), 2 a drop coming down here (tenths, r), 3 shot off
+        const sub = e[3], far = Math.hypot(x - this.camX, y - this.camY);
+        if (sub === 0) { (this.flaring ||= {})[e[4]] = now + e[5] * 100 + 250; if (near(x, y)) sfx('seal', 0.5, 0.5); }
+        else if (sub === 1) {
+          if (this.flaring) delete this.flaring[e[4]];
+          (this.flares ||= []).push({ x, y, t0: now, t1: now + e[5] * 1000 });
+          if (far < 1600) sfx('lift', far < 700 ? 0.7 : 0.35, 1.8);
+          if (!near(x, y) && far < 1600) (this.heard ||= []).push({ x, y, t: now, seal: true });
+        } else if (sub === 2) { (this.shells ||= []).push({ x, y, r: e[5], t0: now, t1: now + e[4] * 100, drop: true }); }
+        else if (sub === 3 && this.flaring) { delete this.flaring[e[4]]; if (near(x, y)) this.floater('FLARE STOPPED', '#e8b830'); }
       } else if (k === 'w') this.burst('w', x / U, y / U - 4, 2);
       else if (k === 'D') {
         const who = e[3], p = room.state.players.get(String(who));
@@ -1718,14 +1728,21 @@ class Battle {
       else if (cr.v && !cr.open) canvasText(c, close ? 'VAULT: STAND CLOSE' : 'VAULT', P(cr.x), P(cr.y) + 6, 1, '#bfe8ff', 'center');
       else if (cr === nearCrate) canvasText(c, 'STAND CLOSE TO SEARCH', P(cr.x), P(cr.y) + 6, 1, '#e8b830', 'center');
     });
-    st.sentries.forEach(q => {
+    st.sentries.forEach((q, qid) => {
       const r = shown(q), X = Math.round(r.x / U), Y = Math.round(r.y / U), bob = Math.round(Math.sin(now / 300 + X) * 1), boss = !!q.e;
       const sw = q.on ? 0 : Math.sin(now / 700 + X) * 0.6;
       c.globalAlpha = q.on ? 0.7 : 0.35; c.fillStyle = q.on ? '#ff3a2a' : boss ? '#ff9f2a' : '#ffc040';
       for (let i = 6; i < (q.on ? (boss ? 48 : 40) : (boss ? 32 : 26)); i += 3) c.fillRect(Math.round(X + Math.cos(q.a + sw) * i), Math.round(Y - 5 + bob + Math.sin(q.a + sw) * i), 1, 1);
       c.globalAlpha = 1;
       const kind = S.SENTRY_KINDS[q.k] || 'watcher';
-      if (q.ch > 0) {   // winding up a move: what's coming shows, brighter as it comes, blinking just before
+      const flaring = q.ch > 0 && this.flaring?.[qid] > now;
+      if (flaring) {   // a flare about to go up: a red light climbing out of it, blinking faster as it comes
+        const f = q.ch / 100, H = 4 + Math.round(10 * f), on = Math.floor(now / (f > 0.6 ? 60 : 140)) % 2;
+        c.globalAlpha = 0.5 + 0.5 * f; c.fillStyle = '#ff3a2a';
+        for (let i = 0; i < H; i += 2) c.fillRect(X, Y - 9 + bob - i, 1, 1);
+        fillR(c, X - 1, Y - 10 + bob - H, 3, 3, on ? '#ffffff' : '#ff3a2a');
+        c.globalAlpha = 1;
+      } else if (q.ch > 0) {   // winding up a move: what's coming shows, brighter as it comes, blinking just before
         // a lancer's (and the Warden's lance's) beam; a watcher's fan, as the cone it will sweep; a hound's lunge, as the line it will take
         const f = q.ch / 100, blink = f > 0.75 && Math.floor(now / 60) % 2;
         const [len, col, arms] = boss ? [400, '#ff2a2a', [-0.012, 0, 0.012]] : kind === 'watcher' ? [300, '#ffb020', [-0.32, -0.16, 0, 0.16, 0.32]] : kind === 'hound' ? [185, '#ff7a2a', [0]] : [380, '#ff2a2a', [0]];
@@ -1734,6 +1751,7 @@ class Battle {
         for (const da of arms) for (let i = 6; i < L; i += f > 0.5 || arms.length > 1 ? (arms.length > 3 ? 3 : 1) : 2) c.fillRect(Math.round(X + Math.cos(q.a + da) * i), Math.round(Y - 5 + bob + Math.sin(q.a + da) * i), 1, 1);
         c.globalAlpha = 1;
       }
+      if (flaring) canvasText(c, 'FLARE!', X, Y - 30 + bob, 1, Math.floor(now / 120) % 2 ? '#ff3a2a' : '#ffffff', 'center');
       canvasText(c, boss ? (q.name || 'WARDEN') : S.SENTRY_LABEL[kind], X, Y - (boss ? 21 : 17) + bob, 1, boss ? (q.on ? '#ff5a3a' : '#ffbf3f') : (q.on ? '#ff7a5a' : '#e8b830'), 'center');
       const hpMax = q.hpMax || 280;
       if (boss || q.hp < hpMax) {
@@ -1746,10 +1764,23 @@ class Battle {
       this.shells = this.shells.filter(m => now < m.t1);
       for (const m of this.shells) {
         const f = Math.min(1, (now - m.t0) / Math.max(1, m.t1 - m.t0)), X = Math.round(m.x / U), Y = Math.round(m.y / U), R = m.r / U;
-        c.globalAlpha = 0.18 + 0.3 * f; c.fillStyle = '#ff3a2a';
+        c.globalAlpha = 0.18 + 0.3 * f; c.fillStyle = m.drop ? '#ffb020' : '#ff3a2a';
         c.beginPath(); c.arc(X, Y, R * f, 0, 6.283); c.fill();
-        c.globalAlpha = 0.85; c.strokeStyle = Math.floor(now / 90) % 2 ? '#ff3a2a' : '#ffd0c0'; c.lineWidth = 1;
+        c.globalAlpha = 0.85; c.strokeStyle = Math.floor(now / 90) % 2 ? (m.drop ? '#ffb020' : '#ff3a2a') : '#ffd0c0'; c.lineWidth = 1;
         c.beginPath(); c.arc(X, Y, R, 0, 6.283); c.stroke();
+        c.globalAlpha = 1;
+        if (m.drop) canvasText(c, 'DROP', X, Y - 3, 1, '#ffb020', 'center');
+      }
+    }
+    if (this.flares && this.flares.length) {   // a flare up over where it was fired: a red light, its glow on the ground, falling slowly
+      this.flares = this.flares.filter(m => now < m.t1);
+      for (const m of this.flares) {
+        const age = (now - m.t0) / 1000, left = (m.t1 - now) / 1000, X = Math.round(m.x / U), Y = Math.round(m.y / U);
+        const h = age < 0.8 ? 46 * age / 0.8 : 46 - 4 * (age - 0.8), fx = X + Math.round(Math.sin(age * 1.7) * 2), fy = Y - Math.round(h), fade = Math.min(1, left / 1.5);
+        c.globalAlpha = (0.1 + 0.04 * Math.sin(now / 70)) * fade; c.fillStyle = '#ff3a2a';
+        c.beginPath(); c.arc(fx, Y, 46, 0, 6.283); c.fill();
+        c.globalAlpha = 0.5 * fade; for (let i = 2; i < Math.min(h, 10); i += 2) c.fillRect(fx, fy + i, 1, 1);   // its trail
+        c.globalAlpha = fade; fillR(c, fx - 1, fy - 1, 3, 3, Math.floor(now / 80) % 2 ? '#ffffff' : '#ff3a2a', fade);
         c.globalAlpha = 1;
       }
     }
