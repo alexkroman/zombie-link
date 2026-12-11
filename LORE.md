@@ -8,7 +8,7 @@ Now they are neighbors. Crews of human and Visitor pilots live in the old mainte
 
 Each people tells an honest story of how this came to be, and each story has something essential wrong in it. Every pilot along the wall has heard both. You fly for the crew of the north mast, one more crew for hire.
 
-This document is the source for everything the game says about its world. The relic stories, gun and attachment notes, bounties, documents, the things the city kept, and the acts are read from this file into the game (`shared/lore-md.js`), so keep their formatting. Contract lines are copied verbatim into `shared/lore.js`: alter them here first, and then there.
+This document is the source for everything the game says about its world. The relic stories, gun and attachment notes, bounties, contracts (their steps, lines, cargo and the recorder choice), the hauler's line, documents, the things the city kept, and the acts are read from this file into the game (`shared/lore-md.js`), so keep their formatting. Only game rules stay in code (`shared/lore.js`): contract ids, which can be taken again, and the like.
 
 ---
 
@@ -1155,101 +1155,118 @@ The test is the same as for a bounty: every step needs an honest reason. A contr
 | THE NINTH NIGHT (Oren, from 28 relics) | HOLD | THE GATE PHONES | Hold: a relay room for 10 seconds, reading back its gate-phone log | 200 | `ninth_1 hold relay 1 t10` | The relay rooms logged every call from Carrow's inside phones in the first weeks. Oren wants the ninth night read back, and will not read it himself. |
 |  | DELIVER | ON THE HOOK | Deliver: the board's old handset to a relay room and hang it up (4 seconds) | 400 | `ninth_2 leave relay handset 4` | Oren has kept the board's old handset in a drawer since the ninth night. He wants it back on the line it came from, and has not said why. |
 
-Exit Four's recorder takes four slots of the bag, the manifest one, an impeller or a fan motor two. Thessa's cord, Juno's cord, Kade's thread and the board's old handset go in with you and take one, and no other crew's map shows them: they are favors, not cargo; a filter cartridge or a relay repeater takes two, a splice kit one. Carrow Savings' deed ledger takes two. An impeller carried for Nell's birth room, or a motor for Yeth's bench, is spoken for, and does not count toward Purifier 4 or Deck Four's fans.
+**What is carried.** Contract cargo, what the HUD calls it, and how many slots of the bag it takes. Thessa's cord, Juno's cord, Kade's thread and the board's old handset are favors carried for one person, not cargo any crew would take, so no other crew's map shows them.
 
-**What they say.** Each step has one line at launch (who asks) and one or two lines when it is done and you are out (what came of it). They are copied verbatim into `shared/lore.js`.
+| Cargo | Called | Slots | On other crews' maps |
+|---|---|---|---|
+| `recorder` | EXIT FOUR RECORDER | 4 | yes |
+| `manifest` | CACHE MANIFEST | 1 | yes |
+| `impeller` | PUMP IMPELLER | 2 | yes |
+| `motor` | FAN MOTOR | 2 | yes |
+| `cord` | THESSA'S CORD | 1 | no |
+| `thread` | KADE'S THREAD | 1 | no |
+| `filter` | FILTER CARTRIDGE | 2 | yes |
+| `splice` | SPLICE KIT | 1 | yes |
+| `repeater` | RELAY REPEATER | 2 | yes |
+| `ledger` | DEED LEDGER | 2 | yes |
+| `jcord` | JUNO'S CORD | 1 | no |
+| `handset` | BOARD HANDSET | 1 | no |
 
-    HALE: SOUTH RUN. A RIG WITH EXIT FOUR ON ITS PLATE. DON'T SHOOT IT. WATCH IT.
-    LOG: THE EXIT FOUR RIG WALKED THE SOUTH RUN ALL WINDOW. IT NEVER RAISED ITS ARM.
-    HALE: IT'S REAL, THEN. I HOPED SOMEONE WOULD TELL ME I WAS WRONG.
-    HALE: IT KEEPS A RECORDER UNDER THE PLATE. BRING IT TO ME. ONLY ME.
-    LOG: THE RECORDER IS ON THE BENCH. BEA WON'T TOUCH IT. NINE AND PELL BOTH ASKED.
-    HALE: CARROW SAVINGS. THE CAMP WANTS THAT MANIFEST TOO. BE FIRST.
-    LOG: THE MANIFEST IS TWO LISTS ON ONE PAGE. OURS IN INK. THE CAMP'S IN KNOTS.
-    OREN: THE HAULER'S ON THE ROAD, AND THE SEAL CAN HEAR IT. STAY BY IT.
-    LOG: THE SEAL CAME FOR THE HAULER. A RIG STOOD BY IT. NOBODY SAID WHY.
-    HALE: PURIFIER 4 NEEDS IMPELLERS. THE RUINS' PUMP HOUSES STILL HAVE SOME.
-    LOG: AN IMPELLER WENT OUT ON THE TRUCK. DOV SIGNED FOR IT WITHOUT LOOKING UP.
-    LOG: PURIFIER 4 RAN TODAY. WYN TESTED THE WATER TWICE.
-    IXIL: THE BANK THEY CALL CARROW SAVINGS. NINE HAS POSTED IT AS WELL. BE QUICK.
-    LOG: THE MANIFEST IS TWO LISTS ON ONE PAGE. OURS IN CORD-COUNT. NINE'S IN INK.
-    OREN: THE HAULER'S ON THE ROAD, AND THE SEAL CAN HEAR IT. STAY BY IT.
-    LOG: THE SEAL CAME FOR THE HAULER. A RIG STOOD BY IT. NOBODY SAID WHY.
-    IXIL: DECK FOUR'S FANS ARE WEARING OUT. THE MOTOR SHEDS IN THE YARD HAVE MORE.
-    LOG: A FAN MOTOR WENT UP THE HILL. HESH CARRIED IT UP THE RAIL ALONE.
-    LOG: DECK FOUR'S FANS ARE ALL TURNING. ILI COUNTED THEM ALOUD.
-    IXIL: WATCH IT FROM OUT OF ITS SIGHT. DO NOT FIRE. WE WANT TO SEE WHERE IT GOES.
-    LOG: THE WARDEN WALKED A NEW WAY AFTER WE WATCHED IT. IT MAY HAVE BEEN DUE TO.
-    IXIL: THESSA ASKS A FAVOR, NOT A JOB. CARRY HER CORD. FIRE AT NO ONE.
-    LOG: THESSA'S CORD IS TIED ON THE OLD FRAME. A SECOND KNOT, BESIDE THE FIRST.
-    OREN: THERE ARE THREE RELAY ROOMS IN CARROW. STAND IN ONE. TELL ME WHAT IT SAYS.
-    LOG: THE RELAY READ BACK THE MAST'S OWN CALL SIGN. OREN TURNED THE BOARD OFF.
-    OREN: ALL THREE. IN ONE WINDOW. THEY'LL ALL SEE YOU. I'M SORRY.
-    LOG: ALL THREE RELAYS READ BACK ONE ORDER: WINDOW THREE MINUTES. NO NAME ON IT.
-    LOG: OREN ASKED WHAT THE RELAYS SAID. HE ALREADY KNEW. HE ASKED ANYWAY.
-    BEA: KADE LEFT THIS ON THE BENCH. ONE THREAD. FOR THE CRATE BY THE EAST DOOR.
-    LOG: KADE'S THREAD IS IN THE CRATE AT THE EAST DOOR. HE DID NOT ASK AGAIN.
-    HALE: FIND A LANCER. LET IT SEE YOU. KEEP THE CAMERA ON IT.
-    LOG: THE GUNNERS WATCHED THE LANCER FOOTAGE FOUR TIMES. NOBODY SPOKE.
-    IXIL: THE HOUNDS RUN IN PACKS. FILM HOW THEY TURN. DO NOT LET THEM CLOSE.
-    LOG: ILI DREW THE HOUND PACK'S TURNS IN CORD. THEY TURN LIKE A ROW.
-    OREN: FIND ONE OF THEIR RIGS. KEEP IT IN FRAME. FIRING IS YOUR BUSINESS.
-    LOG: OREN WATCHED THE FOOTAGE ALONE. HE SAID IT WAS FOR THE GUN BOARD.
-    HALE: TWO PUMP HOUSES. STAND BY THE METERS TILL THEY SETTLE. THE CITY WILL HEAR.
-    LOG: WYN MARKED TWO NEW WELL SITES FROM THE METER READINGS.
-    IXIL: TWO MOTOR SHEDS. STAND AND COUNT WHAT STILL TURNS. THEY WILL HEAR YOU.
-    LOG: TWO SHEDS IN THE YARD STILL HAVE POWER. ILI COUNTED THE TURNS.
-    OREN: ONE ROOM, ALL OF IT. FIFTEEN SECONDS. THE WHOLE CITY WILL SEE YOU.
-    LOG: OREN PLAYED THE LONG LOOP BACK TWICE. THEN HE ERASED IT.
-    HALE: TAKE THE CARTRIDGE IN. FIT IT AT ANY PUMP HOUSE. IT RATTLES. THEY'LL HEAR.
-    LOG: THE NORTH BAY LINE RAN CLEARER TODAY. WYN TESTED IT ONCE.
-    IXIL: THE SPLICE KIT GOES TO A MOTOR SHED. WIRE IT IN. WORK FAST.
-    LOG: THE COLD STORE'S TAP HELD ALL NIGHT. ILI SLEPT.
-    OREN: PUT THE REPEATER IN A RELAY ROOM. THEN NOBODY HAS TO STAND THERE AGAIN.
-    LOG: THE NORTH MAST HEARS A RELAY ROOM NOW. OREN LISTENS AT NIGHT.
-    HALE: PRIME A PUMP HOUSE. IT'S LOUD. THE SEAL WILL COME. KEEP IT RUNNING.
-    LOG: THE PUMP HOUSE RAN THIRTY SECONDS. DOV SAYS THAT ONE IS WORTH THE CARRY.
-    IXIL: SPIN UP A SHED'S MOTOR. THE SEAL HEARS EVERYTHING. KEEP THEM OFF IT.
-    LOG: THE SHED MOTOR TURNED FOR THIRTY SECONDS. DECK FOUR WANTS IT.
-    OREN: THE ROOM SENDS FOR THIRTY SECONDS. THE SEAL WILL HEAR IT. KEEP IT SENDING.
-    LOG: THE RELAY ROOM SENT OREN'S MESSAGE. NO ANSWER YET.
-    BEA: JUNO SENT THIS FROM THE WEST WALL. A NAME IS TIED IN IT. THE OLD FRAME.
-    LOG: THESSA'S NAME IS TIED ON THE OLD FRAME NOW. A HUMAN KNOT, TIED WRONG.
-    IXIL: THE BANK KEPT THE NAMES OF WHO HOLDS THE HILLS. WE WILL USE THEM TO WRITE.
-    LOG: THE LEDGER BOUNDS EVERY HILL FARM BY A CREEK. IXIL ASKED EACH NAME TWICE.
-    IXIL: THE LETTER IS IN THE CAB. THE TRUCK TAKES IT TO NINE. IT IS PAPER ONLY.
-    LOG: NINE'S TRUCK CAME BACK TO THE WALL EMPTY. THE LETTER WAS NOT IN THE CAB.
-    IXIL: IT IS READ, OR IT IS BURNED. THE ANSWER IS FURTHER DOWN THE CORD.
-    SEF: THE WALL GUNS STILL WATCH THE SKY. TURN ONE CAMERA UP FOR ME. A WHILE.
-    LOG: SEF WATCHED THE SKY FEED THROUGH THE GLASS. THE EMBER CROSSED IT ONCE.
-    SEF: YOU ARE NOT NEITHER. ONE OF US RAISED YOU, AND FOUR OF THEM.
-    NELL: HALE SAYS YOU SEE TRUCKS THROUGH. SEE MINE THROUGH. I HAVE A GIRL DUE.
-    LOG: THE TRUCK REACHED THE NORTH BAY. NELL WROTE A NAME IN THE BOOK.
-    NELL: DOV SAYS THE BIRTH ROOM CAN WAIT FOR AN IMPELLER. IT CAN'T. BRING ME ONE.
-    LOG: DOV FITTED THE BIRTH ROOM'S IMPELLER HIMSELF. NELL WATCHED HIM DO IT.
-    NELL: THE BOOK HAS ONE BIRTH THAT ISN'T NINE'S. FIFTH YEAR. AT YOUR MAST.
-    IXIL: YETH WANTS A MOTOR TO OPEN IN FRONT OF THE CHILDREN. IT IS NOT FOR A FAN.
-    LOG: YETH OPENED THE MOTOR ON DECK FOUR. ILI HELD EVERY SCREW.
-    IXIL: YETH WANTS THE CHILDREN TO HEAR ONE RUN. KEEP IT RUNNING. KEEP THEM OFF.
-    LOG: DECK FOUR LISTENED TO A SHED MOTOR TURN FOR THIRTY SECONDS. ILI HUMMED IT.
-    OREN: THE RELAYS LOGGED THE GATE PHONES. READ ME THE NINTH NIGHT. ONLY THAT.
-    LOG: THE RELAY HAS ONE CALL FOR NIGHT +9. WEST GATE. ANSWERED AT THE MAST.
-    OREN: THE BOOK SAYS UNANSWERED, EVERY NIGHT. NOT THAT ONE.
-    OREN: TAKE IT IN. PUT IT ON THE HOOK. I WON'T BE PICKING IT UP AGAIN.
-    OREN: A WOMAN AT THE WEST GATE ASKED ME TO SEND THE LIFT.
-    OREN: I SAID THE ACT FORBADE IT. SHE SAID ALL RIGHT. THANK YOU. AND HUNG UP.
-    LOG: OREN ATE LAST. THEN HE WASHED UP FOR EVERYONE.
+An impeller carried for Nell's birth room, or a motor for Yeth's bench, is spoken for, and does not count toward Purifier 4 or Deck Four's fans.
+
+**What they say.** Each step, by its rule id, has one line at launch (who asks), then one or two lines once it is done and you are out (what came of it). A shared contract has one more line, for the day enough loads are in.
+
+- `exit4_1` `HALE: SOUTH RUN. A RIG WITH EXIT FOUR ON ITS PLATE. DON'T SHOOT IT. WATCH IT.`
+  - `LOG: THE EXIT FOUR RIG WALKED THE SOUTH RUN ALL WINDOW. IT NEVER RAISED ITS ARM.`
+  - `HALE: IT'S REAL, THEN. I HOPED SOMEONE WOULD TELL ME I WAS WRONG.`
+- `exit4_2` `HALE: IT KEEPS A RECORDER UNDER THE PLATE. BRING IT TO ME. ONLY ME.`
+  - `LOG: THE RECORDER IS ON THE BENCH. BEA WON'T TOUCH IT. NINE AND PELL BOTH ASKED.`
+- `carrow` `HALE: CARROW SAVINGS. THE CAMP WANTS THAT MANIFEST TOO. BE FIRST.`
+  - `LOG: THE MANIFEST IS TWO LISTS ON ONE PAGE. OURS IN INK. THE CAMP'S IN KNOTS.`
+- `haul` `OREN: THE HAULER'S ON THE ROAD, AND THE SEAL CAN HEAR IT. STAY BY IT.`
+  - `LOG: THE SEAL CAME FOR THE HAULER. A RIG STOOD BY IT. NOBODY SAID WHY.`
+- `pump` `HALE: PURIFIER 4 NEEDS IMPELLERS. THE RUINS' PUMP HOUSES STILL HAVE SOME.`
+  - `LOG: AN IMPELLER WENT OUT ON THE TRUCK. DOV SIGNED FOR IT WITHOUT LOOKING UP.`
+  - once 8 are in: `LOG: PURIFIER 4 RAN TODAY. WYN TESTED THE WATER TWICE.`
+- `carrow_v` `IXIL: THE BANK THEY CALL CARROW SAVINGS. NINE HAS POSTED IT AS WELL. BE QUICK.`
+  - `LOG: THE MANIFEST IS TWO LISTS ON ONE PAGE. OURS IN CORD-COUNT. NINE'S IN INK.`
+- `haul_v` `OREN: THE HAULER'S ON THE ROAD, AND THE SEAL CAN HEAR IT. STAY BY IT.`
+  - `LOG: THE SEAL CAME FOR THE HAULER. A RIG STOOD BY IT. NOBODY SAID WHY.`
+- `fans` `IXIL: DECK FOUR'S FANS ARE WEARING OUT. THE MOTOR SHEDS IN THE YARD HAVE MORE.`
+  - `LOG: A FAN MOTOR WENT UP THE HILL. HESH CARRIED IT UP THE RAIL ALONE.`
+  - once 8 are in: `LOG: DECK FOUR'S FANS ARE ALL TURNING. ILI COUNTED THEM ALOUD.`
+- `watch` `IXIL: WATCH IT FROM OUT OF ITS SIGHT. DO NOT FIRE. WE WANT TO SEE WHERE IT GOES.`
+  - `LOG: THE WARDEN WALKED A NEW WAY AFTER WE WATCHED IT. IT MAY HAVE BEEN DUE TO.`
+- `cord` `IXIL: THESSA ASKS A FAVOR, NOT A JOB. CARRY HER CORD. FIRE AT NO ONE.`
+  - `LOG: THESSA'S CORD IS TIED ON THE OLD FRAME. A SECOND KNOT, BESIDE THE FIRST.`
+- `cut_1` `OREN: THERE ARE THREE RELAY ROOMS IN CARROW. STAND IN ONE. TELL ME WHAT IT SAYS.`
+  - `LOG: THE RELAY READ BACK THE MAST'S OWN CALL SIGN. OREN TURNED THE BOARD OFF.`
+- `cut_2` `OREN: ALL THREE. IN ONE WINDOW. THEY'LL ALL SEE YOU. I'M SORRY.`
+  - `LOG: ALL THREE RELAYS READ BACK ONE ORDER: WINDOW THREE MINUTES. NO NAME ON IT.`
+  - `LOG: OREN ASKED WHAT THE RELAYS SAID. HE ALREADY KNEW. HE ASKED ANYWAY.`
+- `thread` `BEA: KADE LEFT THIS ON THE BENCH. ONE THREAD. FOR THE CRATE BY THE EAST DOOR.`
+  - `LOG: KADE'S THREAD IS IN THE CRATE AT THE EAST DOOR. HE DID NOT ASK AGAIN.`
+- `lancer` `HALE: FIND A LANCER. LET IT SEE YOU. KEEP THE CAMERA ON IT.`
+  - `LOG: THE GUNNERS WATCHED THE LANCER FOOTAGE FOUR TIMES. NOBODY SPOKE.`
+- `hounds` `IXIL: THE HOUNDS RUN IN PACKS. FILM HOW THEY TURN. DO NOT LET THEM CLOSE.`
+  - `LOG: ILI DREW THE HOUND PACK'S TURNS IN CORD. THEY TURN LIKE A ROW.`
+- `face` `OREN: FIND ONE OF THEIR RIGS. KEEP IT IN FRAME. FIRING IS YOUR BUSINESS.`
+  - `LOG: OREN WATCHED THE FOOTAGE ALONE. HE SAID IT WAS FOR THE GUN BOARD.`
+- `meters` `HALE: TWO PUMP HOUSES. STAND BY THE METERS TILL THEY SETTLE. THE CITY WILL HEAR.`
+  - `LOG: WYN MARKED TWO NEW WELL SITES FROM THE METER READINGS.`
+- `survey` `IXIL: TWO MOTOR SHEDS. STAND AND COUNT WHAT STILL TURNS. THEY WILL HEAR YOU.`
+  - `LOG: TWO SHEDS IN THE YARD STILL HAVE POWER. ILI COUNTED THE TURNS.`
+- `loop` `OREN: ONE ROOM, ALL OF IT. FIFTEEN SECONDS. THE WHOLE CITY WILL SEE YOU.`
+  - `LOG: OREN PLAYED THE LONG LOOP BACK TWICE. THEN HE ERASED IT.`
+- `filter` `HALE: TAKE THE CARTRIDGE IN. FIT IT AT ANY PUMP HOUSE. IT RATTLES. THEY'LL HEAR.`
+  - `LOG: THE NORTH BAY LINE RAN CLEARER TODAY. WYN TESTED IT ONCE.`
+- `splice` `IXIL: THE SPLICE KIT GOES TO A MOTOR SHED. WIRE IT IN. WORK FAST.`
+  - `LOG: THE COLD STORE'S TAP HELD ALL NIGHT. ILI SLEPT.`
+- `repeater` `OREN: PUT THE REPEATER IN A RELAY ROOM. THEN NOBODY HAS TO STAND THERE AGAIN.`
+  - `LOG: THE NORTH MAST HEARS A RELAY ROOM NOW. OREN LISTENS AT NIGHT.`
+- `prime` `HALE: PRIME A PUMP HOUSE. IT'S LOUD. THE SEAL WILL COME. KEEP IT RUNNING.`
+  - `LOG: THE PUMP HOUSE RAN THIRTY SECONDS. DOV SAYS THAT ONE IS WORTH THE CARRY.`
+- `spin` `IXIL: SPIN UP A SHED'S MOTOR. THE SEAL HEARS EVERYTHING. KEEP THEM OFF IT.`
+  - `LOG: THE SHED MOTOR TURNED FOR THIRTY SECONDS. DECK FOUR WANTS IT.`
+- `send` `OREN: THE ROOM SENDS FOR THIRTY SECONDS. THE SEAL WILL HEAR IT. KEEP IT SENDING.`
+  - `LOG: THE RELAY ROOM SENT OREN'S MESSAGE. NO ANSWER YET.`
+- `knot` `BEA: JUNO SENT THIS FROM THE WEST WALL. A NAME IS TIED IN IT. THE OLD FRAME.`
+  - `LOG: THESSA'S NAME IS TIED ON THE OLD FRAME NOW. A HUMAN KNOT, TIED WRONG.`
+- `letter_1` `IXIL: THE BANK KEPT THE NAMES OF WHO HOLDS THE HILLS. WE WILL USE THEM TO WRITE.`
+  - `LOG: THE LEDGER BOUNDS EVERY HILL FARM BY A CREEK. IXIL ASKED EACH NAME TWICE.`
+- `letter_2` `IXIL: THE LETTER IS IN THE CAB. THE TRUCK TAKES IT TO NINE. IT IS PAPER ONLY.`
+  - `LOG: NINE'S TRUCK CAME BACK TO THE WALL EMPTY. THE LETTER WAS NOT IN THE CAB.`
+  - `IXIL: IT IS READ, OR IT IS BURNED. THE ANSWER IS FURTHER DOWN THE CORD.`
+- `sky` `SEF: THE WALL GUNS STILL WATCH THE SKY. TURN ONE CAMERA UP FOR ME. A WHILE.`
+  - `LOG: SEF WATCHED THE SKY FEED THROUGH THE GLASS. THE EMBER CROSSED IT ONCE.`
+  - `SEF: YOU ARE NOT NEITHER. ONE OF US RAISED YOU, AND FOUR OF THEM.`
+- `births_1` `NELL: HALE SAYS YOU SEE TRUCKS THROUGH. SEE MINE THROUGH. I HAVE A GIRL DUE.`
+  - `LOG: THE TRUCK REACHED THE NORTH BAY. NELL WROTE A NAME IN THE BOOK.`
+- `births_2` `NELL: DOV SAYS THE BIRTH ROOM CAN WAIT FOR AN IMPELLER. IT CAN'T. BRING ME ONE.`
+  - `LOG: DOV FITTED THE BIRTH ROOM'S IMPELLER HIMSELF. NELL WATCHED HIM DO IT.`
+  - `NELL: THE BOOK HAS ONE BIRTH THAT ISN'T NINE'S. FIFTH YEAR. AT YOUR MAST.`
+- `bench_1` `IXIL: YETH WANTS A MOTOR TO OPEN IN FRONT OF THE CHILDREN. IT IS NOT FOR A FAN.`
+  - `LOG: YETH OPENED THE MOTOR ON DECK FOUR. ILI HELD EVERY SCREW.`
+- `bench_2` `IXIL: YETH WANTS THE CHILDREN TO HEAR ONE RUN. KEEP IT RUNNING. KEEP THEM OFF.`
+  - `LOG: DECK FOUR LISTENED TO A SHED MOTOR TURN FOR THIRTY SECONDS. ILI HUMMED IT.`
+- `ninth_1` `OREN: THE RELAYS LOGGED THE GATE PHONES. READ ME THE NINTH NIGHT. ONLY THAT.`
+  - `LOG: THE RELAY HAS ONE CALL FOR NIGHT +9. WEST GATE. ANSWERED AT THE MAST.`
+  - `OREN: THE BOOK SAYS UNANSWERED, EVERY NIGHT. NOT THAT ONE.`
+- `ninth_2` `OREN: TAKE IT IN. PUT IT ON THE HOOK. I WON'T BE PICKING IT UP AGAIN.`
+  - `OREN: A WOMAN AT THE WEST GATE ASKED ME TO SEND THE LIFT.`
+  - `OREN: I SAID THE ACT FORBADE IT. SHE SAID ALL RIGHT. THANK YOU. AND HUNG UP.`
+  - `LOG: OREN ATE LAST. THEN HE WASHED UP FOR EVERYONE.`
 
 **The story the contracts carry.** Most contracts are the work itself, taken again and again. A few are one person's errand, taken once, and each of those moves an arc under The long arc a step, in the archive's order: Juno answers the name in the wreck (12); Ixil writes to the hill families, and the letter goes to Nine and is not answered (16); Sef sees the sky, and tells the keeper what the keeper is (16); Nell's book gives up its one entry that is not Nine's (20); Yeth puts the air-plant craft in more hands than three rows (24), which is what the lot will cost the camp later; and Oren says what the logbook leaves out (28). None of them settles anything on the Never answered list: the letter's reader, how many the gates shut in, where Ines went, and who the keeper's father was all stay where they were.
 
-**Who gets the recorder.** When Exit Four's recorder comes out, the keeper chooses who gets it, and it cannot be undone.
+**Who gets the recorder.** Once `exit4_2` is done and you are out, the keeper is asked `WHO GETS THE RECORDER?`, and the answer cannot be undone.
 
 | Choice | What it does | What follows |
 |---|---|---|
 | HALE | Hale reads it on air: +60 standing with Nine | `LOG: HALE READ THE RECORDER ON AIR. POSITION FIXES. NO ORDERS. NO NAME.` |
-| PELL | The council pays 400 more salvage, and seals it | `LOG: THE COUNCIL'S RUNNER TOOK THE RECORDER IN A SEALED BAG. NO RECEIPT.` |
+| PELL | The council pays 400 more salvage, and seals it | `LOG: THE COUNCIL'S RUNNER TOOK THE RECORDER IN A SEALED BAG. NO RECEIPT.` `HALE: YOU SOLD IT TO PELL. FAIR. SHE PAYS BETTER. I WON'T ASK AGAIN.` |
 
-The Hale choice leaves the oldest question open: a rig with no orders and no name has still been walking. The Pell choice repeats what the council did with the launch records, and Hale knows it: `HALE: YOU SOLD IT TO PELL. FAIR. SHE PAYS BETTER. I WON'T ASK AGAIN.`
+The Hale choice leaves the oldest question open: a rig with no orders and no name has still been walking. The Pell choice repeats what the council did with the launch records, and Hale knows it.
 
 **When a hauler goes down.** The rig that downed it hears: `LOG: SOMEONE DOWNED THE HAULER ON THE ROAD. BOTH BUYERS ASKED WHO.` This is how Act V's clause (nobody fires on the birth room's water truck or the cold store's copper run) starts out: as something the pilots already do, before anyone writes it down.
 
