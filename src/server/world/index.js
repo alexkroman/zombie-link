@@ -357,11 +357,15 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   }
   // the bounty a person launches with: the one they picked, if it's on offer now (or was, a shift ago: they picked it
   // on the launch screen before the buyers changed theirs), else the first on offer
+  // (a mission about the Warden while it's down is no mission: the first other one on offer instead)
   function jobOf(p) {
-    const step = S.stepFor(p.jobPick, p.side); if (step) return step;   // a contract step (the phone keeps how far along its chains are)
-    for (const n of [offerAt(), offerAt() - 1]) { const b = S.bountiesOn(n, p.side).find(o => o.id === p.jobPick); if (b) return b; }
-    return S.bountiesOn(offerAt(), p.side)[0];
+    const doable = j => j && (!S.needsWarden(j) || wardenOut());
+    const step = S.stepFor(p.jobPick, p.side); if (doable(step)) return step;   // a contract step (the phone keeps how far along its chains are)
+    for (const n of [offerAt(), offerAt() - 1]) { const b = S.bountiesOn(n, p.side).find(o => o.id === p.jobPick); if (doable(b)) return b; }
+    const ls = S.bountiesOn(offerAt(), p.side);
+    return ls.find(doable) || ls[0];
   }
+  const wardenOut = () => sentries.some(t => t.elite && t.state === 'in');
   // shred: armor takes that many times the damage (a Visitor gun that tears armor). Returns the damage done
   function damageRaider(p, d, src, shred = 1) {
     if (p.state !== 'in') return 0;
@@ -452,7 +456,8 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   const tierPull = day => (!day ? [1, 1, 1] : day <= 3 ? [3, 2, 0.25] : day <= 10 ? [2, 2, 0.5] : [1, 1.25, 2.5]);
   function botJob(b) {
     const steps = S.CONTRACT_STEPS.filter(s => S.forSide(s, b.side) && (b.day || 0) >= ((S.contractById(s.contract) || {}).from || 0) / 2);
-    const offers = [...S.bountiesOn(offerAt(), b.side), ...steps], fit = FIT[b.style] || {}, pull = tierPull(b.day);
+    const all = [...S.bountiesOn(offerAt(), b.side), ...steps], fit = FIT[b.style] || {}, pull = tierPull(b.day);
+    const offers = wardenOut() ? all : all.filter(o => !S.needsWarden(o));   // (nothing about the Warden while it's down)
     const w = offers.map(o => (o.contract ? T.BOT_CONTRACT : 1) * (fit[o.goal] || 1) * (pull[o.tier] ?? 1));
     let r = random() * w.reduce((t, v) => t + v, 0);
     return offers.find((o, i) => (r -= w[i]) < 0) || offers[0];
@@ -2128,7 +2133,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   return {
     get players() { return players; }, get items() { return items; }, set items(v) { for (const it of v) it.born ??= time; items = v; ver.items++; }, get crates() { return crates; },
     set crates(v) { crates = v; crateGrid.clear(); v.forEach((c, i) => { c.id ??= i; c.openT ??= 0; c.back ??= 0; crateGrid.add(c); }); ver.crates++; },
-    get pads() { return pads; }, get evac() { return evac ? Math.max(0, Math.ceil(evac.closeAt - time)) : 0; }, get closed() { return !!(evac && evac.shut); }, set pads(v) { pads = v; ver.pads++; }, get ver() { return ver; }, get sentries() { return sentries; },
+    get pads() { return pads; }, get evac() { return evac ? Math.max(0, Math.ceil(evac.closeAt - time)) : 0; }, get wardenBack() { return wardenT === null ? 0 : Math.max(0, Math.ceil(wardenT - time)); }, get closed() { return !!(evac && evac.shut); }, set pads(v) { pads = v; ver.pads++; }, get ver() { return ver; }, get sentries() { return sentries; },
     set sentries(v) { for (const t of sentries) if (!v.includes(t)) dropDrone(t); sentries = v; },
     get warden() { return sentries.find(t => t.elite && t.state === 'in') || null; }, get walls() { return walls; }, set walls(w) { walls = w; buildWorld(); },
     districtAt: pt => districtAt(pt), get bullets() { return bullets; },

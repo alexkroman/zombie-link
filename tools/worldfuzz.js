@@ -258,7 +258,7 @@ async function child({ seed, size, rigs, people, minutes }) {
         const h = last[p.id];
         if (h && p.bot && p.act !== 'camp' && Math.hypot(p.x - h.x, p.y - h.y) < 4 && g.time - h.t > 20)
           issue(`stuck:${p.act}`, `bot ${p.name} (${p.style}) hasn't moved for 20 s at (${p.x | 0}, ${p.y | 0}), act ${p.act} job ${p.job && p.job.id} kills ${p.kills}, dx ${p.dx?.toFixed(2)},${p.dy?.toFixed(2)}, goal ${p.goal ? (p.goal.x | 0) + ',' + (p.goal.y | 0) : '-'}`);
-        if (!h || Math.hypot(p.x - h.x, p.y - h.y) >= 4) last[p.id] = { x: p.x, y: p.y, t: g.time };
+        if (!h || p.act === 'camp' || Math.hypot(p.x - h.x, p.y - h.y) >= 4) last[p.id] = { x: p.x, y: p.y, t: g.time };   // (camping starts the clock over)
       }
     }
     const ids = new Set();

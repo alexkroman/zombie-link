@@ -226,3 +226,23 @@ test('HAUL: every haul mission pays for what you get out, and not for less', () 
   assert.ok(![short, hit, dirty, late].some(p => p.jobDone), 'short, hit, with a rig down, or late: not done');
   w.dispose();
 });
+
+test("the Warden's missions are only on offer while it's in the city", () => {
+  const w = world({ seed: 7, withSeal: true, bots: 0 }), warden = w.warden;
+  const hunt = S.BOUNTIES.human.find(b => b.goal === 'warden'), watch = S.CONTRACT_STEPS.find(s => s.at === 'warden');
+  assert.ok(warden && S.needsWarden(hunt) && S.needsWarden(watch) && !S.MISSIONS.filter(m => m !== hunt && m !== watch && m.goal !== 'warden' && m.at !== 'warden').some(S.needsWarden), 'the hunt and the watch need the Warden, nothing else does');
+  assert.ok(w.wardenBack === 0, 'while it\'s out there is no countdown');
+  const up = w.addPlayer('Up', false, [['side', { id: 'visitor' }], ['job', { id: watch.id }]]); w.input(up, 'launch', {}); w.update();
+  assert.ok(up.job === watch, 'with the Warden out, the watch launches as picked');
+  w.damageSentry(warden, 1e6, null); w.update();
+  assert.ok(!w.warden && w.wardenBack > 0 && w.wardenBack <= G.TUNE.WARDEN_BACK, `downed, it's back in ${w.wardenBack} s`);
+  for (const [side, m] of [['visitor', watch], ['human', S.BOUNTIES.human.find(b => b.goal === 'warden')]]) {
+    const p = w.addPlayer(`Down${side}`, false, [['side', { id: side }], ['job', { id: m.id }]]); w.input(p, 'launch', {}); w.update();
+    assert.ok(p.state === 'in' && p.job && !S.needsWarden(p.job), `with it down, ${m.id} launches as something else (${p.job && p.job.id})`);
+  }
+  // bots pick from the same board: none takes a Warden mission while it's down
+  const bw = world({ seed: 7, withSeal: true, bots: 30 }); bw.damageSentry(bw.warden, 1e6, null);
+  const jobs = []; run(bw, 40, () => { for (const p of Object.values(bw.players)) if (p.bot && p.state === 'in' && p.job && !jobs.includes(p)) jobs.push(p); });
+  assert.ok(jobs.length > 10 && !jobs.some(p => S.needsWarden(p.job)), `${jobs.length} bots launched, none on a Warden mission`);
+  w.dispose(); bw.dispose();
+});

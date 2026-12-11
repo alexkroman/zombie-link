@@ -456,12 +456,17 @@ let jobAuto = true; try { if (localStorage.rjobauto === '0') jobAuto = false; } 
 let autoType = ''; try { autoType = localStorage.rautotype || ''; } catch {}   // the type AUTO last launched on: the next launch takes the next type
 let missionOpen = false;
 const autoTier = () => (plate >= 6 || archive.length >= 16 ? 2 : plate >= 2 || archive.length >= 4 ? 1 : 0);
+// the Warden's missions are only on offer while it's in the city (the server holds to that too); wback: when it's back
+const wardenOut = () => !(room && room.state) || !!room.state.wup;
+const doable = j => !S.needsWarden(j) || wardenOut();
+const wardenBack = () => { const s = (room && room.state && room.state.wback) || 0; return s ? `BACK IN ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'BACK SOON'; };
 const job = () => {
   const st = !jobAuto && S.stepFor(jobs[side], side);
-  if (st && contractReady(st)) return st;   // a contract step (only ever picked by hand)
-  if (!jobAuto) return S.bountyFor(jobs[side], side, deal + jobsOf);
+  if (st && contractReady(st) && doable(st)) return st;   // a contract step (only ever picked by hand)
+  const own = !jobAuto && !st && S.bountyFor(jobs[side], side, deal + jobsOf);
+  if (own && doable(own)) return own;   // (picked by hand, but about the Warden while it's down: AUTO's pick meanwhile)
   const ls = S.bountiesOn(deal + jobsOf, side), steps = S.contractsOn(side, cprog, archive.length).filter(x => x.step && !x.locked).map(x => x.step);
-  return S.autoPick([...ls, ...steps], autoType, autoTier()) || ls[0];
+  return S.autoPick([...ls, ...steps].filter(doable), autoType, autoTier()) || ls.find(doable) || ls[0];
 };
 const setJobAuto = on => { jobAuto = on; try { localStorage.rjobauto = on ? '1' : '0'; } catch {} };
 // your rival (the rig that last downed you: down it for REVENGE_PAY) and your wreck (where you went down: your dropped
@@ -621,13 +626,16 @@ function renderBuilds() {
       <span class="lo-act">${missionOpen ? 'DONE ▴' : jobAuto ? 'AUTO ▾' : 'CHANGE ▾'}</span>
     </button>
     ${missionOpen ? html`<div class="jobs">
-      ${offered.map(b => html`<button class="job ${!jobAuto && pickedJob.id === b.id ? 'on' : ''}" @pointerdown=${tap(() => { setJobAuto(false); missionOpen = false; pickJob(b.id); })}>
+      ${offered.map(b => !doable(b)
+        ? html`<div class="job locked"><b>${b.name}</b>${tierTag(b)}<span>THE WARDEN IS DOWN: ${wardenBack()}</span></div>`
+        : html`<button class="job ${!jobAuto && pickedJob.id === b.id ? 'on' : ''}" @pointerdown=${tap(() => { setJobAuto(false); missionOpen = false; pickJob(b.id); })}>
           <b>${b.name}</b>${tierTag(b)}<span>${jobLine(b)}</span>
         </button>`)}
       <button class="job-auto ${jobAuto ? 'on' : ''}" @pointerdown=${tap(() => { setJobAuto(true); missionOpen = false; pickJob(jobs[side]); })}>AUTO-PICK: A NEW KIND OF MISSION EACH LAUNCH, AT YOUR RIG'S TIER</button>
       ${board.length ? html`<div class="jobs-head">CONTRACTS</div>` : nothing}
       ${board.map(({ c, step, locked }) => locked
         ? html`<div class="job contract locked"><b>${c.name}<i>${c.giver}</i></b><span>OPENS AT ${c.from} RELICS</span></div>`
+        : !doable(step) ? html`<div class="job contract locked"><b>${c.name}<i>${c.giver}</i></b><span>THE WARDEN IS DOWN: ${wardenBack()}</span></div>`
         : html`<button class="job contract ${!jobAuto && pickedJob === step ? 'on' : ''}" @pointerdown=${tap(() => { setJobAuto(false); missionOpen = false; pickJob(step.id); })}>
           <b>${c.name}<i>${c.giver}${step.of > 1 ? ` · STEP ${step.step + 1}/${step.of}` : ''}</i></b>${tierTag(step)}<span>${jobLine(step)}</span>${sharedLine(c)}
         </button>`)}
@@ -2711,9 +2719,12 @@ addEventListener('pointerdown', () => ZZFX.audioContext.resume(), { once: true }
   room.onMessage('update', () => { updating = true; });
   room.onMessage('move', () => { leaving = true; location.reload(); });
   pickBuild(build); pickSide(side);   // tell the room the build and side you picked last time
+  let wupOf = true, wbackOf = 0;
   let wallsOf = -1;   // the city comes with the state (once: it's the same city for as long as the server runs)
   room.onStateChange(st => {
-    if (st.shift !== jobsOf || st.deal !== deal) { jobsOf = st.shift; deal = st.deal; pickJob(jobs[side]); }   // the buyers' new jobs
+    if (st.shift !== jobsOf || st.deal !== deal || st.wup !== wupOf) { jobsOf = st.shift; deal = st.deal; wupOf = st.wup; pickJob(jobs[side]); }   // the buyers' new jobs (or the Warden down or back)
+    else if (!st.wup && missionOpen && st.wback !== wbackOf) renderBuilds();   // (the board's countdown to the Warden)
+    wbackOf = st.wback;
     if (st.city === wallsOf || !st.city) return;
     wallsOf = st.city;
     const ws = st.walls.toArray().map(w => ({ x: w.x, y: w.y, w: w.w, h: w.h, k: w.k }));

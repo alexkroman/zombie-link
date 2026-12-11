@@ -386,6 +386,8 @@ export const MISSION_VERB = { retrieve: 'RETRIEVE', record: 'RECORD', hold: 'HOL
 const GOAL_TYPE = { fetch: 'retrieve', scan: 'record', hold: 'hold', leave: 'deliver', escort: 'guard', kills: 'hunt', sentries: 'hunt', warden: 'hunt',
   banked: 'haul', full: 'haul', relics: 'haul', vaults: 'haul', crates: 'haul', fast: 'haul', unhurt: 'haul', clean: 'haul' };
 export const typeOf = j => (j && GOAL_TYPE[j.goal]) || 'haul';
+// a mission about the Warden: only on offer while it's in the city (for WARDEN_BACK after it goes down, it isn't)
+export const needsWarden = j => !!j && (j.goal === 'warden' || j.at === 'warden');
 for (const j of [...Object.values(BOUNTIES).flat(), ...CONTRACT_STEPS]) j.type = typeOf(j);
 export const MISSIONS = [...Object.values(BOUNTIES).flat(), ...CONTRACT_STEPS];
 // AUTO's pick for a launch: the next type after the last one it picked that has something on offer (the types take
