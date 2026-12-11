@@ -2,7 +2,7 @@
 
 The year is 2209. Twenty-three years ago a ship came to Earth, and in a single night Earth unmade itself. Every weapon that fell on a city that night was made by human hands. The first of them was fired at the ship.
 
-Twelve years of war followed, and it was fought by machines whose pilots sat somewhere else: human rigs against Visitor rigs. In the tenth year of it the air-plants aboard the Visitors' ship began to fail, and everyone still living up there came down to the one place on the planet where no one could fire on them, under the guns of a dead city's containment wall. No treaty ended the war. Both peoples ran out of what it took to go on with it.
+Twelve years of war followed, and it was fought by machines whose pilots sat somewhere else: human rigs against Visitor rigs. Ten years into it, the air-plants aboard the Visitors' ship began to fail, and everyone still living up there came down to the one place on the planet where no one could fire on them, under the guns of a dead city's containment wall. No treaty ended the war. Both peoples ran out of what it took to go on with it.
 
 Now they are neighbors. In the old maintenance posts set into the outer face of the sealed city's wall live crews of human and Visitor pilots, and they take work from whichever side pays best. No living body can walk the streets inside the wall and live, so the crews send leftover war rigs in by remote link to bring out what is left there. They sell to the human settlements, which are trying to keep their water clean, and to the Visitors' camp in the hills, which is trying to keep its air thick enough to breathe, for Earth's air is too thin for a Visitor.
 
@@ -139,7 +139,7 @@ The humans need the same city for the same reasons, on a smaller scale: parts to
 - **Year 1 (2186).** The Night of Two Suns. The rustfall. Humans shelter underground. Every day the Ember broadcasts its letter, and it drops forty floats into the sea.
 - **Year 2.** Six Visitors land at Exit Four and are shot. The Ember goes silent.
 - **Year 3.** Late in the year colony machines land in the east valley, with their first pilots in a sealed lander above them. Nine finds them and burns the fields. The war begins. From then on Visitor pilots work the ground in shifts from landers in the hills.
-- **Year 4.** An officer from the battery that fired first reads the launch records, walks into the city, and is shot by a sentry.
+- **Year 4.** An officer from the battery that fired first reads the launch records, walks into the city toward a Visitor rig by the river with both hands open, and is shot by a sentry before reaching it.
 - **Year 5.** Nine burns the east valley again. A Nine rig carries a white sheet to the river. Shots are fired, and both rigs fall. Each side says the other fired first. A child is born at the north mast.
 - **Year 9.** Visitor rigs break the purifiers at Exit Seven. By the eleventh year Seven is empty.
 - **Year 10.** A few Visitors learn what the machine house at Seven really was.
@@ -1109,18 +1109,18 @@ The test is the same as for a bounty: every step needs an honest reason. A contr
 
 | Contract | Type | Step | The job | Pays | Rule | Why |
 |---|---|---|---|---|---|---|
-| EXIT FOUR (Hale, from 4 relics) | RECORD | THE DEAD RADIO | Record: 8 seconds of footage of the Exit Four rig in the south run | 200 | `exit4_1 scan ghost 8` | Hale has asked every post on the wall to tell him if they see a rig from Exit Four, and he pays for proof that it walks. |
+| EXIT FOUR (Hale, from 4 relics) | RECORD | THE DEAD RADIO | Record: 8 seconds of footage of the Exit Four rig in the south run | 200 | `exit4_1 scan ghost 8` | Hale has asked every post on the wall to tell Hale if they see a rig from Exit Four, and pays for proof that it walks. |
 |  | RETRIEVE | THE RECORDER | Retrieve: the Exit Four rig's recorder (5 seconds beside it) and get it out | 400 | `exit4_2 fetch ghost recorder 5` | Every war rig logged its orders. Hale wants to know who has given this one orders since Exit Four went quiet. |
 | CARROW SAVINGS (Hale) | RETRIEVE | CACHE MANIFEST | Retrieve: Carrow Savings' cache manifest (crack the vault) and get it out | 400 | `carrow fetch vault manifest` | The war cached Nine's spares in Carrow's banks, and the manifest says which bank holds what. |
-| THE HAULER (Hale) | GUARD | SEE IT THROUGH | Guard: the hauler for 30 seconds while the Seal comes for it | 200 | `haul escort hauler 30` | The birth room at Nine's north bay runs on the water the truck carries. Hale pays to see the copper cart through as well: a road safe for one is safe for both. |
+| THE HAULER (Hale) | GUARD | SEE IT THROUGH | Guard: the hauler for 30 seconds while the Seal comes for it | 200 | `haul escort hauler 30` | The birth room at Nine runs on the water the truck carries. Hale pays to see the copper cart through as well: a road safe for one is safe for both. |
 | PURIFIER 4 (Hale, shared) | RETRIEVE | IMPELLER | Retrieve: a pump impeller from the ruins' pump houses | 200 | `pump fetch pumps impeller shared` | Dov's shed can true a bent impeller, but not fast enough. Purifier 4 has been down since spring. |
 | THE SEAL'S GUNS (Hale, from 2 relics) | RECORD | THE LONG SHOT | Record: 10 seconds of a Seal lancer at work | 200 | `lancer scan sentry lancer 10` | Nine's wall gunners have never had a clear look at a lancer winding up its shot. Hale pays for footage they can learn from. |
 | THE WATER TABLE (Hale, from 4 relics) | HOLD | METER READINGS | Hold: 2 pump houses for 8 seconds each, reading their meters | 200 | `meters hold pumps 2 t8` | Nine digs its wells by guesswork. The pump house meters in the ruins still read the water table, and Hale wants the numbers. |
 | CLEAN WATER (Hale, from 6 relics) | DELIVER | AT THE SOURCE | Deliver: a filter cartridge to a pump house and fit it (5 seconds) | 200 | `filter leave pumps filter 5` | The pump houses in the ruins feed the north bay line. A fresh filter at the source saves Purifier 4 a week of work. |
 | A TRUE PUMP (Hale, from 10 relics) | GUARD | PRIME IT | Guard: a pump house for 30 seconds while its pump primes | 200 | `prime escort pumps 30` | Before Nine takes a pump house apart, Dov wants its pump run once in place, to know it is worth the carry. |
 | A NAME IN KIND (Juno, from 12 relics) | DELIVER | THE OLD FRAME | Deliver: Juno's cord to the old frame and tie it (4 seconds) | 200 | `knot leave wreck jcord 4` | Juno found her own name woven into a Visitor wreck. She has learned enough of the knot to answer in kind, and does not want Kade to see her rig do it. |
-| THE BOOK OF BIRTHS (Nell, from 20 relics) | GUARD | A DRY WEEK | Guard: the hauler for 30 seconds, so the road stays open for Nell's truck | 200 | `births_1 escort hauler 30` | Nell lost two at the north bay in dry weeks this year. When the truck does not get through, the birth room boils rain. |
-|  | RETRIEVE | THE BIRTH ROOM PUMP | Retrieve: a pump impeller for the birth room, from the ruins' pump houses | 200 | `births_2 fetch pumps impeller` | The birth room's pump is the oldest at the north bay, and Dov keeps it for last because it serves the fewest. Nell counts differently. |
+| THE BOOK OF BIRTHS (Nell, from 20 relics) | GUARD | A DRY WEEK | Guard: the hauler for 30 seconds, so the road stays open for Nell's truck | 200 | `births_1 escort hauler 30` | Nell lost two in dry weeks this year. When the truck does not get through, the birth room boils rain. |
+|  | RETRIEVE | THE BIRTH ROOM PUMP | Retrieve: a pump impeller for the birth room, from the ruins' pump houses | 200 | `births_2 fetch pumps impeller` | The birth room's pump is the oldest on the north bay line, and Dov keeps it for last because it serves the fewest. Nell counts differently. |
 
 **The camp**
 
@@ -1128,7 +1128,7 @@ The test is the same as for a bounty: every step needs an honest reason. A contr
 |---|---|---|---|---|---|---|
 | CARROW SAVINGS (Ixil) | RETRIEVE | CACHE MANIFEST | Retrieve: Carrow Savings' cache manifest (crack the vault) and get it out | 400 | `carrow_v fetch vault manifest` | The camp's rigs cached air-plant parts in Carrow's banks in the war's last years, and the manifest is the only list of where. |
 | THE HAULER (Ixil) | GUARD | SEE IT THROUGH | Guard: the hauler for 30 seconds while the Seal comes for it | 200 | `haul_v escort hauler 30` | The cold store's copper crosses Carrow in that cart. Ixil pays to see Nine's truck through as well: a thing given is a thing used. |
-| DECK FOUR'S FANS (Ixil, shared) | RETRIEVE | FAN MOTOR | Retrieve: a fan motor from the yard's motor sheds | 200 | `fans fetch sheds motor shared` | Deck Four took in Deck Seven's people. Its fans run day and night, and wear out. |
+| DECK FOUR'S FANS (Ixil, shared) | RETRIEVE | FAN MOTOR | Retrieve: a fan motor from the yard's motor sheds | 200 | `fans fetch sheds motor shared` | Deck Four is making room for Deck Seven's people. Its fans run day and night, and wear out. |
 | THE HEAVY WATCHER'S WALK (Ixil, from 8 relics) | RECORD | WATCH IT | Record: the Warden's patrol, 20 seconds in sight without taking a hit | 400 | `watch scan warden 20 unhurt` | The camp's oldest pilots swear the Warden walks a different way every stand-down. Ixil wants it watched, not downed. |
 | THE CORD (Thessa, from 8 relics) | DELIVER | THE SECOND KNOT | Deliver: Thessa's cord to the old frame and tie it (4 seconds), downing no rigs | 100 | `cord leave wreck cord 4 clean` | Thessa has stopped firing by the river. She wants a second knot tied beside the first, on the frame of the pilot it names. |
 | THE PACK (Ixil, from 2 relics) | RECORD | HOW THEY TURN | Record: 10 seconds of a Seal hound at the hunt | 200 | `hounds scan sentry hound 10` | The camp's pilots learned to read a field row by row. Ixil wants the hounds' closing written down the same way. |
