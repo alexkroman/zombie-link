@@ -155,7 +155,6 @@ function choose(cid, opt) {
   tell(`${step.cname}: ${o.name}`, o.after);
   saveStash(); renderBuilds();
 }
-const contractReady = st => S.contractsOn(side, cprog, archive.length).some(x => x.step === st && !x.locked);
 const rewards = () => S.rewardsOf(archive);
 // each relic belongs to one side, and only they know its story (LORE.md): getting it out for them opens it
 const read = new Set(); try { for (const r of arr(localStorage.rread)) if (S.RELICS.includes(r)) read.add(r); } catch {}
@@ -473,36 +472,27 @@ function nearestPad(st, self) {
   return best;
 }
 
-// the starter builds, side, and bounties: configured calmly on the Join screen, with a focused Mission + quick-swap drawer on the launch screen
+// the starter builds, side, and bounties: configured calmly on the Join screen, with the mission (always auto-picked) + quick-swap drawer on the launch screen
 let build = 'scavenger'; try { if (S.BUILDS[localStorage.rbuild]) build = localStorage.rbuild; } catch {}
 const buildBar = document.getElementById('builds'), brandEl = document.getElementById('brand');
 let side = 'human'; try { if (localStorage.rside === 'visitor') side = 'visitor'; } catch {}
 const SIDE_META = [['human', 'NINE', 'HUMAN RIGS'], ['visitor', 'THE CAMP', 'VISITOR RIGS']];
 const sideLabel = id => (id === 'visitor' ? 'THE CAMP' : 'NINE');
 let drawerOpen = false;
-const jobs = { human: '', visitor: '' }; try { Object.assign(jobs, obj(localStorage.rjobs)); } catch {}
 let jobsOf = 0;   // the buyers' shift (state.shift): their offers change every few minutes
 let deal = 0;   // the world's start in the bounty draw (state.deal): offers are for deal + jobsOf
-// AUTO (the default): each launch takes the next mission type in turn (S.autoPick: RETRIEVE, RECORD, HOLD, DELIVER, GUARD,
-// HUNT, HAUL), of what's on offer, at the tier that suits where you are, as bots do by their stage: easy for a new
-// operator, medium a few days in, hard for a veteran. Picking one yourself turns it off; AUTO-PICK turns it back on
-let jobAuto = true; try { if (localStorage.rjobauto === '0') jobAuto = false; } catch {}
+// the mission is always auto-picked: each launch takes the next mission type in turn (S.autoPick: RETRIEVE, RECORD, HOLD,
+// DELIVER, GUARD, HUNT, HAUL), of what's on offer (contract steps included), at the tier that suits where you are, as bots
+// do by their stage: easy for a new operator, medium a few days in, hard for a veteran
 let autoType = ''; try { autoType = localStorage.rautotype || ''; } catch {}   // the type AUTO last launched on: the next launch takes the next type
-let missionOpen = false;
 const autoTier = () => (plate >= 6 || archive.length >= 16 ? 2 : plate >= 2 || archive.length >= 4 ? 1 : 0);
 // the Warden's missions are only on offer while it's in the city (the server holds to that too); wback: when it's back
 const wardenOut = () => !(room && room.state) || !!room.state.wup;
 const doable = j => !S.needsWarden(j) || wardenOut();
-const wardenBack = () => { const s = (room && room.state && room.state.wback) || 0; return s ? `BACK IN ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'BACK SOON'; };
 const job = () => {
-  const st = !jobAuto && S.stepFor(jobs[side], side);
-  if (st && contractReady(st) && doable(st)) return st;   // a contract step (only ever picked by hand)
-  const own = !jobAuto && !st && S.bountyFor(jobs[side], side, deal + jobsOf);
-  if (own && doable(own)) return own;   // (picked by hand, but about the Warden while it's down: AUTO's pick meanwhile)
   const ls = S.bountiesOn(deal + jobsOf, side), steps = S.contractsOn(side, cprog, archive.length).filter(x => x.step && !x.locked).map(x => x.step);
   return S.autoPick([...ls, ...steps].filter(doable), autoType, autoTier()) || ls.find(doable) || ls[0];
 };
-const setJobAuto = on => { jobAuto = on; try { localStorage.rjobauto = on ? '1' : '0'; } catch {} };
 // your rival (the rig that last downed you: down it for REVENGE_PAY) and your wreck (where you went down: your dropped
 // loot lies there for ITEM_LIFE, and your next run marks it)
 let rival = null, wreck = null, watchRival = false;
@@ -571,11 +561,7 @@ const readyCrafts = () => (locker.length >= S.STASH_MAX ? [] : Object.keys(GEAR)
 let prefsOpen = false;
 const togLbl = (on, a, b) => html`<i class=${on ? 'on' : ''}>${on ? a : b}</i>`;
 function renderBuilds() {
-  const offered = S.bountiesOn(deal + jobsOf, side), pickedJob = job(), pt = S.TIERS[pickedJob.tier] || S.TIERS[0];
-  // the contracts on your side's board: open ones, and the next one still shut (the archive isn't far enough along)
-  const onBoard = S.contractsOn(side, cprog, archive.length).filter(x => !x.done), shut = onBoard.filter(x => x.locked).sort((a, b) => a.c.from - b.c.from)[0];
-  const board = [...onBoard.filter(x => !x.locked), ...(shut ? [shut] : [])];
-  const st0 = room && room.state, sharedLine = c => (c.shared && st0 ? html`<span class="shared">${c.id === 'pump' ? 'PURIFIER 4' : "DECK FOUR'S FANS"}: ${st0[c.id] || 0}/${c.shared.need} BROUGHT IN BY EVERY CREW</span>` : nothing);
+  const pickedJob = job();
   const card = story[0];
   const sideBuilds = Object.entries(S.BUILDS).filter(([, d]) => d.side === side);
   const openBuilds = sideBuilds.filter(([id]) => isOpen(id));
@@ -630,25 +616,10 @@ function renderBuilds() {
       <span class="wanted">${crewSize() > 1 ? `CREW: ${crewSize()} ONLINE` : 'PLAY AS A CREW ›'}</span>
     </button>
     <button class="launch" @pointerdown=${tap(launch)}>${launching ? 'LAUNCHING...' : 'LAUNCH INTO THE CITY'}<span>${cur.name} · ${curCostTxt}</span></button>
-    <button class="mission ${missionOpen ? 'on' : ''}" @pointerdown=${tap(() => { missionOpen = !missionOpen; renderBuilds(); })}>
+    <div class="mission">
       <div class="lo-info"><b>${jobLine(pickedJob)}</b><span class="mission-sub">${tierTag(pickedJob)}${pickedJob.contract ? html`<i>${pickedJob.cname} · ${pickedJob.giver}</i>` : nothing}</span></div>
-      <span class="lo-act">${missionOpen ? 'DONE ▴' : jobAuto ? 'AUTO ▾' : 'CHANGE ▾'}</span>
-    </button>
-    ${missionOpen ? html`<div class="jobs">
-      ${offered.map(b => !doable(b)
-        ? html`<div class="job locked"><b>${b.name}</b>${tierTag(b)}<span>THE WARDEN IS DOWN: ${wardenBack()}</span></div>`
-        : html`<button class="job ${!jobAuto && pickedJob.id === b.id ? 'on' : ''}" @pointerdown=${tap(() => { setJobAuto(false); missionOpen = false; pickJob(b.id); })}>
-          <b>${b.name}</b>${tierTag(b)}<span>${jobLine(b)}</span>
-        </button>`)}
-      <button class="job-auto ${jobAuto ? 'on' : ''}" @pointerdown=${tap(() => { setJobAuto(true); missionOpen = false; pickJob(jobs[side]); })}>AUTO-PICK: A NEW KIND OF MISSION EACH LAUNCH, AT YOUR RIG'S TIER</button>
-      ${board.length ? html`<div class="jobs-head">CONTRACTS</div>` : nothing}
-      ${board.map(({ c, step, locked }) => locked
-        ? html`<div class="job contract locked"><b>${c.name}<i>${c.giver}</i></b><span>OPENS AT ${c.from} RELICS</span></div>`
-        : !doable(step) ? html`<div class="job contract locked"><b>${c.name}<i>${c.giver}</i></b><span>THE WARDEN IS DOWN: ${wardenBack()}</span></div>`
-        : html`<button class="job contract ${!jobAuto && pickedJob === step ? 'on' : ''}" @pointerdown=${tap(() => { setJobAuto(false); missionOpen = false; pickJob(step.id); })}>
-          <b>${c.name}<i>${c.giver}${step.of > 1 ? ` · STEP ${step.step + 1}/${step.of}` : ''}</i></b>${tierTag(step)}<span>${jobLine(step)}</span>${sharedLine(c)}
-        </button>`)}
-    </div>` : nothing}
+      <button class="reroll" aria-label="Another mission" title="Another mission" @pointerdown=${tap(rerollJob)}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.5 1.5h4v4z" fill="currentColor"/></svg></button>
+    </div>
     <button class="loadout-bar" @pointerdown=${tap(() => { drawerOpen = !drawerOpen; renderBuilds(); })}>
       <div class="lo-info">
         <b>RIG: ${sideLabel(side)} · ${cur.name} (${curCostTxt})</b>
@@ -755,17 +726,18 @@ function launch() {
   const self = meState(); if (self && self.s === 'in') return;
   launching = true; renderBuilds();
   const j = job(); room.send('job', { id: j.id }); room.send('launch', {});
-  if (jobAuto) { autoType = S.typeOf(j); try { localStorage.rautotype = autoType; } catch {} }
+  autoType = S.typeOf(j); try { localStorage.rautotype = autoType; } catch {}
   setTimeout(() => { if (launching) { launching = false; renderBuilds(); } }, 5000);   // (in case it never went)
 }
 function pickSide(id) {
   side = id; try { localStorage.rside = id; } catch {}
   if (room) room.send('side', { id });
   pickBuild(S.buildFor(build, id), true);   // each side has its own builds: the twin of your pick
-  pickJob(jobs[id]);   // and its own bounties (renders once for both)
+  refreshJob();   // and its own bounties (renders once for both)
 }
-function pickJob(id) {
-  const st = S.stepFor(id, side), b = st && contractReady(st) ? st : S.bountyFor(id, side, deal + jobsOf); jobs[side] = b.id; try { localStorage.rjobs = JSON.stringify(jobs); } catch {}
+// the retry icon: skip to the next mission type on offer (the next launch after it carries on from there)
+function rerollJob() { autoType = S.typeOf(job()); try { localStorage.rautotype = autoType; } catch {} refreshJob(); }
+function refreshJob() {
   renderBuilds();
   if (room) room.send('job', { id: job().id });
 }
@@ -2945,12 +2917,10 @@ addEventListener('pointerdown', () => ZZFX.audioContext.resume(), { once: true }
   room.onMessage('update', () => { updating = true; });
   room.onMessage('move', () => { leaving = true; location.reload(); });
   pickBuild(build); pickSide(side);   // tell the room the build and side you picked last time
-  let wupOf = true, wbackOf = 0;
+  let wupOf = true;
   let wallsOf = -1;   // the city comes with the state (once: it's the same city for as long as the server runs)
   room.onStateChange(st => {
-    if (st.shift !== jobsOf || st.deal !== deal || st.wup !== wupOf) { jobsOf = st.shift; deal = st.deal; wupOf = st.wup; pickJob(jobs[side]); }   // the buyers' new jobs (or the Warden down or back)
-    else if (!st.wup && missionOpen && st.wback !== wbackOf) renderBuilds();   // (the board's countdown to the Warden)
-    wbackOf = st.wback;
+    if (st.shift !== jobsOf || st.deal !== deal || st.wup !== wupOf) { jobsOf = st.shift; deal = st.deal; wupOf = st.wup; refreshJob(); }   // the buyers' new jobs (or the Warden down or back)
     if (st.city === wallsOf || !st.city) return;
     wallsOf = st.city;
     const ws = st.walls.toArray().map(w => ({ x: w.x, y: w.y, w: w.w, h: w.h, k: w.k }));
