@@ -35,6 +35,7 @@ async function loadAssets() {
       latestMtime(path.join(ROOT, 'src/client')),
       latestMtime(path.join(ROOT, 'src/shared')),
       fs.statSync(path.join(ROOT, 'public/styles.css')).mtimeMs,
+      fs.statSync(path.join(ROOT, 'LORE.md')).mtimeMs,   // (the bundle carries the lore parsed out of it)
     );
     fresh = newest <= mtime;
   }

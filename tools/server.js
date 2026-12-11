@@ -12,7 +12,7 @@ export function startServer(env) {
   const srv = spawn(process.execPath, [MAIN], { env });
   let log = '', up = false;
   return new Promise((ok, fail) => {
-    const t = setTimeout(() => fail(new Error('server did not start:\n' + log)), 60000);
+    const t = setTimeout(() => { srv.kill(); fail(new Error('server did not start:\n' + log)); }, 60000);
     const on = d => { log += d; if (!up && /running on/.test(log)) { up = true; clearTimeout(t); ok({ srv, log: () => log }); } };
     srv.stdout.on('data', on); srv.stderr.on('data', on);
     srv.on('exit', c => { if (!up) fail(new Error(`server exited ${c}:\n${log}`)); else if (c) console.log(`server exited ${c}`); });

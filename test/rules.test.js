@@ -818,8 +818,8 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
     'launching with 1 carried mod + 1 bench mod keeps the carried mod free and charges only the bench mod (and charges the build when no gear was carried)');
 
   // 6. Lore coverage: every gun and every mod has a lore note synced from LORE.md
-  ok(weapons.length === 17 && weapons.every(k => L.GUN_NOTES[k] && L.GUN_NOTES[k].length > 20), `all ${weapons.length} guns have lore notes in shared/lore.js`);
-  ok(S.MOD_IDS.length === 10 && S.MOD_IDS.every(k => L.MOD_NOTES[k] && L.MOD_NOTES[k].length > 20), `all ${S.MOD_IDS.length} gun mods have lore notes in shared/lore.js`);
+  ok(weapons.length === 17 && weapons.every(k => L.GUN_NOTES[G.GEAR[k].name]?.length > 20), `all ${weapons.length} guns have lore notes in shared/lore.js`);
+  ok(S.MOD_IDS.length === 10 && S.MOD_IDS.every(k => L.MOD_NOTES[S.MODS[k].name]?.length > 20), `all ${S.MOD_IDS.length} gun mods have lore notes in shared/lore.js`);
   gm.dispose();
 }
 

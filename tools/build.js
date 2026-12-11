@@ -16,9 +16,21 @@ function hashOf(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex').slice(0, 10);
 }
 
+// the phone gets LORE.md already parsed: lore-data.js (which reads the file with node:fs) becomes the parse's result
+const loreInline = {
+  name: 'lore-inline',
+  setup(b) {
+    b.onLoad({ filter: /[\\/]shared[\\/]lore-data\.js$/ }, async () => {
+      const { parseLore } = await import('../src/shared/lore-md.js');
+      return { contents: `export default ${JSON.stringify(parseLore(fs.readFileSync(path.join(ROOT, 'LORE.md'), 'utf8')))};`, loader: 'js' };
+    });
+  },
+};
+
 export async function buildBundle() {
   const esbuild = await import('esbuild');
   const res = await esbuild.build({
+    plugins: [loreInline],
     entryPoints: [path.join(ROOT, 'src/client/main.js')],
     bundle: true,
     write: false,

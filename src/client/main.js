@@ -1016,7 +1016,7 @@ function openModBench(slotIdx = 0) {
     <div class="sec">LAUNCH WEAPON</div>
     <div class="gunbox">
       <div class="nm" style="color:${wTier === 3 ? '#ffd23f' : base.color}">${base.name}${tierShort(wTier)}<span class="tag" style="color:#a89f8e">${makeLabel}</span></div>
-      <div class="lore">${L.GUN_NOTES[wKey] || ''}</div>
+      <div class="lore">${L.GUN_NOTES[GEAR[wKey]?.name] || ''}</div>
       ${traitPills(eff)}
       ${statsOf(eff).map(([k, v]) => {
         const top = TOP['weapon' + k] || 1, pct = Math.max(4, Math.min(100, Math.round(100 * Math.max(0, v) / top)));
@@ -1043,7 +1043,7 @@ function openModBench(slotIdx = 0) {
         return html`<button class="mcard ${inThis ? 'on' : ''} ${inOther || poor ? 'dim' : ''}" ?disabled=${inOther || poor} @click=${() => pickMod(id)}>
           <b style="color:${m.color}">${m.name}</b>
           ${m.trait ? html`<div class="traits"><span class="tr" style="color:${S.TRAITS[m.trait].color};border-color:${S.TRAITS[m.trait].color}">${S.TRAITS[m.trait].name}</span></div>` : nothing}
-          <div>${m.desc}</div><div class="pr">${status}</div><div class="ml">${L.MOD_NOTES[id] || ''}</div>
+          <div>${m.desc}</div><div class="pr">${status}</div><div class="ml">${L.MOD_NOTES[m.name] || ''}</div>
         </button>`;
       })}
     </div>
@@ -2573,11 +2573,11 @@ function openArchive() {
         <i class="rew">TAP ANY GUN OR MOD FOR DETAILS</i>
         ${Object.entries(GEAR).filter(([, g]) => g.slot === 'weapon').map(([k, g]) => {
           const ts = S.traitsOf(k).map(t => t.tag).join(', ');
-          return html`<details><summary style="color:${g.color}"><span>${g.name} (${g.make === 'visitor' ? 'VISITOR' : 'HUMAN'}${ts ? ` · ${ts}` : ''})</span></summary><p class="rd">${L.GUN_NOTES[k] || g.desc}</p></details>`;
+          return html`<details><summary style="color:${g.color}"><span>${g.name} (${g.make === 'visitor' ? 'VISITOR' : 'HUMAN'}${ts ? ` · ${ts}` : ''})</span></summary><p class="rd">${L.GUN_NOTES[g.name] || g.desc}</p></details>`;
         })}
         ${S.MOD_IDS.map(id => {
           const m = S.MODS[id];
-          return html`<details><summary style="color:${m.color}"><span>MOD: ${m.name} (${m.cost}S)</span></summary><p class="rd"><b>${m.desc}.</b> ${L.MOD_NOTES[id] || ''}</p></details>`;
+          return html`<details><summary style="color:${m.color}"><span>MOD: ${m.name} (${m.cost}S)</span></summary><p class="rd"><b>${m.desc}.</b> ${L.MOD_NOTES[m.name] || ''}</p></details>`;
         })}
       </div>
     </div>

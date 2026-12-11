@@ -8,7 +8,7 @@ Now they are neighbors. Crews of human and Visitor pilots live in the old mainte
 
 Each people tells an honest story of how this came to be, and each story has something essential wrong in it. Every pilot along the wall has heard both. You fly for the crew of the north mast, one more crew for hire.
 
-This document is the source for everything the game says about its world. The relic stories, documents, bounties, voice lines, and logs below are copied verbatim into `shared/lore.js`: alter them here first, and then there.
+This document is the source for everything the game says about its world. The relic stories, gun and attachment notes, bounties, documents, the things the city kept, and the acts are read from this file into the game (`shared/lore-md.js`), so keep their formatting. Contract lines are copied verbatim into `shared/lore.js`: alter them here first, and then there.
 
 ---
 
@@ -673,7 +673,7 @@ The game opens this question through the archive's mast files (at 16 and 24 reli
 
 ## Documents
 
-*Longer pieces, copied verbatim into `shared/lore.js` for the archive. Completing each relic set of four opens its paired files: **HOME** (Exit Nine card, What every Visitor child is told), **SIGNALS** (Decoded transmission, The count, The small knot), **THE SEA** (Juno's log, Thessa's log), **THE NIGHT** (Last broadcast, Council memo, Ixil's testimony), **THE CITY** (Maintenance notice, Schedule change, Relay anomaly note), **THE ROAD** (Exit Four field note, Landing Day play, School exercise book, The landing party), **THE WAR** (War order, Council minutes Exit Nine ninth year, The shed board, Field log ninth year), **THE SKY** (Field report: Visitor wreck, Soil card, Field log fifth year, What Ili asked), **THE SHIFT** (Cookhouse tally, Cold store log). Reaching 24 relics also opens `North mast logbook, extracts` and `Midwife's book, Exit Nine`. Keep each brief enough to read on a phone.*
+*Longer pieces, read from here into the game's archive (`shared/lore-md.js`). Completing each relic set of four opens its paired files: **HOME** (Exit Nine card, What every Visitor child is told), **SIGNALS** (Decoded transmission, The count, The small knot), **THE SEA** (Juno's log, Thessa's log), **THE NIGHT** (Last broadcast, Council memo, Ixil's testimony), **THE CITY** (Maintenance notice, Relay anomaly note), **THE ROAD** (Exit Four field note, Landing Day play, School exercise book, The landing party), **THE WAR** (War order, Council minutes Exit Nine ninth year, The shed board, Field log ninth year), **THE SKY** (Field report: Visitor wreck, Soil card, Field log fifth year, What Ili asked), **THE SHIFT** (Cookhouse tally, Cold store log). Reaching 16 relics also opens `Schedule change`, and 24 relics `North mast logbook, extracts` and `Midwife's book, Exit Nine`. Keep each brief enough to read on a phone.*
 
 ### The humans
 
@@ -1272,7 +1272,7 @@ Hale and Ixil each speak one line on the launch screen before a run, and one whe
 - Each shows they are decent people with a reason for this labor. Neither is ever cruel about the other side. Hale is wary; Ixil is careful.
 - The first line under *Launch* is the one a new player hears on their very first run. Paired with each side's first log, it forms the opening minute of the story: the first quiet hint that the other rigs are not monsters.
 
-These lines are copied verbatim into `shared/lore.js`, like the logs.
+These lines are not in the game at the moment, and neither are the operator logs.
 
 **Hale**
 
