@@ -1435,18 +1435,74 @@ const CONTRACTS = [
     brief: 'OREN: THE ROOM SENDS FOR THIRTY SECONDS. THE SEAL WILL HEAR IT. KEEP IT SENDING.',
     after: ['LOG: THE RELAY ROOM SENT OREN\'S MESSAGE. NO ANSWER YET.'] },
  ] },
+ { id: 'knot', name: 'A NAME IN KIND', giver: 'JUNO', side: 'human', from: 12, steps: [
+  { id: 'knot', name: 'THE OLD FRAME', desc: 'DELIVER: JUNO\'S CORD TO THE OLD FRAME AND TIE IT (4 SECONDS)', pay: 200, goal: 'leave', at: 'wreck', cargo: 'jcord', n: 4,
+    why: 'Juno found her own name woven into a Visitor wreck. She has learned enough of the knot to answer in kind, and does not want Kade to see her rig do it.',
+    brief: 'BEA: JUNO SENT THIS FROM THE WEST WALL. A NAME IS TIED IN IT. THE OLD FRAME.',
+    after: ['LOG: THESSA\'S NAME IS TIED ON THE OLD FRAME NOW. A HUMAN KNOT, TIED WRONG.'] },
+ ] },
+ { id: 'letter', name: 'THE LETTER', giver: 'IXIL', side: 'visitor', from: 16, steps: [
+  { id: 'letter_1', name: 'THE DEED LEDGER', desc: 'RETRIEVE: CARROW SAVINGS\' DEED LEDGER (CRACK THE VAULT) AND GET IT OUT', pay: 400, goal: 'fetch', at: 'vault', cargo: 'ledger',
+    why: 'Ixil means to write to the families who hold the hills, and has no names to write to. Carrow Savings held the papers on every hill farm.',
+    brief: 'IXIL: THE BANK KEPT THE NAMES OF WHO HOLDS THE HILLS. WE WILL USE THEM TO WRITE.',
+    after: ['LOG: THE LEDGER BOUNDS EVERY HILL FARM BY A CREEK. IXIL ASKED EACH NAME TWICE.'] },
+  { id: 'letter_2', name: 'IN THE CAB', desc: 'GUARD: THE HAULER FOR 30 SECONDS. IXIL\'S LETTER RIDES IN ITS CAB', pay: 200, goal: 'escort', at: 'hauler', n: 30,
+    why: 'The one thing that goes from the wall to Nine every week is the truck. Ixil has had a letter to the hill families put in its cab, in the wall\'s English.',
+    brief: 'IXIL: THE LETTER IS IN THE CAB. THE TRUCK TAKES IT TO NINE. IT IS PAPER ONLY.',
+    after: ['LOG: NINE\'S TRUCK CAME BACK TO THE WALL EMPTY. THE LETTER WAS NOT IN THE CAB.', 'IXIL: IT IS READ, OR IT IS BURNED. THE ANSWER IS FURTHER DOWN THE CORD.'] },
+ ] },
+ { id: 'sky', name: 'THE SKY CAMERA', giver: 'SEF', side: 'both', from: 16, steps: [
+  { id: 'sky', name: 'TURN IT UP', desc: 'HOLD: A RELAY ROOM FOR 10 SECONDS, TURNING A GUN CAMERA UP FOR SEF', pay: 200, goal: 'hold', at: 'relay', n: 1, t: 10,
+    why: 'Sef has not been outside since he crossed from the east run. The relay rooms still feed the wall guns\' sky cameras, and he asked to see what they see.',
+    brief: 'SEF: THE WALL GUNS STILL WATCH THE SKY. TURN ONE CAMERA UP FOR ME. A WHILE.',
+    after: ['LOG: SEF WATCHED THE SKY FEED THROUGH THE GLASS. THE EMBER CROSSED IT ONCE.', 'SEF: YOU ARE NOT NEITHER. ONE OF US RAISED YOU, AND FOUR OF THEM.'] },
+ ] },
+ { id: 'births', name: 'THE BOOK OF BIRTHS', giver: 'NELL', side: 'human', from: 20, steps: [
+  { id: 'births_1', name: 'A DRY WEEK', desc: 'GUARD: THE HAULER FOR 30 SECONDS, SO THE ROAD STAYS OPEN FOR NELL\'S TRUCK', pay: 200, goal: 'escort', at: 'hauler', n: 30,
+    why: 'Nell lost two at the north bay in dry weeks this year. When the truck does not get through, the birth room boils rain.',
+    brief: 'NELL: HALE SAYS YOU SEE TRUCKS THROUGH. SEE MINE THROUGH. I HAVE A GIRL DUE.',
+    after: ['LOG: THE TRUCK REACHED THE NORTH BAY. NELL WROTE A NAME IN THE BOOK.'] },
+  { id: 'births_2', name: 'THE BIRTH ROOM PUMP', desc: 'RETRIEVE: A PUMP IMPELLER FOR THE BIRTH ROOM, FROM THE RUINS\' PUMP HOUSES', pay: 200, goal: 'fetch', at: 'pumps', cargo: 'impeller',
+    why: 'The birth room\'s pump is the oldest at the north bay, and Dov keeps it for last because it serves the fewest. Nell counts differently.',
+    brief: 'NELL: DOV SAYS THE BIRTH ROOM CAN WAIT FOR AN IMPELLER. IT CAN\'T. BRING ME ONE.',
+    after: ['LOG: DOV FITTED THE BIRTH ROOM\'S IMPELLER HIMSELF. NELL WATCHED HIM DO IT.', 'NELL: THE BOOK HAS ONE BIRTH THAT ISN\'T NINE\'S. FIFTH YEAR. AT YOUR MAST.'] },
+ ] },
+ { id: 'bench', name: 'YETH\'S BENCH', giver: 'YETH', side: 'visitor', from: 24, steps: [
+  { id: 'bench_1', name: 'A MOTOR TO OPEN', desc: 'RETRIEVE: A FAN MOTOR FROM THE YARD\'S MOTOR SHEDS, FOR YETH\'S BENCH', pay: 200, goal: 'fetch', at: 'sheds', cargo: 'motor',
+    why: 'Yeth\'s row is one of three that hold the craft of the air-plants. She wants a motor of her own to open in front of the children, so the craft is in more hands than three rows.',
+    brief: 'IXIL: YETH WANTS A MOTOR TO OPEN IN FRONT OF THE CHILDREN. IT IS NOT FOR A FAN.',
+    after: ['LOG: YETH OPENED THE MOTOR ON DECK FOUR. ILI HELD EVERY SCREW.'] },
+  { id: 'bench_2', name: 'BY EAR', desc: 'GUARD: A MOTOR SHED FOR 30 SECONDS, SO DECK FOUR CAN HEAR ONE RUN', pay: 200, goal: 'escort', at: 'sheds', n: 30,
+    why: 'Yeth says a motor is learned by ear. She wants one run under load on the link, so the children on Deck Four hear what a sound one sounds like.',
+    brief: 'IXIL: YETH WANTS THE CHILDREN TO HEAR ONE RUN. KEEP IT RUNNING. KEEP THEM OFF.',
+    after: ['LOG: DECK FOUR LISTENED TO A SHED MOTOR TURN FOR THIRTY SECONDS. ILI HUMMED IT.'] },
+ ] },
+ { id: 'ninth', name: 'THE NINTH NIGHT', giver: 'OREN', side: 'both', from: 28, steps: [
+  { id: 'ninth_1', name: 'THE GATE PHONES', desc: 'HOLD: A RELAY ROOM FOR 10 SECONDS, READING BACK ITS GATE-PHONE LOG', pay: 200, goal: 'hold', at: 'relay', n: 1, t: 10,
+    why: 'The relay rooms logged every call from Carrow\'s inside phones in the first weeks. Oren wants the ninth night read back, and will not read it himself.',
+    brief: 'OREN: THE RELAYS LOGGED THE GATE PHONES. READ ME THE NINTH NIGHT. ONLY THAT.',
+    after: ['LOG: THE RELAY HAS ONE CALL FOR NIGHT +9. WEST GATE. ANSWERED AT THE MAST.', 'OREN: THE BOOK SAYS UNANSWERED, EVERY NIGHT. NOT THAT ONE.'] },
+  { id: 'ninth_2', name: 'ON THE HOOK', desc: 'DELIVER: THE BOARD\'S OLD HANDSET TO A RELAY ROOM AND HANG IT UP (4 SECONDS)', pay: 400, goal: 'leave', at: 'relay', cargo: 'handset', n: 4,
+    why: 'Oren has kept the board\'s old handset in a drawer since the ninth night. He wants it back on the line it came from, and has not said why.',
+    brief: 'OREN: TAKE IT IN. PUT IT ON THE HOOK. I WON\'T BE PICKING IT UP AGAIN.',
+    after: ['OREN: A WOMAN AT THE WEST GATE ASKED ME TO SEND THE LIFT.', 'OREN: I SAID THE ACT FORBADE IT. SHE SAID ALL RIGHT. THANK YOU. AND HUNG UP.', 'LOG: OREN ATE LAST. THEN HE WASHED UP FOR EVERYONE.'] },
+ ] },
 ];
-// contract cargo: what it's called on the HUD and how many bag slots it takes
+// contract cargo: what it's called on the HUD and how many bag slots it takes (quiet: a favor carried for one
+// person, not something any crew would take: it isn't shown on the other rigs' maps)
 const CARGO = {
   recorder: { name: 'EXIT FOUR RECORDER', slots: 4, color: '#c8bca0' },
   manifest: { name: 'CACHE MANIFEST', slots: 1, color: '#f0e0b0' },
   impeller: { name: 'PUMP IMPELLER', slots: 2, color: '#7fc8ff' },
   motor: { name: 'FAN MOTOR', slots: 2, color: '#8ce36a' },
-  cord: { name: 'THESSA\'S CORD', slots: 1, color: '#d8a0ff' },
-  thread: { name: 'KADE\'S THREAD', slots: 1, color: '#ff9a5a' },
+  cord: { name: 'THESSA\'S CORD', slots: 1, color: '#d8a0ff', quiet: true },
+  thread: { name: 'KADE\'S THREAD', slots: 1, color: '#ff9a5a', quiet: true },
   filter: { name: 'FILTER CARTRIDGE', slots: 2, color: '#7fc8ff' },
   splice: { name: 'SPLICE KIT', slots: 1, color: '#8ce36a' },
   repeater: { name: 'RELAY REPEATER', slots: 2, color: '#7fe0ff' },
+  ledger: { name: 'DEED LEDGER', slots: 2, color: '#e0c890' },
+  jcord: { name: 'JUNO\'S CORD', slots: 1, color: '#ffc0a0', quiet: true },
+  handset: { name: 'BOARD HANDSET', slots: 1, color: '#c8c8c8', quiet: true },
 };
 const HAULER_DOWN = 'LOG: SOMEONE DOWNED THE HAULER ON THE ROAD. BOTH BUYERS ASKED WHO.';
 

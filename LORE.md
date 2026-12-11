@@ -1078,6 +1078,9 @@ The test is the same as for a bounty: every step needs an honest reason. A contr
 | THE WATER TABLE (Hale, from 4 relics) | HOLD | METER READINGS | Hold: 2 pump houses for 8 seconds each, reading their meters | 200 | `meters hold pumps 2 t8` | Nine digs its wells by guesswork. The pump house meters in the ruins still read the water table, and Hale wants the numbers. |
 | CLEAN WATER (Hale, from 6 relics) | DELIVER | AT THE SOURCE | Deliver: a filter cartridge to a pump house and fit it (5 seconds) | 200 | `filter leave pumps filter 5` | The pump houses in the ruins feed the north bay line. A fresh filter at the source saves Purifier 4 a week of work. |
 | A TRUE PUMP (Hale, from 10 relics) | GUARD | PRIME IT | Guard: a pump house for 30 seconds while its pump primes | 200 | `prime escort pumps 30` | Before Nine takes a pump house apart, Dov wants its pump run once in place, to know it is worth the carry. |
+| A NAME IN KIND (Juno, from 12 relics) | DELIVER | THE OLD FRAME | Deliver: Juno's cord to the old frame and tie it (4 seconds) | 200 | `knot leave wreck jcord 4` | Juno found her own name woven into a Visitor wreck. She has learned enough of the knot to answer in kind, and does not want Kade to see her rig do it. |
+| THE BOOK OF BIRTHS (Nell, from 20 relics) | GUARD | A DRY WEEK | Guard: the hauler for 30 seconds, so the road stays open for Nell's truck | 200 | `births_1 escort hauler 30` | Nell lost two at the north bay in dry weeks this year. When the truck does not get through, the birth room boils rain. |
+|  | RETRIEVE | THE BIRTH ROOM PUMP | Retrieve: a pump impeller for the birth room, from the ruins' pump houses | 200 | `births_2 fetch pumps impeller` | The birth room's pump is the oldest at the north bay, and Dov keeps it for last because it serves the fewest. Nell counts differently. |
 
 **The camp**
 
@@ -1092,6 +1095,10 @@ The test is the same as for a bounty: every step needs an honest reason. A contr
 | THE SHED SURVEY (Ixil, from 4 relics) | HOLD | WHAT STILL TURNS | Hold: 2 motor sheds for 8 seconds each, counting what still runs | 200 | `survey hold sheds 2 t8` | Deck Four's fans wear out faster than the yard gives up motors. Ixil wants to know which sheds still have power to spare. |
 | THE YARD LINE (Ixil, from 6 relics) | DELIVER | A LIVE FEED | Deliver: a splice kit to a motor shed and wire in a feed (5 seconds) | 200 | `splice leave sheds splice 5` | The camp taps the yard's last live line for the cold store. A spliced feed at a motor shed keeps the tap alive another season. |
 | UNDER LOAD (Ixil, from 10 relics) | GUARD | SPIN IT UP | Guard: a motor shed for 30 seconds while its motor spins up | 200 | `spin escort sheds 30` | A motor that has stood for years may not turn. Ixil wants each one run under load before a rig risks the carry. |
+| THE LETTER (Ixil, from 16 relics) | RETRIEVE | THE DEED LEDGER | Retrieve: Carrow Savings' deed ledger (crack the vault) and get it out | 400 | `letter_1 fetch vault ledger` | Ixil means to write to the families who hold the hills, and has no names to write to. Carrow Savings held the papers on every hill farm. |
+|  | GUARD | IN THE CAB | Guard: the hauler for 30 seconds, with Ixil's letter riding in its cab | 200 | `letter_2 escort hauler 30` | The one thing that goes from the wall to Nine every week is the truck. Ixil has had a letter to the hill families put in its cab, in the wall's English. |
+| YETH'S BENCH (Yeth, from 24 relics) | RETRIEVE | A MOTOR TO OPEN | Retrieve: a fan motor from the yard's motor sheds, for Yeth's bench | 200 | `bench_1 fetch sheds motor` | Yeth's row is one of three that hold the craft of the air-plants. She wants a motor of her own to open in front of the children, so the craft is in more hands than three rows. |
+|  | GUARD | BY EAR | Guard: a motor shed for 30 seconds, so Deck Four can hear one run | 200 | `bench_2 escort sheds 30` | Yeth says a motor is learned by ear. She wants one run under load on the link, so the children on Deck Four hear what a sound one sounds like. |
 
 **Either buyer** (the north mast's own work, paid from the crew's shares)
 
@@ -1104,8 +1111,11 @@ The test is the same as for a bounty: every step needs an honest reason. A contr
 | THE LONG LOOP (Oren, from 16 relics) | HOLD | ALL OF IT | Hold: one relay room for 15 seconds, tapping its whole loop | 400 | `loop hold relay 1 t15` | One relay room repeats a message on a long loop. Oren wants all of it, start to end, in one sitting. |
 | THE REPEATER (Oren, from 20 relics) | DELIVER | NOBODY STANDS THERE | Deliver: a repeater to a relay room and wire it (5 seconds) | 200 | `repeater leave relay repeater 5` | Oren wants the relay rooms to talk to the north mast without anyone standing in them. |
 | THE MESSAGE (Oren, from 24 relics) | GUARD | KEEP IT SENDING | Guard: a relay room for 30 seconds while Oren's message goes out | 400 | `send escort relay 30` | Oren has a message he wants sent from the relay rooms, not the mast. He will not say to whom. |
+| THE SKY CAMERA (Sef, from 16 relics) | HOLD | TURN IT UP | Hold: a relay room for 10 seconds, turning a gun camera up for Sef | 200 | `sky hold relay 1 t10` | Sef has not been outside since he crossed from the east run. The relay rooms still feed the wall guns' sky cameras, and he asked to see what they see. |
+| THE NINTH NIGHT (Oren, from 28 relics) | HOLD | THE GATE PHONES | Hold: a relay room for 10 seconds, reading back its gate-phone log | 200 | `ninth_1 hold relay 1 t10` | The relay rooms logged every call from Carrow's inside phones in the first weeks. Oren wants the ninth night read back, and will not read it himself. |
+|  | DELIVER | ON THE HOOK | Deliver: the board's old handset to a relay room and hang it up (4 seconds) | 400 | `ninth_2 leave relay handset 4` | Oren has kept the board's old handset in a drawer since the ninth night. He wants it back on the line it came from, and has not said why. |
 
-Exit Four's recorder takes four slots of the bag, the manifest one, an impeller or a fan motor two. Thessa's cord and Kade's thread go in with you and take one; a filter cartridge or a relay repeater takes two, a splice kit one.
+Exit Four's recorder takes four slots of the bag, the manifest one, an impeller or a fan motor two. Thessa's cord, Juno's cord, Kade's thread and the board's old handset go in with you and take one, and no other crew's map shows them: they are favors, not cargo; a filter cartridge or a relay repeater takes two, a splice kit one. Carrow Savings' deed ledger takes two. An impeller carried for Nell's birth room, or a motor for Yeth's bench, is spoken for, and does not count toward Purifier 4 or Deck Four's fans.
 
 **What they say.** Each step has one line at launch (who asks) and one or two lines when it is done and you are out (what came of it). They are copied verbatim into `shared/lore.js`.
 
@@ -1163,6 +1173,34 @@ Exit Four's recorder takes four slots of the bag, the manifest one, an impeller 
     LOG: THE SHED MOTOR TURNED FOR THIRTY SECONDS. DECK FOUR WANTS IT.
     OREN: THE ROOM SENDS FOR THIRTY SECONDS. THE SEAL WILL HEAR IT. KEEP IT SENDING.
     LOG: THE RELAY ROOM SENT OREN'S MESSAGE. NO ANSWER YET.
+    BEA: JUNO SENT THIS FROM THE WEST WALL. A NAME IS TIED IN IT. THE OLD FRAME.
+    LOG: THESSA'S NAME IS TIED ON THE OLD FRAME NOW. A HUMAN KNOT, TIED WRONG.
+    IXIL: THE BANK KEPT THE NAMES OF WHO HOLDS THE HILLS. WE WILL USE THEM TO WRITE.
+    LOG: THE LEDGER BOUNDS EVERY HILL FARM BY A CREEK. IXIL ASKED EACH NAME TWICE.
+    IXIL: THE LETTER IS IN THE CAB. THE TRUCK TAKES IT TO NINE. IT IS PAPER ONLY.
+    LOG: NINE'S TRUCK CAME BACK TO THE WALL EMPTY. THE LETTER WAS NOT IN THE CAB.
+    IXIL: IT IS READ, OR IT IS BURNED. THE ANSWER IS FURTHER DOWN THE CORD.
+    SEF: THE WALL GUNS STILL WATCH THE SKY. TURN ONE CAMERA UP FOR ME. A WHILE.
+    LOG: SEF WATCHED THE SKY FEED THROUGH THE GLASS. THE EMBER CROSSED IT ONCE.
+    SEF: YOU ARE NOT NEITHER. ONE OF US RAISED YOU, AND FOUR OF THEM.
+    NELL: HALE SAYS YOU SEE TRUCKS THROUGH. SEE MINE THROUGH. I HAVE A GIRL DUE.
+    LOG: THE TRUCK REACHED THE NORTH BAY. NELL WROTE A NAME IN THE BOOK.
+    NELL: DOV SAYS THE BIRTH ROOM CAN WAIT FOR AN IMPELLER. IT CAN'T. BRING ME ONE.
+    LOG: DOV FITTED THE BIRTH ROOM'S IMPELLER HIMSELF. NELL WATCHED HIM DO IT.
+    NELL: THE BOOK HAS ONE BIRTH THAT ISN'T NINE'S. FIFTH YEAR. AT YOUR MAST.
+    IXIL: YETH WANTS A MOTOR TO OPEN IN FRONT OF THE CHILDREN. IT IS NOT FOR A FAN.
+    LOG: YETH OPENED THE MOTOR ON DECK FOUR. ILI HELD EVERY SCREW.
+    IXIL: YETH WANTS THE CHILDREN TO HEAR ONE RUN. KEEP IT RUNNING. KEEP THEM OFF.
+    LOG: DECK FOUR LISTENED TO A SHED MOTOR TURN FOR THIRTY SECONDS. ILI HUMMED IT.
+    OREN: THE RELAYS LOGGED THE GATE PHONES. READ ME THE NINTH NIGHT. ONLY THAT.
+    LOG: THE RELAY HAS ONE CALL FOR NIGHT +9. WEST GATE. ANSWERED AT THE MAST.
+    OREN: THE BOOK SAYS UNANSWERED, EVERY NIGHT. NOT THAT ONE.
+    OREN: TAKE IT IN. PUT IT ON THE HOOK. I WON'T BE PICKING IT UP AGAIN.
+    OREN: A WOMAN AT THE WEST GATE ASKED ME TO SEND THE LIFT.
+    OREN: I SAID THE ACT FORBADE IT. SHE SAID ALL RIGHT. THANK YOU. AND HUNG UP.
+    LOG: OREN ATE LAST. THEN HE WASHED UP FOR EVERYONE.
+
+**The story the contracts carry.** Most contracts are the work itself, taken again and again. A few are one person's errand, taken once, and each of those moves an arc under The long arc a step, in the archive's order: Juno answers the name in the wreck (12); Ixil writes to the hill families, and the letter goes to Nine and is not answered (16); Sef sees the sky, and tells the keeper what the keeper is (16); Nell's book gives up its one entry that is not Nine's (20); Yeth puts the air-plant craft in more hands than three rows (24), which is what the lot will cost the camp later; and Oren says what the logbook leaves out (28). None of them settles anything on the Never answered list: the letter's reader, how many the gates shut in, where Ines went, and who the keeper's father was all stay where they were.
 
 **Who gets the recorder.** When Exit Four's recorder comes out, the keeper chooses who gets it, and it cannot be undone.
 
