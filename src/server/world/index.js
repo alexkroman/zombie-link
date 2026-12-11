@@ -22,7 +22,7 @@ const { TICK, STEP: DT, EXTRACT, PAD_R, STACK, POCKET, SPEED, RAIDER_R, SLOTS, G
 const {
   BOT_LEAD, BOT_ACQUIRE, BOT_SPREAD, BOT_CALM, CALM, HUNT, CALM_BREAK, VS_HUMAN, CRATE_SALVAGE, DMG, SEAL_DMG,
   SEAL, WARDEN, GEAR_CHANCE, MAT_CHANCE, MOD_CHANCE, VAULT_SHARE, VAULT_TIME, VAULT_SALVAGE, VAULT_BIAS, BOT_GREED,
-  CRATE_AREA, STYLES, COVER_AT, PADS, BURNT, SQUAD, VIEW, DIRECTOR, AVOID, MEMORY, UTILITY,
+  CRATE_AREA, STYLES, COVER_AT, PADS, BURNT, RINGS, SQUAD, VIEW, DIRECTOR, AVOID, MEMORY, UTILITY,
 } = T;
 
 const HZ = Math.round(1 / DT);   // steps a second
@@ -320,7 +320,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       const st = STYLES[p.style];
       p.born = time;
       p.calm = time + rand(...BOT_CALM) * st.calm; p.calmAt = null; p.calmBy = null; p.calmProg = false; p.greed = rand(...BOT_GREED) * (st.greed || 1) * (0.6 + 0.4 * Math.min(1, (pr.day - 1) / 29));   // a new player leaves with less; a veteran trusts its kit to carry a full bag
-      p.life = rand(...T.BOT_LIFE); p.steerI = -1; p.drift = null; p.mem = null; p.actT = time; p.pad = null; p.hot = null; p.fleeTo = null;   // life: after this long in the city it heads for a pad, whatever it carries
+      p.life = rand(...T.BOT_LIFE); p.react = rand(...RINGS.react); p.steerI = -1; p.drift = null; p.mem = null; p.actT = time; p.pad = null; p.hot = null; p.fleeTo = null;   // life: after this long in the city it heads for a pad, whatever it carries
       Object.assign(p, { seen: null, hold: null, cover: null, camp: null, roam: null });
     }
     // your build's kit, with the gear you got out with last time in place of it (carried in: lost if you go down)
@@ -1454,23 +1454,38 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   }
   // ---------- context steering ----------
   // The last word on which way a bot moves. Its act says where it wants to go and the crowd bends that round everyone
-  // else (crowd.js): that's its interest. Off a path, a wall right there is its danger, per way, over STEER_N ways
-  // round: while its wish is clear it goes just that way; otherwise the most interesting of the clear ways, a little
-  // loyal to the way it went last (no flicking). It doesn't read shells or wind-ups: like a person, it gets out of one
-  // only if what it was doing anyway takes it out. In a fight it keeps shooting: the gun doesn't care which way the
+  // else (crowd.js): that's its interest. Danger is what would hurt it, per way, over STEER_N ways round: a shell ring
+  // it has noticed, where that way would take it by the time the shell lands, and off a path a wall right there. While
+  // its wish is safe it goes just that way; otherwise the most interesting of the least dangerous ways, a little loyal
+  // to the way it went last (no flicking). Standing in a ring, every way counts for something (the ones nearer its wish
+  // more), so it walks out even when it meant to stand still. Like a person it sees a ring a beat late (RINGS.react,
+  // later mid-fight). It doesn't read wound-up shots. In a fight it keeps shooting: the gun doesn't care which way the
   // legs go (botFire)
   const STEER_N = 16, DIRS = Array.from({ length: STEER_N }, (_, i) => ({ x: Math.cos(i / STEER_N * 2 * Math.PI), y: Math.sin(i / STEER_N * 2 * Math.PI) }));
-  const interest = new Float32Array(STEER_N), danger = new Float32Array(STEER_N);
-  const wallAt = (b, ux, uy) => inWall(b.x + ux * 26, b.y + uy * 26, RAIDER_R) ? 1 : 0;
+  const interest = new Float32Array(STEER_N), danger = new Float32Array(STEER_N), NONE = [];
+  const SHELL_PAD = RAIDER_R + 8;
+  const busy = b => b.act === 'fight' || b.act === 'flee';
+  const noticed = (b, k) => time - k.t0 >= b.react + (busy(b) ? RINGS.fight : 0);
+  const inRing = (k, pt) => dist2(pt, k) < (k.r + SHELL_PAD) ** 2 && !blocked(k, pt);   // (a wall between keeps it off, as in blast())
+  function hazardAt(b, ks, pace, ux, uy, walls) {
+    let dz = 0;
+    for (const k of ks) { const tt = clamp(k.t - time, 0.15, 0.9); if (inRing(k, { x: b.x + ux * pace * tt, y: b.y + uy * pace * tt })) dz += 1; }
+    if (walls && inWall(b.x + ux * 26, b.y + uy * 26, RAIDER_R)) dz += 0.5;
+    return dz;
+  }
   function steer(b) {
     const w = b.avoid || { x: b.dx, y: b.dy }, wm = Math.hypot(w.x, w.y);
-    if (wm < 0.01) { b.sdx = b.sdy = null; b.steerI = -1; return; }   // nothing wanted
-    if (b.path || !wallAt(b, w.x / wm, w.y / wm)) { b.sdx = w.x; b.sdy = w.y; b.steerI = -1; return; }   // its wish is clear: just that
+    const ks = strikes.length ? strikes.filter(k => k.own !== b && !sameCrew(k.own, b) && noticed(b, k) && k.t - time < 2.5 && dist2(b, k) < (k.r + 300) ** 2) : NONE;
+    const escape = ks.some(k => inRing(k, b));
+    if (!escape && wm < 0.01) { b.sdx = b.sdy = null; b.steerI = -1; return; }   // nothing wanted, nothing coming
+    const pace = moveStatsOf(b).base, walls = !b.path;
+    if (wm >= 0.01 && !hazardAt(b, ks, pace, w.x / wm, w.y / wm, walls)) { b.sdx = w.x; b.sdy = w.y; b.steerI = -1; return; }   // its wish is safe: just that
     let minD = Infinity;
     for (let i = 0; i < STEER_N; i++) {
       const d = DIRS[i];
-      interest[i] = Math.max(0, (d.x * w.x + d.y * w.y) / wm);
-      danger[i] = wallAt(b, d.x, d.y);
+      interest[i] = wm >= 0.01 ? Math.max(0, (d.x * w.x + d.y * w.y) / wm) : 0;
+      if (escape) interest[i] = 0.25 + 0.75 * interest[i];
+      danger[i] = hazardAt(b, ks, pace, d.x, d.y, walls || escape);
       if (danger[i] < minD) minD = danger[i];
     }
     let best = -1, bv = 0;
@@ -1480,8 +1495,9 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       const v = interest[i] + (off === 0 ? 0.08 : off === 1 ? 0.04 : 0);
       if (v > bv) { bv = v; best = i; }
     }
-    if (best < 0) { b.sdx = b.sdy = 0; b.steerI = -1; return; }   // the only clear ways lead back: hold here
-    b.sdx = DIRS[best].x * wm; b.sdy = DIRS[best].y * wm; b.steerI = best;
+    if (best < 0) { b.sdx = b.sdy = 0; b.steerI = -1; return; }   // the only safe ways lead back: hold here
+    const m = escape ? 1 : wm;
+    b.sdx = DIRS[best].x * m; b.sdy = DIRS[best].y * m; b.steerI = best;
   }
   function flee(b) {
     const f = foeIn(b);

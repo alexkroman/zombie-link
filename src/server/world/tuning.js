@@ -57,6 +57,8 @@ export const T = {
   SQUAD: { press: 0.45, flankA: 1.7, flanked: 1.1, runner: 700, cut: 150, hurt: 0.4 },
   // where the Seal hurt a bot it remembers for `memory` s, and loot within `wide` of there counts as up to `shun` units further off
   BURNT: { memory: 60, wide: 380, shun: 450 },
+  // a bot notices a shell's ring `react` s after it shows (its own, picked at launch), `fight` s later mid-fight, then walks out
+  RINGS: { react: [0.25, 0.6], fight: 0.45 },
   // personal space: sentries spawn at least `sentry` apart round a post and drift apart when closer; a moving bot steers
   // round another rig closer than `bot` that it isn't fighting (w: how hard, against its way at 1). Bodies alone only part at touching
   SPACE: { sentry: 80, pack: 40, w: 0.9 },   // pack: sentries holding the same post (a hound pack) keep this much
