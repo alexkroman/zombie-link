@@ -293,7 +293,7 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
       for (const b of Object.values(m.players)) {
         if (b.state !== 'in') { delete seen[b.id]; continue; }
         const h = (seen[b.id] ??= []); h.push({ x: b.x, y: b.y, act: b.act }); if (h.length > 7) h.shift();
-        const onPad = m.pads.some(d => Math.hypot(d.x - b.x, d.y - b.y) < G.PAD_R), busy = h.some(s => ['search', 'fight', 'camp'].includes(s.act)) || (h.slice(0, -1).every(s => s.act === 'contract') && b.job && b.job.contract && b.job.n > 0);   // (a contract to watch, hold, pull or tie: standing there for its seconds is the job; the newest sample may be the tick it set off again)
+        const onPad = m.pads.some(d => Math.hypot(d.x - b.x, d.y - b.y) < G.PAD_R), busy = h.some(s => ['search', 'fight', 'camp'].includes(s.act)) || (h.slice(0, -1).every(s => s.act === 'contract') && b.job && b.job.contract && b.job.n > 0);   // (a contract to watch, hold, pull, tie or guard: standing there for its seconds is the job; the newest sample may be the tick it set off again)
         if (b.state === 'in' && h.length === 7 && !onPad && !busy && h.every(s => Math.hypot(s.x - b.x, s.y - b.y) < 20)) stuck.push(`seed ${seed} ${b.name} @${m.time | 0}s ${b.act}`);
       }
     }
@@ -1407,11 +1407,29 @@ test('contracts: the hauler crosses the city; seeing it through pays, downing it
   const q = w.addPlayer('Q', false); w.input(q, 'launch', {}); w.update();
   C.hauler.nextT = w.time; w.update();
   assert.ok(C.hauler.on && w.marks.some(m => m.k === 'hauler'), 'a hauler sets off across the city');
-  for (let i = 0; i < 30 * 400 && C.hauler.on; i++) { Object.assign(p, { x: C.hauler.x + 60, y: C.hauler.y, dx: 0, dy: 0, hp: 100 }); Object.assign(q, { x: 1900, y: 1900, hp: 100 }); w.update(); }
-  assert.ok(!C.hauler.on && p.cmet && p.jobDone, 'staying near it to the far gate sees it through');
+  const by = () => { Object.assign(p, { x: C.hauler.x + 60, y: C.hauler.y, dx: 0, dy: 0, hp: 100 }); Object.assign(q, { x: 1900, y: 1900, hp: 100 }); w.update(); };
+  for (let i = 0; i < 30 * 20; i++) by();
+  assert.ok(C.hauler.on && !p.cmet && p.cp > 60 && p.cp < 70, 'guarding it counts toward the 30 seconds');
+  for (let i = 0; i < 30 * 11; i++) by();
+  assert.ok(p.cmet && p.jobDone, 'thirty seconds by it sees it through');
   C.hauler.nextT = w.time; w.update();
   const n = w.items.length;
   C.hurtHauler(C.hauler, 1e4, q);
   assert.ok(!C.hauler.on && w.items.length === n + 1 && w.events.some(e => e[0] === 'T' && e[1] === q.id), 'downing it spills salvage and tells the phone that did it (both buyers heard)');
+  w.dispose();
+});
+test('contracts: a guard by the hauler brings the Seal down on it, and a downed hauler starts the count over', () => {
+  const w = world({ seed: 33, withSeal: true }), C = w.contracts;
+  const p = w.addPlayer('P', false, [['job', { id: 'haul' }]]); w.input(p, 'launch', {}); w.update();
+  assert.ok(C.hauler.nextT - w.time <= 20, 'taking the job calls the next run soon');
+  C.hauler.nextT = w.time; w.update();
+  const h = C.hauler;
+  for (let i = 0; i < 30 * 25 && h.on; i++) { Object.assign(p, { x: h.x + 300, y: h.y, dx: 0, dy: 0, hp: 100, ar: 100 }); w.update(); }
+  assert.ok(w.sentries.some(s => s.raid === h), 'the Seal sends a pack at it');
+  assert.ok(h.hp < h.hpMax || !h.on, 'and the pack fires on it');
+  const was = p.cprog;
+  if (h.on) C.hurtHauler(h, 1e4, w.sentries.find(s => s.raid === h));
+  w.update();
+  assert.ok(!h.on && p.cprog === 0 && was > 0 && !p.cmet, 'it went down: the count starts over');
   w.dispose();
 });
