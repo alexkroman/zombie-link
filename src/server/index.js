@@ -79,8 +79,11 @@ async function main() {
   });
   // everyone joins the one world (a server runs WORLDS of them; past that it's full)
   gameServer.define('world', WorldRoom).sortBy({ clients: -1 });
+  // the city is up before the port opens: Render sends phones here as soon as it is open, and a phone that came while
+  // the world was still being built would make a second one (refused: FULL) or race this one
+  await matchMaker.onReady;   // (the Server above set it up)
+  for (let i = 0; i < (+process.env.WORLDS || 1); i++) await matchMaker.createRoom('world', {});
   await gameServer.listen(PORT);
-  for (let i = 0; i < (+process.env.WORLDS || 1); i++) await matchMaker.createRoom('world', {});   // the city is up before anyone asks for it
   console.log(`Braking Light running on http://localhost:${PORT}`);
 }
 
