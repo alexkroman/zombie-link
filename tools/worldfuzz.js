@@ -179,7 +179,7 @@ async function child({ seed, size, rigs, people, minutes }) {
     if (f.wander && g.time < f.wander.until) { dx = Math.cos(f.wander.a); dy = Math.sin(f.wander.a); }
     else if (goal && !stand) { const l = Math.hypot(goal.x - p.x, goal.y - p.y) || 1; dx = (goal.x - p.x) / l; dy = (goal.y - p.y) / l; }
     const a = foe ? Math.atan2(foe.y - p.y, foe.x - p.x) : 0;
-    guard('input move', () => g.input(p, 'input', { dx, dy, a, aiming: !!foe, f: !!foe, dash: !!foe && r() < 0.01 }));
+    guard('input move', () => g.input(p, 'input', { dx, dy, a, aiming: !!foe, f: !!foe }));
     if (i % 15 === 0) {   // take what's at its feet when it's better, now and then
       const it = g.items.find(t => (t.k === 'g' || t.k === 'd') && Math.hypot(t.x - p.x, t.y - p.y) < 30);
       if (it && r() < 0.5) send(p, 'equip', Z.Equip, { id: it.id, slot: it.k === 'd' ? Math.floor(r() * S.MOD_SLOTS) : undefined });

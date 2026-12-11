@@ -1,6 +1,6 @@
 // Danger on the navigation mesh: parts of the city a path would rather go round. Recast tags every walkable polygon
 // with an area (0, open ground, as built); here the polygons round a live sentry's post are tagged POST and those
-// where shells have been coming down or rigs have been downed lately HOT. A search filter puts a cost on each area,
+// where a flare is lit or rigs have been downed lately HOT. A search filter puts a cost on each area,
 // one filter per way of playing (a looter goes well round a post, a hunter barely), so a path is the cheapest way
 // there, not just the shortest. The crowd (crowd.js) follows paths with the same filters.
 export const AREA = { open: 0, post: 1, hot: 2 };

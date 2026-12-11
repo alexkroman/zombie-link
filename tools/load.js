@@ -63,7 +63,7 @@ async function phone(url) {
     if (++tick % 60 === 0) { const p = room.state.players && room.state.players.get(String(ph.me)); if (!p || p.s !== 'in') room.send('launch', {}); }
     if (Math.random() < 0.02) ph.walk += (Math.random() - 0.5) * 3;
     ph.aim += (Math.random() - 0.5) * 0.4;
-    const d = { dx: Math.cos(ph.walk), dy: Math.sin(ph.walk), a: ph.aim, aiming: true, f: Math.random() < 0.3, dash: false };
+    const d = { dx: Math.cos(ph.walk), dy: Math.sin(ph.walk), a: ph.aim, aiming: true, f: Math.random() < 0.3 };
     if (inp) { Object.assign(inp.data, d); inp.send(); }
   }, 1000 / 30);
   room.send('launch', {});

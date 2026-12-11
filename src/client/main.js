@@ -253,11 +253,6 @@ const DEAD = 0.15;
 // your trigger, sent with each step (a tap is one step's pull); the phone runs the server's cooldown on the same
 // steps, so it knows which steps a shot's recoil slows (see S.RECOIL)
 let pull = false, cool = 0, recoilN = 0;
-let dashQueued = 0, dashN = 0, dashCd = 0, dashDx = 0, dashDy = 0;   // step-counted dash prediction, mirroring game.js
-// a dash pressed a moment too early (still cooling down, mid-dash) isn't lost: it's kept this long (ms) and goes the
-// step it can. dashQueued is when it was pressed (0: not pressed)
-const DASH_BUFFER = 150;
-let dashAim = null;   // which way the queued dash goes, if it was given one (a flick, toward the mouse): {x, y}, or null for the stick's way
 // the move stick isn't sent raw: what's sent ramps toward it a few steps, so a rig gets going, turns and stops with a
 // little weight. It's the sent input that ramps, so the server and the phone's prediction move it alike
 const MOVE_RAMP = { up: 0.4, stop: 0.5, turn: 0.3 };   // most the sent stick changes in a step: starting, stopping, plus this much more turning hard
@@ -292,7 +287,7 @@ const isMobile = () => TOUCH || document.documentElement.clientWidth <= 768;
 if (TOUCH) document.body.classList.add('touch');
 const syncHints = () => {
   const ch = document.getElementById('ctrl-hint');
-  if (ch) ch.textContent = TOUCH ? 'Left thumb moves: flick it to dash. Right thumb aims, and the gun fires on a lock. Stand by crates to loot, hold a green pad to get out.' : 'WASD moves, Space dashes (right-click dashes toward the mouse), the mouse aims. Stand by crates to loot (E equips), hold a green pad to get out.';
+  if (ch) ch.textContent = TOUCH ? 'Left thumb moves. Right thumb aims, and the gun fires on a lock. Stand by crates to loot, hold a green pad to get out.' : 'WASD moves, the mouse aims. Stand by crates to loot (E equips), hold a green pad to get out.';
 };
 syncHints();
 addEventListener('resize', syncHints);
@@ -308,10 +303,6 @@ function bindInput(canvas) {
       aimA = Math.atan2(e.clientY - selfAt.y, e.clientX - selfAt.x);
     });
     canvas.addEventListener('pointerdown', e => {
-      if (room && e.button === 2) {   // right-click: dash toward the mouse
-        const dx = e.clientX - selfAt.x, dy = e.clientY - selfAt.y, l = Math.hypot(dx, dy);
-        dashQueued = performance.now(); dashAim = l > 4 ? { x: dx / l, y: dy / l } : null; return;
-      }
       if (!room || e.button !== 0) return;
       mouseAim = true; mousePos.x = e.clientX; mousePos.y = e.clientY; mousePos.has = true;
       aimA = Math.atan2(e.clientY - selfAt.y, e.clientX - selfAt.x);
@@ -320,13 +311,12 @@ function bindInput(canvas) {
     addEventListener('pointerup', e => { if (e.button === 0) mouseFire = false; });
   }
   // keys by where they are on the keyboard (e.code), so a modifier (shift, option) or another layout never leaves one
-  // stuck down: WASD or the arrows walk, Space / Shift dashes
+  // stuck down: WASD or the arrows walk
   const DIRS = { KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' };
   const keyInput = () => { mv.dx = (keys.r ? 1 : 0) - (keys.l ? 1 : 0); mv.dy = (keys.d ? 1 : 0) - (keys.u ? 1 : 0); };
-  const releaseAll = () => { for (const k in keys) keys[k] = 0; dashQueued = false; mouseFire = false; keyInput(); };
+  const releaseAll = () => { for (const k in keys) keys[k] = 0; mouseFire = false; keyInput(); };
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || e.metaKey) return;   // ⌘-shortcuts are the browser's (and a Mac sends no key-up under ⌘)
-    if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') { e.preventDefault(); if (!e.repeat) { dashQueued = performance.now(); dashAim = null; } return; }
     const d = DIRS[e.code]; if (!d) return;
     e.preventDefault(); keys[e.code] = 1; keys[d] = 1; keyInput();
   });
@@ -362,9 +352,7 @@ function predictSelf() {   // once your drone is in the state, its movement runs
     step: (ctx, state, cmd) => {
       const p = meState(); if (!p || p.s !== 'in' || !phys) return;
       const half = room.state.size / 2;
-      let r = cmd.dashing
-        ? S.moveDrone(phys, myCol, state.x, state.y, cmd.ddx, cmd.ddy, S.DASH.speed, ctx.dt, half)
-        : S.moveDrone(phys, myCol, state.x, state.y, cmd.dx, cmd.dy, S.speedOf(p, p.stim, cmd.s, { tiers: { weapon: p.wt, armor: p.at, gadget: p.gt }, rigMods: activeRigMods, build: p.build }), ctx.dt, half);
+      let r = S.moveDrone(phys, myCol, state.x, state.y, cmd.dx, cmd.dy, S.speedOf(p, p.stim, cmd.s, { tiers: { weapon: p.wt, armor: p.at, gadget: p.gt }, rigMods: activeRigMods, build: p.build }), ctx.dt, half);
       // then out of any drone it now overlaps, as the server does (other drones at their latest server positions)
       room.state.players.forEach(o => { if (o !== p && o.s === 'in') r = S.pushApart(phys, myCol, r, o, ctx.dt, half); });
       state.x = r.x; state.y = r.y;
@@ -387,28 +375,19 @@ function sendSteps(scene) {   // one input per fixed step that's due
   const n = predict.tick(performance.now()), self = meState();
   const W = stepWeaponFor(self);
   const mk = self ? `${self.weapon}:${self.wt || 1}|${self.mods || ''}` : '';
-  if (!self || self.s !== 'in') { dashQueued = 0; dashN = 0; dashCd = 0; mvS.x = mvS.y = 0; }
-  // a shot's or dash's effects draw from where your drone is shown, so they wait until the frame's inputs are sent:
+  if (!self || self.s !== 'in') { mvS.x = mvS.y = 0; }
+  // a shot's effects draw from where your drone is shown, so they wait until the frame's inputs are sent:
   // a shown position read between predict.tick() and the sends is one step stale (Colyseus warns about it)
   const fx = [];
   for (let i = 0; i < n; i++) {
     const f = autoFire || mouseFire, slowed = recoilN > 0; recoilN--;
-    if (dashQueued && performance.now() - dashQueued > DASH_BUFFER) { dashQueued = 0; dashAim = null; }
-    const wantDash = !!dashQueued && !!self && self.s === 'in' && dashN <= 0 && dashCd <= 0;
-    if (wantDash) {
-      dashQueued = 0;
-      const dir = dashAim || S.dashDir(mv.dx, mv.dy, facing()); dashAim = null;
-      dashDx = dir.x; dashDy = dir.y; dashN = S.DASH.steps; dashCd = S.DASH.cd;
-      if (scene && scene.U) { const dx = dashDx, dy = dashDy; fx.push(() => scene.onLocalDash(self, dx, dy)); }
-    }
-    const dashing = dashN > 0;
     {   // ramp the sent stick toward the real one
       const tl = Math.hypot(mv.dx, mv.dy), cl = Math.hypot(mvS.x, mvS.y);
       const turn = tl > 0.01 && cl > 0.01 ? (1 - (mv.dx * mvS.x + mv.dy * mvS.y) / (tl * cl)) / 2 : 0;   // 0 the same way, 1 straight back
       const maxD = tl < 0.01 ? MOVE_RAMP.stop : MOVE_RAMP.up + MOVE_RAMP.turn * turn;
       let ddx = mv.dx - mvS.x, ddy = mv.dy - mvS.y; const dl = Math.hypot(ddx, ddy);
       if (dl > maxD) { ddx *= maxD / dl; ddy *= maxD / dl; }
-      if (scene && scene.U && self && self.s === 'in' && !dashing && cl > 0.7 && (tl < 0.01 || turn > 0.6) && performance.now() - skidT > 220) {   // a hard stop or turn kicks up dust
+      if (scene && scene.U && self && self.s === 'in' && cl > 0.7 && (tl < 0.01 || turn > 0.6) && performance.now() - skidT > 220) {   // a hard stop or turn kicks up dust
         skidT = performance.now(); fx.push(() => scene.skid(self, mvS.x, mvS.y));
       }
       mvS.x += ddx; mvS.y += ddy; if (Math.hypot(mvS.x, mvS.y) < 0.02) mvS.x = mvS.y = 0;
@@ -424,10 +403,8 @@ function sendSteps(scene) {   // one input per fixed step that's due
         if (scene && scene.U) { const left = mag.ammo; fx.push(() => scene.onLocalShot(self, W, left)); }
       }
     }
-    Object.assign(moveInput.data, { dx: mvS.x, dy: mvS.y, a: aimA ?? 0, aiming: aimA !== null, f, s: slowed, dash: wantDash, dashing, ddx: dashDx, ddy: dashDy });
+    Object.assign(moveInput.data, { dx: mvS.x, dy: mvS.y, a: aimA ?? 0, aiming: aimA !== null, f, s: slowed });
     moveInput.send();
-    if (dashN > 0) dashN--;
-    if (dashCd > 0) dashCd--;
   }
   for (const f of fx) f();
 }
@@ -1109,7 +1086,7 @@ const FX = {
   ar: [['#e0f4ff', '#7ab8ff', '#3da0ff'], 48, 0.28, 1], cr: [['#ffffff', '#ffe870', '#ffb830'], 52, 0.3, 1],
   c: [['#ffffff', '#bfe0ff', '#7ab8ff'], 90, 0.35, 1],
   x: [['#c03028', '#6a1a14', '#3a2a20', '#8a7a5c'], 30, 0.7, 2],
-  stim: [['#ffd23f'], 2, 0.3, 1], dash: [['#7fe0ff', '#bfe8ff', '#d8d0c0'], 35, 0.22, 1],
+  stim: [['#ffd23f'], 2, 0.3, 1],
   sp: [['#fff4c0', '#ffd27a', '#ff9a3a'], 70, 0.2, 1],   // sparks off a wall
   dust: [['#8a7a5c', '#6a5e48', '#a89878'], 18, 0.35, 1],
   smoke: [['#4a4440', '#5a544c', '#3a3430'], 6, 0.5, 2],
@@ -1136,9 +1113,9 @@ class Battle {
     this.groundPat = this.ctx.createPattern(groundCanvas(), 'repeat');
     this.wallU = 0; this.wallGrid = null; this.wallPics = new Map(); this.decorChunks = new Map(); this.miniBg = null;
     this.camX = 0; this.camY = 0; this.camSet = false; this.now = performance.now(); this.lastT = this.now;
-    this.seen = {}; this.shots = []; this.rings = []; this.decals = []; this.casings = []; this.ghosts = [];
-    this.parts = []; this.floaters = []; this.predShots = []; this.localDashT = -1e9;
-    this.lastGhost = {}; this.flashT = {}; this.leadX = 0; this.leadY = 0;
+    this.seen = {}; this.shots = []; this.rings = []; this.decals = []; this.casings = [];
+    this.parts = []; this.floaters = []; this.predShots = [];
+    this.flashT = {}; this.leadX = 0; this.leadY = 0;
     this.lastShot = {}; this.marks = []; this.wasRl = false; this.rlWep = ''; this.hudKey = '';
     this.cutT = -1e9; this.cutLen = 1; this.cutLabel = ''; this.cutPow = 0; this.prevS = '';
     this.kickT = -1e9; this.kickX = 0; this.kickY = 0; this.kickLen = 1; this.hurtT = -1e9;
@@ -1220,15 +1197,6 @@ class Battle {
     this.puffs.push({ x: x + Math.cos(a) * 10 * this.U, y: y + Math.sin(a) * 10 * this.U - 3 * this.U, t0: this.now, n: 0 });
     if (this.puffs.length > 12) this.puffs.shift();
   }
-  onLocalDash(self, dx, dy) {
-    buzz(10);
-    const sp = shown(self);
-    this.localDashT = this.now;
-    this.burst('dash', sp.x / this.U, sp.y / this.U - 2, 8);
-    sfx(self.side === 'visitor' ? 'vdash' : 'dash', 0.7, 0.95 + Math.random() * 0.1);
-    this.kick(-dx, -dy, 1.5, 110);
-    this.shake(0.12, 0.4);
-  }
   updateLock() {
     if (!room || !room.state || !room.state.players || !me || !predict) { autoFire = false; this.lock = null; return; }
     const st = room.state, self = st.players.get(String(me));
@@ -1256,7 +1224,7 @@ class Battle {
 
   onWalls(ws) {
     walls = ws || [];
-    this.wallU = 0; this.shots = []; this.decals = []; this.casings = []; this.ghosts = []; this.parts = [];
+    this.wallU = 0; this.shots = []; this.decals = []; this.casings = []; this.parts = [];
   }
 
   onEvents(evs) {
@@ -1334,7 +1302,6 @@ class Battle {
             if (n >= 3 || crit) this.slowMo();
             if (n >= 3) this.flashScreen('#fff4e0', 70, 0.22);
             if (n >= 2) this.floater(STREAK[n] + (this.streakN > n ? ` x${this.streakN}` : ''), n >= 4 ? '#ff5a3a' : '#ffd23f');
-            if (dashCd > 0) { dashCd = 0; const m = meState(); if (m) { this.shockwave(m.x, m.y, '#3ddbd9', 14); sfx('dash', 0.3, 1.7); } }   // (the server gave it back too: see onKillPerks)
           }
         }
         if (crack) {
@@ -1366,13 +1333,7 @@ class Battle {
         } else if (sub === 2) { (this.shells ||= []).push({ x, y, r: e[5], t0: now, t1: now + e[4] * 100, drop: true }); }
         else if (sub === 3 && this.flaring) { delete this.flaring[e[4]]; if (near(x, y)) this.floater('FLARE STOPPED', '#e8b830'); }
       } else if (k === 'w') this.burst('w', x / U, y / U - 4, 2);
-      else if (k === 'D') {
-        const who = e[3], p = room.state.players.get(String(who));
-        if (who === me && now - this.localDashT < 350) continue;
-        this.burst('dash', x / U, y / U - 2, 8);
-        if (near(x, y)) sfx(p && p.side === 'visitor' ? 'vdash' : 'dash', who === me ? 0.7 : 0.35);
-        if (who === me) this.kick(-dashDx, -dashDy, 1.5, 110);
-      } else if (k === 'X') {
+      else if (k === 'X') {
         const boss = !!e[5];
         const kq = room.state.players.get(String(e[3])), ka = kq ? Math.atan2(y - kq.y, x - kq.x) : Math.random() * Math.PI * 2;
         this.burst('x', x / U, y / U - 4, boss ? 34 : 20, ka, 1.1); this.splat(x, y, boss ? 12 : 6, boss ? 24 : 16); this.decals.push({ x, y, k: 'w' });
@@ -1723,7 +1684,7 @@ class Battle {
     }
     if (this.prevS === 'in' && self.s !== 'in') this.leftT = now;
     if (this.prevS === 'in' && self.s === 'dead') { this.cut(0.9, '', 1); sfx('lost'); }
-    if (this.prevS && this.prevS !== 'in' && self.s === 'in') { this.cut(0.45, 'FEED ONLINE', 0.8); launching = false; mag.of = ''; dashN = 0; dashCd = 0; dashQueued = 0; mvS.x = mvS.y = 0; payout = null; this.pocket = ''; this.wasRl = false; this.rlWep = self.weapon; }
+    if (this.prevS && this.prevS !== 'in' && self.s === 'in') { this.cut(0.45, 'FEED ONLINE', 0.8); launching = false; mag.of = ''; mvS.x = mvS.y = 0; payout = null; this.pocket = ''; this.wasRl = false; this.rlWep = self.weapon; }
     this.prevS = self.s;
     if (self.s === 'in') {
       if (this.wasRl && !self.rl && this.rlWep === self.weapon) sfx('reloadDone', 0.7);
@@ -1812,7 +1773,7 @@ class Battle {
     });
     this.pickups(st, sp, self, now, c, drawSpr);
 
-    // Y-sorted walls, crates, dash afterimages, raiders & sentries
+    // Y-sorted walls, crates, raiders & sentries
     const sortables = [];
     this.wallsIn(vx0, vy0, vx1, vy1, wl => { const o = this.wallPic(wl, U); sortables.push({ y: o.depth, fn: () => c.drawImage(o.c, o.x, o.y) }); });
     st.crates.forEach(cr => {
@@ -1855,19 +1816,16 @@ class Battle {
       else if (m.k === 'cargo' && m.v !== me) tag([X, Y - 30, `CARRYING ${m.n}`, '#7fe0ff']);
     }
     this.markTags = tagList;
-    this.ghosts = this.ghosts.filter(g => now - g.t0 < 160);
-    for (const g of this.ghosts) sortables.push({ y: g.depth - 0.05, fn: () => drawSpr(g.spr, g.X, g.Y, 0.35 * (1 - (now - g.t0) / 160)) });
     for (const p of players) if (p.s === 'in') {
       const s = pos(p), sv = this.shoveAt(p.id, now), X = Math.round(s.rx / U) + (sv ? sv.x : 0), Y = Math.round(s.ry / U) + (sv ? sv.y : 0);
       if (p.stim && Math.random() < 0.6) this.burst('stim', X + (Math.random() - 0.5) * 4, Y - 2, 1);
-      const isDashing = p.id === me ? dashN > 0 : p.dash, aim = p.id === me ? facing() : p.aim;
-      const moving = now - s.moving < 150, frame = isDashing ? 1 : moving ? 1 + (Math.floor(s.walk / 9) % 4) : 0;
+      const aim = p.id === me ? facing() : p.aim;
+      const moving = now - s.moving < 150, frame = moving ? 1 + (Math.floor(s.walk / 9) % 4) : 0;
       const flip = moving ? (Math.abs(s.vx) > 0.05 ? s.vx < 0 : !!s.flip) : Math.cos(aim) < 0; s.flip = flip;
       const back = moving && s.vy < 0 && Math.abs(s.vy) > Math.abs(s.vx) * 1.2, gunBehind = back ? Math.sin(aim) > 0 : Math.sin(aim) < 0;
       const bob = p.side !== 'visitor' && (frame === 2 || frame === 4) ? 1 : 0;
       fillR(c, X - 4, Y + 3, 9, 2, '#000', 0.5);
       const spr = raiderSpr(p.color, frame, flip, p.hurt || now - (this.flashT[p.id] ?? -1e9) < 90, false, p.side === 'visitor', back);
-      if (isDashing && now - (this.lastGhost[p.id] || 0) >= 25) { this.lastGhost[p.id] = now; this.ghosts.push({ spr, X, Y: Y + 4 - bob, depth: s.ry / U, t0: now }); }
       const heavy = (SHAKE[p.weapon] || 1) >= 4, shotAgo = now - (this.lastShot[p.id] ?? -1e9);
       const rk = heavy ? (shotAgo < 70 ? 3 : shotAgo < 140 ? 2 : shotAgo < 200 ? 1 : 0) : (shotAgo < 50 ? 2 : shotAgo < 100 ? 1 : 0);
       const hot = now - (this.heat[p.id] ?? -1e9), hotK = hot < 450 ? 1 - hot / 450 : 0;
@@ -2096,8 +2054,6 @@ class Battle {
       fillR(c, X - 6, Y - 15, Math.max(1, Math.round(13 * p.hp / 100)), 2, p.hp < 30 && blink ? '#ff8a8a' : '#d8232e');
       if (p.ar) fillR(c, X - 6, Y - 15, Math.max(1, Math.round(13 * p.ar / 100)), 1, '#7ab8ff');
       if (p.id === me && p.rl) { fillR(c, X - 7, Y + 2, 15, 3, '#0b0a08'); fillR(c, X - 6, Y + 3, Math.max(1, Math.round(13 * p.rl / 100)), 1, '#e8dcc0'); }
-      const myDashPct = p.id === me ? (dashCd > 0 ? Math.max(1, Math.round(100 * (1 - dashCd / S.DASH.cd))) : p.dashCd) : 0;
-      if (myDashPct) { const dy = p.rl ? Y + 6 : Y + 2; fillR(c, X - 7, dy, 15, 3, '#0b0a08'); fillR(c, X - 6, dy + 1, Math.max(1, Math.round(13 * myDashPct / 100)), 1, '#3ddbd9'); }
       if (p.cp > 0) {   // a contract's action under way (watching, holding a relay, tying the cord): a ring of its own colour
         c.fillStyle = '#7fe0ff';
         for (let i = 0; i < 24 * p.cp / 100; i++) { const a = -Math.PI / 2 + (i / 24) * Math.PI * 2; c.fillRect(Math.round(X + Math.cos(a) * 12), Math.round(Y - 2 + Math.sin(a) * 12), 1, 1); }
@@ -2288,12 +2244,11 @@ class Battle {
     const keepNews = f => pref.feedAll || [...mine].some(n => n && f.includes(n)) || /EVACUAT|CLOSED/.test(f);
     const feed = [...st.feed.toArray().filter(keepNews), ...this.news.map(n => n.text).filter(f => pref.feedAll || !/: (BARRAGE ARMED|LOCKDOWN)$/.test(f))].slice(live ? -4 : -2);
     const cutShow = !linkDown && now - this.cutT < this.cutLen && this.cutLabel ? this.cutLabel : '';
-    const dashF = dashCd > 0 ? 1 - dashCd / S.DASH.cd : (self.dashCd ? self.dashCd / 100 : 1);
-    const dashBucket = Math.round(dashF * 20), crack = now - this.crackT < 500 && blink;
+    const crack = now - this.crackT < 500 && blink;
     const pad = live ? nearestPad(st, self) : null;
     const key = [st.alive, st.people, self.s, self.hp, self.ar, self.ammo, self.rl, self.kills, self.score,
       self.salvage, self.cores, self.relics, self.mats, self.ext, self.weapon, self.armor, self.gadget, self.mods, self.wt, self.at, self.gt,
-      dashBucket, crack, blink, feed.join('|'), linkDown, updating, st.evac, st.closed, cutShow, jobDone, stash, archive.length,
+      crack, blink, feed.join('|'), linkDown, updating, st.evac, st.closed, cutShow, jobDone, stash, archive.length,
       pad ? `${pad.open}${pad.call}${pad.in}${Math.round(Math.hypot(pad.x - self.x, pad.y - self.y) / 100)}` : '', this.pocket, pref.feedAll, toast ? toast.text : ''].join(';');
     if (key === this.hudKey) return;
     this.hudKey = key;
@@ -2339,7 +2294,6 @@ class Battle {
             <div class="bars">
               <div class="bar ${crack ? 'crack' : ''}"><i style="width:${self.hp}%;background:${self.hp < 30 && blink ? '#ff8a8a' : '#d8232e'}"></i></div>
               ${self.ar ? html`<div class="bar ar"><i style="width:${Math.min(100, self.ar)}%"></i></div>` : nothing}
-              <div class="bar ds ${dashF >= 1 ? 'ok' : ''}"><i style="width:${Math.round(dashF * 100)}%"></i></div>
             </div>
             <span style="color:${self.hp < 30 && blink ? '#ff8a8a' : '#f0ece0'}">${self.hp}${self.ar ? html` <span style="color:#7ab8ff">+${self.ar}</span>` : nothing}</span>
           </div>
@@ -2380,8 +2334,7 @@ class Battle {
 
 // ---------- the sticks: floating nipplejs virtual joysticks (mobile only) ----------
 // each half of the lower screen is a zone: a stick appears where the thumb lands and follows it past its edge. A ghost
-// ring marks the resting spot (stickAt). There's no dash button: a flick of the move stick dashes, so the right thumb
-// never leaves the aim (and the gun never stops) to dash
+// ring marks the resting spot (stickAt)
 const STICK_R = 56, STICK_IN = 24, STICK_UP = 40;
 const stickAt = (w, h) => {
   const lx = STICK_IN + STICK_R, rx = w - STICK_IN - STICK_R, y = h - STICK_UP - STICK_R;
@@ -2391,10 +2344,6 @@ const stickAt = (w, h) => {
 // way (a thumb resting on a phone stick sits at 50-70% without meaning to walk slow)
 const MOVE_CURVE = { dead: 0.08, creep: 0.35, run: 0.55 };
 const runCurve = f => f < MOVE_CURVE.dead ? 0 : f >= MOVE_CURVE.run ? 1 : MOVE_CURVE.creep + (1 - MOVE_CURVE.creep) * (f - MOVE_CURVE.dead) / (MOVE_CURVE.run - MOVE_CURVE.dead);
-// a flick dashes: a quick tap pushed hard and let go (tapMs, past tapHi), or, held, a snap out, back through the
-// middle and out again (hi to under lo to hi, each within ms): the way you snap a stick to dodge. Starting to walk
-// (a fresh touch pushed out and held) never dashes
-const FLICK = { lo: 0.35, hi: 0.9, ms: 130, tapMs: 200, tapHi: 0.85 };
 // the aim follows the thumb at once when it's pushed far, and smooths when it's barely past the dead zone (where a
 // small wobble of the thumb is a big swing of the angle)
 const AIM_SMOOTH = { slow: 12, fast: 60, full: 0.6 };   // per-second rates at the dead zone and at `full` push
@@ -2410,31 +2359,13 @@ class Sticks {
     this.move = mk(this.lEl, '#e8b830');
     // a thumb resting on the aim stick (not pushed yet) aims the way you're walking, and follows as you turn
     const aimAhead = () => { aimA = S.faceOf(mv.dx, mv.dy, aimA ?? facing()); };
-    // (a held stick sends nothing, so a snap is timed from the thumb starting to leave the edge: phase hi -> leaving
-    // (departT) -> back (through the middle by lowT) -> out again)
-    const fl = { t0: 0, phase: '', departT: 0, lowT: 0, peak: 0, peakA: 0 };
-    const flickDash = a => {
-      const self = meState(); if (!self || self.s !== 'in') return;
-      dashQueued = performance.now(); dashAim = { x: Math.cos(a), y: Math.sin(a) };
-    };
-    this.move.on('start', () => { Object.assign(fl, { t0: performance.now(), phase: '', peak: 0, peakA: 0 }); this.lEl.classList.add('active'); });
+    this.move.on('start', () => { this.lEl.classList.add('active'); });
     this.move.on('move', ({ data: d }) => {   // nipplejs 1.x hands one {type, target, data} event
-      const raw = Math.min(1, d.force || 0), a = Math.atan2(-Math.sin(d.angle.radian), Math.cos(d.angle.radian)), f = runCurve(raw), t = performance.now();
+      const raw = Math.min(1, d.force || 0), a = Math.atan2(-Math.sin(d.angle.radian), Math.cos(d.angle.radian)), f = runCurve(raw);
       mv.dx = Math.cos(a) * f; mv.dy = Math.sin(a) * f;
-      if (raw >= FLICK.hi) {
-        if (fl.phase === 'back' && t - fl.lowT <= FLICK.ms) { fl.phase = ''; flickDash(a); }   // out, through the middle, out again
-        else fl.phase = 'hi';
-      } else {
-        if (fl.phase === 'hi') { fl.phase = 'leaving'; fl.departT = t; }
-        if (raw < FLICK.lo && fl.phase === 'leaving') {
-          if (t - fl.departT <= FLICK.ms) { fl.phase = 'back'; fl.lowT = t; } else fl.phase = '';
-        }
-      }
-      if (raw >= fl.peak) { fl.peak = raw; fl.peakA = a; }
       if (this.resting) aimAhead();
     });
     this.move.on('end', () => {
-      if (performance.now() - fl.t0 < FLICK.tapMs && fl.peak >= FLICK.tapHi) flickDash(fl.peakA);
       mv.dx = mv.dy = 0; this.lEl.classList.remove('active');
     });
     this.aim = mk(this.rEl, '#ff5a3a');
@@ -2477,7 +2408,7 @@ class Sticks {
     if (this.visible !== on) {
       this.visible = on; sticksEl.style.display = on ? 'block' : 'none';
       if (on) this.place();
-      else { mv.dx = mv.dy = 0; aimA = null; aiming = false; this.resting = false; autoFire = false; dashQueued = 0; dashAim = null; this.keepT = 0; this.aimRaw = null; this.rlKey = ''; this.lEl.classList.remove('active'); this.rEl.classList.remove('active'); }
+      else { mv.dx = mv.dy = 0; aimA = null; aiming = false; this.resting = false; autoFire = false; this.keepT = 0; this.aimRaw = null; this.rlKey = ''; this.lEl.classList.remove('active'); this.rEl.classList.remove('active'); }
     }
     if (!on) return;
     const t = performance.now(), dt = Math.min(0.05, Math.max(0, (t - (this.lastT || t)) / 1000)); this.lastT = t;

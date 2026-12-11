@@ -60,7 +60,7 @@ function placeFighter(g, p, kit, plate, x, y, aim) {
     bounty: 0, sentriesDowned: 0, stimT: 0, stimCd: 0, offer: null,
     cool: 0, acq: 0, tgt: null, foe: null, goal: null, path: null,
     hurtT: -9, hitT: -9, shotT: -9, aim, face: aim, aimA: null, trig: false, pull: false,
-    lock: null, recoilN: 0, dashN: 0, dashCd: 0, _wKey: '', hitBy: {}, killer: '', killerId: 0, magOf: null, reloadT: 0, log: null,
+    lock: null, recoilN: 0, _wKey: '', hitBy: {}, killer: '', killerId: 0, magOf: null, reloadT: 0, log: null,
   });
   p.ar = G.armorOf(p);
   if (!p.col) p.col = S.addDrone(g.phys, x, y, p);

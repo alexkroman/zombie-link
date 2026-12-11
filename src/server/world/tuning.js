@@ -43,22 +43,20 @@ export const T = {
   // person: a bot drawn to another is a fight, and each costs a run, so a bot-only city sends company more sparingly)
   DIRECTOR: { peak: 0.6, calm: 0.25, hush: 0.35, drain: 0.05, quiet: 4, lonely: 25, send: [500, 3000], drift: 45, pull: 0.8, met: 350, bots: 60 },
   // danger on the navigation mesh (navareas.js): the ground within `postR` of a live sentry's post, and within `hotR` of
-  // where a rig went down (for `downed` s) or a shell's coming (until `shelled` s after it lands), costs this much per
+  // where a rig went down (for `downed` s), costs this much per
   // unit to path across, against open ground's 1, by way of playing (job: a bot out to down sentries)
-  AVOID: { postR: 240, hotR: 140, downed: 20, shelled: 3,
+  AVOID: { postR: 240, hotR: 140, downed: 20,
     costs: { hunter: { post: 1.6, hot: 1.2 }, looter: { post: 4, hot: 5 }, camper: { post: 3, hot: 3 }, job: { post: 1, hot: 2 } } },
   // a bot's memory (what it has seen or heard): a rig's record fades after `rig` s, a sentry's after `sentry`; within
   // `near` and the last `wary` s it counts as a threat (a fresher one more); loot within `post` of a sentry it has seen
-  // counts as `postShun` x DODGE.shun further off
+  // counts as `postShun` x BURNT.shun further off
   MEMORY: { rig: 12, sentry: 60, near: 380, wary: 6, post: 220, postShun: 0.5 },
   // a bot's choices (utility scoring): the act it's doing scores `loyal` more, and `fresh` more again for its first
   // `commit` seconds (so it sees a choice through a moment before changing its mind)
   UTILITY: { loyal: 0.08, fresh: 0.2, commit: { flee: 1.5, extract: 2.5, fight: 0.8, hunt: 1.5, camp: 2 } },
   SQUAD: { press: 0.45, flankA: 1.7, flanked: 1.1, runner: 700, cut: 150, hurt: 0.4 },
-  DODGE: { miss: 0.15, fightMiss: 3, fightReact: 0.45, memory: 60, wide: 380, shun: 450 },
-  // bots and shells: the share of rings a bot never sees (x1.5 for a new player, x0.5 a veteran; x fightMiss mid-fight),
-  // and how much later it sees one mid-fight; where the Seal hurt it it remembers for `memory` s, and loot within `wide`
-  // of there counts as up to `shun` units further off
+  // where the Seal hurt a bot it remembers for `memory` s, and loot within `wide` of there counts as up to `shun` units further off
+  BURNT: { memory: 60, wide: 380, shun: 450 },
   // personal space: sentries spawn at least `sentry` apart round a post and drift apart when closer; a moving bot steers
   // round another rig closer than `bot` that it isn't fighting (w: how hard, against its way at 1). Bodies alone only part at touching
   SPACE: { sentry: 80, pack: 40, w: 0.9 },   // pack: sentries holding the same post (a hound pack) keep this much
@@ -69,7 +67,8 @@ export const T = {
   COVER: [240, 5],
   VAULT_SHARE: 0.065, VAULT_TIME: 4, VAULT_SALVAGE: [26, 52], VAULT_BIAS: 0.5,
   DMG: 4,               // every rig's gun hits this many times its table damage (fights land near Destiny's and Marathon's pace)
-  SEAL_DMG: 3,          // the Seal's guns and shells: kept apart, so faster rig fights don't make a sentry a one-shot (a lancer's bolt is 22 x this)
+  SEAL_DMG: 2.6,        // the Seal's guns and shells: kept apart, so faster rig fights don't make a sentry a one-shot (a lancer's bolt is 22 x this).
+                        // (Lower since the dash went: nobody can burst out of a ring or a beam any more)
   BOT_GREED: [1350, 1800],
   BOT_CONTRACT: 0.15,   // how often a bot takes a contract step instead of one of the three bounties (each step weighs this much against a bounty's 1)
   SEAL: { per: 0.7, hp: 280, speed: 0.62, patrol: 0.6, sight: 300, hear: 650, vault: 900, call: 1300, respond: 0.3, acquire: 0.5, guard: 140, leash: 450,
@@ -84,7 +83,7 @@ export const T = {
   //   you're heading, then a line of them walking through you. It leads a moving rig, and shells what other sentries see
   SENTRIES: {
     watcher: { w: 5, pack: [1, 1], burst: { n: 3, gap: 0.15, rest: 1.5 },
-      fan: { every: 3, charge: 0.7, turn: 2.2, n: 5, gap: 0.16, rest: 1.2, W: { range: 300, dmg: 4, rate: 1, spread: 0.01, speed: 520 } },
+      fan: { every: 3, charge: 0.8, turn: 2.2, n: 5, gap: 0.16, rest: 1.2, W: { range: 300, dmg: 4, rate: 1, spread: 0.01, speed: 520 } },
       // the flare (after Helldivers 2's bot flares): a watcher that spots a rig stands still `charge` s with its flare
       // showing, then fires it. `stagger` damage in that time, losing sight, or going down stops it. A flare calls
       // every sentry within `r` (not just SEAL.link) to the rig; if fewer than `few` come or are on it, a drop of `drop`
@@ -93,13 +92,13 @@ export const T = {
       // city. Bots within `seen` see where it went up (hunters go, looters path round it for `lit` s)
       flare: { charge: 1.3, stagger: 70, r: 1400, few: 2, drop: 2, near: [240, 380], land: 3, stay: 45, pay: 0.5, every: 35, area: 900, max: 8, seen: 1400, lit: 8, hot: 300 } },
     hound: { w: 2, pack: [2, 3], hp: 110, speed: 0.95, patrol: 0.7, sight: 280, hear: 550, acquire: 0.25, guard: 110, leash: 650, flank: 95,
-      pounce: { within: 200, min: 70, charge: 0.45, turn: 0.8, speed: 3.2, steps: 9, cd: [5, 8] },
+      pounce: { within: 200, min: 70, charge: 0.55, turn: 0.8, speed: 3.2, steps: 9, cd: [5, 8] },
       W: { range: 150, dmg: 3.5, pellets: 4, rate: 1.1, spread: 0.2, speed: 620, hold: 0.5, mag: 3, reload: 1.8 }, salvage: [12, 21], coreChance: 0.04 },
-    lancer: { w: 2, pack: [1, 1], hp: 170, speed: 0.5, sight: 390, hear: 600, acquire: 0.2, guard: 70, leash: 380, keep: 230, charge: 0.9, turn: 1.6,
+    lancer: { w: 2, pack: [1, 1], hp: 170, speed: 0.5, sight: 390, hear: 600, acquire: 0.2, guard: 70, leash: 380, keep: 230, charge: 1, turn: 1.6,
       double: { p: 0.3, charge: 0.4, dmg: 0.45, rest: 0.8 }, shift: 1.1,
       W: { range: 380, dmg: 22, rate: 0.45, spread: 0.006, speed: 1400, hold: 0.85, mag: 1, reload: 1.4 }, salvage: [36, 55], coreChance: 0.14 },
     mortar: { w: 1, pack: [1, 1], hp: 380, speed: 0.3, patrol: 0.4, sight: 300, hear: 900, acquire: 0.3, guard: 50, leash: 280,
-      lob: { range: 560, min: 150, r: 84, dmg: 18, delay: 1.15, every: 2.6, memory: 6, scatter: 45, salvo: 1.3, pair: 0.25, lead: 0.6, line: { n: 3, step: 80, gap: 0.3 },
+      lob: { range: 560, min: 150, r: 84, dmg: 15, delay: 1.35, every: 2.6, memory: 6, scatter: 45, salvo: 1.3, pair: 0.25, lead: 0.6, line: { n: 3, step: 80, gap: 0.3 },
         bracket: { spread: 1.3, r: 0.9, after: 0.2 } },
       W: { range: 170, dmg: 5, rate: 1.4, spread: 0.08, speed: 600, hold: 0.8, mag: 6, reload: 2.4 }, salvage: [46, 72], coreChance: 0.19 },
   },
@@ -110,10 +109,10 @@ export const T = {
     // through rigs; 2 and a barrage, a line of shells walking through where you stand; 3 and a cage, a ring of shells
     // round you with one more in the middle after, and its hounds, once. Come within slam.within and it slams the ground
     pattern: { phases: [0.66, 0.33], first: 2.5, every: [5.5, 7.5], rage: 0.7,
-      lance: { charge: 1.1, turn: 1.3, W: { range: 400, dmg: 19, rate: 1, spread: 0.004, speed: 1500, pierce: 3 } },
-      barrage: { n: 5, step: 75, gap: 0.3, r: 60, dmg: 12, delay: 1.2 },
-      cage: { n: 6, ring: 105, r: 56, dmg: 12, delay: 1.2, mid: { r: 70, dmg: 16, after: 0.7 } },
-      slam: { within: 105, r: 125, dmg: 16, delay: 0.95, cd: 5 },
+      lance: { charge: 1.25, turn: 1.3, W: { range: 400, dmg: 19, rate: 1, spread: 0.004, speed: 1500, pierce: 3 } },
+      barrage: { n: 5, step: 75, gap: 0.3, r: 60, dmg: 12, delay: 1.4 },
+      cage: { n: 6, ring: 105, r: 56, dmg: 12, delay: 1.4, mid: { r: 70, dmg: 16, after: 0.7 } },
+      slam: { within: 105, r: 125, dmg: 16, delay: 1.1, cd: 5 },
       hounds: { n: 2, life: 75 } } },
   BOT_LADDER: [   // bots launch as players some days in, with what they'd own (ladder.js); w: share of launches
     {day: 1, w: 0.125, plate: 0, energy: 0, rig: 0, mk: 0, builds: 0, sets: 0, carry: 0.15, mods: 0},
