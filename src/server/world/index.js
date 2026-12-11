@@ -18,7 +18,7 @@ import { makeDirector } from './director.js';
 import { makeNavAreas, filterFor } from './navareas.js';
 import { makeContracts, CT } from './contracts.js';
 
-const { TICK, STEP: DT, EXTRACT, PAD_R, STACK, POCKET, SPEED, RAIDER_R, SLOTS, GEAR, BUILDS, RELICS, PERKS, seeded } = S;
+const { TICK, STEP: DT, EXTRACT, PAD_R, STACK, POCKET, SPEED, RAIDER_R, SLOTS, GEAR, BUILDS, RELICS, PERKS, seeded, clamp } = S;
 const {
   BOT_LEAD, BOT_ACQUIRE, BOT_SPREAD, BOT_CALM, CALM, HUNT, CALM_BREAK, VS_HUMAN, CRATE_SALVAGE, DMG, SEAL_DMG,
   SEAL, WARDEN, GEAR_CHANCE, MAT_CHANCE, MOD_CHANCE, VAULT_SHARE, VAULT_TIME, VAULT_SALVAGE, VAULT_BIAS, BOT_GREED,
@@ -52,6 +52,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   // each sentry kind's numbers: SEAL's, with the kind's own on top (its gun's too)
   const KINDS = Object.fromEntries(S.SENTRY_KINDS.map(k => { const o = T.SENTRIES[k] || {}; return [k, { ...SEAL, ...o, W: { ...SEAL.W, ...(o.W || {}) } }]; }));
   for (const c of Object.values(KINDS)) if (c.double) c.double = { ...c.double, W: { ...c.W, dmg: c.W.dmg * c.double.dmg } };   // a lancer's second shot
+  const classOf = t => (t.elite ? 'warden' : t.kind);   // a sentry's class (the Warden is an elite watcher)
   const cfgOf = t => (t.elite ? WARDEN : KINDS[t.kind] || KINDS.watcher);
   const pickKind = (only = null) => { const ks = only || S.SENTRY_KINDS, tot = ks.reduce((a, k) => a + (KINDS[k].w || 0), 0); let x = random() * tot; for (const k of ks) if ((x -= KINDS[k].w || 0) < 0) return k; return ks[0]; };
   let strikes = [], strikeN = 0;
@@ -66,7 +67,6 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   const rand = (a, b) => a + random() * (b - a);
   const dist2 = (a, b) => { const dx = a.x - b.x, dy = a.y - b.y; return dx * dx + dy * dy; };
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const pick = a => a[Math.floor(random() * a.length)];
   // news: told to the phones near where it happened (the room sends 'f' events within FEED_R); global: everyone (the Warden)
   const say = (text, at = null) => {
@@ -124,7 +124,6 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   // takes a slot from a bystander: pruneAttackers)
   let attackers = new Map();
   const isRetaliating = (u, target) => time - (u.hurtT ?? -9) < 3 && u.lastHurtBy === target;
-  const aimsAt = u => (u.sentry ? u.tgt : u.foe || u.tgt);
   function countAttackers() {
     attackers = new Map();
     const add = (u, t) => { if (t && t.state === 'in' && !t.sentry) { let a = attackers.get(t); if (!a) attackers.set(t, a = []); if (!a.includes(u)) a.push(u); } };
@@ -161,12 +160,11 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   const filterOf = b => b.sentry ? 0 : !b.bot ? 0 : (b.st?.sentries || b.st?.warden) && !b.jobDone || b.goal?.vault && b.goal.open === false ? JOB_FILTER : STYLE_FILTER[b.style] || 0;   // building: the city waiting for its navigation mesh
   const blocked = (a, b) => S.lineBlocked(phys, a, b);   // can a see b, or is a wall in the way?
   // is o in u's view: close by, all round; further off, only in a cone about the way it faces (its aim). Walls apart
-  const viewOf = u => u.sentry ? VIEW[u.elite ? 'warden' : u.kind] || VIEW.watcher : VIEW.bot;
+  const viewOf = u => u.sentry ? VIEW[classOf(u)] || VIEW.watcher : VIEW.bot;
   function inView(u, o, V = viewOf(u)) {
     const dx = o.x - u.x, dy = o.y - u.y;
     if (dx * dx + dy * dy < V.near * V.near) return true;
-    const a = Math.atan2(dy, dx) - (u.aim || 0);
-    return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < V.cone;
+    return Math.abs(S.angleDiff(Math.atan2(dy, dx), u.aim || 0)) < V.cone;
   }
   function buildWorld(bytes) {
     const Recast = getRecast();
@@ -378,7 +376,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     p.hurtT = p.hitT = time;
     if (S.does(p.kit.gadget) === 'stim' && p.stimCd <= 0) { const st = S.stimOf(p.tiers && p.tiers.gadget); p.stimT = st.dur; p.stimCd = st.cd; }
     if (p.bot && src && src.state === 'in') { p.tgt = p.tgt || src; p.foe = p.foe || src; }   // shoot back
-    if (p.bot && src && src.sentry) burnt(p, src.kind === 'mortar' ? p : src);   // the Seal hurt it here: somewhere to keep away from
+    if (p.bot && src && src.sentry) burnt(p, cfgOf(src).lob ? p : src);   // the Seal hurt it here: somewhere to keep away from
     if (p.hp <= 0) killRaider(p, src);
     return d;
   }
@@ -416,7 +414,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       sealTaken: Math.round(l.sealTaken), sentries: l.sentries, called: l.called, held: +l.held.toFixed(1),
       pocket: outcome === 'down' ? (p.relics.length ? 'relic' : (p.mats && p.mats.length ? 'mat' : Math.min(POCKET, p.salvage))) : null,
       where: districtAt(p),
-      sealKind: src && src.sentry ? (src.elite ? 'warden' : src.kind) : '',
+      sealKind: src && src.sentry ? classOf(src) : '',
       foeGun: src ? (src.sentry ? 'seal' : src.kit.weapon) : '', range: src ? Math.round(dist(src, p)) : null, foeHp: src ? Math.round(src.hp + src.ar) : null,
       struck: outcome === 'down' && src && !src.sentry ? firstStrike(p, src) : null, reloading: outcome === 'down' ? (p.reloadT || 0) > 0 : null,
       reloads: l.reloads, reloadS: +l.reloadS.toFixed(1), farShots: l.farShots, farHits: l.farHits, flinchShots: l.flinchShots, crits: l.crits,
@@ -1061,29 +1059,28 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     }
     for (const [r, ms] of by) {
       if (ms.length < 2) { ms[0].squad = null; continue; }
-      const kindOf = t => t.elite ? 'warden' : t.kind;
-      const guns = ms.filter(t => t.kind !== 'mortar'), sight = t => t.tgt === r && !blocked(t, r) && dist(t, r) < cfgOf(t).W.range * 1.1;
-      const pins = guns.filter(t => t.kind !== 'hound' && sight(t));
+      const guns = ms.filter(t => !cfgOf(t).lob), sight = t => t.tgt === r && !blocked(t, r) && dist(t, r) < cfgOf(t).W.range * 1.1;
+      const pins = guns.filter(t => !cfgOf(t).pounce && sight(t));
       const pin = pins.sort((a, b) => dist(a, r) - dist(b, r))[0] || guns.filter(sight)[0];
       const pinA = pin ? Math.atan2(pin.y - r.y, pin.x - r.x) : Math.atan2(ms[0].y - r.y, ms[0].x - r.x);
-      const flanked = guns.some(t => t !== pin && sight(t) && Math.abs(Math.atan2(Math.sin(Math.atan2(t.y - r.y, t.x - r.x) - pinA), Math.cos(Math.atan2(t.y - r.y, t.x - r.x) - pinA))) > SQUAD.flanked);
-      const shelled = strikes.some(k => ms.includes(k.own) && dist2(k, r) < 200 * 200) || ms.some(t => t.kind === 'mortar' && time - (t.lobAt ?? -9) < 3);
+      const flanked = guns.some(t => t !== pin && sight(t) && Math.abs(S.angleDiff(Math.atan2(t.y - r.y, t.x - r.x), pinA)) > SQUAD.flanked);
+      const shelled = strikes.some(k => ms.includes(k.own) && dist2(k, r) < 200 * 200) || ms.some(t => cfgOf(t).lob && time - (t.lobAt ?? -9) < 3);
       const pad = r.salvage > 0 ? nearPad(r) : null;
       const runner = !!pad && (r.bot ? r.act === 'extract' : dist(r, pad) < SQUAD.runner);
       const cutAt = pad ? (() => { const d = dist(r, pad) || 1, k = Math.min(SQUAD.cut, d * 0.5); return freeSpot(r.x + (pad.x - r.x) / d * k, r.y + (pad.y - r.y) / d * k, 20); })() : null;
       const prev = ms.find(t => t.squad?.rig === r)?.squad;
       const cut = !!cutAt && ms.some(t => prev?.roles?.get(t.id) === 'cut' && dist(t, cutAt) < 60);
       let hp = 0, hpMax = 0; for (const t of ms) { hp += t.hp; hpMax += t.hpMax; }
-      const crew = { size: ms.length, gunners: guns.filter(t => t.kind !== 'hound').length, hounds: guns.filter(t => t.kind === 'hound').length,
+      const crew = { size: ms.length, gunners: guns.filter(t => !cfgOf(t).pounce).length, hounds: guns.filter(t => cfgOf(t).pounce).length,
         mortars: ms.length - guns.length, runner, hurt: !ms.some(t => t.elite) && hp < hpMax * SQUAD.hurt };
       const facts = { pinned: !!pin, flanked, shelled, cut };
       const steps = plan(facts, goalOf(crew), crew) || [];
-      const rs = roles(steps, ms.map(t => ({ id: t.id, kind: kindOf(t), sight: sight(t) ? 1 : 0, d: dist(t, r), cutD: cutAt ? dist(t, cutAt) : undefined })));
+      const rs = roles(steps, ms.map(t => ({ id: t.id, kind: classOf(t), sight: sight(t) ? 1 : 0, d: dist(t, r), cutD: cutAt ? dist(t, cutAt) : undefined })));
       const sq = { rig: r, pinA, cutAt, roles: rs, plan: steps.map(a => a.name), facts };
       for (const t of ms) { t.squad = sq; t.role = rs.get(t.id) || null; }
     }
   }
-  const turnTo = (from, to, step) => from + clamp(Math.atan2(Math.sin(to - from), Math.cos(to - from)), -step, step);
+  const turnTo = (from, to, step) => from + clamp(S.angleDiff(to, from), -step, step);
   function sentryThink(t) {
     if (t.state !== 'in') return;
     const cfg = cfgOf(t);
@@ -1659,7 +1656,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (W.mag) { p.ammo--; p.shotT = time; if (p.ammo <= 0) { p.reloadT = W.reload; if (p.log) p.log.reloads++; } }
     if (p.log) { if (d > W.range + RAIDER_R) p.log.farShots++; if (flinch(p) > 0) p.log.flinchShots++; }
     const spread = (W.spread * (crit ? S.PRECISION.spread : 1)) + S.farSpread(W, d) + flinch(p) + (p.bot ? (p.tgt && !asBot(p.tgt) ? VS_HUMAN.spread : BOT_SPREAD) : 0);
-    const fly = W.blast && d > 0 ? Math.max(12, Math.min(S.REACH, d + 4)) : (W.blast ? W.range : S.REACH);
+    const fly = W.blast && d > 0 ? clamp(d + 4, 12, S.REACH) : (W.blast ? W.range : S.REACH);
     for (let i = 0; i < (W.pellets || 1); i++) {
       const aa = a + rand(-spread, spread);
       events.push(['b', (p.x + Math.cos(aa) * 12) | 0, (p.y + Math.sin(aa) * 12) | 0, +aa.toFixed(3), W.speed, fly, p.id, sure ? 1 : 0]);
@@ -1690,7 +1687,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
         const on = Math.atan2(t.y + (t.y - (t.ly ?? t.y)) / DT * lead - p.y, t.x + (t.x - (t.lx ?? t.x)) / DT * lead - p.x);
         // the lock bends the shot onto the target by the gun's aim assistance; a tap (no aim) takes it all
         const bend = tap ? 1 : S.aaBend(W);
-        p.aim += Math.atan2(Math.sin(on - p.aim), Math.cos(on - p.aim)) * bend;
+        p.aim += S.angleDiff(on, p.aim) * bend;
       }
       fire(p, W, p.aim, t ? dist(p, t) : 0, crit); p.pull = false;
     }
@@ -2054,7 +2051,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
     if (type === 'have') { p.have = d.relics.filter(r => RELICS.includes(r)); p.perks = S.rewardsOf(p.have); }
     if (type === 'carry') { p.carry = keepable(d.kit); p.carryTiers = keepableTiers(d.kit, d.tiers); }
     if (type === 'plate') p.plate = d.lvl;
-    if (type === 'bench') { p.bench = Math.max(0, Math.min(S.ENERGY_LEVELS.length - 1, +d.lvl || 0)); p.rigMods = S.validRigMods(p.rigMods || [], p.bench); }
+    if (type === 'bench') { p.bench = clamp(+d.lvl || 0, 0, S.ENERGY_LEVELS.length - 1); p.rigMods = S.validRigMods(p.rigMods || [], p.bench); }
     if (type === 'rigmods') p.rigMods = S.validRigMods(d.mods, p.bench || 0);
     if (type === 'name') { const name = String(d.name).trim().slice(0, 12); const reserved = ['THE CITY', 'A SENTRY', 'WARDEN', 'THE WARDEN', ...S.WARDEN_NAMES, ...BOT_NAMES].some(n => n.slice(0, 12).toUpperCase() === name.toUpperCase()); p.name = name && !reserved ? name : 'Raider'; }
   }

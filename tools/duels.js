@@ -18,7 +18,7 @@ const RANGES = [130, 220, 320];   // close (scatter), mid (street), long (lane)
 const MAX_TIME = 20;              // seconds before a stalemate is called a draw
 
 const { seeded } = S;
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const { clamp } = S;
 
 // Flanking walls: clear line of sight down the lane so duelists don't get stuck on opposite sides
 // of a pillar, while keeping walls close enough for ricochet bounces, blast splash, and strafe pressure.

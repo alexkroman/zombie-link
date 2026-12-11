@@ -241,25 +241,7 @@ const renderStash = () => {
 renderStash();
 saveStash();
 
-// operator logs, one shown while waiting for each launch: the world the drones fight over
-// keyed to how your last life ended (endLife -> 'L' event -> localStorage.rlast), skipping lines shown recently
-// a brand-new keeper's first launch shows each list's first line (the first minute of the story); localStorage.rheard is set once a life ends
-let lastLife = null, seenLogs = [], shownReactive = '';
-try {
-  const rl = parsed(localStorage.rlast, null); if (rl && typeof rl === 'object' && rl.outcome) lastLife = rl;
-  const rs = arr(localStorage.rseen); seenLogs = rs.filter(x => typeof x === 'string').slice(-24);
-} catch {}
-const saveReactive = () => { try { Object.assign(localStorage, { rlast: JSON.stringify(lastLife), rseen: JSON.stringify(seenLogs) }); } catch {} };
-const noteSeen = line => { if (!line) return; seenLogs = [...seenLogs.filter(x => x !== line), line].slice(-24); saveReactive(); };
-const firstRun = () => !localStorage.rheard;
-const logFor = (n, sd) => { const p = L.pickLog(n, sd, lastLife, { first: firstRun(), seen: seenLogs, relics: archive.length }); shownReactive = p.reactive ? p.text : ''; return p; };
-// the voice on the link (Hale for Nine, Ixil for the camp) and, every third run, the north mast crew (Oren, Bea, Tomas, Sef): k is launch, home or down
-const voiceFor = (n, sd, k) => {
-  const ls = (L.VOICES[sd] || L.VOICES.human)[k];
-  if (k === 'launch' && firstRun()) return ls[0];
-  if (!firstRun() && n % 3 === 2 && L.CREW && L.CREW[k] && L.CREW[k].length) return L.CREW[k][Math.floor(n / 3) % L.CREW[k].length];
-  return k === 'launch' ? ls[1 + (n % (ls.length - 1))] : ls[n % ls.length];
-};
+const firstRun = () => !localStorage.rheard;   // (localStorage.rheard is set once a life ends)
 
 const NUM_LIFE = 700;   // ms a damage number stays up
 
@@ -303,7 +285,6 @@ const buzz = ms => {
   const t = performance.now(); if (!Array.isArray(ms) && t - buzzT < 70) return; buzzT = t;
   try { navigator.vibrate(ms); } catch {}
 };
-const isMobile = () => TOUCH || document.documentElement.clientWidth <= 768;
 if (TOUCH) document.body.classList.add('touch');
 const syncHints = () => {
   const ch = document.getElementById('ctrl-hint');
@@ -929,14 +910,13 @@ function updateLoot(self, st, at) {
     near = [];
     const still = new Set();
     st.items.forEach((it, id) => {
-      const lying = Math.hypot(it.x - at.x, it.y - at.y) < REACH + 12;
+      const d = Math.hypot(it.x - at.x, it.y - at.y), lying = d < REACH + 12;
       if (putDown.ids.has(id) ? lying : lying && now < putDown.until && !putDown.had.has(id) && putDown.was.has(it.k + it.v)) { still.add(id); return; }
       const g = it.k === 'g' ? GEAR[it.v] : null;
       const slIdx = g ? SLOTS.indexOf(g.slot) : -1;
       const betterOrDiff = g && (it.v !== kit[slIdx] || S.clampTier(it.t) > tiers[slIdx]);
       const ok = betterOrDiff || (it.k === 'd' && S.MODS[it.v] && !myMods.includes(it.v));
       if (!ok) return;
-      const d = Math.hypot(it.x - at.x, it.y - at.y);
       if (d < REACH && !(phys && S.lineBlocked(phys, at, it))) near.push({ id: +id, k: it.k, v: it.v, t: it.t || 1, d });
     });
     putDown.ids = still;
@@ -1368,7 +1348,6 @@ class Battle {
       }
       else if (k === 'f') (this.news ||= []).push({ text: e[3], t: now });   // news from near you: a kill, a lift, a vault
       else if (k === 'l' && e[1] === me) {
-        if (shownReactive) { noteSeen(shownReactive); shownReactive = ''; }
         jobDone = false; declined = new Set(); autoSent.clear(); launchedJob = S.bountyById(e[4]) || null;
         if (launchedJob && launchedJob.contract) { this.floater(`CONTRACT: ${launchedJob.name}`, '#7fe0ff'); showToast(launchedJob.brief, '#bfe8ff', null, 7000); }
         else if (launchedJob) this.floater(`BOUNTY: ${launchedJob.desc}`, '#ffd27a');
@@ -1382,8 +1361,7 @@ class Battle {
         for (const mId of e[5] || []) stash = Math.max(0, stash - (S.MODS[mId]?.cost || 0));
         keptGunMods = []; carry = null; benchEl.style.display = 'none'; workshopEl.style.display = 'none';
         saveStash(); syncRigToRoom(); pickBuild(build);
-      } else if (k === 'L' && e[1] === me) { lastLife = e[2] || null; saveReactive(); }
-      else if (k === 'e' && e[1] === me) {
+      } else if (k === 'e' && e[1] === me) {
         const extKit = keepable(e[4]), extMats = e[5] || [], extTiers = e[6] || {}, extCores = +e[7] || 0;
         const storedNames = [], newBps = [], patNotes = [];
         keptGunMods = extKit && extKit.mods ? [...extKit.mods] : [];
@@ -1655,6 +1633,7 @@ class Battle {
   draw(now, dt) {
     const st = room.state, w = this.w, h = this.h, LW = this.LW, LH = this.LH, U = this.U, P = v => Math.round(v / U);
     const players = [...st.players.values()], self = st.players.get(String(me)) || { x: 0, y: 0, s: 'spec', hp: 100 };
+    const padNear = self.s === 'in' ? nearestPad(st, self) : null;   // (the edge marker, the minimap and the HUD all point at it)
     const half = st.size / 2;
     this.buildWalls(U);
 
@@ -2124,7 +2103,7 @@ class Battle {
       canvasText(c, str, cx, ly, 1, col, 'center');
     };
     if (self.s === 'in') {
-      const d = nearestPad(st, self);
+      const d = padNear;
       const at = d && edge(P(d.x) + ox, P(d.y) + oy, 6, 7);
       if (at) {
         const [mx, my] = at;
@@ -2207,7 +2186,7 @@ class Battle {
       mc.strokeStyle = 'rgba(232,220,192,0.35)'; mc.strokeRect(ax + 0.5, ay + 0.5, Math.max(1, bx2 - ax), Math.max(1, by2 - ay));
       st.vaults.forEach(v => { if (!v.open) { dot(v.x, v.y, 2, '#0b0a08'); dot(v.x, v.y, 1, v.t > 0 && blink ? '#ff5a3a' : '#7aa0d0'); } });
       if (st.wup) { dot(st.wx, st.wy, 3, '#0b0a08', 1, true); dot(st.wx, st.wy, 2, st.whot && blink ? '#ff3a2a' : '#ff9f2a', 1, true); }
-      const np = nearestPad(st, self);
+      const np = padNear;
       for (const d of st.pads) if (d === np || inWin(d.x, d.y)) { dot(d.x, d.y, 3, '#0b0a08', 1, true); dot(d.x, d.y, 2, d.call ? (blink ? '#bff8ff' : '#3ddbd9') : d.open ? '#8ce36a' : '#a89f8e', 1, true); }
       for (const n of this.heard || []) if (now - n.t < 900) dot(n.x, n.y, 1, n.seal ? '#ff3a2a' : '#ffb03a', 1 - (now - n.t) / 900);
       const scanR = (GEAR[self.gadget] || {}).scan || 700;
@@ -2228,11 +2207,11 @@ class Battle {
     if (waiting && `${watchName()}|${crewSize()}` !== this.watchShown) { this.watchShown = `${watchName()}|${crewSize()}`; renderBuilds(); }   // (the name arrives with the rig's state)
     const branded = self.s === 'spec';   // (a run's results take the top of the screen instead)
     if ((brandEl.style.display === 'flex') !== branded) { brandEl.style.display = branded ? 'flex' : 'none'; brandEl.classList.toggle('vet', !firstRun()); }   // (the controls hint is for a first launch: small screens drop it after)
-    this.renderHud(st, self, players, now, blink);
+    this.renderHud(st, self, players, now, blink, padNear);
     if ((self.s === 'dead' || self.s === 'out') && !localStorage.rheard) localStorage.rheard = '1';
   }
 
-  renderHud(st, self, players, now, blink) {
+  renderHud(st, self, players, now, blink, padNear) {
     const live = self.s === 'in';
     // a shared contract's total filled (PURIFIER 4, DECK FOUR'S FANS): the side that posts it hears what came of it
     const runs = { pump: st.pumpRuns, fans: st.fansRuns };
@@ -2250,7 +2229,7 @@ class Battle {
     const feed = [...st.feed.toArray().filter(keepNews), ...this.news.map(n => n.text).filter(f => pref.feedAll || !/: (BARRAGE ARMED|LOCKDOWN)$/.test(f))].slice(live ? -4 : -2);
     const cutShow = !linkDown && now - this.cutT < this.cutLen && this.cutLabel ? this.cutLabel : '';
     const crack = now - this.crackT < 500 && blink;
-    const pad = live ? nearestPad(st, self) : null;
+    const pad = live ? padNear : null;
     const key = [st.alive, st.people, self.s, self.hp, self.ar, self.ammo, self.rl, self.kills, self.score,
       self.salvage, self.cores, self.relics, self.mats, self.ext, self.weapon, self.armor, self.gadget, self.mods, self.wt, self.at, self.gt,
       crack, blink, feed.join('|'), linkDown, updating, st.evac, st.closed, cutShow, jobDone, stash, archive.length,
@@ -2419,7 +2398,7 @@ class Sticks {
     const t = performance.now(), dt = Math.min(0.05, Math.max(0, (t - (this.lastT || t)) / 1000)); this.lastT = t;
     if (this.keepT && (aiming || t > this.keepT || !battle || !battle.lock)) { if (!aiming) aimA = null; this.keepT = 0; }
     if (aiming && !this.resting && this.aimRaw !== null && aimA !== null) {
-      const k = this.aimK, diff = Math.atan2(Math.sin(this.aimRaw - aimA), Math.cos(this.aimRaw - aimA));
+      const k = this.aimK, diff = S.angleDiff(this.aimRaw, aimA);
       aimA = k >= 0.95 ? this.aimRaw : aimA + diff * (1 - Math.exp(-dt * (AIM_SMOOTH.slow + (AIM_SMOOTH.fast - AIM_SMOOTH.slow) * k)));
     }
     const rl = self.rl || 0, W = GEAR[self.weapon], low = !rl && W && W.mag && self.ammo <= Math.max(1, Math.ceil(W.mag / 4));

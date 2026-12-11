@@ -361,7 +361,9 @@ export function projectWall(phys, x, y) {
 }
 
 // ---------- aim assist (always on): a shot aimed close to a drone bends onto it; the phone marks that drone ----------
-const angleOff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+// a - b, wrapped into (-PI, PI]: the signed turn from b to a
+export const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+const angleOff = (a, b) => Math.abs(angleDiff(a, b));
 export function isCritLock(me, a, W, target) {
   if (!target || !W || W.pellets || W.blast) return false;
   const d = Math.hypot(target.x - me.x, target.y - me.y);

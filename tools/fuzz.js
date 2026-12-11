@@ -10,14 +10,12 @@
 // --seed: the fuzz's own random seed (the same seed takes the same actions). Exits 1 if any page found a problem.
 // It also logs screens that don't look right (text over text, text cut off, tiny or faint text, small tap targets),
 // apart from the problems, each with a screenshot, and with --shots writes them all to looks.md in that folder.
-import { spawn } from 'node:child_process';
+import { startServer, sleep } from './server.js';
 import { parseArgs } from 'node:util';
 import path from 'node:path';
 import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const { values: cli } = parseArgs({
   options: {
@@ -30,7 +28,6 @@ const { values: cli } = parseArgs({
 const PAGES = +cli.pages, STEPS = +cli.steps, EVERY = +cli.every, SHOTS = cli.shots, PORT = +(cli.port ?? (3500 + (process.pid % 400)));
 const SEED = cli.seed ? +cli.seed : (Date.now() % 1e9);
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
 
 const DEVICES = [
@@ -50,17 +47,7 @@ const STORAGE = [
   { rarchive: '{"a":1}' }, { rarchive: '[null,1,"x"]' }, { rname: '<img src=x onerror=alert(1)>' }, { rname: 'W'.repeat(80) },
 ];
 
-function startServer() {
-  const env = { ...process.env, PORT, WORLD_RIGS: cli.rigs, WORLD_SIZE: cli.size, NO_STATS: '1' };
-  const srv = spawn(process.execPath, [path.join(__dirname, '..', 'src/server/index.js')], { env });
-  let log = '', up = false;
-  return new Promise((ok, fail) => {
-    const t = setTimeout(() => fail(new Error('server did not start:\n' + log)), 60000);
-    const on = d => { log += d; if (!up && /running on/.test(log)) { up = true; clearTimeout(t); ok({ srv, log: () => log }); } };
-    srv.stdout.on('data', on); srv.stderr.on('data', on);
-    srv.on('exit', c => { if (!up) fail(new Error(`server exited ${c}:\n${log}`)); });
-  });
-}
+const serverEnv = () => ({ ...process.env, PORT, WORLD_RIGS: cli.rigs, WORLD_SIZE: cli.size, NO_STATS: '1' });
 
 async function fuzzPage(browser, n, problems, looks) {
   const R = rng(SEED + n * 7919), pick = a => a[Math.floor(R() * a.length)], chance = p => R() < p;
@@ -235,7 +222,7 @@ async function fuzzPage(browser, n, problems, looks) {
 }
 
 (async () => {
-  const { srv, log } = await startServer(), browser = await chromium.launch(), problems = [], looks = [];
+  const { srv, log } = await startServer(serverEnv()), browser = await chromium.launch(), problems = [], looks = [];
   console.log(`fuzz: ${PAGES} page(s), ${STEPS} steps each, seed ${SEED}, port ${PORT}`);
   try {
     const out = await Promise.allSettled(Array.from({ length: PAGES }, (_, k) => fuzzPage(browser, k + 1, problems, looks)));

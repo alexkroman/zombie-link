@@ -11,6 +11,7 @@ import * as S from '../src/shared/sim.js';
 import * as E from '../tools/economy.js';
 import * as P from '../tools/progression.js';
 import * as D from '../tools/duels.js';
+import { avg } from '../tools/stats.js';
 
 const meas = await E.measure({ minutes: 60, seed: 1 });   // as npm run progression: fewer lives per stage is too noisy to compare
 const cs = P.cohorts(meas), model = P.ladderFromModel(meas, cs), ladder = G.TUNE.BOT_LADDER;
@@ -22,7 +23,6 @@ const pc = v => `${(100 * v).toFixed(0)}%`;
 const target = (name, fn) => test(name, { todo: 'a target the game does not hit yet' }, () => {
   const miss = []; fn((ok, why) => ok || miss.push(why)); assert.ok(!miss.length, miss.join('; '));
 });
-const avg = a => a.reduce((t, v) => t + v, 0) / a.length;
 // the curve in four stretches: the first days, the first fortnight, the rest of the month, veterans
 const BANDS = [['days 1-3', 1, 3], ['days 5-10', 5, 10], ['days 14-21', 14, 21], ['day 30+', 30, Infinity]];
 const band = (c, k = 'field') => BANDS.map(([name, a, b]) => ({ name, v: avg(c.filter(r => r.day >= a && r.day <= b).map(r => r[k])) }));
