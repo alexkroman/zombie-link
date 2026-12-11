@@ -465,6 +465,14 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   ok(S.RELICS.every(r => md.includes(L.RELIC_NOTES[r].story)) && logs.every(l => md.includes(l)) && voices.every(v => md.includes(v))
     && Object.values(L.BOUNTIES).flat().every(b => md.includes(b.why))
     && L.DOCUMENTS.every(d => d.body.every(p => md.includes(p))), 'everything in shared/lore.js comes word for word from LORE.md');
+  // what the city kept: each thing has a line for each side, word for word from LORE.md, that fits the HUD, in a district there is
+  ok(L.REMNANTS.length >= 16 && new Set(L.REMNANTS.map(r => r.id)).size === L.REMNANTS.length
+    && L.REMNANTS.every(r => ['downtown', 'ruins', 'yard', 'plaza'].includes(r.at) && md.includes(`**${r.name}.**`) && glyphOk(r.name)
+      && ['human', 'visitor'].every(sd => glyphOk(r[sd]) && md.includes('`' + r[sd] + '`')) && r.human !== r.visitor)
+    && ['downtown', 'ruins', 'yard', 'plaza'].every(k => L.REMNANTS.filter(r => r.at === k).length >= 4),
+    'every thing the city kept has a human and a Visitor line from LORE.md, and every district has its own');
+  ok(L.ACTS.every(a => md.includes(`| ${a.n}. ${a.name[0]}${a.name.slice(1).toLowerCase()} |`) && md.includes(`| ${a.ask} |`)) && L.actOf(0) === L.ACTS[0] && L.actOf(15) === L.ACTS[0] && L.actOf(16) === L.ACTS[1],
+    'the acts come from LORE.md, and the archive count says which one the story is in');
   const g = world();
   for (const n of ['Kade', 'Juno', 'Ixil', 'Thessa', 'Hesh']) { const p = g.addPlayer(n, true); ok(p.side === L.LORE_SIDES[n], `${n} flies for ${p.side}s`); }
   g.dispose();
@@ -1359,6 +1367,10 @@ test('contracts: scan, fetch, hold, leave and escort each get done in the city',
   const put = (p, at, dx = 0) => Object.assign(p, { x: at.x + dx, y: at.y, lx: at.x + dx, ly: at.y, dx: 0, dy: 0, hp: 100 });
   const marks = new Set(w.marks.map(m => m.k));
   assert.ok(['ghost', 'relay', 'wreck', 'crate', 'pump', 'shed', 'vault'].every(k => marks.has(k)), `the city has every place a contract is about (${[...marks].join(' ')})`);
+  const kept = w.marks.filter(m => m.k === 'remnant');
+  assert.ok(kept.length >= 4 && kept.length <= 6 && new Set(kept.map(m => m.n)).size === kept.length && kept.every(m => L.REMNANTS[m.v] && L.REMNANTS[m.v].id === m.n),
+    `a few different things the city kept stand in it (${kept.map(m => m.n).join(' ')})`);
+  assert.ok(kept.every(m => kept.every(o => o === m || Math.hypot(o.x - m.x, o.y - m.y) > 220)), 'they stand apart');
 
   const a = go('A', 'exit4_1');
   assert.ok(a.job.id === 'exit4_1' && a.cargo.length === 0, 'a person launches on the contract step they picked');

@@ -13,6 +13,7 @@
 // a kind of place there are several of (relay, pumps, sheds: the nearest one counts), or a kind of thing that moves
 // (sentry, of j.kind; rig, of the other people).
 import * as S from '../../shared/sim.js';
+import { REMNANTS } from '../../shared/lore.js';
 
 export const CT = {
   SCAN_R: 320,          // how near a scan has to be (in sight, too)
@@ -23,7 +24,7 @@ export const CT = {
   GHOST: { speed: 60, wait: [2, 6] },   // the Exit Four rig: its pace, and how long it stands between walks
   HAULER: { speed: 62, hp: 900, gap: [150, 240], first: [20, 60], escort: 450, spill: 300, r: 18, loud: 2,
     wave: [3, 14], pack: [2, 3], hurry: [8, 20], sealHit: 3 },   // the Seal's first pack once a guard shows, then one every 14 s; a guard taken on calls the next run this soon
-  SPOTS: { relay: 3, pumps: 3, sheds: 3, respawn: 40 },
+  SPOTS: { relay: 3, pumps: 3, sheds: 3, respawn: 40, remnants: 6 },
   UNHURT: 0.08,
   BOT_GIVE_UP: 120,     // a bot that hasn't finished its step's errand in this long gives it up and loots instead         // a scan that must go unhurt starts over if a hit landed this recently
 };
@@ -80,6 +81,26 @@ export function makeContracts(ctx) {
     const g = ctx.freeSpot(rand(-half * 0.5, half * 0.5), rand(half * 0.3, half * 0.8), 20);
     ghost = { x: g.x, y: g.y, path: [], waitT: 0, aim: 0 };
     hauler = { on: false, nextT: ctx.time() + rand(...CT.HAULER.first), runs: 0 };
+    spots.remnants = remnantSpots();
+  }
+  // what the city kept (LORE.md: What the city kept): a few of them stand in each sector, each in a district of its
+  // kind, a different few each city. They're picked by their own generator, seeded from the places above, so they
+  // take nothing from the contracts' draws
+  function remnantSpots() {
+    let a = (Math.round(spots.crate.y) * 7919 + Math.round(spots.wreck.x) * 104729 + Math.round(spots.wreck.y)) >>> 0;
+    const rnd = () => { a = (a + 0x6d2b79f5) >>> 0; let x = a; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+    const half = ctx.half, out = [], taken = [spots.wreck, spots.crate, ...spots.relay, ...spots.pumps, ...spots.sheds];
+    const pool = REMNANTS.map((r, i) => ({ r, i, o: rnd() })).sort((x, y) => x.o - y.o);
+    for (const { r, i } of pool) {
+      if (out.length >= CT.SPOTS.remnants) break;
+      const ds = ctx.districts().filter(d => d.k === r.at); if (!ds.length) continue;
+      for (let k = 0; k < 6; k++) {
+        const d = ds[Math.floor(rnd() * ds.length)], s = ctx.freeSpot(d.x + (rnd() - 0.5) * 360, d.y + (rnd() - 0.5) * 360, 24, rnd);
+        if (Math.abs(s.x) > half * 0.92 || Math.abs(s.y) > half * 0.92) continue;
+        if ([...taken, ...out].every(o => dist(o, s) > 220)) { out.push({ x: s.x, y: s.y, id: r.id, i }); break; }
+      }
+    }
+    return out;
   }
 
   // ---------- the Exit Four rig ----------
@@ -357,6 +378,7 @@ export function makeContracts(ctx) {
     for (const s of spots.pumps) out.push({ k: 'pump', x: s.x, y: s.y, n: 'PUMP HOUSE', v: 0, on: !!s.by });
     for (const s of spots.sheds) out.push({ k: 'shed', x: s.x, y: s.y, n: 'MOTOR SHED', v: 0, on: !!s.by });
     for (const w of wards()) out.push({ k: 'ward', x: w.x, y: w.y, n: w.name, v: Math.max(1, Math.round(100 * w.hp / w.hpMax)), on: t - w.hitT < 2 });
+    for (const r of spots.remnants || []) out.push({ k: 'remnant', x: r.x, y: r.y, n: r.id, v: r.i, on: false });
     if (spots.vault) out.push({ k: 'vault', x: spots.vault.x, y: spots.vault.y, n: 'CARROW SAVINGS', v: 0, on: !!spots.vault.open });
     for (const p of ctx.field()) for (const v of p.cargo || []) if (!(S.CARGO[v] || {}).quiet) out.push({ k: 'cargo', x: p.x, y: p.y, n: (S.CARGO[v] || {}).name || v, v: p.id, on: true });
     return out;

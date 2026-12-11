@@ -474,6 +474,46 @@ The pale flowers grow best in craters and thickest across the east hills along t
 
 **The country.** The river is the Carrow. It comes down out of the east hills, runs by the city that took its name, and goes to the sea. Deer came back to the hills before any people did, and will not touch the flowers. There are foxes in the yard; a sentry does not fire on anything that small. Gulls work the tide line as they always did. In twenty-three years the birch has gone further into Carrow than any rig.
 
+### What the city kept
+
+*In the game: a handful of these stand somewhere in each sector, a different handful each window. A rig that walks up to one logs it on its camera, and the line is read in the voice of the side the keeper is flying for; flying for the other buyer later logs their line beside it. Nobody pays for them. They go in the archive under THE CITY.*
+
+Carrow is full of things people left in the weeks after the Night. Nobody has moved them. Each side's pilots see the same object and log a different line, because each side knows different things about what it is looking at. The human line is what a pilot from the north or west run would log; the Visitor line is what an east-wall pilot would. Neither line explains the other.
+
+Writing these: one object, one plain look at it. A human line may know the city; a Visitor line knows the ship, and says what a thing was for. Neither may settle anything under Never answered. Every line fits the HUD (80 characters, capitals).
+
+**The plaza**
+
+- **SHOES IN ROWS.** Human: `PAIRS OF SHOES IN A ROW, TOE TO HEEL. THERE WERE FEWER LAST YEAR.` Visitor: `SHOES IN PAIRS, SET IN A LINE. WE COUNTED THEM. THE COUNT GOES UP.`
+- **A BIRCH IN THE PAVING.** Human: `A BIRCH HAS SPLIT THE PAVING. IT IS TALLER THAN THE RIG NOW.` Visitor: `A TREE HAS COME UP THROUGH THE STONE. NO ONE PLANTED IT FOR ANYTHING.`
+- **A DRY FOUNTAIN.** Human: `A DRY FOUNTAIN. THE COINS ON THE BOTTOM HAVE GONE GREEN.` Visitor: `A BASIN MADE TO HOLD WATER WHERE ALL COULD SEE IT. METAL DISCS ON ITS FLOOR.`
+- **CROWS ON THE LAMPS.** Human: `CROWS ON THE LAMP POSTS. THEY CAME IN A MINUTE BEFORE THE GATES DID.` Visitor: `BIRDS WAIT ON THE POLES. THEY KNOW THE STAND-DOWN BETTER THAN OUR ROWS DO.`
+- **CHAIRS BY A STAGE.** Human: `FOLDING CHAIRS FACING A STAGE. THE BANNER SAYS CARROW SPRING FAIR 2186.` Visitor: `SEATS IN ROWS, ALL TURNED ONE WAY. ON THE EMBER WE SAT IN A RING.`
+
+**Downtown**
+
+- **LUGGAGE IN A LOBBY.** Human: `SUITCASES IN A ROW BY A LIFT, NAME TAGS FILLED IN, HANDLES UP.` Visitor: `CASES IN A LINE BY A LIFT DOOR, PACKED TO BE CARRIED. WE PACKED LIKE THAT.`
+- **A KITCHEN RADIO.** Human: `A KITCHEN RADIO ON A SILL, DIAL AT WKRL 88.1. THE BATTERY DIED ON IT.` Visitor: `A RECEIVER SET TO 88.1. IXIL ASKED US TO HOLD THE CAMERA ON IT.`
+- **CHALK ON A DOOR.** Human: `CHALK ON AN APARTMENT DOOR: FORTY-ONE DAYS IN TWO HANDS, SIX IN ONE.` Visitor: `STROKES ON A DOOR, ONE FOR EACH DAY. A HUMAN CORD, IN CHALK.`
+- **CARS FOR THE WEST GATE.** Human: `A LANE OF STOPPED CARS, ALL POINTED AT THE WEST GATE. KEYS IN EVERY ONE.` Visitor: `MACHINES FOR CARRYING PEOPLE, ALL POINTED ONE WAY. THAT WAY IS SHUT.`
+- **A BUS STOP.** Human: `A BUS STOP SIGN: ROUTE 9, CARROW CENTRAL TO EXIT 31. EVERY TWENTY MINUTES.` Visitor: `A SIGN ON A POLE WITH TWO NUMBERS, 9 AND 31. NINE IS WHAT THE HUMANS CALL HOME.`
+
+**The ruins**
+
+- **BLACK MOLD.** Human: `BLACK MOLD ON EVERY WALL THAT FACES THE REACTORS. ONLY THOSE WALLS.` Visitor: `A DARK GROWTH, ONLY ON THE WALLS THAT FACE THE REACTORS. IT LIVES ON THE DOSE.`
+- **FLOWERS IN A CRATER.** Human: `PALE FLOWERS IN A CRATER, KNEE HIGH. THEY SMELL LIKE WET COINS.` Visitor: `PIONEER STOCK IN A CRATER. NO ONE CUTS IT HERE BEFORE THE LEAVES DROP.`
+- **A FLOODED UNDERPASS.** Human: `A FLOODED UNDERPASS, CLEAR TO THE BOTTOM. A BUS SITS IN IT WITH ITS DOORS OPEN.` Visitor: `AN UNDERPASS FULL OF WATER, MORE THAN THE CAMP USES IN A YEAR. NOT A CUP USABLE.`
+- **DRAWINGS IN A CLASSROOM.** Human: `A CLASSROOM WALL OF DRAWINGS. A NEW STAR IN CRAYON, OVER EVERY HOUSE.` Visitor: `A WALL OF CHILDREN'S PICTURES. OUR DRIVE IS IN ALL OF THEM, DRAWN AS A STAR.`
+- **A FIRE ENGINE.** Human: `A FIRE ENGINE WITH ITS HOSE COUPLED TO A HYDRANT. THE BLOCK BURNED AROUND IT.` Visitor: `A RED MACHINE FOR PUTTING FIRE OUT. ON THE EMBER THE FIRES HAD NOWHERE TO GO.`
+
+**The yard**
+
+- **A TANK FROM THE NIGHT.** Human: `AN OLIVE TANK FROM THE NIGHT, HATCH OPEN, GUN RAISED AT THE SKY.` Visitor: `A HUMAN WAR MACHINE WITH ITS GUN RAISED TO THE SKY. THAT IS WHERE WE WERE.`
+- **A FOX UNDER THE SANDBAGS.** Human: `A FOX DEN UNDER THE SANDBAGS. THE YELLOW ONES WALK RIGHT PAST IT.` Visitor: `AN ANIMAL LIVES UNDER THE BUNKER. THE WATCHERS DO NOT COUNT IT AS A LOOTER.`
+- **NOTES ON THE FENCE.** Human: `NOTES TIED TO THE FENCE, RAINED BLANK BUT ONE: MAMA, WE WENT TO THE WEST GATE.` Visitor: `SCRAPS TIED ALONG A FENCE BY MANY HANDS. THE HUMANS TIE THINGS TOO, THEN.`
+- **A FIELD KITCHEN.** Human: `A FIELD KITCHEN FROM THE FIRST WEEKS. A LADLE IN THE POT, BOWLS IN A STACK.` Visitor: `A PLACE TO COOK FOR MANY AT ONCE. THE CAMP COOKS LIKE THIS ON DECK FOUR.`
+- **A SIREN ON A POLE.** Human: `A CIVIL-DEFENSE SIREN ON A POLE. OREN SAYS IT SOUNDED FOR THREE DAYS.` Visitor: `A HORN ON A POLE, MADE TO BE HEARD A LONG WAY. OURS WAS CAST FOR A LANDING.`
+
 ---
 
 ## Guns and attachments
