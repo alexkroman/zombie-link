@@ -25,13 +25,6 @@ export function clean(s) {
   return v;
 }
 
-// in-place array compaction (avoids per-frame filter() allocations)
-export function compact(arr, keep) {
-  let w = 0;
-  for (let i = 0; i < arr.length; i++) if (keep(arr[i])) arr[w++] = arr[i];
-  arr.length = w;
-}
-
 export function canvasText(c, s, x, y, sc, col, align = 'left', shadow = '#000') {
   s = clean(s);
   const w = s.length * 4 * sc - sc;

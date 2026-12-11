@@ -7,7 +7,7 @@ import { html, render, nothing } from 'lit-html';
 import nipplejs from 'nipplejs';
 import * as S from '../shared/sim.js';
 import * as L from '../shared/lore.js';   // the world's words, from LORE.md
-import { clean, compact, canvasText, fade, layText } from './render/font.js';
+import { clean, canvasText, fade, layText } from './render/font.js';
 import { SHAKE, SND, raiderSpr, sentrySpr, wardenSpr, crateSpr, vaultSpr, ITEMS, haulerSpr, relaySpr, frameSpr, remnantSpr } from './render/sprites.js';
 import { wallCanvas, groundCanvas } from './render/ruins.js';
 import { ZZFX, SFX, sfx } from './audio.js';
@@ -21,12 +21,6 @@ let room = null, me = 0, walls = [];
 const JOURNAL_MAX = 80, REMNANT_NEAR = 56;   // the cards the archive keeps; how near a rig walks to a thing the city kept to log it
 let districts = [];   // the city's district centres ({x, y, k}): the ground and the ruins look their kind (a point belongs to the nearest)
 let districtOf = S.districtLookup(districts);
-// the canvas's resolution: screen pixels per CSS pixel, at most RES. The art is PX CSS pixels a pixel, so a lower
-// resolution still lands every art pixel on whole screen pixels (the browser scales the canvas up, pixelated), and the
-// phone fills far fewer pixels a frame: a 3x phone at 3 fills 9 times as many as at 1, for the same picture.
-const RES = (() => { try { return +localStorage.rres || 1; } catch { return 1; } })();   // (localStorage.rres overrides it, to compare)
-const resOf = () => Math.min(window.devicePixelRatio || 1, RES);
-let dpr = resOf();
 
 const rng = S.seeded;
 // the title on the join screen

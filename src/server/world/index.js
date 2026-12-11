@@ -18,7 +18,7 @@ import { makeDirector } from './director.js';
 import { makeNavAreas, filterFor } from './navareas.js';
 import { makeContracts, CT } from './contracts.js';
 
-const { TICK, STEP: DT, EXTRACT, PAD_R, STACK, POCKET, SPEED, RAIDER_R, SLOTS, GEAR, BUILDS, RELICS, PERKS, seeded, clamp } = S;
+const { TICK, STEP: DT, EXTRACT, PAD_R, POCKET, SPEED, RAIDER_R, SLOTS, GEAR, BUILDS, RELICS, PERKS, seeded, clamp } = S;
 const {
   BOT_LEAD, BOT_ACQUIRE, BOT_SPREAD, BOT_CALM, CALM, HUNT, CALM_BREAK, VS_HUMAN, CRATE_SALVAGE, DMG, SEAL_DMG,
   SEAL, WARDEN, GEAR_CHANCE, MAT_CHANCE, MOD_CHANCE, VAULT_SHARE, VAULT_TIME, VAULT_SALVAGE, VAULT_BIAS, BOT_GREED,
@@ -423,7 +423,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
       style: p.bot ? p.style || '' : '', calmAt: p.bot ? (p.calmAt ?? null) : null, calmBy: p.bot ? (p.calmBy || '') : '', pacifist: p.bot ? !!p.st?.pacifist : false,
       job: p.job ? p.job.id : '', jobDone: !!p.jobDone, offered: S.bountiesOn(offerAt(), p.side).map(b => b.id).join(' ') };
     lives.push(rec);
-    // a compact end-of-life summary to the phone, so the next launch's operator log reacts to how this one ended
+    // a compact end-of-life summary to the phone (the playtest tool reads its run's salvage, killer and mission from it)
     if (!p.bot && outcome !== 'left') events.push(['L', p.id, {
       outcome: rec.outcome, by: rec.by, side: p.side, where: rec.where, life: rec.life,
       kills: rec.kills, salvage: rec.salvage, relics: rec.relics, mats: rec.mats,

@@ -10,7 +10,7 @@ import { LOOT, PAID, shuffle as shuffleIn } from './helpers.js';
 
 const { GEAR, RIG_MODS, STARTER_RIG_MODS } = S;
 // rig mods a player unlocks, in the order the economy model buys them (cheapest first)
-export const RIG_UNLOCKS = Object.keys(RIG_MODS).filter(k => RIG_MODS[k].unlock).sort((a, b) => RIG_MODS[a].unlock.salvage - RIG_MODS[b].unlock.salvage);
+const RIG_UNLOCKS = Object.keys(RIG_MODS).filter(k => RIG_MODS[k].unlock).sort((a, b) => RIG_MODS[a].unlock.salvage - RIG_MODS[b].unlock.salvage);
 // Workshop upgrades, in the order the model buys them: every slot to Mk II, then to Mk III (all cost the same per step)
 export const tiersFor = mk => ({ weapon: 1 + (mk >= 1) + (mk >= 4), armor: 1 + (mk >= 2) + (mk >= 5), gadget: 1 + (mk >= 3) + (mk >= 6) });
 const HUMAN_PAID = PAID.filter(k => S.BUILDS[k].side === 'human');   // each with its Visitor twin (S.buildFor picks the side)

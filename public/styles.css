@@ -80,10 +80,6 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 /* ---------- the launch panel: mission, rig, workshop (mobile-first) ---------- */
 #builds { z-index: 2; position: fixed; left: 50%; transform: translateX(-50%); bottom: max(14px, calc(env(safe-area-inset-bottom) + 10px)); width: min(376px, 94vw);
   display: none; grid-template-columns: repeat(6, 1fr); gap: 6px; font: 10px/1.25 ui-monospace, Menlo, Consolas, monospace; }
-#builds .sec-lbl { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between;
-  font-size: 10px; font-weight: bold; letter-spacing: 1.2px; color: #d8c69a;
-  background: rgba(14,10,6,0.86); padding: 3px 7px; border-left: 3px solid #e8b830; margin-top: 2px; }
-#builds .sec-lbl span { font-weight: normal; color: #9a9080; font-size: 9px; letter-spacing: 0.4px; }
 #builds button { grid-column: span 3; min-height: 48px; padding: 6px 8px; text-align: left; background: #16110cf2; color: #d8c8a8; border: 2px solid #3a2c1c; box-shadow: 3px 3px 0 #000;
   font: inherit; border-radius: 0; display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; }
 #builds button:hover { border-color: #7c6444; background: #1f170f; }
@@ -169,8 +165,6 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #builds .front button { justify-content: center; gap: 0; }
 #builds button.launch { min-height: 40px; padding: 3px 8px; font-size: 14px; }
 #builds button.launch span { margin-top: 0; }
-#builds .sec-lbl { margin-top: 0; padding: 2px 7px; }
-#builds .sec-lbl span { display: none; }
 #builds .lo-drawer, #builds .modrow { gap: 4px; }
 #builds .loadout-bar { min-height: 32px; padding: 3px 8px; }
 #builds button.ws-btn, #builds button.arch-btn { grid-column: span 3; min-height: 30px; padding: 3px 7px; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
@@ -306,13 +300,6 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #archive .stat-pill { background: #1f1912; border: 1px solid #3a2c1c; padding: 3px 7px; font-size: 11px; color: #d8c8a8; }
 #archive .stat-pill.gold { color: #ffd27a; border-color: #5c4318; }
 #archive .stat-pill.green { color: #8ce36a; border-color: #2f5425; }
-#archive .plate-card { border-color: #3a5670; background: #141a20; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
-#archive .plate-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-#archive .plate-head b { color: #7fe0ff; font-size: 13px; letter-spacing: 1px; }
-#archive .plate-head span { color: #a8b8c8; font-size: 11px; }
-#archive .plate-pips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
-#archive .plate-pip { text-align: center; padding: 5px 2px; font-size: 10px; border: 1px solid #2c3a4a; background: #0e1318; color: #6c7a88; }
-#archive .plate-pip.on { border-color: #7fe0ff; background: #1a2d3e; color: #e0f6ff; font-weight: bold; }
 #archive .sec-hd { font-size: 11px; font-weight: bold; letter-spacing: 1.2px; color: #e8b830; margin: 4px 0 8px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 #archive .sec-hd span { font-weight: normal; color: #9a9080; font-size: 10px; letter-spacing: 0.2px; }
 #archive .arch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; }
@@ -374,7 +361,6 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #hud .kit .ammo { margin-left: 5px; color: #e8dcc0; }
 #hud .kit .mods { color: #bfe8ff; }
 #hud .kit .tr { color: #7ff0c8; border: none; padding: 0; background: none; font-size: 9px; }
-#hud .bagl { font-size: 9px; }
 #hud .bag-row { display: grid; grid-template-columns: repeat(var(--per, 12), max-content); gap: 2px; margin: 1px 0; }   /* a big bag: two rows */
 #hud .slot { width: 10px; height: 10px; border: 1px solid #5a5248; background: #0b0a08; position: relative; }
 #hud .slot.safe { border-color: #8ce36a; }
@@ -387,7 +373,7 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #mini { top: 28px; }   /* the minimap, under the KILLS plate */
 #hud .top-r { top: 6px; right: 10px; text-align: right; min-width: 84px; padding: 2px 6px; font-size: 10px; }
 #hud .feed { top: 120px; right: 10px; max-width: min(260px, 44vw); text-align: right; font-size: 9px; padding: 4px 6px; background: #0b0a08a8; border-color: #2c2218; display: flex; flex-direction: column; gap: 1px; }
-#hud .feed.spec { top: 112px; } #hud .feed.lobby { top: 28px; }
+#hud .feed.spec { top: 112px; }
 /* the radio toast and the lift countdown share one column in the middle, the countdown under the toast, so they never sit on each other */
 #hud .mid-stack { position: fixed; left: 50%; transform: translateX(-50%); top: max(22%, 214px); display: flex; flex-direction: column; align-items: center; gap: 6px; width: max-content; max-width: 92vw; }
 #hud .mid-stack > * { position: static; transform: none; }
@@ -403,7 +389,7 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
   #hud { font-size: 12px; }
   #hud .top-c { min-width: 210px; } #hud .top-c .rigs { font-size: 16px; } #hud .top-c .gates, #hud .top-c .dir { font-size: 12px; }
   #hud .bars { width: 112px; } #hud .bar { height: 10px; } #hud .bar.ar { height: 4px; }
-  #hud .kit, #hud .info, #hud .bounty, #hud .feed, #hud .bagl { font-size: 11px; }
+  #hud .kit, #hud .info, #hud .bounty, #hud .feed { font-size: 11px; }
   #hud .slot { width: 12px; height: 12px; }
 }
 #sticks { position: fixed; inset: 0; z-index: 1; pointer-events: none; display: none; }
@@ -438,7 +424,7 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
   #hud .top-c { min-width: 260px; } #hud .top-c .rigs { font-size: 20px; } #hud .top-c .gates, #hud .top-c .dir { font-size: 14px; }
   #hud .top-l { max-width: 300px; }
   #hud .bars { width: 150px; } #hud .bar { height: 12px; } #hud .bar.ar { height: 5px; }
-  #hud .kit, #hud .info, #hud .bounty, #hud .feed, #hud .kit .tr, #hud .bagl { font-size: 13px; }
+  #hud .kit, #hud .info, #hud .bounty, #hud .feed, #hud .kit .tr { font-size: 13px; }
   #hud .top-r { font-size: 13px; }
   #mini { top: 42px; } #hud .feed { top: 134px; }   /* (the KILLS plate is taller here: the minimap and the feed go under it) */
   #hud .slot { width: 15px; height: 15px; }
