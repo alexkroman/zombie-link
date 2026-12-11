@@ -975,6 +975,26 @@ A relic story is what its owners can tell you of the thing in your hand, and own
 
 ---
 
+## Mission types
+
+Every bounty and every contract step is one of seven types, and its job opens with the type's verb. The job says what you get out of it (footage, readings, a part, a delivery), never only where to stand.
+
+| Type | What you do | What makes it a fight | Goals |
+|---|---|---|---|
+| RETRIEVE | Get a named thing and carry it out | It takes bag space, shows on every map, and falls when you go down | `fetch` |
+| RECORD | Film or track a moving thing for a few seconds | The thing moves, and some of them shoot back | `scan` |
+| HOLD | Stand at a place for a few seconds | Everyone sees where you are, and the Seal hears it | `hold` |
+| DELIVER | Carry something in and leave it at a place | You stand still at a known place with it in your bag, and the Seal hears the work | `leave` |
+| GUARD | Keep a thing running for a few seconds | The Seal sends packs at it, and it is fragile | `escort` |
+| HUNT | Down a named target | It fights back | `kills` `sentries` `warden` |
+| HAUL | Get out with a load, or open what holds one | The more you carry, the more you lose | `banked` `full` `relics` `vaults` `crates` `fast` `unhurt` `clean` |
+
+Modifiers go on a type, not beside it: `unhurt` (a hit starts the count over, or fails the run), `clean` (downing no rig), `fast` (out before the clock), `shared` (every crew's loads count toward one total).
+
+Two rules for writing one. Its job opens with its verb and names what you bring back. And any type that asks you to stand somewhere for some seconds has its threat built in: you are seen, or heard, or what you are standing by can be wrecked. A timed task with none of those is waiting, not a mission.
+
+Each type has at least five missions between the bounties and the contracts. With AUTO on, each launch takes the next type in turn that is on offer (RETRIEVE, RECORD, HOLD, DELIVER, GUARD, HUNT, HAUL), at the tier that suits the rig.
+
 ## Bounties
 
 Nine and the camp post jobs on the wall channel, and every crew hears every posting. Before each launch you take one from the buyer you are flying for. Each match, each buyer posts three jobs drawn from the lists below: an easy one, a medium one, and a hard one (paying 100, 200, and 400), so the board shifts constantly. A job pays half upon completion, straight into your stash and kept even if your rig goes down afterward; the second half pays when you extract. A hard job also brings home a relic you still lack: the council and the camp pay their best crews in what they have kept back. Other crews take jobs off the same wall.
@@ -987,34 +1007,34 @@ Each bounty carries a name, what it asks, what it pays, its game rule (`id goal 
 
 | Bounty | The job | Pays | Rule | Why |
 |---|---|---|---|---|
-| PURIFIER PARTS | Get out with 250 salvage | 200 | `water banked 250` | Purifier 4 is down again, and Nine drinks what the purifiers make. |
-| COPPER RUN | Get out with 350 salvage | 200 | `copper banked 350` | The purifiers' pumps eat copper faster than anything else. |
-| FULL TRUCK | Get out with a full bag | 200 | `truck full` | The truck runs out to the wall once a week, and Nine wants it full. |
-| CLEAR THE FIELD | Down 2 rigs | 400 | `clear kills 2` | Fewer rigs in the city leave more for Nine's next window. |
-| THREE DOWN | Down 3 rigs | 400 | `three kills 3` | Nine pays most for a city with no one else in it. |
-| THE COUNCIL'S ASK | Get out with a relic | 200 | `council relics 1` | The council pays for relics, and no one at Nine asks why. |
-| BANK JOB | Crack a vault | 200 | `bank vaults 1` | Bank vaults hold what the war cached, and Nine wants it before the Visitors reach it. |
-| SWEEP THE BLOCK | Open 6 crates | 100 | `sweep crates 6` | Wire, cells, filters: Nine needs the small things most. |
-| THE YELLOW ONES | Down a sentry | 100 | `yellow sentries 1` | A sentry is a security robot full of sound parts. |
-| IN AND OUT | Get out with 100 salvage within 1:30 | 200 | `quick fast 90 100` | Nine pays more for a load that clears the wall before the fighting starts. |
-| NOT A SCRATCH | Get out with 100 salvage without being hit | 400 | `scratch unhurt 100` | A rig that comes home whole costs Nine nothing to mend. |
-| HEAVY METAL | Down the Warden | 400 | `warden warden 1` | A Warden's drive core keeps a purifier bay turning for a month. |
+| PURIFIER PARTS | Haul: get out with 250 salvage | 200 | `water banked 250` | Purifier 4 is down again, and Nine drinks what the purifiers make. |
+| COPPER RUN | Haul: get out with 350 salvage | 200 | `copper banked 350` | The purifiers' pumps eat copper faster than anything else. |
+| FULL TRUCK | Haul: get out with a full bag | 200 | `truck full` | The truck runs out to the wall once a week, and Nine wants it full. |
+| CLEAR THE FIELD | Hunt: down 2 rigs | 400 | `clear kills 2` | Fewer rigs in the city leave more for Nine's next window. |
+| THREE DOWN | Hunt: down 3 rigs | 400 | `three kills 3` | Nine pays most for a city with no one else in it. |
+| THE COUNCIL'S ASK | Haul: get out with a relic | 200 | `council relics 1` | The council pays for relics, and no one at Nine asks why. |
+| BANK JOB | Haul: crack a vault | 200 | `bank vaults 1` | Bank vaults hold what the war cached, and Nine wants it before the Visitors reach it. |
+| SWEEP THE BLOCK | Haul: open 6 crates | 100 | `sweep crates 6` | Wire, cells, filters: Nine needs the small things most. |
+| THE YELLOW ONES | Hunt: down a sentry | 100 | `yellow sentries 1` | A sentry is a security robot full of sound parts. |
+| IN AND OUT | Haul: get out with 100 salvage within 1:30 | 200 | `quick fast 90 100` | Nine pays more for a load that clears the wall before the fighting starts. |
+| NOT A SCRATCH | Haul: get out with 100 salvage without being hit | 400 | `scratch unhurt 100` | A rig that comes home whole costs Nine nothing to mend. |
+| HEAVY METAL | Hunt: down the Warden | 400 | `warden warden 1` | A Warden's drive core keeps a purifier bay turning for a month. |
 
 **The camp**
 
 | Bounty | The job | Pays | Rule | Why |
 |---|---|---|---|---|
-| AIR PLANT PARTS | Get out with 200 salvage | 200 | `air banked 200` | The air-plants need filters, pumps, and copper every week. |
-| CATALYST | Get out with a full bag | 200 | `catalyst full` | The air-plants' catalyst comes out of old cars' exhausts, a pinch from each. |
-| WHITE RAG | Get out with 100 salvage, downing no rigs | 100 | `rag clean 100` | To prove a run can be made without dropping another crew's link or costing a post parts it cannot spare. |
-| QUIET HANDS | Get out with 150 salvage without being hit | 400 | `quiet unhurt 150` | A rig that returns unmarked needs no parts, and the camp has none to spare. |
-| YELLOW WATCHERS | Down a sentry | 100 | `watchers sentries 1` | The yellow watchers guard what the camp needs. |
-| TWO WATCHERS | Down 2 sentries | 400 | `two sentries 2` | Two watchers down opens a whole block for the camp's next launch. |
-| A HUMAN THING | Get out with a relic | 200 | `study relics 1` | The camp studies every human thing it can obtain, to understand the people it lives beside. |
-| THE OLD VAULTS | Crack 2 vaults | 400 | `vaults vaults 2` | Some vaults hold what the camp's own rigs cached during the war. |
-| GLEANING | Open 8 crates | 100 | `glean crates 8` | Visitor rigs were built to work a field row by row, and that is how the camp wants a block worked. |
-| BEFORE THE GUNS | Get out with 150 salvage within 2:00 | 200 | `guns fast 120 150` | The camp would rather have a small load early than lose a large one late. |
-| THE HEAVY WATCHER | Down the Warden | 400 | `heavy warden 1` | A heavy watcher's drive core keeps Deck Seven's fans turning. |
+| AIR PLANT PARTS | Haul: get out with 200 salvage | 200 | `air banked 200` | The air-plants need filters, pumps, and copper every week. |
+| CATALYST | Haul: get out with a full bag | 200 | `catalyst full` | The air-plants' catalyst comes out of old cars' exhausts, a pinch from each. |
+| WHITE RAG | Haul: get out with 100 salvage, downing no rigs | 100 | `rag clean 100` | To prove a run can be made without dropping another crew's link or costing a post parts it cannot spare. |
+| QUIET HANDS | Haul: get out with 150 salvage without being hit | 400 | `quiet unhurt 150` | A rig that returns unmarked needs no parts, and the camp has none to spare. |
+| YELLOW WATCHERS | Hunt: down a sentry | 100 | `watchers sentries 1` | The yellow watchers guard what the camp needs. |
+| TWO WATCHERS | Hunt: down 2 sentries | 400 | `two sentries 2` | Two watchers down opens a whole block for the camp's next launch. |
+| A HUMAN THING | Haul: get out with a relic | 200 | `study relics 1` | The camp studies every human thing it can obtain, to understand the people it lives beside. |
+| THE OLD VAULTS | Haul: crack 2 vaults | 400 | `vaults vaults 2` | Some vaults hold what the camp's own rigs cached during the war. |
+| GLEANING | Haul: open 8 crates | 100 | `glean crates 8` | Visitor rigs were built to work a field row by row, and that is how the camp wants a block worked. |
+| BEFORE THE GUNS | Haul: get out with 150 salvage within 2:00 | 200 | `guns fast 120 150` | The camp would rather have a small load early than lose a large one late. |
+| THE HEAVY WATCHER | Hunt: down the Warden | 400 | `heavy warden 1` | A heavy watcher's drive core keeps Deck Seven's fans turning. |
 
 
 ## Contracts
@@ -1025,54 +1045,67 @@ Contracts sit on the same board as the bounties, under them, and you take one in
 
 The test is the same as for a bounty: every step needs an honest reason. A contract never settles anything on the "Never answered" list below. It can bring a player closer to one of those questions, and stop there.
 
-**How contracts work** (`id goal place [cargo] number [flags]`)
+**How contracts work** (`id goal place [kind] [cargo] number [tN] [flags]`). Each goal is one of the mission types above.
 
-- **scan**: get within sight of a moving thing and stay there for that many seconds. `unhurt`: a hit starts the count over.
-- **fetch**: something named lies at a named place, or comes out of it. Pick it up, carry it out. Contract cargo takes up bag space, falls out of the rig like the rest of its load when the rig goes down, and shows on every rig's map while anyone carries it. Only a rig on the same contract can pick it up.
-- **hold**: stand at a named place for a few seconds, that many times in one run. While you hold it, everyone in the city sees where you are.
-- **leave**: you carry something in, and stand at a named place for that many seconds to leave it there. `clean`: only if you have downed no rig.
-- **escort**: be near a hauler when it reaches the far side of the city.
+- **scan** (RECORD): film or track a moving thing: keep it in sight, within range, for that many seconds. The place is one thing (`ghost`, `warden`), a kind of sentry (`sentry lancer`), or any rig of the other people (`rig`). `unhurt`: a hit starts the count over.
+- **fetch** (RETRIEVE): something named lies at a named place, or comes out of it. Pick it up, carry it out. Contract cargo takes up bag space, falls out of the rig like the rest of its load when the rig goes down, and shows on every rig's map while anyone carries it. Only a rig on the same contract can pick it up.
+- **hold** (HOLD): stand at a place of that kind for a few seconds (6, or `tN`), at that many different ones in one run. While you hold it, everyone in the city sees where you are, and the Seal hears it.
+- **leave** (DELIVER): you carry something in, and stand at a place of that kind for that many seconds to leave it there. The Seal hears the work. `clean`: only if you have downed no rig.
+- **escort** (GUARD): stay near the thing for that many seconds. The hauler is guarded on its run; a pump house, motor shed or relay room is set running when a guard reaches it, and it is loud. While a rig on the contract stands by it, the Seal sends packs at it, and its shots hit three times harder; if it goes down, the count starts over.
 - **shared**: every load brought out by every crew counts toward one total, and the total is what the buyer pays attention to.
 
 **The places**
 
 - **The Exit Four rig.** A war rig with Exit Four on its plate that walks the south run with its radio dead. It never raises its arm. Shots do not stop it.
 - **Carrow Savings.** One vault in the city, marked on everyone's map. Whoever cracks it while on the contract shakes out the cache manifest.
-- **The hauler.** Every few minutes a hauler crosses Carrow on the old arterial, on a remote link, slow and loud. Nine's water truck and the camp's copper cart take turns. The river road washed out, and the only flat way from the north bay pumps to Nine, or from the scrap yards to the camp's cold store, runs through the city during a stand-down. Its noise brings the Seal. A rig that downs a hauler gets the salvage it spills (300), and it loses 100 standing with both buyers.
+- **The hauler.** Every few minutes a hauler crosses Carrow on the old arterial, on a remote link, slow and loud. Nine's water truck and the camp's copper cart take turns. The river road washed out, and the only flat way from the north bay pumps to Nine, or from the scrap yards to the camp's cold store, runs through the city during a stand-down. Its noise brings the Seal, and when a rig stands guard by it, the Seal sends packs at it. A rig that downs a hauler gets the salvage it spills (300), and it loses 100 standing with both buyers.
 - **The pump houses** in the ruins, where pump impellers lie. **The motor sheds** in the yard, where fan motors lie.
 - **The relay rooms.** Three, far apart, wired to the wall's gun board.
+- **A running site.** A pump house, motor shed or relay room a guard has set running (priming a pump, spinning up a motor, sending a message). It has health like the hauler, shows on every map, and stops if no guard stays near it for twenty seconds.
 - **The old frame.** A human war rig on its back, at the edge of the yard.
 - **The crate at the east door.** An open crate by an east wall lift door. Anyone can leave something in it by standing still beside it, or take what is in it. It holds three things. When someone opens it, the people near it hear.
 
 **Nine**
 
-| Contract | Step | The job | Pays | Rule | Why |
-|---|---|---|---|---|---|
-| EXIT FOUR (Hale, from 4 relics) | THE DEAD RADIO | Find the Exit Four rig in the south run and stay with it for 8 seconds | 200 | `exit4_1 scan ghost 8` | Hale has asked every post on the wall to tell him if they see a rig from Exit Four, and he pays for proof that it walks. |
-| | THE RECORDER | Pull the Exit Four rig's recorder (stand beside it for 5 seconds) and get it out | 400 | `exit4_2 fetch ghost recorder 5` | Every war rig logged its orders. Hale wants to know who has given this one orders since Exit Four went quiet. |
-| CARROW SAVINGS | CACHE MANIFEST | Crack Carrow Savings and get its manifest out | 400 | `carrow fetch vault manifest` | The war cached Nine's spares in Carrow's banks, and the manifest says which bank holds what. |
-| THE HAULER | SEE IT THROUGH | Be near the hauler when it reaches the far gate | 200 | `haul escort hauler` | The birth room at Nine's north bay runs on the water the truck carries. Hale pays to see the copper cart through as well: a road safe for one is safe for both. |
-| PURIFIER 4 (shared) | IMPELLER | Get a pump impeller out of the ruins' pump houses | 200 | `pump fetch pumps impeller shared` | Dov's shed can true a bent impeller, but not fast enough. Purifier 4 has been down since spring. |
+| Contract | Type | Step | The job | Pays | Rule | Why |
+|---|---|---|---|---|---|---|
+| EXIT FOUR (Hale, from 4 relics) | RECORD | THE DEAD RADIO | Record: 8 seconds of footage of the Exit Four rig in the south run | 200 | `exit4_1 scan ghost 8` | Hale has asked every post on the wall to tell him if they see a rig from Exit Four, and he pays for proof that it walks. |
+|  | RETRIEVE | THE RECORDER | Retrieve: the Exit Four rig's recorder (5 seconds beside it) and get it out | 400 | `exit4_2 fetch ghost recorder 5` | Every war rig logged its orders. Hale wants to know who has given this one orders since Exit Four went quiet. |
+| CARROW SAVINGS (Hale) | RETRIEVE | CACHE MANIFEST | Retrieve: Carrow Savings' cache manifest (crack the vault) and get it out | 400 | `carrow fetch vault manifest` | The war cached Nine's spares in Carrow's banks, and the manifest says which bank holds what. |
+| THE HAULER (Hale) | GUARD | SEE IT THROUGH | Guard: the hauler for 30 seconds while the Seal comes for it | 200 | `haul escort hauler 30` | The birth room at Nine's north bay runs on the water the truck carries. Hale pays to see the copper cart through as well: a road safe for one is safe for both. |
+| PURIFIER 4 (Hale, shared) | RETRIEVE | IMPELLER | Retrieve: a pump impeller from the ruins' pump houses | 200 | `pump fetch pumps impeller shared` | Dov's shed can true a bent impeller, but not fast enough. Purifier 4 has been down since spring. |
+| THE SEAL'S GUNS (Hale, from 2 relics) | RECORD | THE LONG SHOT | Record: 10 seconds of a Seal lancer at work | 200 | `lancer scan sentry lancer 10` | Nine's wall gunners have never had a clear look at how a lancer winds up its shot, and Hale pays for footage they can learn from. |
+| THE WATER TABLE (Hale, from 4 relics) | HOLD | METER READINGS | Hold: 2 pump houses for 8 seconds each, reading their meters | 200 | `meters hold pumps 2 t8` | Nine digs its wells by guesswork. The pump house meters in the ruins still read the water table, and Hale wants the numbers. |
+| CLEAN WATER (Hale, from 6 relics) | DELIVER | AT THE SOURCE | Deliver: a filter cartridge to a pump house and fit it (5 seconds) | 200 | `filter leave pumps filter 5` | The pump houses in the ruins feed the north bay line. A fresh filter at the source saves Purifier 4 a week of work. |
+| A TRUE PUMP (Hale, from 10 relics) | GUARD | PRIME IT | Guard: a pump house for 30 seconds while its pump primes | 200 | `prime escort pumps 30` | Before Nine takes a pump house apart, Dov wants its pump run once in place, to know it is worth the carry. |
 
 **The camp**
 
-| Contract | Step | The job | Pays | Rule | Why |
-|---|---|---|---|---|---|
-| CARROW SAVINGS | CACHE MANIFEST | Crack Carrow Savings and get its manifest out | 400 | `carrow_v fetch vault manifest` | The camp's rigs cached air-plant parts in Carrow's banks in the war's last years, and the manifest is the only list of where. |
-| THE HAULER | SEE IT THROUGH | Be near the hauler when it reaches the far gate | 200 | `haul_v escort hauler` | The cold store's copper crosses Carrow in that cart. Ixil pays to see Nine's truck through as well: a thing given is a thing used. |
-| DECK FOUR'S FANS (shared) | FAN MOTOR | Get a fan motor out of the yard's motor sheds | 200 | `fans fetch sheds motor shared` | Deck Four took in Deck Seven's people. Its fans run day and night, and wear out. |
-| THE HEAVY WATCHER'S WALK (Ixil, from 8 relics) | WATCH IT | Stay within sight of the Warden for 20 seconds without taking a hit | 400 | `watch scan warden 20 unhurt` | The camp's oldest pilots swear the Warden walks a different way every stand-down. Ixil wants it watched, not downed. |
-| THE CORD (Thessa, from 8 relics) | THE SECOND KNOT | Carry Thessa's cord to the old frame and tie it there (4 seconds), downing no rigs | 100 | `cord leave wreck cord 4 clean` | Thessa has stopped firing by the river. She wants a second knot tied beside the first, on the frame of the pilot it names. |
+| Contract | Type | Step | The job | Pays | Rule | Why |
+|---|---|---|---|---|---|---|
+| CARROW SAVINGS (Ixil) | RETRIEVE | CACHE MANIFEST | Retrieve: Carrow Savings' cache manifest (crack the vault) and get it out | 400 | `carrow_v fetch vault manifest` | The camp's rigs cached air-plant parts in Carrow's banks in the war's last years, and the manifest is the only list of where. |
+| THE HAULER (Ixil) | GUARD | SEE IT THROUGH | Guard: the hauler for 30 seconds while the Seal comes for it | 200 | `haul_v escort hauler 30` | The cold store's copper crosses Carrow in that cart. Ixil pays to see Nine's truck through as well: a thing given is a thing used. |
+| DECK FOUR'S FANS (Ixil, shared) | RETRIEVE | FAN MOTOR | Retrieve: a fan motor from the yard's motor sheds | 200 | `fans fetch sheds motor shared` | Deck Four took in Deck Seven's people. Its fans run day and night, and wear out. |
+| THE HEAVY WATCHER'S WALK (Ixil, from 8 relics) | RECORD | WATCH IT | Record: the Warden's patrol, 20 seconds in sight without taking a hit | 400 | `watch scan warden 20 unhurt` | The camp's oldest pilots swear the Warden walks a different way every stand-down. Ixil wants it watched, not downed. |
+| THE CORD (Thessa, from 8 relics) | DELIVER | THE SECOND KNOT | Deliver: Thessa's cord to the old frame and tie it (4 seconds), downing no rigs | 100 | `cord leave wreck cord 4 clean` | Thessa has stopped firing by the river. She wants a second knot tied beside the first, on the frame of the pilot it names. |
+| THE PACK (Ixil, from 2 relics) | RECORD | HOW THEY TURN | Record: 10 seconds of a Seal hound at the hunt | 200 | `hounds scan sentry hound 10` | The camp's pilots learned to read a field row by row, and Ixil wants the way the hounds close in written down the same way. |
+| THE SHED SURVEY (Ixil, from 4 relics) | HOLD | WHAT STILL TURNS | Hold: 2 motor sheds for 8 seconds each, counting what still runs | 200 | `survey hold sheds 2 t8` | Deck Four's fans wear out faster than the yard gives up motors. Ixil wants to know which sheds still have power to spare. |
+| THE YARD LINE (Ixil, from 6 relics) | DELIVER | A LIVE FEED | Deliver: a splice kit to a motor shed and wire in a feed (5 seconds) | 200 | `splice leave sheds splice 5` | The camp taps the yard's last live line for the cold store. A spliced feed at a motor shed keeps the tap alive another season. |
+| UNDER LOAD (Ixil, from 10 relics) | GUARD | SPIN IT UP | Guard: a motor shed for 30 seconds while its motor spins up | 200 | `spin escort sheds 30` | A motor that has stood for years may not turn. Ixil wants each one run under load before a rig risks the carry. |
 
 **Either buyer** (the north mast's own work, paid from the crew's shares)
 
-| Contract | Step | The job | Pays | Rule | Why |
-|---|---|---|---|---|---|
-| THE CUT (Oren, from 16 relics) | ONE ROOM | Hold a relay room for 6 seconds | 200 | `cut_1 hold relay 1` | Oren will not say what he wants from the relay rooms. He pays out of his own share. |
-| | ALL THREE | Hold all three relay rooms in one run | 400 | `cut_2 hold relay 3` | The relay rooms answer one at a time, and Oren wants the whole of what they say. |
-| THE ONE THREAD (Kade, from 24 relics) | THE EAST DOOR | Leave Kade's thread in the crate at the east door (3 seconds) | 200 | `thread leave crate thread 3` | Kade asked an east run crew how a person says I'll tie it for a cord that was burned, and was told a correction is a second knot. He cannot tie. He can carry. |
+| Contract | Type | Step | The job | Pays | Rule | Why |
+|---|---|---|---|---|---|---|
+| THE CUT (Oren, from 16 relics) | HOLD | ONE ROOM | Hold: a relay room for 6 seconds, tapping what it says | 200 | `cut_1 hold relay 1` | Oren will not say what he wants from the relay rooms. He pays out of his own share. |
+|  | HOLD | ALL THREE | Hold: all three relay rooms in one run, 6 seconds each | 400 | `cut_2 hold relay 3` | The relay rooms answer one at a time, and Oren wants the whole of what they say. |
+| THE ONE THREAD (Kade, from 24 relics) | DELIVER | THE EAST DOOR | Deliver: Kade's thread to the crate at the east door (3 seconds) | 200 | `thread leave crate thread 3` | Kade asked an east run crew how a person says I'll tie it for a cord that was burned, and was told a correction is a second knot. He cannot tie. He can carry. |
+| THE OTHER RIG (Oren, from 12 relics) | RECORD | IN FRAME | Record: 6 seconds of a rig of the other people | 400 | `face scan rig 6` | Neither people has looked the other in the face. Oren pays for footage of the other side's rigs, and says it is for the gun board. |
+| THE LONG LOOP (Oren, from 16 relics) | HOLD | ALL OF IT | Hold: one relay room for 15 seconds, tapping its whole loop | 400 | `loop hold relay 1 t15` | One relay room repeats a message on a long loop. Oren wants all of it, start to end, in one sitting. |
+| THE REPEATER (Oren, from 20 relics) | DELIVER | NOBODY STANDS THERE | Deliver: a repeater to a relay room and wire it (5 seconds) | 200 | `repeater leave relay repeater 5` | Oren wants the relay rooms to talk to the north mast without anyone standing in them. |
+| THE MESSAGE (Oren, from 24 relics) | GUARD | KEEP IT SENDING | Guard: a relay room for 30 seconds while Oren's message goes out | 400 | `send escort relay 30` | Oren has a message he wants sent from the relay rooms, not the mast. He will not say to whom. |
 
-Exit Four's recorder takes four slots of the bag, the manifest one, an impeller or a fan motor two. Thessa's cord and Kade's thread go in with you and take one.
+Exit Four's recorder takes four slots of the bag, the manifest one, an impeller or a fan motor two. Thessa's cord and Kade's thread go in with you and take one; a filter cartridge or a relay repeater takes two, a splice kit one.
 
 **What they say.** Each step has one line at launch (who asks) and one or two lines when it is done and you are out (what came of it). They are copied verbatim into `shared/lore.js`.
 
@@ -1083,13 +1116,15 @@ Exit Four's recorder takes four slots of the bag, the manifest one, an impeller 
     LOG: THE RECORDER IS ON THE BENCH. BEA WON'T TOUCH IT. NINE AND PELL BOTH ASKED.
     HALE: CARROW SAVINGS. THE CAMP WANTS THAT MANIFEST TOO. BE FIRST.
     LOG: THE MANIFEST IS TWO LISTS ON ONE PAGE. OURS IN INK. THE CAMP'S IN KNOTS.
-    IXIL: THE BANK THEY CALL CARROW SAVINGS. NINE HAS POSTED IT AS WELL. BE QUICK.
-    LOG: THE MANIFEST IS TWO LISTS ON ONE PAGE. OURS IN CORD-COUNT. NINE'S IN INK.
-    OREN: THE HAULER'S ON THE ROAD. NOBODY FIRES ON IT. THAT ISN'T A RULE. YET.
-    LOG: THE HAULER MADE THE FAR GATE. NOBODY FIRED ON IT. NOBODY SAID WHY.
+    OREN: THE HAULER'S ON THE ROAD, AND THE SEAL CAN HEAR IT. STAY BY IT.
+    LOG: THE SEAL CAME FOR THE HAULER. A RIG STOOD BY IT. NOBODY SAID WHY.
     HALE: PURIFIER 4 NEEDS IMPELLERS. THE RUINS' PUMP HOUSES STILL HAVE SOME.
     LOG: AN IMPELLER WENT OUT ON THE TRUCK. DOV SIGNED FOR IT WITHOUT LOOKING UP.
     LOG: PURIFIER 4 RAN TODAY. WYN TESTED THE WATER TWICE.
+    IXIL: THE BANK THEY CALL CARROW SAVINGS. NINE HAS POSTED IT AS WELL. BE QUICK.
+    LOG: THE MANIFEST IS TWO LISTS ON ONE PAGE. OURS IN CORD-COUNT. NINE'S IN INK.
+    OREN: THE HAULER'S ON THE ROAD, AND THE SEAL CAN HEAR IT. STAY BY IT.
+    LOG: THE SEAL CAME FOR THE HAULER. A RIG STOOD BY IT. NOBODY SAID WHY.
     IXIL: DECK FOUR'S FANS ARE WEARING OUT. THE MOTOR SHEDS IN THE YARD HAVE MORE.
     LOG: A FAN MOTOR WENT UP THE HILL. HESH CARRIED IT UP THE RAIL ALONE.
     LOG: DECK FOUR'S FANS ARE ALL TURNING. ILI COUNTED THEM ALOUD.
@@ -1104,6 +1139,30 @@ Exit Four's recorder takes four slots of the bag, the manifest one, an impeller 
     LOG: OREN ASKED WHAT THE RELAYS SAID. HE ALREADY KNEW. HE ASKED ANYWAY.
     BEA: KADE LEFT THIS ON THE BENCH. ONE THREAD. FOR THE CRATE BY THE EAST DOOR.
     LOG: KADE'S THREAD IS IN THE CRATE AT THE EAST DOOR. HE DID NOT ASK AGAIN.
+    HALE: FIND A LANCER. LET IT SEE YOU. KEEP THE CAMERA ON IT.
+    LOG: THE GUNNERS WATCHED THE LANCER FOOTAGE FOUR TIMES. NOBODY SPOKE.
+    IXIL: THE HOUNDS RUN IN PACKS. FILM HOW THEY TURN. DO NOT LET THEM CLOSE.
+    LOG: ILI DREW THE HOUND PACK'S TURNS IN CORD. THEY TURN LIKE A ROW.
+    OREN: FIND ONE OF THEIR RIGS. KEEP IT IN FRAME. FIRING IS YOUR BUSINESS.
+    LOG: OREN WATCHED THE FOOTAGE ALONE. HE SAID IT WAS FOR THE GUN BOARD.
+    HALE: TWO PUMP HOUSES. STAND BY THE METERS TILL THEY SETTLE. THE CITY WILL HEAR.
+    LOG: WYN MARKED TWO NEW WELL SITES FROM THE METER READINGS.
+    IXIL: TWO MOTOR SHEDS. STAND AND COUNT WHAT STILL TURNS. THEY WILL HEAR YOU.
+    LOG: TWO SHEDS IN THE YARD STILL HAVE POWER. ILI COUNTED THE TURNS.
+    OREN: ONE ROOM, ALL OF IT. FIFTEEN SECONDS. THE WHOLE CITY WILL SEE YOU.
+    LOG: OREN PLAYED THE LONG LOOP BACK TWICE. THEN HE ERASED IT.
+    HALE: TAKE THE CARTRIDGE IN. FIT IT AT ANY PUMP HOUSE. IT RATTLES. THEY'LL HEAR.
+    LOG: THE NORTH BAY LINE RAN CLEARER TODAY. WYN TESTED IT ONCE.
+    IXIL: THE SPLICE KIT GOES TO A MOTOR SHED. WIRE IT IN. WORK FAST.
+    LOG: THE COLD STORE'S TAP HELD ALL NIGHT. ILI SLEPT.
+    OREN: PUT THE REPEATER IN A RELAY ROOM. THEN NOBODY HAS TO STAND THERE AGAIN.
+    LOG: THE NORTH MAST HEARS A RELAY ROOM NOW. OREN LISTENS AT NIGHT.
+    HALE: PRIME A PUMP HOUSE. IT'S LOUD. THE SEAL WILL COME. KEEP IT RUNNING.
+    LOG: THE PUMP HOUSE RAN THIRTY SECONDS. DOV SAYS THAT ONE IS WORTH THE CARRY.
+    IXIL: SPIN UP A SHED'S MOTOR. THE SEAL HEARS EVERYTHING. KEEP THEM OFF IT.
+    LOG: THE SHED MOTOR TURNED FOR THIRTY SECONDS. DECK FOUR WANTS IT.
+    OREN: THE ROOM SENDS FOR THIRTY SECONDS. THE SEAL WILL HEAR IT. KEEP IT SENDING.
+    LOG: THE RELAY ROOM SENT OREN'S MESSAGE. NO ANSWER YET.
 
 **Who gets the recorder.** When Exit Four's recorder comes out, the keeper chooses who gets it, and it cannot be undone.
 

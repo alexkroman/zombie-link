@@ -181,7 +181,8 @@ test('retention: few sessions are empty or a bust', () => {
   // (10%: a regular's 15 minutes is 5 runs of ~3 minutes, and in the bot-only city ~36% of runs get out, so ~8% of sessions
   // see no extraction at all; with 6 short runs a session this was 8%)
   assert.ok(regular.bust <= 0.1, `regular: ${(100 * regular.bust).toFixed(1)}% of sessions pay under a quarter of the usual (target 10% or less)`);
-  assert.ok(casual.bust <= 0.22, `casual: ${(100 * casual.bust).toFixed(0)}% of sessions pay under a quarter of the usual (target 22% or less: three runs a session)`);
+  // (24%: three runs a session; the typed missions pay more on average, so a session with none done falls under a quarter of it a bit more often)
+  assert.ok(casual.bust <= 0.24, `casual: ${(100 * casual.bust).toFixed(0)}% of sessions pay under a quarter of the usual (target 24% or less: three runs a session)`);
 });
 
 test('retention: big wins come often enough to chase', () => {

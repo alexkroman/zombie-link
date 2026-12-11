@@ -7,7 +7,7 @@ import { html, svg, render, nothing } from 'lit-html';
 import nipplejs from 'nipplejs';
 import * as S from '../shared/sim.js';
 import * as L from '../shared/lore.js';   // the world's words, from LORE.md
-import { clean, compact, canvasText, fade } from './render/font.js';
+import { clean, compact, canvasText, fade, layText } from './render/font.js';
 import { SHAKE, SND, raiderSpr, sentrySpr, wardenSpr, crateSpr, vaultSpr, ITEMS, rigRows, haulerSpr, relaySpr, frameSpr } from './render/sprites.js';
 import { wallCanvas, groundCanvas } from './render/ruins.js';
 import { ZZFX, SFX, sfx } from './audio.js';
@@ -207,13 +207,11 @@ const renderStash = () => {
   const el = document.getElementById('stash');
   if (el) {
     const hr = S.standingRank(standing.human), ir = S.standingRank(standing.visitor);
-    const cn = carryNames();
     render(html`
       <span class="pill gold">${stash} SALVAGE</span>
       ${cores ? html`<span class="pill blue">${cores} CORES</span>` : nothing}
       ${locker.length ? html`<span class="pill">LOCKER ${locker.length}/${S.STASH_MAX}</span>` : nothing}
       ${archive.length ? html`<span class="pill blue">ARCHIVE ${archive.length}/${S.RELICS.length}</span>` : nothing}
-      ${cn ? html`<span class="pill green">LOADOUT: ${cn}</span>` : nothing}
       ${(hr.level > 1 || ir.level > 1) ? html`<span class="pill">HALE R${hr.level} · IXIL R${ir.level}</span>` : nothing}
       ${streakNow() ? html`<span class="pill gold">${streakNow()}-DAY STREAK</span>` : nothing}
     `, el);
@@ -433,17 +431,19 @@ let drawerOpen = false;
 const jobs = { human: '', visitor: '' }; try { Object.assign(jobs, obj(localStorage.rjobs)); } catch {}
 let jobsOf = 0;   // the buyers' shift (state.shift): their offers change every few minutes
 let deal = 0;   // the world's start in the bounty draw (state.deal): offers are for deal + jobsOf
-// AUTO (the default): each launch takes the bounty that suits where you are, as bots do by their stage: easy for a new
+// AUTO (the default): each launch takes the next mission type in turn (S.autoPick: RETRIEVE, RECORD, HOLD, DELIVER, GUARD,
+// HUNT, HAUL), of what's on offer, at the tier that suits where you are, as bots do by their stage: easy for a new
 // operator, medium a few days in, hard for a veteran. Picking one yourself turns it off; AUTO-PICK turns it back on
 let jobAuto = true; try { if (localStorage.rjobauto === '0') jobAuto = false; } catch {}
+let autoType = ''; try { autoType = localStorage.rautotype || ''; } catch {}   // the type AUTO last launched on: the next launch takes the next type
 let missionOpen = false;
 const autoTier = () => (plate >= 6 || archive.length >= 16 ? 2 : plate >= 2 || archive.length >= 4 ? 1 : 0);
 const job = () => {
   const st = !jobAuto && S.stepFor(jobs[side], side);
   if (st && contractReady(st)) return st;   // a contract step (only ever picked by hand)
   if (!jobAuto) return S.bountyFor(jobs[side], side, deal + jobsOf);
-  const ls = S.bountiesOn(deal + jobsOf, side);
-  return ls.find(b => b.tier === autoTier()) || ls[0];
+  const ls = S.bountiesOn(deal + jobsOf, side), steps = S.contractsOn(side, cprog, archive.length).filter(x => x.step && !x.locked).map(x => x.step);
+  return S.autoPick([...ls, ...steps], autoType, autoTier()) || ls[0];
 };
 const setJobAuto = on => { jobAuto = on; try { localStorage.rjobauto = on ? '1' : '0'; } catch {} };
 // your rival (the rig that last downed you: down it for REVENGE_PAY) and your wreck (where you went down: your dropped
@@ -555,6 +555,8 @@ function renderBuilds() {
   const veteran = !firstRun();   // (the Workshop and Archive show once your first run is over)
   const nUps = readyUps().length, nCraft = readyCrafts().length;
   const wsSub = nUps ? `${nUps} UPGRADE${nUps > 1 ? 'S' : ''} READY ›` : nCraft ? `${nCraft} READY TO CRAFT ›` : locker.length ? `LOCKER ${locker.length}/${S.STASH_MAX} ›` : 'GEAR, CRAFTING, RIG MODS ›';
+  // a mission's job, its type as a coloured chip ahead of the rest ("HUNT" · "DOWN A SENTRY")
+  const jobLine = j => { const v = S.MISSION_VERB[j.type], rest = v && j.desc.startsWith(v + ': ') ? j.desc.slice(v.length + 2) : j.desc; return html`<span class="verb v-${j.type}">${v || 'MISSION'}</span>${rest}`; };
   const tierTag = b => { const t = S.TIERS[b.tier] || S.TIERS[0]; return html`<span class="tier"><span class="t${b.tier}">${t.name} +${b.pay}${t.cores ? ` +${t.cores}C` : ''}</span>${t.relic ? html`<span class="relic-tag">+RELIC</span>` : nothing}</span>`; };
   render(html`
     ${hasStash || carry ? html`<div class="carry ${hasStash && !stashOn ? 'off' : ''}">
@@ -597,19 +599,19 @@ function renderBuilds() {
     </button>
     <button class="launch" @pointerdown=${tap(launch)}>${launching ? 'LAUNCHING...' : 'LAUNCH INTO THE CITY'}<span>${cur.name} · ${curCostTxt}</span></button>
     <button class="mission ${missionOpen ? 'on' : ''}" @pointerdown=${tap(() => { missionOpen = !missionOpen; renderBuilds(); })}>
-      <div class="lo-info"><b>${pickedJob.contract ? `CONTRACT: ${pickedJob.cname}` : `MISSION: ${pickedJob.desc}`}</b>${tierTag(pickedJob)}</div>
+      <div class="lo-info"><b>${jobLine(pickedJob)}</b><span class="mission-sub">${tierTag(pickedJob)}${pickedJob.contract ? html`<i>${pickedJob.cname} · ${pickedJob.giver}</i>` : nothing}</span></div>
       <span class="lo-act">${missionOpen ? 'DONE ▴' : jobAuto ? 'AUTO ▾' : 'CHANGE ▾'}</span>
     </button>
     ${missionOpen ? html`<div class="jobs">
       ${offered.map(b => html`<button class="job ${!jobAuto && pickedJob.id === b.id ? 'on' : ''}" @pointerdown=${tap(() => { setJobAuto(false); missionOpen = false; pickJob(b.id); })}>
-          <b>${b.name}</b>${tierTag(b)}<span>${b.desc}</span>
+          <b>${b.name}</b>${tierTag(b)}<span>${jobLine(b)}</span>
         </button>`)}
-      <button class="job-auto ${jobAuto ? 'on' : ''}" @pointerdown=${tap(() => { setJobAuto(true); missionOpen = false; pickJob(jobs[side]); })}>AUTO-PICK: THE ONE THAT SUITS YOUR RIG, EACH LAUNCH</button>
+      <button class="job-auto ${jobAuto ? 'on' : ''}" @pointerdown=${tap(() => { setJobAuto(true); missionOpen = false; pickJob(jobs[side]); })}>AUTO-PICK: A NEW KIND OF MISSION EACH LAUNCH, AT YOUR RIG'S TIER</button>
       ${board.length ? html`<div class="jobs-head">CONTRACTS</div>` : nothing}
       ${board.map(({ c, step, locked }) => locked
         ? html`<div class="job contract locked"><b>${c.name}<i>${c.giver}</i></b><span>OPENS AT ${c.from} RELICS</span></div>`
         : html`<button class="job contract ${!jobAuto && pickedJob === step ? 'on' : ''}" @pointerdown=${tap(() => { setJobAuto(false); missionOpen = false; pickJob(step.id); })}>
-          <b>${c.name}<i>${c.giver}${step.of > 1 ? ` · STEP ${step.step + 1}/${step.of}` : ''}</i></b>${tierTag(step)}<span>${step.desc}</span>${sharedLine(c)}
+          <b>${c.name}<i>${c.giver}${step.of > 1 ? ` · STEP ${step.step + 1}/${step.of}` : ''}</i></b>${tierTag(step)}<span>${jobLine(step)}</span>${sharedLine(c)}
         </button>`)}
     </div>` : nothing}
     <button class="loadout-bar" @pointerdown=${tap(() => { drawerOpen = !drawerOpen; renderBuilds(); })}>
@@ -717,7 +719,8 @@ function launch() {
   if (!room || launching) return;
   const self = meState(); if (self && self.s === 'in') return;
   launching = true; renderBuilds();
-  room.send('job', { id: job().id }); room.send('launch', {});
+  const j = job(); room.send('job', { id: j.id }); room.send('launch', {});
+  if (jobAuto) { autoType = S.typeOf(j); try { localStorage.rautotype = autoType; } catch {} }
   setTimeout(() => { if (launching) { launching = false; renderBuilds(); } }, 5000);   // (in case it never went)
 }
 function pickSide(id) {
@@ -833,18 +836,18 @@ function contractMarks(st, self, map = false) {
   const out = [], near = [];
   for (const m of st.marks) {
     if (m.k === 'cargo') { if (m.v !== me && (map || Math.hypot(m.x - self.x, m.y - self.y) < 2600)) out.push(m); continue; }
-    if (map && (m.k === 'hauler' || (m.k === 'relay' && m.on))) { out.push(m); continue; }
+    if (map && (m.k === 'hauler' || m.k === 'ward' || (m.k === 'relay' && m.on))) { out.push(m); continue; }
     if (k && !mine && m.k === k) near.push(m);
   }
   near.sort((a, b) => Math.hypot(a.x - self.x, a.y - self.y) - Math.hypot(b.x - self.x, b.y - self.y));
   return [...out, ...(k === 'relay' ? near : near.slice(0, 1))];
 }
-const markCol = (m, blink) => (m.k === 'cargo' ? (blink ? '#ffffff' : '#7fe0ff') : m.k === 'hauler' ? (m.on && blink ? '#ff5a3a' : '#7fc8ff')
+const markCol = (m, blink) => (m.k === 'cargo' ? (blink ? '#ffffff' : '#7fe0ff') : m.k === 'hauler' || m.k === 'ward' ? (m.on && blink ? '#ff5a3a' : '#7fc8ff')
   : m.k === 'relay' && m.on ? (blink ? '#ffffff' : '#7fe0ff') : '#bfe8ff');
 // what the ring round your rig is counting (state cp): your contract step's action, or the crate at the east door
 const atMark = (self, k, r) => !!room && [...room.state.marks].some(m => m.k === k && Math.hypot(m.x - self.x, m.y - self.y) < r);
 const cpLabel = (j, self) => (!j || !j.contract || jobDone || atMark(self, 'crate', 60) && !(j.goal === 'leave' && j.at === 'crate') ? 'THE CRATE'
-  : { scan: 'WATCHING', fetch: 'PULLING THE RECORDER', hold: 'HOLDING THE RELAY', leave: j.at === 'crate' ? 'LEAVING THE THREAD' : 'TYING THE CORD' }[j.goal] || 'WORKING');   // standing lost with each buyer for downing a hauler (LORE.md: Contracts)
+  : { record: 'RECORDING', retrieve: 'PULLING IT', hold: 'HOLDING', deliver: j.at === 'crate' ? 'LEAVING THE THREAD' : j.at === 'wreck' ? 'TYING THE CORD' : 'DELIVERING', guard: 'GUARDING' }[S.typeOf(j)] || 'WORKING');   // standing lost with each buyer for downing a hauler (LORE.md: Contracts)
 let toast = null;   // { text, color, act: { label, fn } | null, until }
 const showToast = (text, color, act = null, ms = 4000) => { toast = { text, color, act, until: performance.now() + ms }; };
 // taken by itself: a gun mod you walk up to goes onto an empty mount (UNDO takes it off and puts it down), and with
@@ -1056,6 +1059,13 @@ function openModBench(slotIdx = 0) {
 
 // ---------- Canvas 2D renderer + lit-html HUD + nipplejs sticks ----------
 const hudEl = document.getElementById('hud');
+// the HUD's boxes on screen (CSS px), for world text to keep clear of: looked up a few times a second, not every frame
+let hudBoxCache = [], hudBoxT = 0;
+const hudBoxes = () => {
+  const t = performance.now(); if (t - hudBoxT < 250) return hudBoxCache;
+  hudBoxT = t; hudBoxCache = [...hudEl.querySelectorAll('.plate, .toast'), ...(battle && battle.miniCanvas ? [battle.miniCanvas] : [])].map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
+  return hudBoxCache;
+};
 const sticksEl = document.getElementById('sticks');
 const FX = {
   h: [['#fff4c0', '#ffb030', '#ff6a2a'], 40, 0.25, 1], w: [['#8a8278', '#5a544c'], 20, 0.3, 1],
@@ -1557,6 +1567,8 @@ class Battle {
     { const s = pos(self); selfAt.x = w / 2 + (s.rx - this.camX) / U * PX; selfAt.y = h / 2 + (s.ry - this.camY) / U * PX; }
     const blink = Math.floor(now / 250) % 2 === 0;
     const c = this.ctx;
+    const labels = [], lab = (x, y, t, col, pri, once) => labels.push([x + ox, y + oy, t, col, pri, once]);   // (world text, to screen: laid out together at the end, layText)
+    const blocks = [];   // what world text keeps off (screen art px): rigs' health bars, edge markers, the HUD
     c.save(); c.translate(ox, oy);
 
     // ground, wasteland border & pre-baked district decor
@@ -1595,7 +1607,7 @@ class Battle {
       for (let j = 0; j < n; j += 2) { const a = (j / n) * Math.PI * 2 + (on ? now / (d.call ? 300 : 1500) : 0); c.fillRect(Math.round(X + Math.cos(a) * r), Math.round(Y + Math.sin(a) * r), 1, 1); }
       fillR(c, X - 2, Y, 5, 1, col, 0.8); fillR(c, X, Y - 2, 1, 5, col, 0.8); c.globalAlpha = 1;
       const mine = d.call && self.s === 'in' && self.ext > 0 && Math.hypot(d.x - self.x, d.y - self.y) < PAD_R + 10;
-      if (!mine) canvasText(c, d.call ? `LIFT IN ${d.call}: STAND HERE` : closing ? `PAD CLOSES IN ${d.out}` : d.open ? 'STAND HERE TO EXTRACT' : `EXTRACT PAD OPENS IN ${d.in}`, X, Y + Math.round(r) + 3, 1, d.call ? '#bff8ff' : closing ? '#ff9a5a' : d.open ? '#8ce36a' : '#c8bca0', 'center');
+      if (!mine) lab(X, Y + Math.round(r) + 3, d.call ? `LIFT IN ${d.call}: STAND HERE` : closing ? `PAD CLOSES IN ${d.out}` : d.open ? 'EXTRACT HERE' : `PAD OPENS IN ${d.in}`, d.call ? '#bff8ff' : closing ? '#ff9a5a' : d.open ? '#8ce36a' : '#c8bca0', d.call || closing ? 75 : 55);
     });
 
     // loot on the ground
@@ -1611,16 +1623,16 @@ class Battle {
         const ti = it.t || 1;
         if (ti > 1) fillR(c, X - 4, P(it.y) + 2, 9, 1, ti === 3 ? '#ffd23f' : '#4da6ff', 0.75);
         if ((now + it.x * 7) % (ti === 3 ? 600 : 1400) < 140) fillR(c, X + 2, Y - 6, 1, 1, ti === 3 ? '#ffd23f' : ti === 2 ? '#7fc8ff' : '#fff');
-        if (near === id && GEAR[it.v]) canvasText(c, GEAR[it.v].name + tierShort(ti), X, Y + 5, 1, ti === 3 ? '#ffd23f' : GEAR[it.v].color, 'center');
+        if (near === id && GEAR[it.v]) lab(X, Y + 5, GEAR[it.v].name + tierShort(ti), ti === 3 ? '#ffd23f' : GEAR[it.v].color, 60);
       } else if (it.k === 'c') {
         if ((now + it.x * 5) % 800 < 160) fillR(c, X + 1, Y - 5, 1, 1, '#7fe0ff');
       } else if (it.k === 'm') {
         const mat = S.MATERIALS[it.v];
         if ((now + it.x * 5) % 900 < 150) fillR(c, X + 2, Y - 5, 1, 1, '#fff3cf');
-        if (mat && (mat.boss || Math.hypot(it.x - sp.rx, it.y - sp.ry) < 180)) canvasText(c, mat.name, X, Y + 5, 1, mat.color, 'center');
+        if (mat && (mat.boss || Math.hypot(it.x - sp.rx, it.y - sp.ry) < 180)) lab(X, Y + 5, mat.name, mat.color, mat.boss ? 50 : 30);
       } else if (it.k === 'd') {
         if ((now + it.x * 5) % 1100 < 140) fillR(c, X + 2, Y - 5, 1, 1, '#fff');
-        if (near === id && S.MODS[it.v]) canvasText(c, `MOD: ${S.MODS[it.v].name}`, X, Y + 5, 1, S.MODS[it.v].color, 'center');
+        if (near === id && S.MODS[it.v]) lab(X, Y + 5, `MOD: ${S.MODS[it.v].name}`, S.MODS[it.v].color, 60);
       }
     });
 
@@ -1633,34 +1645,40 @@ class Battle {
     });
     // contracts' things (state.marks): the Exit Four rig, the hauler, the relay masts, the old frame, the crate at the east door
     const inView = m => m.x > vx0 - 60 && m.x < vx1 + 60 && m.y > vy0 - 60 && m.y < vy1 + 60;
-    const tags = [];   // their names, drawn over the world below
+    const tagList = [];   // their names, drawn over the world below (what your mission is about first)
+    const wantK = launchedJob && launchedJob.contract && !jobDone ? STEP_MARK[launchedJob.at] : '';
     for (const m of st.marks) {
       if (!inView(m)) continue;
-      const X = P(m.x), Y = P(m.y), dme = Math.hypot(m.x - self.x, m.y - self.y);
+      const X = P(m.x), Y = P(m.y), dme = Math.hypot(m.x - self.x, m.y - self.y), pri = m.k === wantK || m.k === 'hauler' || m.k === 'ward' ? 70 : m.k === 'cargo' ? 60 : 30;
+      const tag = t => tagList.push([...t, pri]);
       if (m.k === 'ghost') {   // a war rig in Exit Four's grey, its eyes dark, walking (or standing) with its arm down
         const fr = m.on ? 1 + (Math.floor(now / 160) % 4) : 0, flip = Math.cos(m.v / 10) < 0;
         sortables.push({ y: m.y / U, fn: () => { fillR(c, X - 4, Y + 3, 9, 2, '#000', 0.5); drawSpr(raiderSpr('#5a5a52', fr, flip, false, false, false, false), X, Y + 4); } });
-        if (dme < 420) tags.push([X, Y - 22, 'EXIT FOUR', '#a89f8e']);
+        if (dme < 420) tag([X, Y - 22, 'EXIT FOUR', '#a89f8e']);
       } else if (m.k === 'hauler') {
         const water = /WATER/.test(m.n), hurt = m.on && Math.floor(now / 90) % 2 === 0;
         sortables.push({ y: m.y / U, fn: () => { fillR(c, X - 9, Y + 3, 18, 2, '#000', 0.5); drawSpr(haulerSpr(water, hurt), X, Y + 4); } });
-        tags.push([X, Y - 16, m.n, water ? '#7fc8ff' : '#e8a040']);
+        tag([X, Y - 16, m.n, water ? '#7fc8ff' : '#e8a040']);
         fillR(c, X - 9, Y - 11, 19, 3, '#0b0a08'); fillR(c, X - 8, Y - 10, Math.max(1, Math.round(17 * m.v / 100)), 1, m.v < 30 ? '#ff5a3a' : '#8ce36a');
+      } else if (m.k === 'ward') {   // a site a guard set running: a pulsing ring and its health
+        c.globalAlpha = 0.35 + 0.25 * Math.sin(now / 160); c.strokeStyle = m.on ? '#ff5a3a' : '#7fc8ff'; c.beginPath(); c.arc(X, Y, 40 / U, 0, 6.283); c.stroke(); c.globalAlpha = 1;
+        tag([X, Y - 20, `${m.n}: RUNNING`, '#7fc8ff']);
+        fillR(c, X - 9, Y - 15, 19, 3, '#0b0a08'); fillR(c, X - 8, Y - 14, Math.max(1, Math.round(17 * m.v / 100)), 1, m.v < 30 ? '#ff5a3a' : '#8ce36a');
       } else if (m.k === 'relay') {
         sortables.push({ y: m.y / U, fn: () => drawSpr(relaySpr(m.on && Math.floor(now / 200) % 2 === 0), X, Y + 2) });
         if (m.on) { c.globalAlpha = 0.5; c.strokeStyle = '#7fe0ff'; c.beginPath(); c.arc(X, Y, 60 / U, 0, 6.283); c.stroke(); c.globalAlpha = 1; }
-        if (dme < 500) tags.push([X, Y - 12, m.on ? 'RELAY ROOM: HELD' : 'RELAY ROOM', m.on ? '#7fe0ff' : '#a8b8c0']);
+        if (dme < 500) tag([X, Y - 12, m.on ? 'RELAY ROOM: HELD' : 'RELAY ROOM', m.on ? '#7fe0ff' : '#a8b8c0']);
       } else if (m.k === 'wreck') {
         sortables.push({ y: m.y / U, fn: () => drawSpr(frameSpr(m.v), X, Y + 3) });
-        if (dme < 400) tags.push([X, Y - 10, 'THE OLD FRAME', '#c8bca0']);
+        if (dme < 400) tag([X, Y - 10, 'THE OLD FRAME', '#c8bca0']);
       } else if (m.k === 'crate') {
         sortables.push({ y: m.y / U, fn: () => drawSpr(crateSpr(false), X, Y + 3) });
-        if (dme < 400) tags.push([X, Y - 12, `THE CRATE${m.v ? ` (${m.v})` : ''}`, '#ff9a5a']);
-        if (dme < 60 && self.s === 'in') tags.push([X, Y + 6, m.v ? 'STAND STILL: TAKE WHAT IS IN IT' : 'STAND STILL: LEAVE A RELIC OR MATERIAL', '#c8bca0']);
-      } else if ((m.k === 'pump' || m.k === 'shed' || m.k === 'vault') && dme < 450) tags.push([X, Y - 14, m.n, m.k === 'vault' ? '#bfe8ff' : '#8ce36a']);
-      else if (m.k === 'cargo' && m.v !== me) tags.push([X, Y - 30, `CARRYING ${m.n}`, '#7fe0ff']);
+        if (dme < 400) tag([X, Y - 12, `THE CRATE${m.v ? ` (${m.v})` : ''}`, '#ff9a5a']);
+        if (dme < 60 && self.s === 'in') tag([X, Y + 6, m.v ? 'STAND STILL: TAKE WHAT IS IN IT' : 'STAND STILL: LEAVE A RELIC OR MATERIAL', '#c8bca0']);
+      } else if ((m.k === 'pump' || m.k === 'shed' || m.k === 'vault') && dme < 450) tag([X, Y - 14, m.n, m.k === 'vault' ? '#bfe8ff' : '#8ce36a']);
+      else if (m.k === 'cargo' && m.v !== me) tag([X, Y - 30, `CARRYING ${m.n}`, '#7fe0ff']);
     }
-    this.markTags = tags;
+    this.markTags = tagList;
     this.ghosts = this.ghosts.filter(g => now - g.t0 < 160);
     for (const g of this.ghosts) sortables.push({ y: g.depth - 0.05, fn: () => drawSpr(g.spr, g.X, g.Y, 0.35 * (1 - (now - g.t0) / 160)) });
     for (const p of players) if (p.s === 'in') {
@@ -1714,9 +1732,9 @@ class Battle {
     st.crates.forEach(cr => {
       if (!cr.open && cr.t > 0) { fillR(c, P(cr.x) - 5, P(cr.y) - 8, 11, 3, '#0b0a08'); fillR(c, P(cr.x) - 4, P(cr.y) - 7, Math.round(9 * Math.min(1, cr.t)), 1, cr.v ? '#bfe8ff' : '#e8b830'); }
       const close = self.s === 'in' && !cr.open && Math.hypot(cr.x - self.x, cr.y - self.y) < 140;
-      if (!cr.open && cr.t > 0) canvasText(c, cr.v ? 'CRACKING VAULT...' : 'SEARCHING...', P(cr.x), P(cr.y) + 6, 1, cr.v ? '#bfe8ff' : '#e8b830', 'center');
-      else if (cr.v && !cr.open) canvasText(c, close ? 'VAULT: STAND CLOSE' : 'VAULT', P(cr.x), P(cr.y) + 6, 1, '#bfe8ff', 'center');
-      else if (cr === nearCrate) canvasText(c, 'STAND CLOSE TO SEARCH', P(cr.x), P(cr.y) + 6, 1, '#e8b830', 'center');
+      if (!cr.open && cr.t > 0) lab(P(cr.x), P(cr.y) + 6, cr.v ? 'CRACKING VAULT...' : 'SEARCHING...', cr.v ? '#bfe8ff' : '#e8b830', 65);
+      else if (cr.v && !cr.open) lab(P(cr.x), P(cr.y) + 6, close ? 'VAULT: STAND CLOSE' : 'VAULT', '#bfe8ff', close ? 50 : 25);
+      else if (cr === nearCrate) lab(P(cr.x), P(cr.y) + 6, 'STAND CLOSE TO SEARCH', '#e8b830', 45);
     });
     st.sentries.forEach(q => {
       const r = shown(q), X = Math.round(r.x / U), Y = Math.round(r.y / U), bob = Math.round(Math.sin(now / 300 + X) * 1), boss = !!q.e;
@@ -1734,7 +1752,7 @@ class Battle {
         for (const da of arms) for (let i = 6; i < L; i += f > 0.5 || arms.length > 1 ? (arms.length > 3 ? 3 : 1) : 2) c.fillRect(Math.round(X + Math.cos(q.a + da) * i), Math.round(Y - 5 + bob + Math.sin(q.a + da) * i), 1, 1);
         c.globalAlpha = 1;
       }
-      canvasText(c, boss ? (q.name || 'WARDEN') : S.SENTRY_LABEL[kind], X, Y - (boss ? 21 : 17) + bob, 1, boss ? (q.on ? '#ff5a3a' : '#ffbf3f') : (q.on ? '#ff7a5a' : '#e8b830'), 'center');
+      lab(X, Y - (boss ? 21 : 17) + bob, boss ? (q.name || 'WARDEN') : S.SENTRY_LABEL[kind], boss ? (q.on ? '#ff5a3a' : '#ffbf3f') : (q.on ? '#ff7a5a' : '#e8b830'), boss ? 85 : (q.on ? 80 : 35) - Math.min(9, Math.hypot(q.x - sp.rx, q.y - sp.ry) / 100), boss ? null : `k${kind}${q.on ? 1 : 0}`);   // (one label a kind, the nearest: a pack all saying SENTRY is noise)
       const hpMax = q.hpMax || 280;
       if (boss || q.hp < hpMax) {
         const bw = boss ? 17 : 11, bx = X - Math.floor(bw / 2), by = Y - (boss ? 15 : 12);
@@ -1842,7 +1860,8 @@ class Battle {
         for (let i = 0; i < 24 * p.ext / 100; i++) { const a = -Math.PI / 2 + (i / 24) * Math.PI * 2; c.fillRect(Math.round(X + Math.cos(a) * 9), Math.round(Y - 2 + Math.sin(a) * 9), 1, 1); }
       }
       const riv = p.id !== me && isRival(p);
-      canvasText(c, riv ? `${p.name} RIVAL` : p.name, X, Y - 22, 1, p.id === me ? '#ffffff' : crewmate(p) ? CREW_COL : riv ? (blink ? '#ff3a2a' : '#ff8a6a') : p.color, 'center');
+      blocks.push([X - 7 + ox, Y - 17 + oy, 15, 6]);
+      if (p.id !== me) lab(X, Y - 22, riv ? `${p.name} RIVAL` : p.name, crewmate(p) ? CREW_COL : riv ? (blink ? '#ff3a2a' : '#ff8a6a') : p.color, riv ? 95 : 90);   // (your own name you know)
       if (crewmate(p)) { fillR(c, X - 1, Y - 28, 3, 3, '#0b0a08'); fillR(c, X, Y - 27, 1, 1, CREW_COL); }
       fillR(c, X - 7, Y - 16, 15, 4, '#0b0a08'); fillR(c, X - 6, Y - 15, 13, 2, '#3a0c10');
       fillR(c, X - 6, Y - 15, Math.max(1, Math.round(13 * p.hp / 100)), 2, p.hp < 30 && blink ? '#ff8a8a' : '#d8232e');
@@ -1855,7 +1874,7 @@ class Battle {
         for (let i = 0; i < 24 * p.cp / 100; i++) { const a = -Math.PI / 2 + (i / 24) * Math.PI * 2; c.fillRect(Math.round(X + Math.cos(a) * 12), Math.round(Y - 2 + Math.sin(a) * 12), 1, 1); }
       }
     }
-    for (const [X, Y, t, col] of this.markTags || []) canvasText(c, t, X, Y, 1, col, 'center');
+    for (const [X, Y, t, col, pri] of this.markTags || []) lab(X, Y, t, col, pri ?? 40);
     c.restore();
 
     // ---------- screen space (art px) ----------
@@ -1883,20 +1902,25 @@ class Battle {
     const X0 = bx, X1 = LW - bx, Y1 = LH - by, BOT = Math.min(Y1, TOUCH ? Math.floor((stickAt(w, h).top - 12) / PX) : LH);
     const edge = (X, Y, lo, hi) => {
       if (X > X0 + 3 && X < X1 - 3 && Y > Math.max(24, by + 3) && Y < Y1 - 3) return null;
-      return [Math.round(Math.max(X0 + lo, Math.min(X1 - hi, X))), Math.round(Math.max(Math.max(24, by) + lo, Math.min(BOT - hi, Y)))];
+      const at = [Math.round(Math.max(X0 + lo, Math.min(X1 - hi, X))), Math.round(Math.max(Math.max(24, by) + lo, Math.min(BOT - hi, Y)))];
+      blocks.push([at[0] - 5, at[1] - 5, 11, 11]);
+      return at;
     };
-    const placedLabels = [];
+    const placedLabels = [], hudR = hudBoxes().map(el => [el.left / PX, el.top / PX, el.width / PX, el.height / PX]);
+    blocks.push(...hudR);
     const edgeLabel = (str, mx, y, col) => {
       const tw = clean(str).length * 4 - 1, cx = Math.max(X0 + tw / 2 + 4, Math.min(X1 - tw / 2 - 4, mx));
       let ly = y;
       // Keep top-right labels clear of minimap + killfeed
       if (cx > X1 - 68 && ly < 64) ly = Math.max(ly, 64);
-      for (let k = 0; k < 4; k++) {
-        const hit = placedLabels.some(b => Math.abs(cx - b.x) < (tw + b.w) / 2 + 4 && Math.abs(ly - b.y) < 9);
+      for (let k = 0; k < 8; k++) {
+        const lx = cx - tw / 2 - 2;
+        const hit = placedLabels.some(b => Math.abs(cx - b.x) < (tw + b.w) / 2 + 4 && Math.abs(ly - b.y) < 9)
+          || hudR.some(r => lx < r[0] + r[2] && r[0] < lx + tw + 4 && ly - 1 < r[1] + r[3] && r[1] < ly + 6);   // (not under the HUD's plates and notes)
         if (!hit) break;
         ly += ly < LH / 2 ? 9 : -9;
       }
-      placedLabels.push({ x: cx, y: ly, w: tw });
+      placedLabels.push({ x: cx, y: ly, w: tw }); blocks.push([Math.round(cx - tw / 2 - 2), ly - 1, tw + 4, 7]);
       fillR(c, Math.round(cx - tw / 2 - 2), ly - 1, tw + 4, 7, '#0b0a08', 0.76); c.globalAlpha = 1;
       canvasText(c, str, cx, ly, 1, col, 'center');
     };
@@ -1966,6 +1990,9 @@ class Battle {
         c.globalAlpha = 1;
       }
     }
+
+    // world text last, around everything above and the HUD's boxes (and above the thumb sticks)
+    layText(c, labels, X0, by, X1, BOT, blocks);
 
     // minimap (crisp 84x84 canvas): a window MINI_WIN across onto the city around you; pads past its edge sit on the edge
     const live = self.s === 'in', miniOn = live && !!this.miniBg;
@@ -2040,15 +2067,15 @@ class Battle {
     // the top box says one thing, and only when it matters: the lift's distance is already on its marker at the screen's edge
     const [dirTxt, dirCol] = self.ext > 0 ? ['HOLD THE PAD!', '#8ce36a'] : isFull ? ['BAG FULL: GO TO A LIFT', blink ? '#ff9f1c' : '#ffd27a']
       : self.cp > 0 ? [`${cpLabel(launchedJob, self)} ${self.cp}%`, '#7fe0ff']
-      : pad && pad.call && padFar <= 900 ? [`LIFT CALLED ${padFar}M AWAY`, '#bff8ff'] : jobDone === 'half' ? ['MISSION DONE: GET OUT FOR THE REST', '#8ce36a']
-      : firstRun() ? ['LOOT CRATES, THEN FIND A GREEN PAD', '#d8c8a8'] : ['', ''];
+      : pad && pad.call && padFar <= 900 ? [`LIFT CALLED ${padFar}M AWAY`, '#bff8ff']
+      : firstRun() ? [launchedJob && launchedJob.type && launchedJob.type !== 'haul' && !jobDone ? 'DO THE MISSION, THEN FIND A GREEN PAD' : 'LOOT CRATES, THEN FIND A GREEN PAD', '#d8c8a8'] : ['', ''];
     const myMods = live ? S.cleanMods(self.mods) : [], curW = live ? S.weaponStats(self.weapon, myMods) : null;
     const activeTraits = live ? [...S.traitsOf(self.weapon, myMods), ...S.traitsOf(self.armor), ...S.combosOf(self.weapon, myMods).map(c => ({ tag: c.name }))] : [];   // (a gun's crit rule is on its loot card; the yellow brackets show it in a fight)
     const tierMap = { [self.weapon]: self.wt || 1, [self.armor]: self.at || 1, [self.gadget]: self.gt || 1 }, meFx = S.rigModEffects(activeRigMods);
     const kitRows = live ? [self.weapon, self.armor, self.gadget].filter(v => GEAR[v]) : [];
     const lj = launchedJob, held = lj && lj.goal === 'hold' && lj.n > 1 ? ` (${self.cn || 0}/${lj.n})` : '';
     const bountyRaw = lj ? (jobDone === 'half' ? `${lj.contract ? 'CONTRACT' : 'MISSION'} DONE: EXTRACT` : jobDone ? `${lj.contract ? 'CONTRACT' : 'MISSION'} DONE`
-      : lj.contract && lj.goal === 'fetch' && myCargo.includes(lj.cargo) ? `CONTRACT: GET THE ${S.CARGO[lj.cargo].name} OUT` : `${lj.contract ? 'CONTRACT' : 'MISSION'}: ${lj.desc}${held}`) : '';
+      : lj.contract && lj.goal === 'fetch' && myCargo.includes(lj.cargo) ? `CONTRACT: GET THE ${S.CARGO[lj.cargo].name} OUT` : `${lj.desc}${held}`) : '';
 
     // what happened to your last rig: a short strip at the very top, so the city (and who's still in it) stays in view
     let banner = nothing;
