@@ -257,6 +257,7 @@ let dashQueued = 0, dashN = 0, dashCd = 0, dashDx = 0, dashDy = 0;   // step-cou
 // a dash pressed a moment too early (still cooling down, mid-dash) isn't lost: it's kept this long (ms) and goes the
 // step it can. dashQueued is when it was pressed (0: not pressed)
 const DASH_BUFFER = 150;
+let dashAim = null;   // which way the queued dash goes, if it was given one (a flick, toward the mouse): {x, y}, or null for the stick's way
 // the move stick isn't sent raw: what's sent ramps toward it a few steps, so a rig gets going, turns and stops with a
 // little weight. It's the sent input that ramps, so the server and the phone's prediction move it alike
 const MOVE_RAMP = { up: 0.4, stop: 0.5, turn: 0.3 };   // most the sent stick changes in a step: starting, stopping, plus this much more turning hard
@@ -291,7 +292,7 @@ const isMobile = () => TOUCH || document.documentElement.clientWidth <= 768;
 if (TOUCH) document.body.classList.add('touch');
 const syncHints = () => {
   const ch = document.getElementById('ctrl-hint');
-  if (ch) ch.textContent = TOUCH ? 'Left thumb moves. Right thumb aims & dashes. Stand by crates to loot, hold a green pad to get out.' : 'WASD moves, Space dashes, the mouse aims. Stand by crates to loot (E equips), hold a green pad to get out.';
+  if (ch) ch.textContent = TOUCH ? 'Left thumb moves: flick it to dash. Right thumb aims, and the gun fires on a lock. Stand by crates to loot, hold a green pad to get out.' : 'WASD moves, Space dashes (right-click dashes toward the mouse), the mouse aims. Stand by crates to loot (E equips), hold a green pad to get out.';
 };
 syncHints();
 addEventListener('resize', syncHints);
@@ -307,6 +308,10 @@ function bindInput(canvas) {
       aimA = Math.atan2(e.clientY - selfAt.y, e.clientX - selfAt.x);
     });
     canvas.addEventListener('pointerdown', e => {
+      if (room && e.button === 2) {   // right-click: dash toward the mouse
+        const dx = e.clientX - selfAt.x, dy = e.clientY - selfAt.y, l = Math.hypot(dx, dy);
+        dashQueued = performance.now(); dashAim = l > 4 ? { x: dx / l, y: dy / l } : null; return;
+      }
       if (!room || e.button !== 0) return;
       mouseAim = true; mousePos.x = e.clientX; mousePos.y = e.clientY; mousePos.has = true;
       aimA = Math.atan2(e.clientY - selfAt.y, e.clientX - selfAt.x);
@@ -321,7 +326,7 @@ function bindInput(canvas) {
   const releaseAll = () => { for (const k in keys) keys[k] = 0; dashQueued = false; mouseFire = false; keyInput(); };
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || e.metaKey) return;   // ⌘-shortcuts are the browser's (and a Mac sends no key-up under ⌘)
-    if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') { e.preventDefault(); if (!e.repeat) dashQueued = performance.now(); return; }
+    if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') { e.preventDefault(); if (!e.repeat) { dashQueued = performance.now(); dashAim = null; } return; }
     const d = DIRS[e.code]; if (!d) return;
     e.preventDefault(); keys[e.code] = 1; keys[d] = 1; keyInput();
   });
@@ -388,11 +393,11 @@ function sendSteps(scene) {   // one input per fixed step that's due
   const fx = [];
   for (let i = 0; i < n; i++) {
     const f = autoFire || mouseFire, slowed = recoilN > 0; recoilN--;
-    if (dashQueued && performance.now() - dashQueued > DASH_BUFFER) dashQueued = 0;
+    if (dashQueued && performance.now() - dashQueued > DASH_BUFFER) { dashQueued = 0; dashAim = null; }
     const wantDash = !!dashQueued && !!self && self.s === 'in' && dashN <= 0 && dashCd <= 0;
     if (wantDash) {
       dashQueued = 0;
-      const dir = S.dashDir(mv.dx, mv.dy, facing());
+      const dir = dashAim || S.dashDir(mv.dx, mv.dy, facing()); dashAim = null;
       dashDx = dir.x; dashDy = dir.y; dashN = S.DASH.steps; dashCd = S.DASH.cd;
       if (scene && scene.U) { const dx = dashDx, dy = dashDy; fx.push(() => scene.onLocalDash(self, dx, dy)); }
     }
@@ -1727,7 +1732,8 @@ class Battle {
       const seen = self.s !== 'in' && watched(), eye = seen || self, eyeId = seen ? watchId : self.id;
       if (eyeId !== this.eyeId) { this.eyeId = eyeId; this.leadX = this.leadY = 0; }
       const s = seen && !seen.id ? this.seen['s' + watchId] || { rx: seen.x, ry: seen.y } : pos(eye), L = Math.min(140, Math.min(w, h) * 0.16 * U / PX), on = self.s === 'in' && aimA !== null, k = Math.min(1, dt * 6);
-      this.leadX += ((on ? Math.cos(aimA) * L : 0) - this.leadX) * k; this.leadY += ((on ? Math.sin(aimA) * L : 0) - this.leadY) * k;
+      const run = self.s === 'in' && !on ? 0.5 * L : 0;   // not aiming: lean a little the way you're going
+      this.leadX += ((on ? Math.cos(aimA) * L : mvS.x * run) - this.leadX) * k; this.leadY += ((on ? Math.sin(aimA) * L : mvS.y * run) - this.leadY) * k;
       const want = seen && this.viewBot - this.viewTop > 40 ? h / 2 - (this.viewTop + this.viewBot) / 2 : 0;   // (screen px the rig sits above center)
       this.viewOff = this.camSet ? this.viewOff + (want - this.viewOff) * k : want;
       this.camX = s.rx + this.leadX; this.camY = s.ry + this.leadY + this.viewOff * U / PX; this.camSet = true;
@@ -2392,62 +2398,114 @@ class Battle {
   }
 }
 
-// ---------- the sticks: nipplejs virtual joysticks + DOM dash button (mobile only) ----------
-const STICK_R = 56, STICK_IN = 24, STICK_UP = 40, DASH_R = 26;
+// ---------- the sticks: floating nipplejs virtual joysticks (mobile only) ----------
+// each half of the lower screen is a zone: a stick appears where the thumb lands and follows it past its edge. A ghost
+// ring marks the resting spot (stickAt). There's no dash button: a flick of the move stick dashes, so the right thumb
+// never leaves the aim (and the gun never stops) to dash
+const STICK_R = 56, STICK_IN = 24, STICK_UP = 40;
 const stickAt = (w, h) => {
   const lx = STICK_IN + STICK_R, rx = w - STICK_IN - STICK_R, y = h - STICK_UP - STICK_R;
-  return { lx, rx, y, top: Math.min(h - STICK_UP - 2 * STICK_R, y - 40 - DASH_R), dx: Math.max(lx + 80, rx - 80), dy: y - 40 };
+  return { lx, rx, y, top: h - STICK_UP - 2 * STICK_R - 12 };
 };
+// the move stick's push to speed: a small dead zone, a creep for a light touch, and full speed from just past half
+// way (a thumb resting on a phone stick sits at 50-70% without meaning to walk slow)
+const MOVE_CURVE = { dead: 0.08, creep: 0.35, run: 0.55 };
+const runCurve = f => f < MOVE_CURVE.dead ? 0 : f >= MOVE_CURVE.run ? 1 : MOVE_CURVE.creep + (1 - MOVE_CURVE.creep) * (f - MOVE_CURVE.dead) / (MOVE_CURVE.run - MOVE_CURVE.dead);
+// a flick dashes: a quick tap pushed hard and let go (tapMs, past tapHi), or, held, a snap out, back through the
+// middle and out again (hi to under lo to hi, each within ms): the way you snap a stick to dodge. Starting to walk
+// (a fresh touch pushed out and held) never dashes
+const FLICK = { lo: 0.35, hi: 0.9, ms: 130, tapMs: 200, tapHi: 0.85 };
+// the aim follows the thumb at once when it's pushed far, and smooths when it's barely past the dead zone (where a
+// small wobble of the thumb is a big swing of the angle)
+const AIM_SMOOTH = { slow: 12, fast: 60, full: 0.6 };   // per-second rates at the dead zone and at `full` push
 
 class Sticks {
   constructor() {
     if (!TOUCH) return;
     this.lEl = document.getElementById('stick-l'); this.rEl = document.getElementById('stick-r');
-    this.dashEl = document.getElementById('dash-btn'); this.dashArc = this.dashEl.querySelector('.cd');
-    this.rlBg = this.rEl.querySelector('.bg'); this.rlFg = this.rEl.querySelector('.fg');
-    this.lblL = this.lEl.querySelector('.lbl'); this.lblR = this.rEl.querySelector('.lbl');
-    this.visible = false; this.rlKey = '';
-    const mk = (zone, color) => nipplejs.create({ zone, mode: 'static', position: { left: '50%', top: '50%' }, size: STICK_R * 2, color: { back: `${color}1f`, front: color }, restOpacity: 0.75, fadeTime: 0 });
+    this.lGhost = this.lEl.querySelector('.ghost'); this.rGhost = this.rEl.querySelector('.ghost');
+    this.ring = this.rEl.querySelector('.aim-ring'); this.rlBg = this.ring.querySelector('.bg'); this.rlFg = this.ring.querySelector('.fg');
+    this.visible = false; this.rlKey = ''; this.keepT = 0; this.aimRaw = null; this.aimK = 1; this.lastT = 0;
+    const mk = (zone, color) => nipplejs.create({ zone, mode: 'dynamic', size: STICK_R * 2, color: { back: `${color}1f`, front: color }, fadeTime: 0, follow: true });
     this.move = mk(this.lEl, '#e8b830');
     // a thumb resting on the aim stick (not pushed yet) aims the way you're walking, and follows as you turn
     const aimAhead = () => { aimA = S.faceOf(mv.dx, mv.dy, aimA ?? facing()); };
+    // (a held stick sends nothing, so a snap is timed from the thumb starting to leave the edge: phase hi -> leaving
+    // (departT) -> back (through the middle by lowT) -> out again)
+    const fl = { t0: 0, phase: '', departT: 0, lowT: 0, peak: 0, peakA: 0 };
+    const flickDash = a => {
+      const self = meState(); if (!self || self.s !== 'in') return;
+      dashQueued = performance.now(); dashAim = { x: Math.cos(a), y: Math.sin(a) };
+    };
+    this.move.on('start', () => { Object.assign(fl, { t0: performance.now(), phase: '', peak: 0, peakA: 0 }); this.lEl.classList.add('active'); });
     this.move.on('move', ({ data: d }) => {   // nipplejs 1.x hands one {type, target, data} event
-      const f = Math.min(1, d.force || 0);
-      mv.dx = Math.cos(d.angle.radian) * f; mv.dy = -Math.sin(d.angle.radian) * f;
+      const raw = Math.min(1, d.force || 0), a = Math.atan2(-Math.sin(d.angle.radian), Math.cos(d.angle.radian)), f = runCurve(raw), t = performance.now();
+      mv.dx = Math.cos(a) * f; mv.dy = Math.sin(a) * f;
+      if (raw >= FLICK.hi) {
+        if (fl.phase === 'back' && t - fl.lowT <= FLICK.ms) { fl.phase = ''; flickDash(a); }   // out, through the middle, out again
+        else fl.phase = 'hi';
+      } else {
+        if (fl.phase === 'hi') { fl.phase = 'leaving'; fl.departT = t; }
+        if (raw < FLICK.lo && fl.phase === 'leaving') {
+          if (t - fl.departT <= FLICK.ms) { fl.phase = 'back'; fl.lowT = t; } else fl.phase = '';
+        }
+      }
+      if (raw >= fl.peak) { fl.peak = raw; fl.peakA = a; }
       if (this.resting) aimAhead();
     });
-    this.move.on('end', () => { mv.dx = mv.dy = 0; });
-    this.aim = mk(this.rEl, '#ff5a3a');
-    this.aim.on('start', () => { aiming = true; this.resting = true; aimAhead(); });
-    this.aim.on('move', ({ data: d }) => {
-      if (d.distance >= STICK_R * DEAD) { aiming = true; this.resting = false; aimA = Math.atan2(-Math.sin(d.angle.radian), Math.cos(d.angle.radian)); }
+    this.move.on('end', () => {
+      if (performance.now() - fl.t0 < FLICK.tapMs && fl.peak >= FLICK.tapHi) flickDash(fl.peakA);
+      mv.dx = mv.dy = 0; this.lEl.classList.remove('active');
     });
-    this.aim.on('end', () => { if (aiming) facing(); aiming = false; this.resting = false; aimA = null; });
-    this.dashEl.addEventListener('pointerdown', e => { e.preventDefault(); const self = meState(); if (self && self.s === 'in') dashQueued = performance.now(); });
+    this.aim = mk(this.rEl, '#ff5a3a');
+    this.aim.on('start', () => { aiming = true; this.resting = true; this.keepT = 0; aimAhead(); this.aimRaw = null; this.rEl.classList.add('active'); });
+    this.aim.on('move', ({ data: d }) => {
+      this.ringAt(d.instance && d.instance.position);
+      if (d.distance >= STICK_R * DEAD) {
+        const a = Math.atan2(-Math.sin(d.angle.radian), Math.cos(d.angle.radian));
+        this.aimK = Math.max(0, Math.min(1, (d.distance / STICK_R - DEAD) / (AIM_SMOOTH.full - DEAD)));
+        if (this.resting || aimA === null) aimA = a;   // (the first push past the dead zone goes straight there)
+        aiming = true; this.resting = false; this.aimRaw = a;
+      }
+    });
+    this.aim.on('end', () => {
+      if (aiming) facing();
+      aiming = false; this.resting = false; this.aimRaw = null; this.rEl.classList.remove('active'); this.ringAt(null);
+      // locked on something: the aim holds a moment (as the facing does), so lifting the thumb doesn't stop the gun
+      if (aimA !== null && battle && battle.lock) this.keepT = performance.now() + S.AIM_HOLD * 1000; else aimA = null;
+    });
     this.place();
+  }
+  // the reload ring sits around the aim stick: where it's up, or the ghost's spot
+  ringAt(pos) {
+    if (!this.ring) return;
+    const z = this.rEl.getBoundingClientRect(), at = this.at || stickAt(screenW(), screenH());
+    const x = pos ? pos.x - z.left : at.rx - z.left, y = pos ? pos.y - z.top : at.y - z.top;
+    this.ring.style.left = `${Math.round(x - 68)}px`; this.ring.style.top = `${Math.round(y - 68)}px`;
   }
   place() {
     if (!this.lEl) return;
     const at = stickAt(screenW(), screenH()); this.at = at;
-    this.lEl.style.left = `${at.lx - 68}px`; this.lEl.style.top = `${at.y - 68}px`;
-    this.rEl.style.left = `${at.rx - 68}px`; this.rEl.style.top = `${at.y - 68}px`;
-    this.dashEl.style.left = `${at.dx - DASH_R}px`; this.dashEl.style.top = `${at.dy - DASH_R}px`;
+    const lz = this.lEl.getBoundingClientRect(), rz = this.rEl.getBoundingClientRect();
+    this.lGhost.style.left = `${Math.round(at.lx - lz.left - STICK_R)}px`; this.lGhost.style.top = `${Math.round(at.y - lz.top - STICK_R)}px`;
+    this.rGhost.style.left = `${Math.round(at.rx - rz.left - STICK_R)}px`; this.rGhost.style.top = `${Math.round(at.y - rz.top - STICK_R)}px`;
+    if (!this.rEl.classList.contains('active')) this.ringAt(null);
   }
   update() {
     if (!this.lEl) return;
     const self = meState(), on = !!(self && self.s === 'in');
     if (this.visible !== on) {
       this.visible = on; sticksEl.style.display = on ? 'block' : 'none';
-      if (!on) { mv.dx = mv.dy = 0; aimA = null; aiming = false; this.resting = false; autoFire = false; dashQueued = false; this.rlKey = ''; }
+      if (on) this.place();
+      else { mv.dx = mv.dy = 0; aimA = null; aiming = false; this.resting = false; autoFire = false; dashQueued = 0; dashAim = null; this.keepT = 0; this.aimRaw = null; this.rlKey = ''; this.lEl.classList.remove('active'); this.rEl.classList.remove('active'); }
     }
     if (!on) return;
-    this.lblL.style.display = !mv.dx && !mv.dy ? 'block' : 'none';
-    this.lblR.style.display = !aiming && aimA === null ? 'block' : 'none';
-    const f = dashCd > 0 ? 1 - dashCd / S.DASH.cd : (self.dashCd ? self.dashCd / 100 : 1), ready = f >= 1;
-    this.dashEl.style.opacity = ready ? '1' : '0.45';
-    const C = 2 * Math.PI * 24;
-    this.dashArc.setAttribute('stroke-dasharray', ready ? 'none' : `${(C * f).toFixed(1)} ${C.toFixed(1)}`);
-    this.dashArc.style.display = ready ? 'none' : 'block';
+    const t = performance.now(), dt = Math.min(0.05, Math.max(0, (t - (this.lastT || t)) / 1000)); this.lastT = t;
+    if (this.keepT && (aiming || t > this.keepT || !battle || !battle.lock)) { if (!aiming) aimA = null; this.keepT = 0; }
+    if (aiming && !this.resting && this.aimRaw !== null && aimA !== null) {
+      const k = this.aimK, diff = Math.atan2(Math.sin(this.aimRaw - aimA), Math.cos(this.aimRaw - aimA));
+      aimA = k >= 0.95 ? this.aimRaw : aimA + diff * (1 - Math.exp(-dt * (AIM_SMOOTH.slow + (AIM_SMOOTH.fast - AIM_SMOOTH.slow) * k)));
+    }
     const rl = self.rl || 0, W = GEAR[self.weapon], low = !rl && W && W.mag && self.ammo <= Math.max(1, Math.ceil(W.mag / 4));
     const key = rl ? `r${rl}` : low ? 'low' : '';
     if (key === this.rlKey) return;
