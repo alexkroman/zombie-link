@@ -113,24 +113,7 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #builds button.ws-btn:hover { border-color: #7fe0ff; background: #182830f7; }
 #builds button.ws-btn b { color: #7fe0ff; font-size: 11px; white-space: nowrap; }
 #builds button.ws-btn .wanted { color: #d8c8a8; font-size: 10px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#builds .jobs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-#builds button.job { grid-column: auto; min-height: 58px; border-color: #46371e; padding: 6px 6px; }
-#builds button.job.on { border-color: #ffd27a; background: #261d0ff7; padding: 5px 5px; }
-#builds button.job b { font-size: 10px; letter-spacing: 0.4px; }
-#builds button.job .tier { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin: 1px 0 2px; font-size: 9px; font-weight: bold; letter-spacing: 0.4px; }
-#builds button.job .t0 { color: #8ce36a; }
-#builds button.job .t1 { color: #ffd27a; }
-#builds button.job .t2 { color: #ff7a5a; }
-#builds button.job .relic-tag { color: #bfe8ff; background: #142636; border: 1px solid #355878; padding: 0 3px; font-size: 8px; }
 /* contracts: under the bounties, one to a row; and the story card (what came of the last step) */
-#builds .jobs-head { grid-column: 1 / -1; margin-top: 4px; color: #bfe8ff; font-size: 10px; letter-spacing: 1px; }
-#builds .job.contract { grid-column: 1 / -1; min-height: 0; border-color: #2f6070; background: #121c22f5; }
-#builds button.job.contract.on { border-color: #7fe0ff; background: #182830f7; }
-#builds .job.contract b { display: flex; justify-content: space-between; gap: 6px; color: #e8dcc0; }
-#builds .job.contract b i { font-style: normal; color: #7fe0ff; font-size: 9px; white-space: nowrap; }
-#builds .job.contract.locked { display: flex; flex-direction: column; padding: 4px 6px; border: 2px dashed #2f4048; color: #6a7a80; font-size: 9px; opacity: 0.8; }
-#builds .job.locked:not(.contract) { border-style: dashed; opacity: 0.6; }
-#builds .job.contract .shared { color: #8ce36a; font-size: 9px; }
 #builds .story { grid-column: 1 / -1; grid-template-columns: 1fr; padding: 8px 10px; background: #0f1418f5; border: 2px solid #7fe0ff; box-shadow: 3px 3px 0 #000; color: #e8dcc0; display: grid; gap: 5px; }
 #builds .story b { color: #7fe0ff; font-size: 11px; letter-spacing: 0.6px; }
 #builds .story p { margin: 0; font-size: 10px; line-height: 1.35; }
@@ -178,7 +161,7 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 /* a short screen (a phone on its side): the panel never runs up over the title or off the top; it scrolls instead */
 #builds { --room: calc(100dvh - var(--brand-bot, 0px) - max(8px, calc(env(safe-area-inset-bottom) + 6px)) - 8px);
   max-height: var(--room); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; padding: 0 3px 3px 0; }
-#builds * { touch-action: pan-y; }   /* (it and its mission list scroll under a thumb: a drag scrolls, a tap presses) */
+#builds * { touch-action: pan-y; }   /* (it scrolls under a thumb: a drag scrolls, a tap presses) */
 #builds::-webkit-scrollbar { display: none; }
 #builds button { box-shadow: 2px 2px 0 #000; }
 #builds .front input, #builds .front button { min-height: 32px; }
@@ -188,9 +171,7 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #builds button.launch span { margin-top: 0; }
 #builds .sec-lbl { margin-top: 0; padding: 2px 7px; }
 #builds .sec-lbl span { display: none; }
-#builds .jobs, #builds .lo-drawer, #builds .modrow { gap: 4px; }
-#builds button.job { min-height: 0; padding: 4px 5px; }
-#builds button.job.on { padding: 3px 4px; }
+#builds .lo-drawer, #builds .modrow { gap: 4px; }
 #builds .loadout-bar { min-height: 32px; padding: 3px 8px; }
 #builds button.ws-btn, #builds button.arch-btn { grid-column: span 3; min-height: 30px; padding: 3px 7px; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
 #builds button.ws-btn b, #builds button.arch-btn b { font-size: 10px; flex: none; }
@@ -478,15 +459,14 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 #builds .prefs button.tog { min-height: 34px; padding: 4px 8px; flex-direction: row; display: flex; justify-content: space-between; align-items: center; font-size: 10px; letter-spacing: 0.5px; box-shadow: none; }
 #builds .prefs button.tog i { font-style: normal; color: #a89f8e; }
 #builds .prefs button.tog i.on { color: #8ce36a; }
-#builds button.mission { grid-column: 1 / -1; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 5px 8px; border-color: #46371e; }
-#builds button.mission .lo-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; text-align: left; }
-#builds button.mission .lo-info b { font-size: 11px; color: #fff3cf; letter-spacing: 0.5px; }
-#builds button.mission .tier { display: flex; gap: 4px; align-items: center; font-size: 9px; font-weight: bold; }
-#builds button.mission .t0 { color: #8ce36a; } #builds button.mission .t1 { color: #ffd27a; } #builds button.mission .t2 { color: #ff7a5a; }
-#builds button.mission .relic-tag { color: #bfe8ff; background: #142636; border: 1px solid #355878; padding: 0 3px; font-size: 8px; }
-#builds button.mission .lo-act { font-size: 10px; font-weight: bold; color: #e8b830; white-space: nowrap; flex-shrink: 0; }
-#builds button.job-auto { grid-column: 1 / -1; min-height: 32px; font-size: 10px; text-align: center; color: #a89f8e; }
-#builds button.job-auto.on { color: #8ce36a; border-color: #4a8a4a; }
+#builds .mission { grid-column: 1 / -1; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 5px 8px; background: #16110cf2; color: #d8c8a8; border: 2px solid #46371e; box-shadow: 3px 3px 0 #000; }
+#builds .mission .lo-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; text-align: left; }
+#builds .mission .lo-info b { font-size: 11px; color: #fff3cf; letter-spacing: 0.5px; }
+#builds .mission .tier { display: flex; gap: 4px; align-items: center; font-size: 9px; font-weight: bold; }
+#builds .mission .t0 { color: #8ce36a; } #builds .mission .t1 { color: #ffd27a; } #builds .mission .t2 { color: #ff7a5a; }
+#builds .mission .relic-tag { color: #bfe8ff; background: #142636; border: 1px solid #355878; padding: 0 3px; font-size: 8px; }
+#builds .mission button.reroll { grid-column: auto; flex: 0 0 auto; width: 36px; min-height: 32px; height: 32px; padding: 0; align-items: center; justify-content: center; color: #e8b830; border-color: #46371e; box-shadow: 2px 2px 0 #000; }
+#builds .mission button.reroll svg { width: 16px; height: 16px; }
 #builds button.up-btn { grid-column: 1 / -1; min-height: 40px; padding: 5px 10px; border-color: #3a5670; background: #141a20f2; }
 #builds button.up-btn b { color: #bfe8ff; font-size: 11px; }
 #builds button.up-btn span { font-size: 9px; color: #8a8070; }
@@ -517,11 +497,9 @@ body.ui-off #brand, body.ui-off #builds, body.ui-off #hud { display: none !impor
 /* mission types: the verb a job opens with, as a chip of its own colour */
 #builds .verb { display: inline-block; margin-right: 6px; padding: 2px 4px 0; font-size: 0.85em; line-height: 1.05; letter-spacing: 0.6px; border: 1px solid currentColor; vertical-align: 0.1em; }
 /* a line that opens with a mission tag gets the room for it: the tag's box doesn't crowd the line it wraps onto */
-#builds button.mission .lo-info b, #builds button.job > span { line-height: 1.55; }
+#builds .mission .lo-info b { line-height: 1.55; }
 #builds .v-retrieve { color: #7fc8ff; } #builds .v-record { color: #d8a0ff; } #builds .v-hold { color: #7fe0ff; } #builds .v-deliver { color: #ff9a5a; }
 #builds .v-guard { color: #8ce36a; } #builds .v-hunt { color: #ff6a4a; } #builds .v-haul { color: #e8b830; }
-#builds button.mission .mission-sub { display: flex; gap: 6px; align-items: center; min-width: 0; }
-#builds button.mission .mission-sub i { font-style: normal; font-size: 9px; color: #a89f8e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* the mission list scrolls inside the panel: with every contract open it's taller than the screen, and growing upward it ran under the title */
-#builds .jobs { max-height: min(40vh, 340px); grid-auto-rows: max-content; overflow-y: auto; overscroll-behavior: contain; align-content: start; scrollbar-width: thin; scrollbar-color: #46371e transparent; }
+#builds .mission .mission-sub { display: flex; gap: 6px; align-items: center; min-width: 0; }
+#builds .mission .mission-sub i { font-style: normal; font-size: 9px; color: #a89f8e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #builds .carry .crow .warn + button.mode, #builds .carry .crow .what + button.mode { margin-left: auto; }
