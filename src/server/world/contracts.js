@@ -302,7 +302,10 @@ export function makeContracts(ctx) {
         return null;
       }
       if (j.goal === 'hold') { const r = spots.relay.filter(s => !b.cheld.has(s.id)).sort((a, c) => dist(b, a) - dist(b, c))[0]; return r ? { x: r.x, y: r.y, stand: dist(b, r) < CT.NEAR * 0.5 } : null; }
-      if (j.goal === 'leave') { if (!b.cargo.includes(j.cargo)) return null; const at = j.at === 'crate' ? spots.crate : spots.wreck; return { x: at.x, y: at.y, stand: dist(b, at) < CT.NEAR * 0.5 }; }
+      if (j.goal === 'leave') {   // (a clean step can't be done once it has downed a rig: it gives up)
+        if (!b.cargo.includes(j.cargo) || (j.clean && b.kills)) return null;
+        const at = j.at === 'crate' ? spots.crate : spots.wreck; return { x: at.x, y: at.y, stand: dist(b, at) < CT.NEAR * 0.5 };
+      }
       if (j.goal === 'escort') return hauler.on ? { x: hauler.x + Math.cos(hauler.aim + 2.4) * 90, y: hauler.y + Math.sin(hauler.aim + 2.4) * 90, stand: false } : null;
       return null;
     },

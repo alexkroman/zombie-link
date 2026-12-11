@@ -75,7 +75,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
 
   // loot lands on open ground: anything that would fall inside a wall is moved just clear of it
   const addItem = (x, y, k, v, srcOrTier = '', tierArg = 1) => {
-    const s = inWall(x, y, 12) ? freeSpot(x, y, 12) : { x, y };
+    const lim = half - 12, s = inWall(x, y, 12) || Math.abs(x) > lim || Math.abs(y) > lim ? freeSpot(x, y, 12) : { x, y };   // (and inside the city's edge)
     const src = typeof srcOrTier === 'string' ? srcOrTier : '';
     const t = k === 'g' ? S.clampTier(typeof srcOrTier === 'number' ? srcOrTier : tierArg) : 1;
     items.push({ id: nextItem++, x: s.x, y: s.y, k, v, t, born: time, ...(src ? { src } : {}) });
@@ -290,6 +290,7 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   }
   // drop in somewhere in the city, away from everyone else and out of the Seal's sight
   function deploy(p) {
+    if (p.later) { const later = p.later; p.later = null; for (const [type, d] of later) input(p, type, d, true); }
     const lim = half * 0.92, CLEAR = p.bot ? 900 : Math.min(T.SPAWN_CLEAR, size / 4);   // (bots keep the spacing the balance tools were tuned on; a small test city can't keep the full distance)
     let best = null, bestD = -1;
     const mates = crewIn(p);
@@ -2013,8 +2014,12 @@ function createWorld({ onWalls = () => {}, seed = (Math.random() * 2 ** 32) >>> 
   }
 
   // what a player sends: the move stick, the aim stick and trigger, taking gear, their loadout, launching
-  function input(p, type, d) {
+  // the launch screen's choices (build, side, plating, mods...) shape the next run, not the one under way: sent from
+  // the field they wait for the next launch
+  const LOADOUT = new Set(['mods', 'build', 'side', 'job', 'have', 'carry', 'plate', 'bench', 'rigmods']);
+  function input(p, type, d, now = false) {
     if (!p || !d || typeof d !== 'object') return;
+    if (LOADOUT.has(type) && p.state === 'in' && !p.bot && !now) { (p.later ||= new Map()).delete(type); p.later.set(type, d); return; }
     if (type === 'input') {
       let dx = Number.isFinite(+d.dx) ? +d.dx : 0, dy = Number.isFinite(+d.dy) ? +d.dy : 0; const l = Math.hypot(dx, dy);
       if (l > 1) { dx /= l; dy /= l; }

@@ -72,6 +72,10 @@ Open http://<your-computer-ip>:3000 on phones on the same Wi-Fi.
     npm run playtest -- --phones 2 # scripted iPhones play real runs in a local world
     npm run load                   # how many people one world holds on a capped server (0.5 CPU, 512 MB; Linux, root)
     npm run logs                   # how real people play on the live server (see Play log below)
+    npm run fuzz -- --seeds 1-64 --minutes 5 --size 3000,6000,12000 --rigs 5,20,40 --strict
+                                   # many worlds in parallel, scripted people with every build, gear piece and tier, mod,
+                                   # rig mod, plating level and mission plus random messages; checks invariants every step
+                                   # and reports coverage (what was never launched, fired, hit or done)
 
 The balance run (`tools/balance.js`) runs the world with bots only, as fast as the CPU allows: a few minutes to
 settle, then it measures. It reports how full the field stays, how long a run lasts and how it ends (extracted,
