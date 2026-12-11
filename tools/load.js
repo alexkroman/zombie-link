@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@colyseus/sdk';
+import { pct } from './stats.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const { values: cli } = parseArgs({
   options: { cpu: { type: 'string', default: '0.5' }, mem: { type: 'string', default: '512' }, hold: { type: 'string', default: '90' },
@@ -81,7 +82,7 @@ const speedOf = ph => { const now = Date.now(), a = ph.t.filter(([w]) => now - w
     const t0 = Date.now(), b0 = phones.reduce((n, p) => n + p.bytes, 0);
     await new Promise(r => setTimeout(r, HOLD * 1000));
     const kbs = (phones.reduce((n, p) => n + p.bytes, 0) - b0) / phones.length / ((Date.now() - t0) / 1000) / 1024;
-    const ls = loads.filter(l => l.wall > t0 + 20e3), md = (a, f) => { const v = a.map(f).sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : NaN; }, mx = (a, f) => Math.max(...a.map(f));
+    const ls = loads.filter(l => l.wall > t0 + 20e3), md = (a, f) => pct(a.map(f), 0.5), mx = (a, f) => Math.max(...a.map(f));
     const sp = phones.map(speedOf).filter(v => v !== null);
     console.log(`${String(phones.length).padStart(6)}  ${ls.length ? String(md(ls, l => l.rigs)).padStart(4) : '   -'}  ${ls.length ? `${md(ls, l => l.stepsPerSec).toFixed(1).padStart(6)} (worst ${Math.min(...ls.map(l => l.stepsPerSec)).toFixed(1).padStart(4)})` : '                 -'}  ${ls.length ? `${md(ls, l => l.stepMs.p50).toFixed(1)}/${mx(ls, l => l.stepMs.p99).toFixed(1)}`.padStart(15) : '              -'}  ${ls.length ? md(ls, l => l.cpu).toFixed(2).padStart(8) : '       -'}  ${ls.length ? String(mx(ls, l => l.rssMB)).padStart(6) : '     -'}  ${ls.length ? (mx(ls, l => l.lagMs.p99).toFixed(0) + ' ms').padStart(12) : '           -'}  ${kbs.toFixed(1).padStart(14)}  ${sp.length ? md(sp, v => v).toFixed(2) + ` (worst ${Math.min(...sp).toFixed(2)})` : '-'}`);
     if (srv && srv.exitCode !== null) break;

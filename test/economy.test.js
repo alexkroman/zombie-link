@@ -6,6 +6,7 @@ import assert from 'node:assert';
 import * as G from '../src/server/world/index.js';
 import * as S from '../src/shared/sim.js';
 import * as E from '../tools/economy.js';
+import { avg } from '../tools/stats.js';
 
 const meas = await E.measure({ minutes: 120, seed: 1 });   // two hours of the world: ~1500 runs of ~3 minutes (with fewer, a small tuning change flips checks by chance)
 const loop = E.progress(meas);
@@ -129,7 +130,7 @@ test('the first rewards come fast', () => {
 });
 
 test('rewards keep coming, spacing out gradually, with no wall', () => {
-  const g = loop.gaps, half = Math.floor(g.length / 2), mean = a => a.reduce((t, v) => t + v, 0) / a.length;
+  const g = loop.gaps, half = Math.floor(g.length / 2), mean = avg;
   assert.ok(Math.max(...g) <= 30, `longest wait between upgrades ${Math.max(...g)} runs (target 30 or less): ${g.join(' ')}`);
   assert.ok(mean(g.slice(half)) > mean(g.slice(0, half)), `later upgrades should take longer than early ones: ${g.join(' ')}`);
   for (const s of E.sinks()) assert.ok(E.runsFor(s, meas.perLife) <= 30, `${s.id} costs ${E.runsFor(s, meas.perLife).toFixed(1)} runs of average income (target 30 or less)`);

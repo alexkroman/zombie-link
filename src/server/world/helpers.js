@@ -15,6 +15,14 @@ export const keepableTiers = (kit, tiers) => {
   return Object.keys(k).length ? k : null;
 };
 
+// what a rig starts every run with (deploy, and the duel tool's arena): a fresh object each call
+export const freshRun = () => ({
+  hp: 100, ar: 0, lastHurtBy: null, stimT: 0, stimCd: 0, offer: null, state: 'in', kills: 0, salvage: 0, cores: 0, relics: [], mats: [], ext: 0,
+  banked: 0, bankedCores: 0, bankedRelics: 0, bankedMats: 0, bounty: 0, sentriesDowned: 0, wardensDowned: 0,
+  cool: 0, acq: 0, tgt: null, foe: null, goal: null, path: null, hurtT: -9, hitT: -9, aimA: null, trig: false, pull: false,
+  killer: '', killerId: 0, magOf: null, reloadT: 0, shotT: -9, hitBy: null,
+});
+
 export const LOOT = Object.keys(GEAR).filter(k => !sidearm(k) && !GEAR[k].boss);
 export const PAID = Object.keys(BUILDS).filter(k => BUILDS[k].cost);
 
@@ -104,15 +112,18 @@ export const bagFull = p => bagUsed(p) >= bagCapOf(p);
 // a relic or a named material takes a whole slot; salvage stacks into whatever room is left
 export const noRoomFor = (p, k) => ((k === 'r' || k === 'm') && bagFull(p)) || (k === 's' && !bagRoom(p));
 
+// Fisher-Yates, in place
+export function shuffle(a, rnd) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
 // shuffled loot bag: every piece turns up `copies` times before the bag refills and reshuffles
 export function shuffleBag(items, copies, rnd) {
   let bag = [];
   return {
     next() {
-      if (!bag.length) {
-        bag = Array.from({ length: copies }, () => items).flat();
-        for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
-      }
+      if (!bag.length) bag = shuffle(Array.from({ length: copies }, () => items).flat(), rnd);
       return bag.pop();
     },
   };

@@ -43,13 +43,12 @@ function rectGrid(cell = 256) {
 // the city's districts: a jittered grid of DISTRICT-sized cells (at least 2 by 2), the kinds dealt at random (more
 // blocks and ruins than yards and plazas)
 const DISTRICT = 1300, KINDS = { downtown: 3, ruins: 3, yard: 2, plaza: 1.5 };
+const weightedKey = (o, random) => { let r = random() * Object.values(o).reduce((s, v) => s + v, 0); for (const [k, v] of Object.entries(o)) if ((r -= v) < 0) return k; return Object.keys(o)[0]; };
 function districtsFor(lim, random) {
   const rand = (a, b) => a + random() * (b - a);
   const n = Math.max(2, Math.round((2 * lim) / DISTRICT)), cell = (2 * lim) / n, out = [];
-  const total = Object.values(KINDS).reduce((s, v) => s + v, 0);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    let r = random() * total, k = 'downtown';
-    for (const [kk, w] of Object.entries(KINDS)) if ((r -= w) < 0) { k = kk; break; }
+    const k = weightedKey(KINDS, random);
     out.push({ x: -lim + cell * (i + rand(0.3, 0.7)), y: -lim + cell * (j + rand(0.3, 0.7)), k });
   }
   return out;
@@ -62,7 +61,7 @@ export function generateCityWalls(half, random) {
   const inside = r => r.x > -lim && r.y > -lim && r.x + r.w < lim && r.y + r.h < lim;
   const centres = districtsFor(lim, random);
   const districtAt = S.districtLookup(centres);
-  const weighted = o => { let r = random() * Object.values(o).reduce((s, v) => s + v, 0); for (const [k, v] of Object.entries(o)) if ((r -= v) < 0) return k; return Object.keys(o)[0]; };
+  const weighted = o => weightedKey(o, random);
   const flip = (vert, L, T_) => (vert ? [T_, L] : [L, T_]);
   const piece = (kind, x, y) => {
     const v = random() < 0.5;

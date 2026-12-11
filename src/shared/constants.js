@@ -153,6 +153,8 @@ export const TICK = 1000 / 30;
 export const STEP = TICK / 1000;   // the server's step, which the phone's prediction also runs at
 export const RECOIL = 6;           // steps (0.2 s): counted in whole steps so the phone and the server agree exactly
 
+export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
 // a small seeded PRNG (mulberry32), shared by the server, client, and balance tool
 export const seeded = seed => () => {
   seed = (seed + 0x6d2b79f5) | 0;

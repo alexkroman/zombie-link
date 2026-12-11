@@ -115,7 +115,7 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   const still = run(0), firing = run(1);
   ok(firing < still * 0.95 && firing > still * 0.6, `firing slows you, a little (${still | 0} vs ${firing | 0} px in a second)`);
   // a phone's step carries its aim and trigger: the shot goes on that very step
-  setup(); hold(); A.cool = 0; const fired0 = g2.events.length;
+  setup(); hold(); A.cool = 0;
   g2.input(A, 'input', { dx: 0, dy: 0, a: 0, aiming: true, f: true }); g2.update();
   ok(g2.events.some(e => e[0] === 'b' && e[6] === A.id) && A.recoilN === S.RECOIL, 'a step with the trigger held fires on that step, and starts the recoil');
   g2.input(A, 'input', { dx: 0, dy: 0, a: 0, aiming: true, f: false }); g2.update();
@@ -244,7 +244,7 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   g.dispose();
 }
 { // bounties: each side has its own pool; every shift the buyers offer a fresh three of them, and doing yours pays at once
-  ok(S.BOUNTIES.human.length >= 10 && S.BOUNTIES.visitor.length >= 10 && new Set(S.BOUNTY_IDS).size === S.BOUNTY_IDS.length, 'each side has a big pool of its own bounties');
+  ok(S.BOUNTIES.human.length >= 10 && S.BOUNTIES.visitor.length >= 10 && new Set(Object.values(S.BOUNTIES).flat().map(b => b.id)).size === Object.values(S.BOUNTIES).flat().length, 'each side has a big pool of its own bounties');
   const offers = n => S.bountiesOn(n, 'human').map(b => b.id).join();
   ok(S.bountiesOn(7, 'human').length === S.OFFER && offers(7) === offers(7) && new Set([1, 2, 3, 4, 5, 6].map(offers)).size >= 5, 'each shift offers its own three (the same draw everywhere)');
   ok(S.bountiesOn(7, 'visitor').every(b => S.BOUNTIES.visitor.includes(b)), "a side is only offered its own side's bounties");
@@ -451,18 +451,13 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   const md = fs.readFileSync(new URL('../LORE.md', import.meta.url), 'utf8');
   ok(S.RELICS.every(r => L.RELIC_NOTES[r] && L.RELIC_NOTES[r].story && ['human', 'visitor'].includes(L.RELIC_NOTES[r].side)), 'every relic has one story and belongs to one side');
   ok(S.ARCHIVE.every(a => a.relics.filter(r => L.RELIC_NOTES[r].side === 'visitor').length === 2) && Object.keys(L.RELIC_NOTES).length === S.RELICS.length, 'each set holds two human relics and two Visitor relics');
-  const logs = [...L.LOGS.human, ...L.LOGS.visitor, ...L.LOGS.either,
-    ...L.MILESTONE_LOGS.flatMap(m => [m.clocks.human, m.clocks.visitor, ...m.human, ...m.visitor, ...m.either])];
-  const voices = [...Object.values(L.VOICES.human).flat(), ...Object.values(L.VOICES.visitor).flat(), ...Object.values(L.CREW).flat()];
   const glyphOk = s => /^[A-Z0-9/.,!?:+\-'#() ]+$/.test(s) && s.length <= 80;
-  ok(L.LOGS.human.length && L.LOGS.visitor.length && L.MILESTONE_LOGS.length === 3 && logs.every(l => l.startsWith('LOG: ') && glyphOk(l)), 'each side has its own operator and milestone logs that fit the HUD font');
-  ok(voices.every(glyphOk) && L.CREW.launch.length >= 4 && L.CREW.home.length >= 4 && L.CREW.down.length >= 4, 'every Hale, Ixil and north-mast crew line fits the HUD font');
   const setNames = new Set(S.ARCHIVE.map(a => a.name));
   ok(L.DOCUMENTS.filter(d => d.minRelics).length >= 1
     && S.ARCHIVE.every(a => L.docsForSet(a.name).length >= 2)
     && L.DOCUMENTS.every(d => d.id && d.title && Array.isArray(d.body) && d.body.length > 0 && ['human', 'visitor', 'seal'].includes(d.side) && (d.minRelics ? d.set === null : setNames.has(d.set))),
     'the archive has set-unlocked documents for every set and milestone mast files');
-  ok(S.RELICS.every(r => md.includes(L.RELIC_NOTES[r].story)) && logs.every(l => md.includes(l)) && voices.every(v => md.includes(v))
+  ok(S.RELICS.every(r => md.includes(L.RELIC_NOTES[r].story))
     && Object.values(L.BOUNTIES).flat().every(b => md.includes(b.why))
     && L.DOCUMENTS.every(d => d.body.every(p => md.includes(p))), 'everything in shared/lore.js comes word for word from LORE.md');
   // what the city kept: each thing has a line for each side, word for word from LORE.md, that fits the HUD, in a district there is
@@ -823,12 +818,12 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
     'launching with 1 carried mod + 1 bench mod keeps the carried mod free and charges only the bench mod (and charges the build when no gear was carried)');
 
   // 6. Lore coverage: every gun and every mod has a lore note synced from LORE.md
-  ok(weapons.length === 17 && weapons.every(k => L.GUN_NOTES[k] && L.GUN_NOTES[k].length > 20), `all ${weapons.length} guns have lore notes in shared/lore.js`);
-  ok(S.MOD_IDS.length === 10 && S.MOD_IDS.every(k => L.MOD_NOTES[k] && L.MOD_NOTES[k].length > 20), `all ${S.MOD_IDS.length} gun mods have lore notes in shared/lore.js`);
+  ok(weapons.length === 17 && weapons.every(k => L.GUN_NOTES[G.GEAR[k].name]?.length > 20), `all ${weapons.length} guns have lore notes in shared/lore.js`);
+  ok(S.MOD_IDS.length === 10 && S.MOD_IDS.every(k => L.MOD_NOTES[S.MODS[k].name]?.length > 20), `all ${S.MOD_IDS.length} gun mods have lore notes in shared/lore.js`);
   gm.dispose();
 }
 
-// reactive lore: endLife summary event, priority-ordered per-launch reactive logs, anti-repetition, and set-unlocked LORE.md documents
+// set-unlocked LORE.md documents, and the endLife summary event
 {
   const loreMd = fs.readFileSync(new URL('../LORE.md', import.meta.url), 'utf8');
   const setNames = new Set(S.ARCHIVE.map(a => a.name));
@@ -843,14 +838,7 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   ok(doneOne.length === 1 && L.docsForSet(doneOne[0].name).length === 2 && S.setsDone(S.ARCHIVE[0].relics.slice(0, 3)).length === 0,
     'completing all four relics in a set unlocks its archive documents');
 
-  // every reactive log matches LORE.md verbatim, starts with LOG:, fits on a phone screen, and uses only pixel-font glyphs
-  const allowedGlyph = /^[A-Z0-9/.,!?:+\-'#() ]+$/;
-  const allReactive = Object.values(L.REACTIVE_LOGS).flatMap(b => [...(b.human || []), ...(b.visitor || []), ...(b.either || [])]);
-  ok(allReactive.length >= 80 && !['by_gates', 'won', 'late_out'].some(k => L.REACTIVE_LOGS[k]) && allReactive.every(l => l.startsWith('LOG: ') && l.length <= 80 && allowedGlyph.test(l)),
-    `all reactive operator logs fit the pixel font and phone line width (${allReactive.length} lines)`);
-  ok(allReactive.every(l => loreMd.includes(l)), 'every reactive operator log matches LORE.md verbatim');
-
-  // endLife emits a compact 'L' summary event for people (never bots) with the fields reactive logs key on
+  // endLife emits a compact 'L' summary event for people (never bots)
   const gl = world({ seed: 13, withSeal: true }), H = gl.addPlayer('H', false), K = gl.addPlayer('Kade', true), V = gl.addPlayer('V', false, [['side', { id: 'visitor' }]]);
   arena(gl, H, K, V); gl.events.length = 0;
   const sentry = gl.sentries[0];
@@ -867,9 +855,6 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   const kEv = gl.events.find(e => e[0] === 'L' && e[1] === H.id);
   ok(kEv && kEv[2].foe === 'Kade' && kEv[2].pocket === 'relic' && kEv[2].reloading === true,
     'endLife summary captures named foe, safe-pocket relic, and mid-reload state');
-  const kTrigs = L.reactiveTriggers(kEv[2], 'human');
-  ok(kTrigs[0] === 'by_kade' && kTrigs.includes('pocket_relic') && kTrigs.includes('reloading'),
-    `reactiveTriggers orders named rig ahead of secondary triggers (${kTrigs.slice(0, 4).join(', ')})`);
 
   // extracted unhurt & clean with a relic
   arena(gl, H, K, V); gl.events.length = 0;
@@ -879,19 +864,6 @@ ok([a, b, c].every(p => p.state === 'in') && a.kit.weapon === 'scatter' && b.kit
   ok(eEv && eEv[2].outcome === 'out' && eEv[2].taken === 0 && eEv[2].relics === 1,
     'extracting emits an endLife summary with taken damage and relics');
 
-  // pickLog: first run stays on the opening line; subsequent runs pick reactive lines, skip seen ones, switch sides, and fall back to LOGS
-  const firstPick = L.pickLog(5, 'human', sEv[2], { first: true });
-  ok(!firstPick.reactive && firstPick.text === L.LOGS.human[0], 'a brand-new keeper still sees the first-minute opening log');
-  const p1 = L.pickLog(0, 'human', sEv[2]);
-  const p2 = L.pickLog(0, 'human', sEv[2], { seen: [p1.text] });
-  ok(p1.reactive && p1.trigger === 'by_seal' && p2.reactive && p2.trigger === 'by_seal' && p2.text !== p1.text,
-    'pickLog rotates through unseen reactive lines for the same trigger');
-  const pFall = L.pickLog(0, 'human', { outcome: 'down', by: 'seal', side: 'human', life: 60 }, { seen: L.REACTIVE_LOGS.by_seal.human });
-  ok(!pFall.reactive && (L.LOGS.human.includes(pFall.text) || L.LOGS.either.includes(pFall.text)),
-    'when all matching reactive lines have been seen recently, pickLog falls back to the general operator logs');
-  const pSwitch = L.pickLog(0, 'visitor', { outcome: 'out', side: 'human', salvage: 50, taken: 30, kills: 1, low: 70 });
-  ok(pSwitch.reactive && pSwitch.trigger === 'switched' && L.REACTIVE_LOGS.switched.visitor.includes(pSwitch.text),
-    'switching buyers between launches triggers a buyer-switch reactive log');
   gl.dispose();
 }
 

@@ -358,8 +358,6 @@ export function bountiesOn(n, side) {
   for (let i = ls.length - 1; i > 0; i--) { h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x6b43a9b5 | 0; const k = (h >>> 0) % (i + 1); [ls[i], ls[k]] = [ls[k], ls[i]]; }
   return TIERS.map((t, i) => ls.find(b => b.tier === i)).filter(Boolean).slice(0, OFFER);
 }
-export const bountyFor = (id, side, n) => { const ls = bountiesOn(n, side); return ls.find(b => b.id === id) || ls[0]; };
-export const BOUNTY_IDS = Object.values(BOUNTIES).flat().map(b => b.id);
 // contracts (LORE.md: Contracts): each step is taken like a bounty (and pays like one of its tier), one step a launch
 for (const c of CONTRACTS) c.steps.forEach((s, i) => Object.assign(s, { tier: Math.max(0, TIERS.findIndex(t => t.pay === s.pay)), contract: c.id, step: i, of: c.steps.length, side: c.side, giver: c.giver, cname: c.name }));
 export const CONTRACT_STEPS = CONTRACTS.flatMap(c => c.steps);
@@ -389,7 +387,6 @@ export const typeOf = j => (j && GOAL_TYPE[j.goal]) || 'haul';
 // a mission about the Warden: only on offer while it's in the city (for WARDEN_BACK after it goes down, it isn't)
 export const needsWarden = j => !!j && (j.goal === 'warden' || j.at === 'warden');
 for (const j of [...Object.values(BOUNTIES).flat(), ...CONTRACT_STEPS]) j.type = typeOf(j);
-export const MISSIONS = [...Object.values(BOUNTIES).flat(), ...CONTRACT_STEPS];
 // AUTO's pick for a launch: the next type after the last one it picked that has something on offer (the types take
 // turns), and of that type the one nearest the tier that suits the rig
 export function autoPick(offers, lastType = '', tier = 0) {

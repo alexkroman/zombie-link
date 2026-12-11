@@ -9,7 +9,8 @@ import * as S from '../src/shared/sim.js';
 
 await G.init();
 const world = (o = {}) => { const w = G.createWorld({ withSeal: false, bots: 0, size: 4000, ...o }); w.start(); return w; };
-const of = ty => S.MISSIONS.filter(m => m.type === ty);
+const MISSIONS = [...Object.values(S.BOUNTIES).flat(), ...S.CONTRACT_STEPS];   // every job: the bounties and each contract's steps
+const of = ty => MISSIONS.filter(m => m.type === ty);
 const sideOf = m => (m.contract ? (m.side === 'visitor' ? 'visitor' : 'human') : S.BOUNTIES.visitor.includes(m) ? 'visitor' : 'human');
 let n = 0;
 // a rig launched on mission m (a bounty is given as if it were on offer)
@@ -34,8 +35,8 @@ function inSight(w, at, d) {
 test('mission types: seven, five or more of each, every job opens with its verb, and AUTO takes them in turn', () => {
   assert.deepStrictEqual(S.MISSION_TYPES, ['retrieve', 'record', 'hold', 'deliver', 'guard', 'hunt', 'haul']);
   for (const ty of S.MISSION_TYPES) assert.ok(of(ty).length >= 5, `${ty}: ${of(ty).length} missions (want 5+)`);
-  assert.ok(S.MISSIONS.every(m => m.type === S.typeOf(m) && m.desc.startsWith(`${S.MISSION_VERB[m.type]}: `)), 'every job opens with its type: ' + S.MISSIONS.filter(m => !m.desc.startsWith(`${S.MISSION_VERB[m.type]}: `)).map(m => m.id).join(' '));
-  assert.ok(S.MISSIONS.every(m => m.desc.length <= 80), 'every job fits the board');
+  assert.ok(MISSIONS.every(m => m.type === S.typeOf(m) && m.desc.startsWith(`${S.MISSION_VERB[m.type]}: `)), 'every job opens with its type: ' + MISSIONS.filter(m => !m.desc.startsWith(`${S.MISSION_VERB[m.type]}: `)).map(m => m.id).join(' '));
+  assert.ok(MISSIONS.every(m => m.desc.length <= 80), 'every job fits the board');
   // AUTO: each launch the next type that's on offer, at the tier nearest the rig's
   const offers = S.MISSION_TYPES.flatMap(ty => of(ty).slice(0, 3));
   let last = '';
@@ -232,7 +233,7 @@ test('HAUL: every haul mission pays for what you get out, and not for less', () 
 test("the Warden's missions are only on offer while it's in the city", () => {
   const w = world({ seed: 7, withSeal: true, bots: 0 }), warden = w.warden;
   const hunt = S.BOUNTIES.human.find(b => b.goal === 'warden'), watch = S.CONTRACT_STEPS.find(s => s.at === 'warden');
-  assert.ok(warden && S.needsWarden(hunt) && S.needsWarden(watch) && !S.MISSIONS.filter(m => m !== hunt && m !== watch && m.goal !== 'warden' && m.at !== 'warden').some(S.needsWarden), 'the hunt and the watch need the Warden, nothing else does');
+  assert.ok(warden && S.needsWarden(hunt) && S.needsWarden(watch) && !MISSIONS.filter(m => m !== hunt && m !== watch && m.goal !== 'warden' && m.at !== 'warden').some(S.needsWarden), 'the hunt and the watch need the Warden, nothing else does');
   assert.ok(w.wardenBack === 0, 'while it\'s out there is no countdown');
   const up = w.addPlayer('Up', false, [['side', { id: 'visitor' }], ['job', { id: watch.id }]]); w.input(up, 'launch', {}); w.update();
   assert.ok(up.job === watch, 'with the Warden out, the watch launches as picked');

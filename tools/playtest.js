@@ -17,15 +17,14 @@
 // --log: write the server's whole output to a file (its play log can be read with node tools/logs.js --file <file>).
 // --shots: save screenshots of the first phone on the launch screen, 30 s / 1 / 2 / 3 min into each run, on a pad,
 //   and after the run.  --every n: also one every n seconds of a run.  --shotphones n: screenshot the first n phones.
-import { spawn } from 'node:child_process';
+import { startServer, sleep } from './server.js';
+import { fmt, pct } from './stats.js';
 import { parseArgs } from 'node:util';
 import path from 'node:path';
 import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import * as S from '../src/shared/sim.js';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');   // (installed globally: found on NODE_PATH, which import doesn't look at)
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const { values: cli } = parseArgs({
   options: {
@@ -52,22 +51,13 @@ const SCORE = Object.fromEntries(Object.entries(S.GEAR).map(([k, g]) => [k, g.sc
 const SLOT = Object.fromEntries(Object.entries(S.GEAR).map(([k, g]) => [k, ['weapon', 'armor', 'gadget'].indexOf(g.slot)]));
 const NAMES = Object.fromEntries(Object.entries(S.GEAR).map(([k, g]) => [g.name, k]));
 const TIERS = Object.entries(S.GEAR_TIERS).map(([t, d]) => [+t, d && d.name]).filter(([t]) => t > 1).sort((a, b) => b[1].length - a[1].length);   // (MK III before MK II)
-const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, '0')}`;
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-function startServer() {
+function serverEnv() {
   const env = { ...process.env, PORT };
   if (cli.rigs) env.WORLD_RIGS = cli.rigs;
   if (cli.size) env.WORLD_SIZE = cli.size;
   if (SEED) env.SEED = SEED; if (TUNE) env.TUNE = TUNE;
-  const srv = spawn(process.execPath, [path.join(__dirname, '..', 'src/server/index.js')], { env });
-  let log = '', up = false;
-  return new Promise((ok, fail) => {
-    const t = setTimeout(() => fail(new Error('server did not start:\n' + log)), 60000);
-    const on = d => { log += d; if (!up && /running on/.test(log)) { up = true; clearTimeout(t); ok({ srv, log: () => log }); } };
-    srv.stdout.on('data', on); srv.stderr.on('data', on);
-    srv.on('exit', c => { if (!up) fail(new Error(`server exited ${c}:\n${log}`)); else if (c) console.log(`server exited ${c}`); });
-  });
+  return env;
 }
 
 // ---------- the map: a walk grid from the city's walls (a person sees the streets; the phone plans along them) ----------
@@ -346,14 +336,14 @@ async function phone(browser, n, results, server) {
 }
 
 (async () => {
-  const { srv, log } = await startServer();
+  const { srv, log } = await startServer(serverEnv());
   const browser = await chromium.launch(), results = [];
   try {
     console.log(`${PHONES} phone(s), ${RUNS} run(s) each, build ${BUILD}, side ${SIDE}, greed ${GREED}, runtime ${RUNTIME}s${cli.size ? `, size ${cli.size}` : ''}${cli.rigs ? `, rigs ${cli.rigs}` : ''}${SEED ? `, seed ${SEED}` : ''}${TUNE ? `, tune ${TUNE}` : ''}, port ${PORT}`);
     const out = await Promise.allSettled(Array.from({ length: PHONES }, (_, k) => phone(browser, k + 1, results)));
     for (const o of out) if (o.status === 'rejected') console.log('phone failed: ' + (o.reason && o.reason.stack || o.reason));
     if (results.length) {
-      const med = a => [...a].sort((x, y) => x - y)[a.length >> 1];
+      const med = a => pct(a, 0.5);
       const count = k => results.filter(r => r.how === k).length;
       console.log(`summary  ${results.length} run(s)  extracted ${count('extracted')}  downed ${count('downed')}  gave up ${count('still in (gave up)')}`
         + `  median life ${fmt(med(results.map(r => r.life)))}  median salvage ${med(results.map(r => r.salvage))}  median stash ${med(results.map(r => r.stash))}`

@@ -64,10 +64,12 @@ export function removeDrone(phys, col) {
   if (idx >= 0) phys.drones.splice(idx, 1);
 }
 
-// resolve a circle of radius DRONE_SOLID_R against walls in the spatial grid (slides along walls & corners)
+// resolve a circle of radius DRONE_SOLID_R against walls in the spatial grid (slides along walls & corners). The
+// answer is written into _res (one shared object: moveDrone reads it at once, every substep of every drone)
+const _res = { x: 0, y: 0 };
 function resolveWalls(phys, x, y) {
   const cols = phys.cols, rows = phys.rows;
-  if (!cols) return { x, y };
+  if (!cols) { _res.x = x; _res.y = y; return _res; }
   const cells = phys.cells, minCx = phys.minCx, minCy = phys.minCy, R = DRONE_SOLID_R, R2 = R * R;
   for (let iter = 0; iter < 2; iter++) {
     const cx0 = Math.max(0, Math.floor((x - R) / GRID_CELL) - minCx);
@@ -107,7 +109,8 @@ function resolveWalls(phys, x, y) {
     }
     if (!moved) break;
   }
-  return { x, y };
+  _res.x = x; _res.y = y;
+  return _res;
 }
 
 // one step of movement: the stick (dx, dy, length up to 1) at this speed, sliding along walls,
@@ -361,7 +364,9 @@ export function projectWall(phys, x, y) {
 }
 
 // ---------- aim assist (always on): a shot aimed close to a drone bends onto it; the phone marks that drone ----------
-const angleOff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+// a - b, wrapped into (-PI, PI]: the signed turn from b to a
+export const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+const angleOff = (a, b) => Math.abs(angleDiff(a, b));
 export function isCritLock(me, a, W, target) {
   if (!target || !W || W.pellets || W.blast) return false;
   const d = Math.hypot(target.x - me.x, target.y - me.y);

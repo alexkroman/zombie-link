@@ -18,7 +18,7 @@ const RANGES = [130, 220, 320];   // close (scatter), mid (street), long (lane)
 const MAX_TIME = 20;              // seconds before a stalemate is called a draw
 
 const { seeded } = S;
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const { clamp } = S;
 
 // Flanking walls: clear line of sight down the lane so duelists don't get stuck on opposite sides
 // of a pillar, while keeping walls close enough for ricochet bounces, blast splash, and strafe pressure.
@@ -55,12 +55,8 @@ function placeFighter(g, p, kit, plate, x, y, aim) {
     tiers: { weapon: S.clampTier(kit.tiers?.weapon), armor: S.clampTier(kit.tiers?.armor), gadget: S.clampTier(kit.tiers?.gadget) },   // Mk I-III
     rigMods: kit.rigMods || [], rigModFx: S.rigModEffects(kit.rigMods || []),   // Workshop combat mods
     plate: plate || kit.plate || 0,
-    hp: 100, ar: 0, x, y, lx: x, ly: y, dx: 0, dy: 0,
-    state: 'in', kills: 0, salvage: 0, relics: [], ext: 0, banked: 0, bankedRelics: 0,
-    bounty: 0, sentriesDowned: 0, stimT: 0, stimCd: 0, offer: null,
-    cool: 0, acq: 0, tgt: null, foe: null, goal: null, path: null,
-    hurtT: -9, hitT: -9, shotT: -9, aim, face: aim, aimA: null, trig: false, pull: false,
-    lock: null, recoilN: 0, _wKey: '', hitBy: {}, killer: '', killerId: 0, magOf: null, reloadT: 0, log: null,
+    ...G.freshRun(),   // the same fresh run deploy() gives
+    x, y, lx: x, ly: y, dx: 0, dy: 0, aim, face: aim, lock: null, recoilN: 0, _wKey: '', hitBy: {}, log: null,
   });
   p.ar = G.armorOf(p);
   if (!p.col) p.col = S.addDrone(g.phys, x, y, p);

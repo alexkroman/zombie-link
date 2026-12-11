@@ -49,7 +49,7 @@ const joins = ev.filter(e => e.t === 'join'), leaves = ev.filter(e => e.t === 'l
 if (!lives.length && !joins.length) { console.log(`no play logged ${FILE ? 'in ' + FILE : `in the last ${DAYS} days`}`); process.exit(0); }
 
 const md = a => (a.length ? pct(a, 0.5) : '-');   // a median, or '-' when there's nothing
-const tally2 = (a, f) => { const o = {}; for (const l of a) { const k = f(l) || '?'; o[k] = (o[k] || 0) + 1; } return Object.entries(o).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${(100 * v / a.length).toFixed(0)}%`).join(', '); };
+const tally = (a, f) => { const o = {}; for (const l of a) { const k = f(l) || '?'; o[k] = (o[k] || 0) + 1; } return Object.entries(o).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${(100 * v / a.length).toFixed(0)}%`).join(', '); };
 const share = (a, f) => (a.length ? (100 * a.filter(f).length / a.length).toFixed(0) + '%' : '-');
 const sum = (a, f) => a.reduce((s, v) => s + f(v), 0);
 const day = at => at.slice(0, 10), addDay = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
@@ -132,10 +132,10 @@ if (jobbed.length) {
   console.log(`  bounties        ${ids.map(row).join('; ')}`);
 }
 // why phones leave: the LEAVE button, a closed tab, a lost line, a deploy (lines from before this was logged have no 'how')
-{ const how = leaves.filter(l => l.how); if (how.length) console.log(`  leaves          ${tally2(how, l => l.how)}`); }
+{ const how = leaves.filter(l => l.how); if (how.length) console.log(`  leaves          ${tally(how, l => l.how)}`); }
 // the server at its cap (WORLDS, WORLD_MAX): each line is a phone told to wait and try again
 { const full = ev.filter(e => e.t === 'full'); if (full.length) console.log(`  server full     ${full.length} times a phone was turned away`); }
-const downs = lives.filter(l => l.outcome === 'down'), tally = (a, f) => { const o = {}; for (const l of a) { const k = f(l) || '?'; o[k] = (o[k] || 0) + 1; } return Object.entries(o).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${(100 * v / a.length).toFixed(0)}%`).join(', '); };
+const downs = lives.filter(l => l.outcome === 'down');
 if (downs.length) {
   console.log(`  downed where    ${tally(downs, l => l.where)}`);
   console.log(`  downed by gun   ${tally(downs, l => l.foeGun)}; from median ${pct(has(downs, 'range'), 0.5)} away; the killer had median ${pct(has(downs, 'foeHp'), 0.5)} hp+armor left`);

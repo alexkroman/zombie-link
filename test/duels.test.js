@@ -9,6 +9,7 @@ import assert from 'node:assert';
 import * as G from '../src/server/world/index.js';
 import * as D from '../tools/duels.js';
 import * as S from '../src/shared/sim.js';
+import { pct } from '../tools/stats.js';
 
 await G.init();
 
@@ -62,7 +63,7 @@ const band = (v, [lo, hi], what) => [v >= lo && v <= hi, `${what}: ${pc(v)}, wan
 const LOOT = Object.keys(res.weapons).filter(k => !S.SIDEARMS.includes(k) && !G.GEAR[k].boss);
 const RANGES = Object.keys(res.weapons.pistol.byRange).map(Number);   // close, mid, long
 const CLOSE = RANGES[0], LONG = RANGES[RANGES.length - 1];
-const med = a => [...a].sort((x, y) => x - y)[a.length >> 1];
+const med = a => pct(a, 0.5);
 const bestRange = k => Math.max(...RANGES.map(r => wr(res.weapons[k].byRange[r])));
 
 test('no loot gun dominates or is useless against the others', () => {
