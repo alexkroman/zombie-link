@@ -8,7 +8,7 @@ Now they are neighbors. In the old maintenance posts set into the outer face of 
 
 Each people tells an honest story of how this came to be, and in each story something essential is wrong. Every pilot along the wall has heard both. You fly for the crew of the north mast, which is one more crew for hire.
 
-This document is the source of everything the game says about its world. The relic stories, gun and attachment notes, bounties, contracts (their steps, lines, cargo and the recorder choice), the hauler's line, documents, the things the city kept, and the acts are read from this file into the game (`shared/lore-md.js`), so keep their formatting. Only game rules stay in code (`shared/lore.js`): contract ids, which can be taken again, and the like.
+This document is the source of everything the game says about its world. The relic stories, gun and attachment notes, bounties, contracts (their steps, lines, cargo and the recorder choice), the hauler's line, documents, the things the city kept, and the acts are read from this file into the game (`shared/lore-md.js`), so keep their formatting. Only game rules stay in code (`shared/lore.js`): contract ids, which can be taken again, and the like. Before writing anything new, read *Writing more* at the end, and check *Fixed numbers*, *What no one can do*, and *The small things*.
 
 ---
 
@@ -150,6 +150,51 @@ The humans need the same city for the same reasons, on a smaller scale: parts to
 - **Year 16 (eight years ago).** The war runs out. The pilots who are left begin selling to whoever pays. The Visitors begin the camp in the hills.
 - **Year 18.** Sef crosses to the north mast.
 - **Now.** Roughly three hundred Visitors, eleven hundred people at Nine, a few dozen crews along the wall, and two clocks running down.
+
+### Fixed numbers
+
+*Canon. Check a new line against this table before writing it. If a number has to change, change it here and everywhere it appears in the same edit. One wrong count breaks a reader's belief faster than any amount of strangeness.*
+
+| What | Number | Where it comes from |
+|---|---|---|
+| The year now | 2209, Year 24, twenty-three years on | Year 1 is the year of the Night (2186); "the Nth year after the Night" is Year N |
+| The Ember's crossing | about 900 years, 36 generations, left around 1286 | Before the Night |
+| Aboard before the Night | about 12,000 | What really happened |
+| The vote | 5,200 for the short way, 3,000 and some for the long way; two thirds was needed | The count |
+| What the long way would have cost | eleven more years, roughly 3,000 lives (never confirmed) | The count; Never answered |
+| The drive across the night sky | eleven minutes | What really happened |
+| Alive after the Night | about 900 | What really happened |
+| Visitors now | about 300; some 600 lamps hung since the Night | The Visitors |
+| Since an egg was warmed | six years; Ili is six | The Visitors |
+| Carrow | a million people; wall 60 km, four runs, forty posts; wall finished 2146, after the breach of 2131 | The wall; Before the Night |
+| Carrow's gates open after the reactors broke | about two hours | Before the Night |
+| Exit Nine | about 1,100 people; four purifiers; a council of nine seats | The humans |
+| The Route 9 bus | forty passengers | Documents |
+| Seven's people at Nine | about 200 | The humans |
+| Ridgeline veterans still living | 31 | The humans |
+| The Ember overhead | one pass every hundred minutes | The wall |
+| A stand-down | three minutes; eight rig links per window | Every rule, and why |
+| Votes on record | Seven's purifier, refused 5–4 (Year 9); the carrying rule, 7–2 (from the second year) | The humans |
+| The two clocks | purifiers 61% falling to 54%; air-plants 58% falling to 51% | Progression |
+| The archive | 36 relics in nine sets of four | Progression |
+| Ages that are fixed | Marit 72, Dov 61, Nell near 60, Lise 31, Ili 6; the keeper was born at the north mast in Year 5 | People; The long arc |
+
+---
+
+## What no one can do
+
+*Canon. These are the world's hard edges. The limits of a world matter more than its powers: a story is mostly people pushing against what cannot be done, and finding out what that costs. No document, job, or scene may get around any of these. If a story seems to need one broken, it needs a different story.*
+
+- **No one walks into Carrow and lives.** A day or two in the open streets kills within a month, suit or no suit. *So:* every hand inside the city is a machine's, and everything anyone learns of the city comes through a camera.
+- **No one makes anything new that the war used.** There are no factories for rigs, guns, air-plant cores, purifier pumps, or catalyst. What exists is salvage, and every piece of salvage is one fewer. *So:* the clocks only run one way, and every fight over a part is a fight over time.
+- **A Visitor cannot live outside sealed air,** not past an hour, and no suit on the shore will hold their air. *So:* the Visitors cannot farm, scout, bury, or meet anyone except through a machine or a glass door.
+- **Humans and Visitors cannot share a room's air.** Visitor air gives a human a headache within the hour and a nosebleed within the day; human air is too thin for a Visitor to last an hour in. *So:* the closest the two peoples ever come is a table on either side of a pane of glass, and that table is at the north mast.
+- **The Seal cannot be argued with or switched off.** The guns, the gates, and the yellow ones run on their own power under the north wall. The board at the north mast can change the schedule. It cannot stop the guns. *So:* everyone on the wall lives by a clock no one alive set, except for the one time someone did.
+- **The Ember cannot come down and cannot go anywhere.** Its drive is dead and its shuttles burned. Only a lander rebuilt out of Carrow could reach it, and that lander gets one trip. *So:* what the ship still holds is a temptation, not a supply.
+- **Dose is never undone.** It is counted, in pencil, and it does not go back down. Nine cannot treat the sickness it causes. *So:* every year a person gives the wall is a year taken off the end of their life, and everyone on the wall knows their number.
+- **Ground comes clean only one way.** Pioneer flowers draw the metals up; the stems have to be cut and buried deep before the leaves drop. Burn them or plow them under, and the poison goes back into the ground or into the air. *So:* the only clean ground in the country needs both peoples' hands, the Visitors' craft and human labor in the open, every autumn.
+- **No help is coming.** Nothing else will come out of the sky, and the towns down the road have failing machines of their own. *So:* whatever is worked out has to be worked out by the people here.
+- **A knot cannot be untied, and the wire cannot be whispered on.** A correction is a second knot beside the first. Anything said on the wall channel is heard by every post on the run. *So:* nothing on either side is unsaid, only left unsaid, and nothing is private except what is never spoken.
 
 ---
 
@@ -446,6 +491,24 @@ The gallery is plugged with concrete at each of the city's four gates, where the
 
 ---
 
+## The small things
+
+*Canon, gathered from the sections above. A world is believed through what people hold in their hands every day, not through its history. Reach for this table before you invent a new coin, a new holiday, or a new meal. Nearly always, the thing you need is already here.*
+
+| | Nine | The wall | The camp |
+|---|---|---|---|
+| **What pays** | Salvage chits off the truck, honored in water and beans. Water precedence is the true wealth: first water, last water. | Weight on Marsh's scale. An open crate at a lift door, filled with something worth as much. A turn off quiet-post duty. | Whatever keeps a room breathing: copper, filters, catalyst. The cold store's tenders reckon a load in cycles of the compressor. |
+| **Dead money** | Looting fines, printed by the lifts in a currency that no longer exists, filed by an Acting Deputy Clerk. | The same fines, papering the latrine. | None. The Ember never had money; the stores were counted in the open corridor. |
+| **How time is told** | Years from the Night. The day of the Night. Landing Day. "Truck Thursday." | Passes of the Ember, a hundred minutes each. Stand-downs. "Thursday" for any promise with a day on it. | Distance along the cord: "further along." Cycles. The day home went quiet, with every lamp put out. |
+| **What is eaten** | Beans, from beds of hauled earth, soaked in second-draw water. Herbs in tubs by the door. | Nine's beans. Supper at the north mast is beans, and Oren eats last. | Bio-vat ferment, made from Nine's beans bought through the wall, because ship crops will not set seed here. |
+| **Light** | Not yet written. Decide it once, here, before a document needs it. | Solar panels, wearing out. The Ember catching the sun at dusk and at dawn. | Cabin lamps. A lamp hung in the corridor is a death; six hundred hang unlit. |
+| **Owning a debt** | The council's ledger, "kept even." | "I'll tie it." | A second knot beside the first. Nothing is unsaid, only never said. |
+| **Saying goodbye** | Hale's sign-off: *Get some sleep.* | The next post along checks on a quiet one at the next stand-down. | A limb laid flat where your hold would have been. |
+| **The dead** | The long bed past the last bean row, a road-cut stone each. Names on the pillars for the ones Carrow shut in. | The strip-bays: pilots walk around inside pieces of rigs they used to know. | Under the pale flowers. A lamp hung for each. |
+| **What they laugh at** | The looting fines, the forged bus passes, each other's beans, the council (in the cookhouse, never in the bus). | Post 12's forecast: "streets dry, a hundred percent chance of sentries." | Slip-knots. Walking. Weather voices who are wrong and come back the next day. |
+
+---
+
 ## The Seal
 
 The Seal is what people call the sealed city's machines: the wall, the wall guns, the lifts, and the security robots, all still running on their own power and their last orders. The name comes from the hazard seals stenciled across everything. The machines belong to a government that no longer exists.
@@ -454,7 +517,7 @@ Crews say it is not hunting anyone, and the manuals say it cannot learn. Lately 
 
 Yet the line between keeping to old orders and beginning to decide has worn thin:
 
-- **Shifting patrols.** The sentries no longer keep strictly to their grid from before the Night. Crews report yellow ones waiting silently behind corners where a lift was called two stand-downs earlier, as if they remembered which blocks draw traffic.
+- **Shifting patrols.** The sentries no longer keep strictly to their grid from before the Night. Crews report yellow ones waiting silently behind corners where a lift was called two stand-downs earlier, as if they remembered which blocks draw traffic. WARDEN-07 has been logged standing outside its own vault with no alarm tripped, facing the north lift door.
 - **The Wardens' routes.** WARDEN-04 and WARDEN-11 have been logged walking out of their vault sectors to look at downed rigs that autopilots had stripped. Each stands over the empty chassis for ten seconds and goes back without firing.
 - **The uncancelled autopilots.** Several wartime rigs with dead radios still walk Carrow. They do not only repeat their old loops. One Exit Four frame has been seen setting salvage down outside a bank vault rather than inside it, and twice a Visitor shell with no link has stepped aside to let a sentry pass, and neither machine raised a gun.
 - **The shoes in the plaza.** More pairs appear each year, set toe to heel in rows. No live feed has ever caught a rig, a sentry, or a human setting one down.
@@ -1554,7 +1617,7 @@ As a player fills the archive (stages 1, 2, and 3, at 8, 16, and 24 relics), the
 
     LOG: PURIFIERS AT 57 PERCENT. LAST YEAR, 59.
     LOG: AIR PLANT AT 54 PERCENT. LAST YEAR, 56.
-    LOG: FOUND A SCHEDULE CARD IN LIFT NINE. DATED ELEVEN YEARS AFTER THE NIGHT.
+    LOG: A SCHEDULE CARD IN LIFT NINE, DATED THE ELEVENTH YEAR AFTER THE NIGHT.
     LOG: OREN KEEPS THE OLD LOGBOOK ON THE HIGH SHELF. HE WIPES THE DUST OFF IT.
     LOG: NINE'S ACTING CLERK FILED TWELVE LOOTING FINES THIS MONTH. SAME STAMP.
     LOG: MIDWIFE'S BOOK HAS A BIRTH IN IT THAT ISN'T NINE'S. YEAR FIVE.
@@ -1853,7 +1916,7 @@ Each future season adds one set of four relics (two paired twins), with new boun
 
 - **Born on the wall.** The keeper was born at the north mast in Year 5. Ines stayed on the wall to give birth, because of Nine's custom about children carried there. So the keeper grew up with no settlement, no deck, and no childhood story of the Night: only the post, its heavier civil-defense shielding, and a dose that no one counted. Ines and Oren raised the keeper, and from the keeper's thirteenth year Sef did too. He slept badly alone, and he taught a human child to listen with one hand on the wire.
 - **The three-minute cut.** By Year 11 the hour-long stand-downs were letting both sides fight pitched battles inside Carrow, and at that rate the city would have been stripped bare within a decade. Ines asked Oren to cut every window to three minutes, long enough for a raid and too short for a battle, and to set the sentries on the bank vaults first. Oren was the last pre-Night civil-defense night keeper; he had held the board through the weeks when Carrow's inside phones rang. He took the relay override codes from the logbook and keyed the cut in. Neither of them said aloud what else it did. Slower salvage pushed the Ember's air-plants over the edge two years later, and it has starved Nine's purifiers ever since.
-- **Ines.** The pilot before you, and your mother. She flew for Nine from the north mast all through the war. She was good at it, and she did not enjoy it. She talked to her frames while she flew them. She was the only person who could make Oren laugh, and she ate standing up at the bench, so as not to be far from the chair. In the fifth year, when she found she was carrying, she did not go home. She told Nell why, and no one else: she had seen what Nine did with the people it took in late, and she would not bring a child there to be one of them. So the child was born on the wall and could never go to Nine, and everything Ines did after that she did for a person whose whole world would be this post and that city. That is why she asked for the cut. She did not want Carrow fought empty before the keeper was grown. She asked for it out of love, and it starved two peoples slowly, and she lived long enough to hear from Sef, across the supper table, what thin salvage had meant aboard the Ember. She left the chair two years ago. The crew never says how. The keeper's father is never named (the Ridgeline officer of the dog tag is an unrelated stranger). The timeline puts the white sheet at the river and the birth at the north mast in the same year; no text may connect them.
+- **Ines.** The pilot before you, and your mother. She flew for Nine from the north mast all through the war. She was good at it, and she did not enjoy it. She talked to her frames while she flew them. She was the only person who could make Oren laugh, and she ate standing up at the bench, so as not to be far from the chair. In the fifth year, when she found she was carrying, she did not go home. She told Nell why, and no one else: she had seen how Nine ranks people by when they came, and she would not bring a child there to be ranked last. So the child was born on the wall and could never go to Nine, and everything Ines did after that she did for a person whose whole world would be this post and that city. That is why she asked for the cut. She did not want Carrow fought empty before the keeper was grown. She asked for it out of love, and it starved two peoples slowly, and she lived long enough to hear from Sef, across the supper table, what thin salvage had meant aboard the Ember. She left the chair two years ago. The crew never says how. The keeper's father is never named (the Ridgeline officer of the dog tag is an unrelated stranger). The timeline puts the white sheet at the river and the birth at the north mast in the same year; no text may connect them.
 - **The third silence.** Hundreds of wall pilots have known both halves of this world. They go home, and what they say is called wall talk, and they learn to talk about lifts instead.
 - **Other cities, third story.** Carrow belonged to the Compact, and it was the Compact's battery that fired first. The Union and League settlements farther down the highway teach that the Compact started the Night to ambush them, under cover of the ship's arrival.
 - **The flowers' catch.** The pioneer plants draw poison up into their leaves. Burn them or plow them under and it all goes back into the ground; only cutting them and burying them deep leaves the earth clean. Inside Carrow, years ago, coastal rain and birch bound the heavy fallout dust into the soil. Now the crater flowers are pumping buried radionuclides back up and sending them over the wall on the autumn seed. No one has noticed.
@@ -2000,6 +2063,37 @@ These are not for writers to decide. Cut any text that settles them:
 ---
 
 ## Writing more
+
+### How this world is built
+
+These are the principles the document already follows, stated so that the next writer can follow them on purpose. Each comes from a long tradition of making secondary worlds, and each is turned here to this world's use.
+
+- **The iceberg.** Hemingway's rule: a writer may leave out what they know, and the reader will feel it, as long as the writer truly knows it. Most of this document never appears in the game, and it should not. It is here so that a three-sentence relic can be written by someone who knows the whole Night and is choosing not to tell it. The sections marked *Canon* are the part under the water. The test of a line is whether it could only have been written by someone who knows the canon and is keeping it back.
+- **Limits before powers.** Sanderson's second law: what a world's forces cannot do is more interesting than what they can. Every force in this world comes with its cost and its edge: air-plants eat copper, dose never comes back down, flowers poison again if they are burned. See *What no one can do*. A new machine, custom, or craft enters this document with its cost and its limit, or it does not enter.
+- **Inner consistency.** Tolkien's secondary belief: a reader believes a made world for exactly as long as it agrees with itself, and one slip breaks the spell. Check *Fixed numbers* and the *Timeline* before writing. When you change a fact, change it everywhere in the same edit. A strange truth is fine. A careless one is not.
+- **Writing over worldbuilding.** M. John Harrison's warning: the urge to survey every corner of a place that is not there smothers the story. Add a fact only when a line, a relic, a rule, or a person's choice needs it. This document has no trade-route tables and no history of the Union's parliament, and it should never have them. When a gap appears, as under *The small things*, fill it on the day a document needs it, and not before.
+- **The hand before the history.** A world is believed through what people hold every day: what they pay with, what they eat, how they tell time, what they laugh at. One chalk tally on a shed is worth a page of timeline. Reach for *The small things* before you reach for an era.
+- **Found, not told.** The game's story is told by places and objects, and the player has to do the reading. Relics, the things the city kept, the shoes in the plaza, and the luggage in the lobby all work because the player draws the conclusion, and the game never draws it for them. Depth is optional: a player who only extracts should still meet a world, and a player who reads every file should find it never runs out.
+- **Customs grow from conditions.** Every Visitor custom goes back to the body, the hull, or the thin years: the lot, the open count, the full hold, *speak fewer things*. Every custom at Nine goes back to the gates, the rustfall, or the water: the pillars, the long bed, water precedence, the carrying rule. A new custom needs a root in body, history, or scarcity that you can name. If you cannot name it, the custom is decoration. Cut it.
+- **The world goes on without the player.** The clocks run down whether the keeper launches or not. Birch grows, crows learn, the tide comes in, Marsh's scale reads light. Write the world as busy with its own business, and the player as one more crew in it.
+- **Leave room.** An unanswered question that matters, asked well, gives a reader more than any answer. Readers will build their own theories in the gaps, and that is the world working. *Never answered* is a list of the gaps to protect. Add to it more readily than you take from it.
+- **Every word belongs to someone.** The game has no narrator. Every line on screen belongs to a person or a machine that has a position and a blind spot. When you cannot say whose line it is, it is not ready.
+
+### Before adding anything
+
+Ask these in order. One wrong answer is enough to send the line back.
+
+1. **Whose is it?** Who says this, writes it, or left it, and how do they know it?
+2. **What does it cost, and who pays?** Name the person, the row, or the clock.
+3. **Does it agree with everything else?** Check the *Fixed numbers*, the *Timeline*, and *What no one can do*.
+4. **Does it settle something under *Never answered*?** If it does, cut it.
+5. **Can it be smaller?** An object instead of a statement, a log instead of a document, one line instead of two.
+6. **Does it look away from the pilots?** Over any four lines, at least one should belong to someone who never held a link.
+7. **If it has a twin, does the twin add a fact rather than explain?**
+8. **Does it make the world deeper rather than wider?** More of the people already here, not more places or peoples. The story stays small.
+9. **Would the game lose anything if it were cut?** If the answer is no, cut it.
+
+### And keep doing these
 
 - **Honest and incomplete.** Every document is true from where its writer stands and misses what only the other side knows. Never confirm a secret inside a single text.
 - **No villains, no saints, no heroes, real reasons.** People act from fear, need, loyalty, grief, pride, or profit; machines follow their orders. Not everyone is gentle. Write the angry and the self-serving as fairly as the tired and the decent. And no one saves anybody: what gets done here gets done by people showing up for a shift.
