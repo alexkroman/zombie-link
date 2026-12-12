@@ -2,7 +2,7 @@ services:
   - type: web
     name: braking-light
     runtime: node
-    plan: free
+    plan: starter   # the live service is on the paid starter plan: a free one sleeps when idle, which would stop the always-on world
     buildCommand: npm install && npm run build
     startCommand: node src/server/index.js
     maxShutdownDelaySeconds: 300   # a deploy lets the runs in the field finish (DRAIN_SECS in src/server/room.js) before the old server stops

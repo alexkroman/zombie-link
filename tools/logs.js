@@ -26,7 +26,14 @@ async function fromRender() {
   const headers = process.env.RENDER_API_KEY ? { Authorization: `Bearer ${process.env.RENDER_API_KEY}` } : {};
   for (let page = 0; page < 500; page++) {
     const q = new URLSearchParams({ ownerId: OWNER, resource: SERVICE, text: 'stat {', limit: 100, direction: 'backward', startTime: start, endTime: end });
-    const res = await fetch(`https://api.render.com/v1/logs?${q}`, { headers });
+    let res;
+    for (let tries = 0; ; tries++) {   // Render rate-limits the logs API: on a 429, wait (as it says, else longer each time) and ask again
+      res = await fetch(`https://api.render.com/v1/logs?${q}`, { headers });
+      if (res.status !== 429 || tries >= 8) break;
+      const wait = (+res.headers.get('retry-after') || Math.min(60, 2 ** tries)) * 1000;
+      process.stderr.write(`Render API rate limit: waiting ${wait / 1000}s\n`);
+      await new Promise(ok => setTimeout(ok, wait));
+    }
     if (!res.ok) throw new Error(`Render API ${res.status}: ${await res.text()}`);
     const r = await res.json();
     if (!r.logs) throw new Error(JSON.stringify(r));
