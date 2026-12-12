@@ -851,7 +851,7 @@ The game opens this question through the archive's mast files (at 16 and 24 reli
 >
 > Seven's rows drew last at 1800. Three buckets short. We stretched the pot with rain.
 
-**Midwife's book, Exit Nine (Nell)** (opens in the archive at 24 relics; the midwife keeps it, not the council)
+**Midwife's book, Exit Nine (Nell)** (opens in the archive at 24 relics; the midwife keeps it, not the council; the early years are in Rhee's hand, and the north mast birth is written in the margin in Nell's)
 
 > Year 2. Born living, 31. Still, 9. Three of the nine were carried on the wall. I have told the council to bring them home sooner.
 >
@@ -919,7 +919,7 @@ The game opens this question through the archive's mast files (at 16 and 24 reli
 
 > Compressor two draws hot again. We sealed Cabin Eleven to give it the amp-load. The row from Eleven moved to the corridor rails without argument.
 >
-> The human beans from the north crate fermented clean in Vat Three. Tavi says not to tie the source into the open count. I tied north crate anyway. The vat does not care what we call it, and neither does the cold store.
+> The human beans from the north crate fermented clean in Vat Three. Tavi says not to tie the source into the open count. I tied north crate anyway.
 
 ### The Seal
 
@@ -1017,7 +1017,7 @@ A relic story tells what its owners know of the thing in your hand, and owners c
 - A laminated card good for the month of the Night on Route 9. That evening the last Route 9 bus drove on past the end of its line with forty passengers aboard and stopped under the concrete interchange at Exit Nine. The driver has never asked for the pass back.
 
 **A SHUTTLE LIST** (Visitor)
-- Forty names drawn by lot for the first crewed shuttle down to the shore. No shuttle ever left the bay. Thessa is the lamp of one of the forty, and tied the list into her rig so their names would at least touch the ground.
+- Twenty-eight names drawn by lot for the first crewed shuttle down to the shore. No shuttle ever left the bay. Thessa is the lamp of one of the twenty-eight, and tied the list into her rig so their names would at least touch the ground.
 
 **A DOOR KEY** (human)
 - A brass key to Apartment 4C, 31 Alder Street, a building that fell in the first week of fires. Its owner put the spare in a safe-deposit box before going to stay a week with a sister, the week of the Night. Pilots still try it in intact apartment locks when they pass one.
@@ -1059,7 +1059,7 @@ A relic story tells what its owners know of the thing in your hand, and owners c
 - A twelve-year-old flew it from a flat roof in the first spring, under a sky brown with ash, so that anyone left alive would see where people were. She sent it up every clear afternoon for a month. Her family brought it with them to Nine, the twine still knotted to a wooden chair leg.
 
 **A SIGNAL MIRROR** (Visitor)
-- A small hand mirror from a cabin on the Ember. In the first spring someone held it to a viewport on every pass for a month, flashing sunlight at one red speck on a brown coast. Twenty-nine tally marks are scratched into the silvering on the back.
+- A small hand mirror from a cabin on the Ember. In the first spring someone held it to a viewport on the afternoon pass, every day for a month, flashing sunlight at one red speck on a brown coast. Twenty-nine tally marks are scratched into the silvering on the back.
 
 **A WEATHER VANE** (human)
 - A cast-iron rooster with a county deed number stamped under one claw. In the first year a family unbolted it from their barn in the hills east of Carrow, meaning to put it back up when the rain cleared. Their grandchildren at Nine can still point to the ridge from the overpass.
@@ -1076,7 +1076,7 @@ A relic story tells what its owners know of the thing in your hand, and owners c
 - A short cord from the tenders on Deck Four, tying how many eggs the cold store can keep on the amps the air-plants spare it. The first number is tied plain; beside it, in the knot-form for a correction, a smaller one, and beside that a smaller one again. The last knot is in a different hand, and tied tighter.
 
 **A PATROL CARD** (human)
-- A laminated card from Carrow's civil-defense office giving one security unit its route: forty-one blocks, in order, with no leave to stray but for an alarm. It lay in a city clerk's deposit box among his pay slips. Across the bottom, in pencil from a later year, someone has traced the route a yellow one really walked, and it is not the printed one.
+- A laminated card from Carrow's civil-defense office giving one security unit its route: forty-one blocks, in order, with no leave to stray but for an alarm. Across the bottom, in pencil from a later year, someone has traced the route a yellow one really walked, and it is not the printed one.
 
 **A WATCHER TALLY** (Visitor)
 - A cord a pilot tied in a rig through the eighth year of the war, one knot each time a yellow watcher came round a corner, faced the rig, and went on without firing. There are thirty-one knots, and beside the last a correction knot, the form used for a thing counted wrong. It was found tied to the inside of a vault door, on the side the watchers guard.
@@ -1271,7 +1271,7 @@ An impeller carried for Nell's birth room, or a motor for Yeth's bench, is spoke
   - `LOG: THE RELAY READ BACK THE MAST'S OWN CALL SIGN. OREN TURNED THE BOARD OFF.`
 - `cut_2` `OREN: ALL THREE. IN ONE WINDOW. THEY'LL ALL SEE YOU. I'M SORRY.`
   - `LOG: ALL THREE RELAYS READ BACK ONE ORDER: WINDOW THREE MINUTES. NO NAME ON IT.`
-  - `LOG: OREN ASKED WHAT THE RELAYS SAID. HE ALREADY KNEW. HE ASKED ANYWAY.`
+  - `LOG: OREN ASKED WHAT THE RELAYS SAID. THEN HE ASKED ME TO SAY IT AGAIN.`
 - `thread` `BEA: KADE LEFT THIS ON THE BENCH. ONE THREAD. FOR THE CRATE BY THE EAST DOOR.`
   - `LOG: KADE'S THREAD IS IN THE CRATE AT THE EAST DOOR. HE DID NOT ASK AGAIN.`
 - `lancer` `HALE: FIND A LANCER. LET IT SEE YOU. KEEP THE CAMERA ON IT.`
@@ -1396,7 +1396,7 @@ None of these lines is in the game at present, and neither are the operator logs
     HALE: THE CITY KEEPS WHAT IT KEEPS. GO AND EAT.
     HALE: WE'LL PATCH IT UP. WE ALWAYS DO.
     HALE: YOU'RE STILL ON THE WALL. THAT'S WHAT MATTERS.
-    HALE: TOUGH BREAK. OREN'S GOT ANOTHER FRAME ON THE LIFT.
+    HALE: TOUGH BREAK. BEA'S GOT ANOTHER FRAME ON THE BENCH.
     HALE: KEEP YOUR HEAD DOWN. NEXT WINDOW OPENS FURTHER EAST.
 
 **Ixil**
@@ -1503,7 +1503,7 @@ Each is one line, shown on the launch screen. They come from the private logs pi
     LOG: SHOT DOWN TODAY BY A VOICE I KNOW. I'M DONE SAYING GOOD NIGHT.
     LOG: GRANDDAD HAS A DEED TO A FIELD IN THE EAST HILLS. HE KEEPS IT IN HIS BOOT.
     LOG: FLEW FOR THE CAMP. NO FEET. REACHED FOR MY MUG AFTER AND MISSED.
-    LOG: TRADER FROM PAST EXIT TWELVE WANTED TWICE AS MUCH FOR LEAGUE WIRE.
+    LOG: TRADER FROM PAST EXIT TWENTY WANTED TWICE AS MUCH FOR LEAGUE WIRE.
     LOG: PULLED A UNION-STAMPED CELL OUT OF A COMPACT RIG. BOTH WORK.
     LOG: I TOLD MY MOTHER WHAT THEY SAY ABOUT FOUR. SHE ASKED WHO PAID ME.
     LOG: SIX YEARS ON THE WALL. THE SCHOOL ASKED ME TO TALK. I TALKED ABOUT LIFTS.
@@ -1635,7 +1635,7 @@ As a player fills the archive (stages 1, 2, and 3, at 8, 16, and 24 relics), the
 
 ### Reactive logs
 
-When a life ends, the operator log on the next launch screen answers to what happened in `endLife`: who or what brought the rig down, how close the fight was or how near the gates, whether the cell carried a relic over the wall, whether you came home clean or unhurt, whether you changed buyers between windows. The triggers are checked in order of priority. A line shown recently is passed over, so no line comes twice in a row, and once all of a trigger's lines have been heard the log goes back to the general lines. Every line is copied verbatim into `shared/lore.js`.
+When a life ends, the operator log on the next launch screen answers to what happened in `endLife`: who or what brought the rig down, how close the fight was or how near the gates, whether the cell carried a relic over the wall, whether you came home clean or unhurt, whether you changed buyers between windows. The triggers are checked in order of priority. A line shown recently is passed over, so no line comes twice in a row, and once all of a trigger's lines have been heard the log goes back to the general lines. Like the voices and the other logs, none of these is in the game at present.
 
 **Downed by Kade's rig (`by_kade`)**
 
@@ -1665,7 +1665,7 @@ When a life ends, the operator log on the next launch screen answers to what hap
 
 *Humans*
 
-    LOG: IXIL'S RIG WAS OUT TODAY. SLOW ON THE TURN, STEADY ON THE TRIGGER.
+    LOG: IXIL'S OLD SHELL WAS OUT TODAY. SLOW ON THE TURN, STEADY ON THE TRIGGER.
     LOG: THAT OLD EAST-WALL SHELL STILL HOLDS A LINE. IT COST ME A FRAME.
 
 *Visitors*
@@ -1761,7 +1761,7 @@ When a life ends, the operator log on the next launch screen answers to what hap
 
 *Humans*
 
-    LOG: SHOT DOWN BY ANOTHER NINE RIG OVER ONE CRATE OF WIRE. SAME TRUCK FRIDAY.
+    LOG: SHOT DOWN BY ANOTHER NINE RIG OVER ONE CRATE OF WIRE. SAME TRUCK THURSDAY.
     LOG: MET ANOTHER HUMAN FRAME ON THE PLAZA. NEITHER OF US HELD FIRE.
 
 *Visitors*
@@ -1920,7 +1920,7 @@ Each future season adds one set of four relics (two paired twins), with new boun
 - **The third silence.** Hundreds of wall pilots have known both halves of this world. They go home, and what they say is called wall talk, and they learn to talk about lifts instead.
 - **Other cities, third story.** Carrow belonged to the Compact, and it was the Compact's battery that fired first. The Union and League settlements farther down the highway teach that the Compact started the Night to ambush them, under cover of the ship's arrival.
 - **The flowers' catch.** The pioneer plants draw poison up into their leaves. Burn them or plow them under and it all goes back into the ground; only cutting them and burying them deep leaves the earth clean. Inside Carrow, years ago, coastal rain and birch bound the heavy fallout dust into the soil. Now the crater flowers are pumping buried radionuclides back up and sending them over the wall on the autumn seed. No one has noticed.
-- **Small fractures.** Nine and the camp are both splitting along the line of age, and the young are tired of their elders' silences. "Exit Nine" was really Exit 31. It was renamed for the Route 9 bus, and that is the first founding myth a player can catch. And the "lot" that chose the Ember's twelve thousand, and the forty on the shuttle list, falls oddly often on the craft-holders and on Deck One's lamp-lines. Never state it.
+- **Small fractures.** Nine and the camp are both splitting along the line of age, and the young are tired of their elders' silences. "Exit Nine" was really Exit 31. It was renamed for the Route 9 bus, and that is the first founding myth a player can catch. And the "lot" that chose the Ember's twelve thousand, and the twenty-eight on the shuttle list, falls oddly often on the craft-holders and on Deck One's lamp-lines. Never state it.
 
 ### Layer three: what is coming
 
@@ -1930,7 +1930,7 @@ Each future season adds one set of four relics (two paired twins), with new boun
 - **The Ember still holds spares** for the air-plants, and sealed seed pods. To reach them, someone must rebuild a lander out of Carrow salvage. Deck Three's lamp-lines held the landers' craft, and Sef is the last of them, so the lander is built down a wire: Sef on his rail at the north mast with his eye closed, Yeth in the lander bay below Deck Two, the children of Deck Four passing her the parts. The drive takes a heat exchanger from a reactor's secondary loop, in the worst of the dose; the distiller takes titanium tube from a hospital scanner; the controls take a human flight computer out of an interceptor that came down in the yard on the Night. The lot to fly it falls on Hesh and a young pilot from Deck Two. It docks on the nineteenth pass and finds eleven sealed air-plant cores, a crate of catalyst, pump seals, sixty seed pods, and the lamps of those who died aboard after the last landers left. It comes down hard on the fortieth pass, below Marit's barn, along a seam Sef asked to have welded twice and that was welded once. Eleven cores buy months. Its drive is cracked, and there is no second heat exchanger in Carrow.
 - **Each people already lives upon the other.** When its purifiers fail, Nine will need the east hills, and the Visitors' flower-craft, not fire. The camp's ship crops will not set seed on Earth, so for years its bio-vats have been fermenting Nine's beans, bought through wall trade. And Nine's "clean soil" comes from the east-valley craters the Visitors cut during the war. The people who handle the crates and test the soil half know it. Neither people will say it.
 - **Nine reaches the hills—and nothing resolves cleanly.** Nine expects a fortified Visitor rig depot. What it finds is three hundred people in cut-up lander hulls, six hundred unlit lamps, and the only clean ground left. That ground is too small to carry both peoples whole, and it is already tangled in the survival of both. Nine's purifiers are failing; the camp's cold store is failing; neither can live without what the other already knows how to grow or cut. Knowing that does not make them trust each other. What follows is not a treaty. It is a negotiation, ugly and ongoing, season by season, carried on by people who still have guns in their hands and graves in the ground.
-- **The ridge.** When the last purifiers fail, Nine goes east on foot, everyone who can walk, the flour carts Six sends up the road carrying empty barrels. Ahead walk forty-one rigs, bought on the wall in water rights Nine does not yet hold, from the west run and the north and none from the east. The north mast posts in writing that it flies for no one that week, the first time a post has refused both buyers on the board. From the shoulder of the hill the camp is small: hulls, panels, fans, no guns, and on the slope small mounds, each with a lamp-hook driven in at its head. For three days the forty-one stand powered on the ridge and the camp's eleven stand powered at the flowers' edge, and nobody fires. Seven's rows say they will not burn the slope. Wyn says burning it puts its metals up in the smoke and back down on everyone, as it did when boys at Nine burned one crater. Then an early frost turns the leaves, and cutting has to start under the guns. By winter a hundred and some of Nine's people live on the east-valley slope below the camp, in tents and trucks and old farm sheds, drinking from the creeks. The council calls it a forward post. The camp has no word for it.
+- **The ridge.** When the last purifiers fail, Nine goes east on foot, everyone who can walk, the flour carts Six sends up the road carrying empty barrels. Ahead walk forty-one rigs, bought on the wall in water rights Nine does not yet hold, from the west run and the north and none from the east. One of them stood apart from the line, on the third rise. The north mast posts in writing that it flies for no one that week, the first time a post has refused both buyers on the board. From the shoulder of the hill the camp is small: hulls, panels, fans, no guns, and on the slope small mounds, each with a lamp-hook driven in at its head. For three days the forty-one stand powered on the ridge and the camp's eleven stand powered at the flowers' edge, and nobody fires. Seven's rows say they will not burn the slope. Wyn says burning it puts its metals up in the smoke and back down on everyone, as it did when boys at Nine burned one crater. Then an early frost turns the leaves, and cutting has to start under the guns. By winter a hundred and some of Nine's people live on the east-valley slope below the camp, in tents and trucks and old farm sheds, drinking from the creeks. The council calls it a forward post. The camp has no word for it.
 
 ### The acts
 
